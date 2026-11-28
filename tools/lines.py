@@ -8,13 +8,30 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
 
+import shapely
 from geo import Point
-from shapely import MultiLineString, box
+from shapely import LineString, box, union_all
 from shapely.geometry.base import BaseGeometry
 from sources import ROOT, read_json
 
-# M réso route_short_name of every line of the game, in menu order
-LINES = ('17', '18', 'N62')
+# M reso route_short_name of every line of the game: every bus line of the Grenoble area except the school
+# lines (#132, #133), in menu order by family (Chrono, Proximo, Flexo, night and tram shuttles)
+CHRONO = ('C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C10', 'C14')
+PROXIMO = ('15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25')
+# Flexo lines 41 to 73 (the numbers missing from M reso are not in the GTFS)
+FLEXO = (
+    *('41', '42', '44', '45', '46', '47', '48', '49', '50', '51', '54', '55', '56'),
+    *('59', '60', '61', '63', '64', '65', '66', '67', '68', '70', '71', '73'),
+)
+LINES = (
+    *CHRONO,
+    *PROXIMO,
+    *FLEXO,
+    'N62',
+    'NAV7',
+    'NAVD',
+    'NAVE',
+)
 # Fixed origin of the local frame (first point of the line 17 shape in the 2026 GTFS): every data file shares
 # it, so adding a line does not move the others (ADR 0010).
 ORIGIN: Point = (45.2134, 5.78085)
@@ -61,8 +78,13 @@ def routes_xy(line: dict[str, Any]) -> list[list[Point]]:
 
 
 def corridor(routes: list[list[Point]], margin: float = CORRIDOR) -> BaseGeometry:
-    """Area within `margin` metres of any route."""
-    return MultiLineString(routes).simplify(2.0).buffer(margin, quad_segs=4)
+    """Area within `margin` metres of any route, prepared for fast point tests. Each route is simplified and
+    buffered on its own, then the buffers are united: buffering the whole network as one geometry took hours
+    (#132)."""
+    simple = [LineString(r).simplify(2.0, preserve_topology=False) for r in routes if len(r) >= 2]
+    area = union_all([line.buffer(margin, quad_segs=4) for line in simple])
+    shapely.prepare(area)
+    return area
 
 
 def tiles_in(
