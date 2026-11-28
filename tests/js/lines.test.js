@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { departuresOf, directionsOf, routeNote } from '../../src/common/lines.js';
+import { departuresOf, directionsOf, lineFamily, routeNote } from '../../src/common/lines.js';
 
 /**
  * Fictitious route of a line.
@@ -68,5 +68,20 @@ describe('routeNote', () => {
     expect(routeNote(LINE, 1, 0)).toEqual({ kind: 'to', stop: 'Pont' });
     expect(routeNote(LINE, 3, 2)).toEqual({ kind: 'from', stop: 'Pont' });
     expect(routeNote(LINE, 2, 2)).toBeNull();
+  });
+});
+
+describe('lineFamily', () => {
+  it.each([
+    ['C1', 'chrono'],
+    ['C14', 'chrono'],
+    ['17', 'proximo'],
+    ['25', 'proximo'],
+    ['45', 'flexo'],
+    ['73', 'flexo'],
+    ['N62', 'other'],
+    ['NAVD', 'other'],
+  ])('%s is a %s line', (id, family) => {
+    expect(lineFamily(id)).toBe(family);
   });
 });

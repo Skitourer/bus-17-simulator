@@ -5,7 +5,7 @@
  * locally.
  */
 import { alignDate, dateLabel, dayLabel, dayTypeDates, toSec, weekdaysOn } from './common/service.js';
-import { departuresOf, directionsOf, routeNote } from './common/lines.js';
+import { FAMILIES, departuresOf, directionsOf, lineFamily, routeNote } from './common/lines.js';
 import { loadSettings } from './settings/settings.js';
 import { dateOfDay } from './hd2d/season.js';
 import { LANGUAGES, initI18n, keyLabelParams, t } from './i18n/i18n.js';
@@ -65,7 +65,7 @@ const lineFiles = new Map();
 /**
  * @template T
  * @param {HTMLElement} root
- * @param {{value: T, label: string, detail?: string, badge?: import('./common/types.js').LineSummary}[]} items
+ * @param {{value: T, label: string, detail?: string, title?: string, badge?: import('./common/types.js').LineSummary}[]} items
  * @param {T} current @param {(value: T) => void} onPick
  */
 function chips(root, items, current, onPick) {
@@ -73,6 +73,7 @@ function chips(root, items, current, onPick) {
   for (const it of items) {
     const b = document.createElement('button');
     b.className = 'chip' + (it.value === current ? ' on' : '');
+    if (it.title) b.title = it.title;
     if (it.badge) b.append(lineBadge(it.badge));
     if (it.label) b.append(it.label);
     if (it.detail) {
@@ -112,6 +113,42 @@ async function pickLine(id) {
   if (sel.line === id) render();
 }
 
+/**
+ * The lines by family (Chrono, Proximo, Flexo, others), one row each, then the termini of the chosen line.
+ * @param {import('./common/types.js').LineSummary[]} lines @param {import('./common/types.js').LineSummary} chosen
+ */
+function lineChips(lines, chosen) {
+  const rows = [];
+  for (const family of FAMILIES) {
+    const members = lines.filter((l) => lineFamily(l.id) === family);
+    if (!members.length) continue;
+    const row = document.createElement('div');
+    row.className = 'family';
+    const name = document.createElement('span');
+    name.className = 'family-name';
+    name.textContent = t(`menu.family_${family}`);
+    const list = document.createElement('div');
+    list.className = 'chips';
+    chips(
+      list,
+      members.map((l) => ({
+        value: l.id,
+        label: '',
+        badge: l,
+        title: t('menu.termini', { from: l.termini[0], to: l.termini[1] }),
+      })),
+      sel.line,
+      (id) => void pickLine(id),
+    );
+    row.append(name, list);
+    rows.push(row);
+  }
+  const termini = document.createElement('p');
+  termini.className = 'termini';
+  termini.textContent = t('menu.termini', { from: chosen.termini[0], to: chosen.termini[1] });
+  $('lineChips').replaceChildren(...rows, termini);
+}
+
 function render() {
   if (!lineIndex) return;
   const summary = lineIndex.lines.find((l) => l.id === sel.line) ?? lineIndex.lines[0];
@@ -121,17 +158,7 @@ function render() {
     el.style.background = summary.color;
     el.style.color = summary.text_color;
   }
-  chips(
-    $('lineChips'),
-    lineIndex.lines.map((l) => ({
-      value: l.id,
-      label: '',
-      badge: l,
-      detail: t('menu.termini', { from: l.termini[0], to: l.termini[1] }),
-    })),
-    sel.line,
-    (id) => void pickLine(id),
-  );
+  lineChips(lineIndex.lines, summary);
   const goButton = /** @type {HTMLButtonElement} */ ($('goBtn'));
   goButton.disabled = true;
   const line = lineFiles.get(sel.line);
