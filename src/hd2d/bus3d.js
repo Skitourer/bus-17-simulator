@@ -112,16 +112,11 @@ function side(bus, spec) {
   });
 }
 
-/** Line number shown on the destination signs, set by setLineNumber before the buses are made. */
-let lineNumber = '17';
-
-/** @param {string} text line number of the game, e.g. "18" or "N62" */
-export function setLineNumber(text) {
-  lineNumber = text;
-}
-
-/** Destination sign of the front: line number and text. @param {CanvasRenderingContext2D} g @param {number} w */
-function frontSign(g, w) {
+/**
+ * Destination sign of the front: line number and text.
+ * @param {CanvasRenderingContext2D} g @param {number} w @param {string} lineNumber e.g. "18" or "N62"
+ */
+function frontSign(g, w, lineNumber) {
   digits(g, lineNumber, 9, 4, C.amber);
   // the text starts after the number (4 px per character)
   const x = 11 + 4 * lineNumber.length;
@@ -137,8 +132,11 @@ function headlights(g, w, colour) {
   g.fillRect(w - 8, 42, 6, 4);
 }
 
-/** Line number of the rear sign. @param {CanvasRenderingContext2D} g @param {number} w */
-function rearSign(g, w) {
+/**
+ * Line number of the rear sign.
+ * @param {CanvasRenderingContext2D} g @param {number} w @param {string} lineNumber
+ */
+function rearSign(g, w, lineNumber) {
   digits(g, lineNumber, w / 2 - 2 * lineNumber.length, 4, C.amber);
 }
 
@@ -231,18 +229,18 @@ export function brakeLampGeometry(bus) {
 
 /**
  * What glows at night on the front or the back (#55): black but for the lights and the destination sign.
- * @param {BusSettings} bus @param {boolean} back
+ * @param {BusSettings} bus @param {boolean} back @param {string} lineNumber
  */
-function glow(bus, back) {
+function glow(bus, back, lineNumber) {
   const PPM = bus.texturePixelsPerMetre;
   return tex(Math.round(bus.bodyWidth * PPM) * 2, Math.round(bus.bodyHeight * PPM) * 2, (g, w, h) => {
     g.fillStyle = '#000';
     g.fillRect(0, 0, w, h);
     if (back) {
-      rearSign(g, w);
+      rearSign(g, w, lineNumber);
       tailLights(g, w, tailColour);
     } else {
-      frontSign(g, w);
+      frontSign(g, w, lineNumber);
       headlights(g, w, '#ffffff');
     }
   });
@@ -282,15 +280,15 @@ export function setBusLights(level) {
   for (const material of glowing) material.emissiveIntensity = level;
 }
 
-/** @param {BusSettings} bus */
-function front(bus) {
+/** @param {BusSettings} bus @param {string} lineNumber */
+function front(bus, lineNumber) {
   const PPM = bus.texturePixelsPerMetre;
   return tex(Math.round(bus.bodyWidth * PPM) * 2, Math.round(bus.bodyHeight * PPM) * 2, (g, w, h) => {
     g.fillStyle = C.white;
     g.fillRect(0, 0, w, h);
     g.fillStyle = '#111';
     g.fillRect(6, 3, w - 12, 7); // girouette
-    frontSign(g, w);
+    frontSign(g, w, lineNumber);
     g.fillStyle = C.glass;
     g.fillRect(2, 11, w - 4, 22); // pare-brise
     g.fillStyle = C.glassHi;
@@ -308,15 +306,15 @@ function front(bus) {
   });
 }
 
-/** @param {BusSettings} bus */
-function rear(bus) {
+/** @param {BusSettings} bus @param {string} lineNumber */
+function rear(bus, lineNumber) {
   const PPM = bus.texturePixelsPerMetre;
   return tex(Math.round(bus.bodyWidth * PPM) * 2, Math.round(bus.bodyHeight * PPM) * 2, (g, w, h) => {
     g.fillStyle = C.white;
     g.fillRect(0, 0, w, h);
     g.fillStyle = '#111';
     g.fillRect(12, 3, w - 24, 7);
-    rearSign(g, w);
+    rearSign(g, w, lineNumber);
     g.fillStyle = C.glass;
     g.fillRect(4, 12, w - 8, 15);
     g.fillStyle = C.green;
@@ -339,8 +337,9 @@ function rear(bus) {
  * @param {import('../settings/settings.js').Settings['lights']} lights
  * @param {import('../settings/settings.js').Settings['camera']} camera driver's eye and dashboard (#42)
  * @param {import('../settings/settings.js').Settings['indicators']} indicators turn signals (#119)
+ * @param {string} lineNumber line shown on the destination signs, e.g. "18" or "N62"
  */
-export function makeBus(bus, lights, camera, indicators) {
+export function makeBus(bus, lights, camera, indicators, lineNumber) {
   tailColour = tailGlow(lights);
   const PPM = bus.texturePixelsPerMetre;
   const grp = new THREE.Group();
@@ -358,10 +357,10 @@ export function makeBus(bus, lights, camera, indicators) {
   });
   const arches = [bus.rearOverhang, bus.rearOverhang + bus.wheelbase];
   const doors = bus.trailer ? FRONT_BODY_DOORS : STANDARD_DOORS;
-  const rearMat = lightedFace(rear(bus), glow(bus, true));
+  const rearMat = lightedFace(rear(bus, lineNumber), glow(bus, true, lineNumber));
   const joint = new THREE.MeshLambertMaterial({ color: C.bumper });
   const mats = [
-    lightedFace(front(bus), glow(bus, false)), // +X avant
+    lightedFace(front(bus, lineNumber), glow(bus, false, lineNumber)), // +X avant
     bus.trailer ? joint : rearMat, // -X arriere (soufflet pour un bus articule)
     new THREE.MeshLambertMaterial({ map: roofTex }), // +Y toit
     new THREE.MeshLambertMaterial({ color: '#222' }), // -Y dessous
@@ -518,8 +517,9 @@ export function wheelsGeometry(bus) {
  * at the middle of the bus on the road, +X forward. No interior (seen from outside only); the wheels are
  * wheelsGeometry.
  * @param {BusSettings} bus @param {boolean} open doors open (bus dwelling at a stop)
+ * @param {string} lineNumber line shown on the destination signs (#141)
  */
-export function busLook(bus, open) {
+export function busLook(bus, open, lineNumber) {
   const arches = [bus.rearOverhang, bus.rearOverhang + bus.wheelbase];
   const roof = tex(
     bus.bodyLength * bus.texturePixelsPerMetre,
@@ -532,8 +532,8 @@ export function busLook(bus, open) {
     },
   );
   const materials = [
-    lightedFace(front(bus), glow(bus, false)),
-    lightedFace(rear(bus), glow(bus, true)),
+    lightedFace(front(bus, lineNumber), glow(bus, false, lineNumber)),
+    lightedFace(rear(bus, lineNumber), glow(bus, true, lineNumber)),
     new THREE.MeshLambertMaterial({ map: roof }),
     new THREE.MeshLambertMaterial({ color: '#222' }),
     new THREE.MeshLambertMaterial({

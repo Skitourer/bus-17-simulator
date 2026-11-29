@@ -30,7 +30,7 @@ import { dayOfYear, seasonLook } from './season.js';
 import { Ground } from './ground.js';
 import { buildWorld } from './world.js';
 import { BuiltUpStreets } from './lamps.js';
-import { makeBus, setBusLights, setLineNumber } from './bus3d.js';
+import { makeBus, setBusLights } from './bus3d.js';
 import { busGeometry } from './trailer.js';
 import { Drive, obstacles } from './drive.js';
 import { Post } from './post.js';
@@ -372,7 +372,6 @@ async function load() {
     ),
   );
   hf = new Ground(terrain, tileIndex, tiles, S.world.deckCatch, S.world.deckMargin);
-  setLineNumber(line.id);
   for (const badge of document.querySelectorAll('.badge')) {
     /** @type {HTMLElement} */ (badge).style.background = line.color;
     /** @type {HTMLElement} */ (badge).style.color = line.text_color;
@@ -513,7 +512,7 @@ async function load() {
   trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators);
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
   solid = { hit: (x, y) => world.index.hit(x, y) || fleet.hit(x, y) || traffic.hit(x, y, busZ) };
-  bus = makeBus(B, S.lights, S.camera, S.indicators);
+  bus = makeBus(B, S.lights, S.camera, S.indicators, line.id);
   scene.add(bus.group);
   // headlights at the front corners of the bus, aimed at the road ahead
   headlights.forEach((light, i) => {
@@ -924,7 +923,9 @@ function render(dt) {
   // the detailed tiles follow the free-flight camera while flying (#124), the bus otherwise
   if (flying) world.tiles.update(fly.x, fly.y, S.tiles.buildBudget);
   else world.tiles.update(c.x, c.y, S.tiles.buildBudget);
-  otherBuses.draw(fleet.buses, camera.position.x, -camera.position.z, (x, y, zRef) => hf.surface(x, y, zRef));
+  otherBuses.draw(fleet.buses, fleetLines, camera.position.x, -camera.position.z, (x, y, zRef) =>
+    hf.surface(x, y, zRef),
+  );
   drawWalkers(camera.position.x, -camera.position.z);
   signalLook.update();
   trafficLook.draw(

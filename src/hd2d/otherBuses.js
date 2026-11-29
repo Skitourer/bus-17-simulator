@@ -1,7 +1,8 @@
 // @ts-check
 /**
- * Drawing of the other buses of the line (#48): one instanced model with the doors shut and one with the
- * doors open (dwelling at a stop), the nearest buses within the drawing distance only (#47).
+ * Drawing of the other buses (#48): per line, one instanced model with the doors shut and one with the doors
+ * open (dwelling at a stop), each showing its line number (#141); the nearest buses within the drawing
+ * distance only (#47).
  */
 import { ModelPool } from './instances.js';
 import * as THREE from 'three';
@@ -17,10 +18,10 @@ export class OtherBuses {
    */
   constructor(scene, bus, budget, lights) {
     this.budget = budget;
-    const shut = busLook(bus, false),
-      open = busLook(bus, true);
-    this.shut = new ModelPool(shut.geometry, shut.materials, budget.capacity);
-    this.open = new ModelPool(open.geometry, open.materials, budget.capacity);
+    this.scene = scene;
+    this.bus = bus;
+    /** models of each line met so far, made on its first bus @type {Map<string, {shut: ModelPool, open: ModelPool}>} */
+    this.looks = new Map();
     // brake lights of the buses that brake or stand (#87)
     this.brakes = new ModelPool(
       brakeLampGeometry(bus).translate(-bus.bodyLength / 2, 0, 0),
@@ -35,7 +36,7 @@ export class OtherBuses {
     );
     this.wheelbase = bus.wheelbase;
     this.width = bus.bodyWidth;
-    scene.add(this.shut.mesh, this.open.mesh, this.brakes.mesh, this.wheels.mesh);
+    scene.add(this.brakes.mesh, this.wheels.mesh);
     this.shown = 0;
   }
 
@@ -44,12 +45,14 @@ export class OtherBuses {
    * distance, then disappears.
    * The buses stand on the drawn ground, like the player's bus and the cars, and not at the altitude of
    * their route, which is smoothed differently.
-   * @param {import('./fleet.js').FleetBus[]} buses @param {number} x @param {number} y camera position (m)
+   * @param {import('./fleet.js').FleetBus[]} buses @param {string[]} lines line of each direction of the fleet
+   * @param {number} x @param {number} y camera position (m)
    * @param {(x: number, y: number, zRef: number) => number} heightAt drawn surface nearest to an altitude
    */
-  draw(buses, x, y, heightAt) {
-    let shut = 0,
-      open = 0,
+  draw(buses, lines, x, y, heightAt) {
+    /** @type {Map<string, {shut: number, open: number}>} */
+    const counts = new Map([...this.looks.keys()].map((line) => [line, { shut: 0, open: 0 }]));
+    let drawn = 0,
       braking = 0;
     for (const i of nearestWithin(buses, x, y, this.budget.spriteDistance, this.budget.capacity)) {
       const b = buses[i];
@@ -59,15 +62,41 @@ export class OtherBuses {
         heightAt(px, py, b.z),
       );
       const { z, pitch, roll } = pose;
-      if (b.dwelling) this.open.set(open++, b.x, b.y, z, b.h, pitch, roll);
-      else this.shut.set(shut++, b.x, b.y, z, b.h, pitch, roll);
+      const line = lines[b.dir];
+      const look = this.lookOf(line);
+      let count = counts.get(line);
+      if (!count) counts.set(line, (count = { shut: 0, open: 0 }));
+      if (b.dwelling) look.open.set(count.open++, b.x, b.y, z, b.h, pitch, roll);
+      else look.shut.set(count.shut++, b.x, b.y, z, b.h, pitch, roll);
       if (b.braking) this.brakes.set(braking++, b.x, b.y, z, b.h, pitch, roll);
-      this.wheels.set(shut + open - 1, b.x, b.y, z, b.h, pitch, roll);
+      this.wheels.set(drawn++, b.x, b.y, z, b.h, pitch, roll);
     }
-    this.wheels.show(shut + open);
+    for (const [line, count] of counts) {
+      const look = this.lookOf(line);
+      look.shut.show(count.shut);
+      look.open.show(count.open);
+    }
+    this.wheels.show(drawn);
     this.brakes.show(braking);
-    this.shut.show(shut);
-    this.open.show(open);
-    this.shown = shut + open;
+    this.shown = drawn;
+  }
+
+  /**
+   * The models of a line, made on its first bus: a few lines only are near the camera at once.
+   * @param {string} line
+   */
+  lookOf(line) {
+    let look = this.looks.get(line);
+    if (!look) {
+      const shut = busLook(this.bus, false, line),
+        open = busLook(this.bus, true, line);
+      look = {
+        shut: new ModelPool(shut.geometry, shut.materials, this.budget.capacity),
+        open: new ModelPool(open.geometry, open.materials, this.budget.capacity),
+      };
+      this.scene.add(look.shut.mesh, look.open.mesh);
+      this.looks.set(line, look);
+    }
+    return look;
   }
 }
