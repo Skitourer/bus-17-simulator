@@ -119,6 +119,19 @@ def test_underpasses_dig_the_tunnel_and_its_ramps_and_keep_the_road_above() -> N
     assert beyond is profiles[4]
 
 
+def test_a_tunnel_end_left_at_its_height_keeps_its_ramp_as_it_is() -> None:
+    # a long tunnel crossed near one end: the dip is over before the far end, whose ramp needs no climb
+    edges = [
+        RoadEdge(1, 2, 10.0, frozenset(), [(-200.0, 0.0), (200.0, 0.0)]),
+        RoadEdge(3, 4, 8.0, frozenset({'tunnel'}), [(0.0, -15.0), (0.0, 400.0)]),
+        RoadEdge(4, 6, 8.0, frozenset(), [(0.0, 400.0), (0.0, 500.0)]),
+    ]
+    profiles = [flat(e, 100.0) for e in edges]
+    dug = dig_underpasses(edges, profiles)
+    assert all(np.isfinite(p.z).all() for p in dug)
+    assert dug[2].z.tolist() == profiles[2].z.tolist()
+
+
 def test_deep_enough_underpasses_stay_as_they_are() -> None:
     edges, profiles = underpass()
     deep = [profiles[0], Profile(profiles[1].s, profiles[1].z - 10), *profiles[2:]]

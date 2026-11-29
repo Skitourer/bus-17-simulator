@@ -182,6 +182,8 @@ def dig_underpasses(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) -> l
         out[t] = Profile(profiles[t].s, profiles[t].z - dip)
         tunnel = edges[t]
         for node, portal in ((tunnel.a, float(dip[0])), (tunnel.b, float(dip[-1]))):
+            if portal <= 0:
+                continue  # this end is left at its height: its ramps need no climb (and 0 / 0 gave NaN)
             for k, e in enumerate(edges):
                 if e.level != 'ground' or node not in (e.a, e.b):
                     continue
