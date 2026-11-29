@@ -84,6 +84,15 @@ def test_route_edges_keeps_the_edges_along_the_route() -> None:
     assert route_edges([along, crossing, away, point], [route], 6.0, 0.6) == {0}
 
 
+def test_route_edges_count_overlapping_routes_and_pieces_once() -> None:
+    # a long route cut into many buffer pieces, and a second route on the same street: the edge is 40 %
+    # along them, counted once, not once per piece or per route
+    route = [(float(x), 0.0) for x in range(0, 41)]
+    half = Edge(1, 2, [(0.0, 2.0), (100.0, 2.0)], 1, {})
+    assert route_edges([half], [route, route[:30]], 3.0, 0.5) == set()
+    assert route_edges([half], [route, route[:30]], 3.0, 0.4) == {0}
+
+
 def test_has_bus_lane() -> None:
     assert has_bus_lane({'busway': 'lane'})
     assert has_bus_lane({'busway:right': 'lane'})

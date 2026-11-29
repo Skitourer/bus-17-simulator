@@ -9,6 +9,8 @@ from geo import Point
 from shapely import LineString, STRtree, unary_union
 from shapely import Point as ShapelyPoint
 
+ROUTE_PIECE = 20  # route segments buffered together in route_edges (small buffers, fast to cut)
+
 # OSM highway values kept as drivable roads, with their class for rendering and default width (m).
 # Widths: typical carriageway widths in French towns (CEREMA street design guides: 3 to 3.5 m per lane).
 ROAD_CLASSES: dict[str, tuple[str, float]] = {
@@ -147,12 +149,26 @@ def split_ways(ways: Sequence[Way]) -> tuple[dict[int, Point], list[Edge]]:
 def route_edges(
     edges: Sequence[Edge], routes: Sequence[Sequence[Point]], tolerance: float, share: float
 ) -> set[int]:
-    """Indices of the edges lying along a route: at least `share` of their length within `tolerance` m."""
-    area = unary_union([LineString(r).buffer(tolerance) for r in routes])
+    """Indices of the edges lying along a route: at least `share` of their length within `tolerance` m.
+
+    The routes are buffered by pieces of ROUTE_PIECE points, found through a spatial index: one buffer of the
+    whole network has hundreds of thousands of vertices, and cutting every edge with it took hours (#132).
+    """
+    pieces = [
+        LineString(route[k : k + ROUTE_PIECE + 1]).buffer(tolerance)
+        for route in routes
+        for k in range(0, max(len(route) - 1, 1), ROUTE_PIECE)
+        if len(route[k : k + ROUTE_PIECE + 1]) >= 2
+    ]
+    tree = STRtree(pieces)
     out: set[int] = set()
     for i, e in enumerate(edges):
         line = LineString(e.coords)
-        if line.length > 0 and line.intersection(area).length >= share * line.length:
+        if line.length == 0:
+            continue
+        # the pieces are united before cutting: the cut lines of overlapping pieces do not merge exactly
+        near: list[int] = tree.query(line).tolist()
+        if near and line.intersection(unary_union([pieces[k] for k in near])).length >= share * line.length:
             out.add(i)
     return out
 
