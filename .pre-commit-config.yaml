@@ -6,7 +6,7 @@ repos:
     rev: v6.0.0
     hooks:
       - id: check-added-large-files
-        args: [--maxkb=1024]
+        args: [--maxkb=3072] # line files with many trip patterns (#132); the tiles stay under 1 MB
       - id: check-merge-conflict
       - id: check-json
       - id: check-toml
