@@ -209,7 +209,7 @@ Une ligne n'est jouable que si son **tracé**, son **relief** et ses **horaires*
 | Donnée | Source envisagée | Remarque |
 |---|---|---|
 | Horaires, arrêts, tracé de ligne | GTFS du réseau (`stops.txt`, `trips.txt`, `stop_times.txt`, `shapes.txt`) | Des milliers de réseaux publiés |
-| Tracé fin de la voirie, fond de carte, occupation du sol | OpenStreetMap (Overpass) | `tools/build_map.py` → `data/grenoble/map.json`. Licence **ODbL**, attribution affichée. |
+| Tracé fin de la voirie, fond de carte, occupation du sol | OpenStreetMap (extrait Geofabrik, ADR 0015) | `tools/build_map.py` → `data/grenoble/map.json`. Licence **ODbL**, attribution affichée. |
 | Altitude | IGN Géoplateforme, RGE ALTI (`ign_rge_alti_wld`) ; Open-Meteo en secours (limité en débit) | Utilisé par `tools/build_line.py` (cache local `tools/cache/elevation_ign.json`). |
 | Décor | OpenStreetMap (bâtiments, parcs) → « ambiances » de quartier | |
 
@@ -249,7 +249,7 @@ src/
   hd2d/post.js         rendu basse résolution (300 lignes) + flou de mise au point, étalonnage, vignettage
 tools/
   build_line.py        GTFS M réso + altitudes IGN → data/grenoble/17.json (tracé, arrêts + horaires, lignes de crête)
-  build_map.py         OSM (Overpass) → data/grenoble/map.json (eau, parcs, bois, routes, tram, rail)
+  build_map.py         OSM (extrait Geofabrik) → data/grenoble/map.json (eau, parcs, bois, routes, tram, rail)
   build_terrain.py     IGN → data/grenoble/terrain.json (grille fine 40 m sur la ville, grille large 300 m sur 36 km)
   build_buildings.py   OSM → data/grenoble/buildings.json (5 598 bâtiments à 450 m de la ligne, 8 698 arbres)
 data/grenoble/
@@ -286,7 +286,7 @@ Le prototype garde la **pseudo-3D façon OutRun**. Pistes pour plus tard (la 3D 
 
 - **22/11/2026 — Redémarrage, étape 1 livrée** :
   - Données : GTFS SMMAG/M réso (`data.mobilites-m.fr/api/gtfs/SEM`, ODbL) → 2 sens de la 17 (~7,2 km, 20–21 arrêts, départs par service et calendrier). Tracé lissé (gaussien 12 m) et rééchantillonné tous les 2 m. Altitudes **IGN RGE ALTI** (API Géoplateforme, MNT métrique) tous les 10 m, ponts comblés (fermeture morphologique 60 m), lissées sur 40 m : 210–289 m, pente max 9,4 %. Ligne de crête réelle en 2 plans : massifs lointains (7–31 km, depuis le centre) et reliefs proches (< 6,4 km) recalculés depuis 19 points de vue le long du tracé, interpolés selon la position de la caméra.
-  - Mini-carte : fond OSM vectoriel (Overpass, ODbL, attribution affichée), nord en haut, molette/boutons, glisser, suivi du bus, 3 tailles (M).
+  - Mini-carte : fond OSM vectoriel (extrait Geofabrik, ODbL, attribution affichée), nord en haut, molette/boutons, glisser, suivi du bus, 3 tailles (M).
   - Rendu : projection perspective réelle de chaque point du tracé (cap + altitude), caméra de poursuite avec tangage selon la pente, route par bandes imbriquées, brouillard, ciel tramé, sprites (bus 5 vues + feux stop, immeubles, arbres, lampadaires, abris + poteaux « 17 »).
   - Gameplay minimal : desserte (avant du bus à ±7 m du poteau, voie de droite, arrêt complet), arrêt manqué, terminus, pause, R pour replacer.
   - Test : `index.html?dir=0&s=1500&auto` démarre directement avec un pilote automatique.

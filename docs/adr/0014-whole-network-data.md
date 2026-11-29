@@ -1,6 +1,6 @@
 # ADR 0014: Data of the whole bus network
 
-_[Français](0014-whole-network-data.fr.md)_ · Status: accepted · Date: 2026-11-28
+_[Français](0014-whole-network-data.fr.md)_ · Status: accepted; the Overpass boxes are replaced by ADR 0015 · Date: 2026-11-28
 
 ## Context
 

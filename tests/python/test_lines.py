@@ -5,7 +5,6 @@ from lines import (
     corridor,
     departures_by_service,
     network_of,
-    overpass_polys,
     routes_xy,
     tiles_in,
     trip_patterns,
@@ -54,25 +53,6 @@ def test_tiles_in_keeps_the_tiles_of_the_corridor_only() -> None:
     assert tiles_in(area, 0, 0, 4, 3, 100) == [(0, 0), (1, 0), (2, 0)]
     wide = corridor([[(0.0, 50.0), (250.0, 50.0)]], 60.0)
     assert tiles_in(wide, 0, 0, 4, 3, 100) == [(0, 0), (1, 0), (2, 0), (3, 0), (0, 1), (1, 1), (2, 1)]
-
-
-def test_overpass_polys_one_filter_per_part_in_lat_lon() -> None:
-    def to_ll(x: float, y: float) -> tuple[float, float]:
-        return (45 + y / 1000, 5 + x / 1000)
-
-    area = corridor([[(0.0, 0.0), (100.0, 0.0)], [(1000.0, 0.0), (1100.0, 0.0)]], 10.0)
-    polys = overpass_polys(area, to_ll, 1.0)
-    assert len(polys) == 2
-    values = [float(v) for v in polys[0].split()]
-    assert all(44.98 <= la <= 45.02 for la in values[0::2])
-
-
-def test_overpass_polys_cut_a_long_area_into_boxes() -> None:
-    def to_ll(x: float, y: float) -> tuple[float, float]:
-        return (45 + y / 1000, 5 + x / 1000)
-
-    area = corridor([[(0.0, 0.0), (2500.0, 0.0)]], 10.0)
-    assert len(overpass_polys(area, to_ll, 1.0, 1000.0)) == 3
 
 
 def test_network_of_keeps_one_point_in_every_and_the_last() -> None:
