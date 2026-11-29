@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { departuresOf, directionsOf, routeNote } from '../../src/common/lines.js';
+import { departuresOf, directionsOf, lineFamily, routeNote, showLineNumber } from '../../src/common/lines.js';
 
 /**
  * Fictitious route of a line.
@@ -68,5 +68,39 @@ describe('routeNote', () => {
     expect(routeNote(LINE, 1, 0)).toEqual({ kind: 'to', stop: 'Pont' });
     expect(routeNote(LINE, 3, 2)).toEqual({ kind: 'from', stop: 'Pont' });
     expect(routeNote(LINE, 2, 2)).toBeNull();
+  });
+});
+
+describe('lineFamily', () => {
+  it.each([
+    ['C1', 'chrono'],
+    ['C14', 'chrono'],
+    ['17', 'proximo'],
+    ['25', 'proximo'],
+    ['45', 'flexo'],
+    ['73', 'flexo'],
+    ['N62', 'other'],
+    ['NAVD', 'other'],
+  ])('%s is a %s line', (id, family) => {
+    expect(lineFamily(id)).toBe(family);
+  });
+});
+
+describe('showLineNumber', () => {
+  it('writes the number and marks the four-character ones as long', () => {
+    const classes = new Set();
+    const badge = /** @type {HTMLElement} */ (
+      /** @type {unknown} */ ({
+        textContent: '',
+        classList: {
+          toggle: (/** @type {string} */ c, /** @type {boolean} */ on) =>
+            void (on ? classes.add(c) : classes.delete(c)),
+        },
+      })
+    );
+    showLineNumber(badge, 'NAVD');
+    expect([badge.textContent, classes.has('long')]).toEqual(['NAVD', true]);
+    showLineNumber(badge, 'C14');
+    expect([badge.textContent, classes.has('long')]).toEqual(['C14', false]);
   });
 });

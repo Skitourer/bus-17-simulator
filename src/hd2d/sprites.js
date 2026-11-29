@@ -21,8 +21,8 @@ function rng(seed) {
 }
 
 // ---------------------------------------------------------------- police 3x5 pour les girouettes
-/** @type {Record<string, string>} */
-const DIG = {
+/** 3x5 glyphs of the destination signs: digits and the letters of the line numbers (C1, N62, NAVD…). @type {Record<string, string>} */
+export const DIG = {
   0: '111101101101111',
   1: '010110010010111',
   2: '111001111100111',
@@ -33,7 +33,12 @@ const DIG = {
   7: '111001010010010',
   8: '111101111101111',
   9: '111101111001111',
+  A: '010101111101101',
+  C: '111100100100111',
+  D: '110101101101110',
+  E: '111100111100111',
   N: '101111111111101',
+  V: '101101101101010',
 };
 /** @param {CanvasRenderingContext2D} g @param {string} str @param {number} x @param {number} y @param {string} color */
 export function digits(g, str, x, y, color) {

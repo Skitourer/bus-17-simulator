@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { Track } from '../world/track.js';
-import { departuresOf } from '../common/lines.js';
+import { departuresOf, showLineNumber } from '../common/lines.js';
 import { tilesNear } from './tiling.js';
 import { Minimap } from '../ui/minimap.js';
 import {
@@ -338,7 +338,8 @@ function placeOnRoute(s) {
 // ------------------------------------------------------------------ chargement
 async function load() {
   document.title = t('game.pageTitle', { line: P.line });
-  for (const badge of document.querySelectorAll('.badge')) badge.textContent = P.line;
+  for (const badge of document.querySelectorAll('.badge'))
+    showLineNumber(/** @type {HTMLElement} */ (badge), P.line);
   $('loadMsg').textContent = t('game.loadingCity');
   /** @param {string} f */
   const get = (f) =>

@@ -54,3 +54,31 @@ export function routeNote(line, route, main) {
   if (stops[0].name !== mainStops[0].name) return { kind: 'from', stop: stops[0].name };
   return null;
 }
+
+/** @typedef {'chrono' | 'proximo' | 'flexo' | 'other'} LineFamily */
+
+/**
+ * Family of an M réso line from its number (#132): Chrono "C1"…, Proximo 12 to 39, Flexo 40 to 99, the
+ * night lines and the tram shuttles apart. The menu lists the lines by family.
+ * @param {string} id @returns {LineFamily}
+ */
+export function lineFamily(id) {
+  if (/^C\d+$/.test(id)) return 'chrono';
+  const n = /^\d+$/.test(id) ? Number(id) : NaN;
+  if (n >= 12 && n < 40) return 'proximo';
+  if (n >= 40 && n < 100) return 'flexo';
+  return 'other';
+}
+
+/**
+ * Write a line number in its badge; the long ones ("NAVD", the tram shuttles) get the `long` class, a
+ * smaller font that fits the badge.
+ * @param {HTMLElement} badge @param {string} id
+ */
+export function showLineNumber(badge, id) {
+  badge.textContent = id;
+  badge.classList.toggle('long', id.length >= 4);
+}
+
+/** Menu order of the families. */
+export const FAMILIES = /** @type {const} */ (['chrono', 'proximo', 'flexo', 'other']);

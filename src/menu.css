@@ -99,6 +99,26 @@ button {
   align-items: center;
   gap: 8px;
 }
+/* the lines by family: a name, then compact chips of line numbers (#132) */
+.family {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.family-name {
+  flex: 0 0 9em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.family .chip {
+  padding: 6px 8px;
+  min-height: 40px;
+}
+.termini {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
 .chip:hover:not(:disabled) {
   border-color: var(--green);
 }
@@ -192,9 +212,16 @@ button {
   border-radius: 26px;
   font-size: 56px;
 }
+/* four-character numbers (NAVD) in the fixed-width badges */
+.badge.long {
+  font-size: 22px;
+}
+.badge.big.long {
+  font-size: 32px;
+}
 .title-badges {
   display: flex;
-  gap: 16px;
+  gap: 8px;
   justify-content: center;
   flex-wrap: wrap;
 }
