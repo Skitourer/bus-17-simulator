@@ -212,6 +212,13 @@ button {
   border-radius: 26px;
   font-size: 56px;
 }
+/* four-character numbers (NAVD) in the fixed-width badges */
+.badge.long {
+  font-size: 22px;
+}
+.badge.big.long {
+  font-size: 32px;
+}
 .title-badges {
   display: flex;
   gap: 8px;

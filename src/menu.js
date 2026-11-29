@@ -5,7 +5,14 @@
  * locally.
  */
 import { alignDate, dateLabel, dayLabel, dayTypeDates, toSec, weekdaysOn } from './common/service.js';
-import { FAMILIES, departuresOf, directionsOf, lineFamily, routeNote } from './common/lines.js';
+import {
+  FAMILIES,
+  departuresOf,
+  directionsOf,
+  lineFamily,
+  routeNote,
+  showLineNumber,
+} from './common/lines.js';
 import { loadSettings } from './settings/settings.js';
 import { dateOfDay } from './hd2d/season.js';
 import { LANGUAGES, initI18n, keyLabelParams, t } from './i18n/i18n.js';
@@ -90,7 +97,7 @@ function chips(root, items, current, onPick) {
 function lineBadge(summary, big = false) {
   const badge = document.createElement('span');
   badge.className = 'badge line' + (big ? ' big' : '');
-  badge.textContent = summary.id;
+  showLineNumber(badge, summary.id);
   badge.style.background = summary.color;
   badge.style.color = summary.text_color;
   return badge;
@@ -154,7 +161,7 @@ function render() {
   const summary = lineIndex.lines.find((l) => l.id === sel.line) ?? lineIndex.lines[0];
   for (const badge of document.querySelectorAll('header .badge')) {
     const el = /** @type {HTMLElement} */ (badge);
-    el.textContent = summary.id;
+    showLineNumber(el, summary.id);
     el.style.background = summary.color;
     el.style.color = summary.text_color;
   }

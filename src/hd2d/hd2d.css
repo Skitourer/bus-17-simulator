@@ -51,6 +51,10 @@ body {
   justify-content: center;
   flex-shrink: 0;
 }
+/* four-character numbers (NAVD) */
+.badge.long {
+  font-size: 13px;
+}
 
 /* bandeau synoptique */
 #syn {

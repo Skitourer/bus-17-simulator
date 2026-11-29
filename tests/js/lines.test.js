@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { departuresOf, directionsOf, lineFamily, routeNote } from '../../src/common/lines.js';
+import { departuresOf, directionsOf, lineFamily, routeNote, showLineNumber } from '../../src/common/lines.js';
 
 /**
  * Fictitious route of a line.
@@ -83,5 +83,24 @@ describe('lineFamily', () => {
     ['NAVD', 'other'],
   ])('%s is a %s line', (id, family) => {
     expect(lineFamily(id)).toBe(family);
+  });
+});
+
+describe('showLineNumber', () => {
+  it('writes the number and marks the four-character ones as long', () => {
+    const classes = new Set();
+    const badge = /** @type {HTMLElement} */ (
+      /** @type {unknown} */ ({
+        textContent: '',
+        classList: {
+          toggle: (/** @type {string} */ c, /** @type {boolean} */ on) =>
+            void (on ? classes.add(c) : classes.delete(c)),
+        },
+      })
+    );
+    showLineNumber(badge, 'NAVD');
+    expect([badge.textContent, classes.has('long')]).toEqual(['NAVD', true]);
+    showLineNumber(badge, 'C14');
+    expect([badge.textContent, classes.has('long')]).toEqual(['C14', false]);
   });
 });
