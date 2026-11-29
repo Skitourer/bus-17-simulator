@@ -8,6 +8,7 @@
  * Conversion de repere : local (x est, y nord, z altitude) -> Three (X = x, Y = z, Z = -y).
  */
 import * as THREE from 'three';
+import { tramway } from './tramway.js';
 import { gabledRoof, hippedRoof, isGable } from './roofs.js';
 import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
@@ -1645,6 +1646,19 @@ export function buildWorld(scene, hf, data, track, settings, season) {
         roadSurface(hf, one, street),
         sidewalks(hf, one, street),
         streetDetails(hf, one, street),
+        tramway(
+          hf,
+          [
+            {
+              origin: tileOrigin(hf, key),
+              rails: tile.rails ?? [],
+              platforms: tile.platforms ?? [],
+              poles: tile.poles ?? [],
+            },
+          ],
+          settings.trams,
+          street.roadLift + street.markingLift,
+        ),
         streetLamps(hf, data.streets.keep(placesAlong(kerbLines(hf, one), lights.lampSpacing)), lights),
       );
       const houses = buildings(hf, objects.buildings, 3 + keys.indexOf(key), walls(lights), street);

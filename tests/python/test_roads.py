@@ -27,6 +27,11 @@ def test_highway_base_keeps_drivable_roads_only() -> None:
     assert highway_base({'highway': 'busway'}) == 'busway'
     assert highway_base({'highway': 'service'}) == 'service'
     assert highway_base({'highway': 'service', 'service': 'parking_aisle'}) is None
+    # the ramp of an underground car park, mapped as a tunnel off the street (#132)
+    assert highway_base({'highway': 'service', 'service': 'driveway', 'tunnel': 'yes'}) is None
+    assert highway_base({'highway': 'service', 'tunnel': 'yes'}) is None
+    assert highway_base({'highway': 'service', 'service': 'driveway'}) == 'service'
+    assert highway_base({'highway': 'primary', 'tunnel': 'yes'}) == 'primary'
     assert highway_base({'highway': 'footway'}) is None
     assert highway_base({'highway': 'pedestrian'}) is None
     assert highway_base({'highway': 'residential', 'area': 'yes'}) is None

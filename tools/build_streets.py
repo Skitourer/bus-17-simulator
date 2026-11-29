@@ -32,7 +32,12 @@ Geometry: see tools/streets.py and ADR 0003. All coordinates in decimetres.
                       "wet": [k, ...]   (ground triangles under water, not drawn: k < (n-1)^2 is the first
                                          triangle of cell k, else the second of cell k - (n-1)^2),
                       "dry": [[ring, ...], ...]   (dry parts of the wet triangles, drawn instead of them),
-                      "banks": [[x, y, ...], ...]   (water edges, where quay walls stand) }
+                      "banks": [[x, y, ...], ...]   (water edges, where quay walls stand),
+                      "rails": [[x, y, ...], ...]   (axes of the tram tracks on the ground, #79),
+                      "platforms": [[x, y, ...], ...]   (tram platforms: outlines, or lines for narrow ones),
+                      "poles": [[x, y, heading], ...]   (overhead-line poles; heading of the track in
+                                                         milliradians) }
+Tram tracks: tools/tracks.py, data/grenoble/tracks.json (ADR 0016).
 Water: see tools/water.py and ADR 0005.
 """
 
@@ -45,7 +50,7 @@ from typing import Any
 import numpy as np
 from buildings import RECORD_HEAD
 from geo import Point
-from lines import TILE, corridor, read_lines, routes_xy, tiles_in
+from lines import TILE, corridor, tiles_in, world_routes
 from overpasses import (
     covered_ground,
     dig_underpasses,
@@ -94,6 +99,7 @@ from streets import (
     tunnel_portals,
 )
 from terraces import BELOW_REACH, footprint, split_edges, terrace_record, terrace_runs, terraced_ground
+from tracks import pole_positions, split_line
 from water import shore_lines, tile_water_level, water_area, water_cut
 
 DATA = os.path.join(ROOT, 'data', 'grenoble')
@@ -105,6 +111,12 @@ TREE_SEED = 5
 CROSS_SLOPE_MAX = 0.07
 JUNCTION_MARGIN = 10.0  # m around a junction where the slope of a side street is no cross slope
 ROUTE_REACH = 6.0  # m from the route of a line: the triangle is under the bus
+RAIL_PIECE = 50.0  # m: tram tracks are cut into pieces of this length, each stored in the tile of its start
+# overhead-line poles: about every 30 m on French tramways (masts carry the contact wire and the feeders),
+# outside the track, clear of the 2.65 m wide trams
+POLE_SPACING = 30.0
+POLE_OFFSET = 2.0  # m from the track axis
+TRACK_CLEARANCE = 2.0  # m from a track axis kept free of buildings and trees: half a 2.65 m tram and a margin
 TERRACE_JUNCTION_MARGIN = 2.0  # m around a junction surface kept free of terraces (#108)
 
 
@@ -131,6 +143,39 @@ def tile_of(x: float, y: float, bx0: float, by0: float) -> TileKey:
 
 def flat_dm(coords: list[Point], ox: float, oy: float) -> list[int]:
     return [v for x, y in coords for v in (dm(x - ox), dm(y - oy))]
+
+
+def track_zone(tracks: dict[str, Any], clearance: float) -> BaseGeometry:
+    """Area within `clearance` m of the tram tracks on the ground: no building or tree stands on it."""
+    lines = [
+        LineString([(record[k] / 10, record[k + 1] / 10) for k in range(4, len(record), 2)])
+        for record in tracks['edges']
+        if record[3] == 0
+    ]
+    return union_all([line.buffer(clearance, quad_segs=2) for line in lines])
+
+
+def tram_details(
+    tracks: dict[str, Any], bx0: float, by0: float
+) -> tuple[
+    dict[TileKey, list[list[Point]]], dict[TileKey, list[list[Point]]], dict[TileKey, list[list[float]]]
+]:
+    """Tram track axes on the ground (in pieces), platforms and overhead-line poles, grouped by tile."""
+    rails: list[tuple[list[Point], bool]] = []
+    poles: defaultdict[TileKey, list[list[float]]] = defaultdict(list)
+    for record in tracks['edges']:
+        coords = [(record[k] / 10, record[k + 1] / 10) for k in range(4, len(record), 2)]
+        if record[3] == 2:
+            continue  # in a tunnel: not drawn
+        if record[3] == 0:
+            rails += [(piece, False) for piece in split_line(coords, RAIL_PIECE)]
+        for x, y, heading in pole_positions(coords, POLE_SPACING, POLE_OFFSET):
+            poles[tile_of(x, y, bx0, by0)].append([x, y, heading])
+    outlines = [
+        ([(flat[k] / 10, flat[k + 1] / 10) for k in range(0, len(flat), 2)], True)
+        for flat in tracks['platforms']
+    ]
+    return group_by_tile(rails, bx0, by0), group_by_tile(outlines, bx0, by0), poles
 
 
 def group_by_tile(
@@ -315,10 +360,11 @@ def main() -> None:
     zebras = group_by_tile([(poly, True) for poly in crossings(edges, radii)], bx0, by0)
     kerbs = group_by_tile([(line, False) for line in kerb_lines(surface, sidewalks)], bx0, by0)
     print('batiments et arbres...')
+    tracks = read_json(os.path.join(DATA, 'tracks.json'))
     by_tile_buildings, by_tile_lintels, by_tile_trees = buildings_and_trees(
         read_json(os.path.join(CACHE, 'buildings.json')),
         map_data['polys'],
-        surface,
+        union_all([surface, track_zone(tracks, TRACK_CLEARANCE)]),
         passage_zone(edges),
         (bx0, by0),
     )
@@ -326,9 +372,11 @@ def main() -> None:
     for portal in tunnel_portals(edges):
         portals[tile_of(portal[0], portal[1], bx0, by0)].append(portal)
     print(f'  {sum(len(v) for v in portals.values())} entrees de tunnel')
+    rails, platforms, poles = tram_details(tracks, bx0, by0)
+    print(f'  {sum(len(v) for v in poles.values())} poteaux de ligne aerienne de tram')
 
     nx, ny = math.ceil((bx1 - bx0) / TILE), math.ceil((by1 - by0) / TILE)
-    routes = [route for line in read_lines() for route in routes_xy(line)]
+    routes = world_routes()
     area = corridor(routes)
     kept = tiles_in(area, bx0, by0, nx, ny, TILE)
     print(f'{len(kept)} tuiles sur {nx * ny} dans le couloir des lignes')
@@ -442,6 +490,9 @@ def main() -> None:
                 'holes': holes,
                 'dry': rings_of(MultiPolygon(dry_pieces), ox, oy) if dry_pieces else [],
                 'banks': [flat_dm(line, ox, oy) for line in shore_lines(water, ox, oy, TILE)] if wet else [],
+                'rails': [flat_dm(line, ox, oy) for line in rails.get((i, j), [])],
+                'platforms': [flat_dm(ring, ox, oy) for ring in platforms.get((i, j), [])],
+                'poles': [[dm(x - ox), dm(y - oy), round(h * 1000)] for x, y, h in poles.get((i, j), [])],
             },
         )
     report_cross_slopes(slopes, MultiLineString(routes))

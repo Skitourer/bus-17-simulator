@@ -66,6 +66,9 @@ def highway_base(tags: dict[str, str]) -> str | None:
         return None
     if base == 'service' and tags.get('service') in EXCLUDED_SERVICE:
         return None
+    # service roads in a tunnel are car park ramps: their mouths stood out into the street (#132)
+    if base == 'service' and tags.get('tunnel', 'no') not in ('no', 'building_passage'):
+        return None
     if tags.get('area') == 'yes':
         return None
     return base

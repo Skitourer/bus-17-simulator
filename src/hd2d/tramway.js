@@ -1,0 +1,156 @@
+// @ts-check
+/**
+ * Tram tracks in the world (#79): track bed and rails along the track axes of the tiles, raised platforms and
+ * overhead-line poles with their contact wire. Data: the "rails", "platforms" and "poles" of the tiles
+ * (tools/build_streets.py, ADR 0016).
+ */
+import * as THREE from 'three';
+
+/**
+ * A polyline shifted sideways by `d` m (left of its direction when d > 0), its points kept in step.
+ * @param {number[][]} pts [x, y] points @param {number} d @returns {number[][]}
+ */
+export function offsetLine(pts, d) {
+  return pts.map(([x, y], k) => {
+    const [ax, ay] = pts[Math.max(0, k - 1)];
+    const [bx, by] = pts[Math.min(pts.length - 1, k + 1)];
+    const L = Math.hypot(bx - ax, by - ay) || 1;
+    return [x - ((by - ay) / L) * d, y + ((bx - ax) / L) * d];
+  });
+}
+
+/**
+ * Points of a flat [x, y, ...] list in decimetres relative to a tile origin, in metres in the world.
+ * @param {number[]} flat @param {number} ox @param {number} oy @returns {number[][]}
+ */
+export function worldPoints(flat, ox, oy) {
+  const out = [];
+  for (let k = 0; k + 1 < flat.length; k += 2) out.push([ox + flat[k] / 10, oy + flat[k + 1] / 10]);
+  return out;
+}
+
+/**
+ * The tram tracks, platforms and poles of tiles, as one mesh of vertex colours.
+ * @param {{h: (x: number, y: number) => number}} ground drawn ground heights
+ * @param {{origin: number[], rails: number[][], platforms: number[][], poles: number[][]}[]} tiles
+ * @param {import('../settings/settings.js').Settings['trams']} trams
+ * @param {number} lift height of the bed above the road (m), like the road markings
+ */
+export function tramway(ground, tiles, trams, lift) {
+  /** @type {number[]} */
+  const P = [];
+  /** @type {number[]} */
+  const C = [];
+  const colour = (/** @type {string} */ c) => new THREE.Color(c);
+  const bed = colour(trams.trackBedColor),
+    rail = colour(trams.railColor),
+    top = colour(trams.platformColor),
+    edge = colour(trams.platformEdgeColor),
+    pole = colour(trams.poleColor),
+    wire = colour(trams.wireColor);
+  /** @param {number[][]} q four corners [x, height, -y] @param {THREE.Color} col */
+  const quad = (q, col) => {
+    P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
+    for (let k = 0; k < 6; k++) C.push(col.r, col.g, col.b);
+  };
+  /** @param {number} x @param {number} y @param {number} up */
+  const at = (x, y, up) => [x, ground.h(x, y) + up, -y];
+  /** @param {number[]} p [x, y] @param {number} up */
+  const on = ([x, y], up) => at(x, y, up);
+  /**
+   * Flat band between two parallel lines.
+   * @param {number[][]} a @param {number[][]} b @param {number} up @param {THREE.Color} col
+   */
+  const band = (a, b, up, col) => {
+    for (let k = 0; k + 1 < a.length; k++)
+      quad([on(a[k], up), on(b[k], up), on(b[k + 1], up), on(a[k + 1], up)], col);
+  };
+  for (const tile of tiles) {
+    const [ox, oy] = tile.origin;
+    for (const flat of tile.rails) {
+      const axis = worldPoints(flat, ox, oy);
+      const half = trams.trackBedWidth / 2;
+      band(offsetLine(axis, half), offsetLine(axis, -half), lift, bed);
+      for (const side of [-1, 1]) {
+        const centre = (side * trams.gauge) / 2;
+        band(
+          offsetLine(axis, centre + trams.railWidth / 2),
+          offsetLine(axis, centre - trams.railWidth / 2),
+          lift + 0.01,
+          rail,
+        );
+      }
+      // contact wire above the axis, seen from the side
+      for (let k = 0; k + 1 < axis.length; k++) {
+        const [x0, y0] = axis[k],
+          [x1, y1] = axis[k + 1];
+        const h = trams.wireHeight;
+        quad([at(x0, y0, h - 0.06), at(x1, y1, h - 0.06), at(x1, y1, h), at(x0, y0, h)], wire);
+      }
+    }
+    for (const flat of tile.platforms) platform(worldPoints(flat, ox, oy));
+    for (const [px, py, mrad] of tile.poles) mast(ox + px / 10, oy + py / 10, mrad / 1000);
+  }
+
+  /** A raised platform: an outline (closed) or a narrow line widened to 2 m. @param {number[][]} pts */
+  function platform(pts) {
+    const closed =
+      pts.length >= 4 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1];
+    const ring = closed ? pts.slice(0, -1) : [...offsetLine(pts, 1), ...offsetLine(pts, -1).reverse()];
+    const h = trams.platformHeight;
+    const contour = ring.map(([x, y]) => new THREE.Vector2(x, y));
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(contour, [])) {
+      const v = [ring[a], ring[b], ring[c]].map(([x, y]) => at(x, y, h));
+      P.push(...v[0], ...v[1], ...v[2]);
+      for (let k = 0; k < 3; k++) C.push(top.r, top.g, top.b);
+    }
+    for (let k = 0; k < ring.length; k++) {
+      const [x0, y0] = ring[k],
+        [x1, y1] = ring[(k + 1) % ring.length];
+      quad([at(x0, y0, 0), at(x1, y1, 0), at(x1, y1, h), at(x0, y0, h)], edge);
+    }
+  }
+
+  /** An overhead-line pole beside the track, its arm over the track. @param {number} x @param {number} y @param {number} heading */
+  function mast(x, y, heading) {
+    const w = trams.poleWidth / 2,
+      H = trams.poleHeight;
+    const corners = [
+      [x - w, y - w],
+      [x + w, y - w],
+      [x + w, y + w],
+      [x - w, y + w],
+    ];
+    const z = ground.h(x, y);
+    /** @param {number[]} c @param {number} up */
+    const p = ([cx, cy], up) => [cx, z + up, -cy];
+    for (let k = 0; k < 4; k++)
+      quad(
+        [p(corners[k], 0), p(corners[(k + 1) % 4], 0), p(corners[(k + 1) % 4], H), p(corners[k], H)],
+        pole,
+      );
+    // arm to the left of the heading (over the track), at the wire height
+    const ax = x - Math.sin(heading) * 2.2,
+      ay = y + Math.cos(heading) * 2.2,
+      h = trams.wireHeight + 0.3;
+    quad([p([x, y], h), p([ax, ay], h), p([ax, ay], h + 0.12), p([x, y], h + 0.12)], wire);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -12,
+    }),
+  );
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 3;
+  return mesh;
+}

@@ -148,3 +148,8 @@ def read_lines() -> list[dict[str, Any]]:
 def read_trams() -> list[dict[str, Any]]:
     """Every tram line file written by build_line.py (#138)."""
     return [read_json(os.path.join(LINES_DIR, f'{name}.json')) for name in TRAMS]
+
+
+def world_routes() -> list[list[Point]]:
+    """Routes of every bus and tram line: the world is built in the corridor around them (ADR 0010, #79)."""
+    return [route for line in (*read_lines(), *read_trams()) for route in routes_xy(line)]

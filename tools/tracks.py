@@ -214,3 +214,42 @@ def platform_side(track: LineString, s: float, platform: BaseGeometry) -> str:
     target = nearest_points(platform, foot)[0]
     cross = (b.x - a.x) * (target.y - foot.y) - (b.y - a.y) * (target.x - foot.x)
     return 'left' if cross > 0 else 'right'
+
+
+def track_level(tags: dict[str, str]) -> int:
+    """0 on the ground, 1 on a bridge, 2 in a tunnel (OSM `bridge`, `tunnel`)."""
+    if tags.get('bridge', 'no') != 'no':
+        return 1
+    if tags.get('tunnel', 'no') not in ('no', 'building_passage'):
+        return 2
+    return 0
+
+
+def split_line(coords: Sequence[Point], longest: float) -> list[list[Point]]:
+    """A polyline cut into pieces of at most `longest` m (each drawn with the tile of its first point)."""
+    line = LineString(coords)
+    count = max(1, math.ceil(line.length / longest))
+    return [
+        [
+            (float(x), float(y))
+            for x, y in substring(line, line.length * k / count, line.length * (k + 1) / count).coords
+        ]
+        for k in range(count)
+    ]
+
+
+def pole_positions(
+    coords: Sequence[Point], spacing: float, offset: float
+) -> list[tuple[float, float, float]]:
+    """Overhead-line poles every `spacing` m along a track, `offset` m to its right: (x, y, heading)."""
+    line = LineString(coords)
+    out: list[tuple[float, float, float]] = []
+    s = spacing / 2
+    while s < line.length:
+        a = line.interpolate(max(s - 1.0, 0.0))
+        b = line.interpolate(min(s + 1.0, line.length))
+        heading = math.atan2(b.y - a.y, b.x - a.x)
+        p = line.interpolate(s)
+        out.append((p.x + offset * math.sin(heading), p.y - offset * math.cos(heading), heading))
+        s += spacing
+    return out

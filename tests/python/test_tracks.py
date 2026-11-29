@@ -2,7 +2,17 @@
 
 from roads import Edge
 from shapely import LineString, Polygon
-from tracks import MatchSettings, coverage_gaps, directions, is_running_track, match_route, platform_side
+from tracks import (
+    MatchSettings,
+    coverage_gaps,
+    directions,
+    is_running_track,
+    match_route,
+    platform_side,
+    pole_positions,
+    split_line,
+    track_level,
+)
 
 SETTINGS = MatchSettings(
     reach=12.0, offset_cost=0.2, wrong_side_cost=2.0, end_reach=60.0, skip_cost=10.0, gap=8.0
@@ -64,3 +74,22 @@ def test_the_platform_side_seen_from_the_tram() -> None:
     assert platform_side(line, 50.0, right) == 'right'
     assert platform_side(line, 50.0, island) == 'left'
     assert platform_side(line, 50.0, LineString([(40, 3), (60, 3)])) == 'left'
+
+
+def test_track_levels() -> None:
+    assert track_level({'railway': 'tram'}) == 0
+    assert track_level({'bridge': 'yes'}) == 1
+    assert track_level({'bridge': 'no'}) == 0
+    assert track_level({'tunnel': 'yes'}) == 2
+    assert track_level({'tunnel': 'building_passage'}) == 0  # under a building, still in the open street
+
+
+def test_tracks_are_cut_into_short_pieces() -> None:
+    pieces = split_line([(0.0, 0.0), (120.0, 0.0)], 50.0)
+    assert [(p[0][0], p[-1][0]) for p in pieces] == [(0.0, 40.0), (40.0, 80.0), (80.0, 120.0)]
+
+
+def test_overhead_line_poles_stand_right_of_the_track() -> None:
+    poles = pole_positions([(0.0, 0.0), (100.0, 0.0)], 30.0, 2.0)
+    assert [(round(x), round(y)) for x, y, _ in poles] == [(15, -2), (45, -2), (75, -2)]
+    assert all(h == 0.0 for _, _, h in poles)
