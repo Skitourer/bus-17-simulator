@@ -6,8 +6,9 @@ Data (c) OpenStreetMap contributors, ODbL (Geofabrik extract, tools/osm.py, ADR 
 Output (local frame of the lines, decimetres):
   { "attribution": ...,
     "nodes": [x, y, ...],                       graph nodes (track ends, switches, crossings)
-    "edges": [[a, b, oneway, x0, y0, x1, y1, ...], ...]   a, b: node indices; oneway (OSM `oneway`):
-                                                0 both ways, 1 from a to b only, -1 from b to a only
+    "edges": [[a, b, oneway, level, x0, y0, x1, y1, ...], ...]   a, b: node indices; oneway (OSM `oneway`):
+                                                0 both ways, 1 from a to b only, -1 from b to a only;
+                                                level: 0 ground, 1 bridge, 2 tunnel
     "platforms": [[x0, y0, x1, y1, ...], ...]   platform outlines (closed) or lines
     "routes": { line id: [ { "edges": [k, ...]  (k >= 0: edge k from a to b; k < 0: edge -k-1 from b to a),
                              "stops": [[platform, "left" | "right"], ...] }, ... ] } }
@@ -26,7 +27,7 @@ from shapely import LineString, Polygon, STRtree
 from shapely import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
 from sources import ROOT, write_json
-from tracks import MatchSettings, directions, is_running_track, match_route, platform_side
+from tracks import MatchSettings, directions, is_running_track, match_route, platform_side, track_level
 
 OUT = os.path.join(ROOT, 'data', 'grenoble', 'tracks.json')
 TRACK_AREA = 60.0  # m around the tram routes: the tracks and platforms read from OSM
@@ -107,7 +108,7 @@ def main() -> None:
             'attribution': '© contributeurs OpenStreetMap (ODbL)',
             'nodes': [dm(v) for xy in nodes.values() for v in xy],
             'edges': [
-                [index[e.a], index[e.b], oneway_code(*directions(e.tags))]
+                [index[e.a], index[e.b], oneway_code(*directions(e.tags)), track_level(e.tags)]
                 + [dm(v) for xy in e.coords for v in xy]
                 for e in edges
             ],

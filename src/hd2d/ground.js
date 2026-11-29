@@ -45,6 +45,9 @@ import { Heightfield } from './heightfield.js';
  * @property {number[][][]} dry dry parts of the wet triangles, like `road`
  * @property {number[]} [holes] ground triangles left out over the mouths of the underpasses (#86), like `wet`
  * @property {number[][]} banks water edges: [x, y, ...] (dm, relative to the tile origin)
+ * @property {number[][]} [rails] axes of the tram tracks on the ground: [x, y, ...] (dm, relative; #79)
+ * @property {number[][]} [platforms] tram platforms: outlines (closed) or lines [x, y, ...] (dm, relative)
+ * @property {number[][]} [poles] overhead-line poles: [x, y, heading] (dm, relative; milliradians)
  */
 
 /**

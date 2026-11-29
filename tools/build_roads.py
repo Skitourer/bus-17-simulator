@@ -18,7 +18,7 @@ import os
 
 from buildings import RECORD_HEAD
 from geo import douglas_peucker, make_proj
-from lines import LINES_DIR, corridor, read_lines, routes_xy
+from lines import LINES_DIR, corridor, read_lines, routes_xy, world_routes
 from osm import Selector, elements
 from roads import (
     HIGHWAY_REGEX,
@@ -123,7 +123,7 @@ def footprint_summary(flat: list[int]) -> tuple[float, float, float]:
 def main() -> None:
     lines = read_lines()
     routes = [route for line in lines for route in routes_xy(line)]
-    area = corridor(routes)
+    area = corridor(world_routes())
     to_xy, _ = make_proj(*read_json(LINE_INDEX)['origin'])
     print('Graphe routier OSM...')
     ways = [

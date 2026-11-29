@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import shapely
 from geo import Projection, fill_missing, make_proj
-from lines import LINES_DIR, TILE, corridor, read_lines, routes_xy, tiles_in
+from lines import LINES_DIR, TILE, corridor, tiles_in, world_routes
 from shapely import box, union_all
 from shapely.geometry.base import BaseGeometry
 from sources import ROOT, elevations, read_json, write_json
@@ -55,7 +55,7 @@ def fine_grid(
 def corridor_tiles(bx0: float, by0: float, bx1: float, by1: float) -> BaseGeometry:
     """The tiles of the corridor around the lines (as build_streets.py cuts them), with FINE_MARGIN."""
     nx, ny = math.ceil((bx1 - bx0) / TILE), math.ceil((by1 - by0) / TILE)
-    area = corridor([route for line in read_lines() for route in routes_xy(line)])
+    area = corridor(world_routes())
     kept = tiles_in(area, bx0, by0, nx, ny, TILE)
     boxes = [box(bx0 + i * TILE, by0 + j * TILE, bx0 + (i + 1) * TILE, by0 + (j + 1) * TILE) for i, j in kept]
     return union_all(boxes).buffer(FINE_MARGIN, join_style='mitre')

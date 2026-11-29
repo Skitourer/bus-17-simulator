@@ -18,7 +18,7 @@ from typing import Any
 
 from buildings import Footprint, building_record, footprint, osm_tags_for
 from geo import Point, Projection, make_proj
-from lines import LINES_DIR, corridor, read_lines, routes_xy
+from lines import LINES_DIR, corridor, world_routes
 from osm import Selector, elements
 from shapely import LineString, box
 from shapely import Point as ShapelyPoint
@@ -64,7 +64,7 @@ def bdtopo_features(area: BaseGeometry, to_ll: Projection) -> list[dict[str, Any
 
 def main() -> None:
     to_xy, to_ll = make_proj(*read_json(LINE_INDEX)['origin'])
-    routes = [route for line in read_lines() for route in routes_xy(line)]
+    routes = world_routes()
     area = corridor(routes, CORRIDOR)
     print('WFS IGN (BD TOPO batiments)...')
     footprints: list[Footprint] = []

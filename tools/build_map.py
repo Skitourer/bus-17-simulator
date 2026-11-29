@@ -14,7 +14,7 @@ import os
 from typing import Any
 
 from geo import Point, Projection, douglas_peucker, dp_ring, join_rings, make_proj
-from lines import CORRIDOR, LINES_DIR, corridor, read_lines, routes_xy
+from lines import CORRIDOR, LINES_DIR, corridor, world_routes
 from osm import Selector, elements
 from sources import ROOT, read_json, write_json
 
@@ -132,7 +132,7 @@ def main() -> None:
     x0, y0, x1, y1 = line['bbox']
     x0, y0, x1, y1 = x0 - MARGIN, y0 - MARGIN, x1 + MARGIN, y1 + MARGIN
     # the map covers the corridor around the lines (ADR 0010)
-    area = corridor([route for line_data in read_lines() for route in routes_xy(line_data)], MARGIN)
+    area = corridor(world_routes(), MARGIN)
     els = elements(SELECTORS, area, to_xy)
     print(f'  {len(els)} elements dans le couloir')
     polys, lines = classify(els, to_xy)
