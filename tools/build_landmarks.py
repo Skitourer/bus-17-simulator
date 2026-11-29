@@ -1,5 +1,5 @@
 """Builds data/grenoble/landmarks.json: the landmarks drawn by hand in the game (#16), from OpenStreetMap
-(Overpass, cached in tools/cache/) with heights from the IGN BD TOPO (tools/cache/buildings.json).
+(the extract of tools/osm.py, ADR 0015) with heights from the IGN BD TOPO (tools/cache/buildings.json).
 
 Usage:  uv run python tools/build_landmarks.py      (after build_buildings.py)
 Data (c) OpenStreetMap contributors, ODbL; IGN BD TOPO, Licence Ouverte 2.0.
@@ -18,8 +18,9 @@ import os
 from geo import make_proj
 from landmarks import CABLE_CAR_WAY, FORT_NODE, PARTS, SITES, TOWER_WAY, Footprint, landmarks, monuments
 from lines import ORIGIN
-from shapely import Polygon
-from sources import CACHE, ROOT, overpass, read_json, write_json
+from osm import Selector, elements
+from shapely import Polygon, box
+from sources import CACHE, ROOT, read_json, write_json
 
 OUT = os.path.join(ROOT, 'data', 'grenoble', 'landmarks.json')
 ELEMENTS = sorted(
@@ -28,11 +29,9 @@ ELEMENTS = sorted(
     | {s.osm for s in SITES}
     | {('way', CABLE_CAR_WAY), ('way', TOWER_WAY), ('node', FORT_NODE)}
 )
-QUERY = (
-    '[out:json][timeout:90];\n(\n'
-    + ''.join(f'  {kind}({ident});\n' for kind, ident in ELEMENTS)
-    + '  way["barrier"="city_wall"](45.188,5.712,45.206,5.738);\n);\nout geom;'
-)
+CITY_WALLS = Selector('way', 'barrier', '^city_wall$')
+# (south, west, north, east): the old town and the Bastille
+CITY_WALLS_BOX = (45.188, 5.712, 45.206, 5.738)
 
 
 def bd_topo() -> list[Footprint]:
@@ -46,9 +45,11 @@ def bd_topo() -> list[Footprint]:
 
 def main() -> None:
     to_xy, _ = make_proj(*ORIGIN)
-    elements = overpass(QUERY)['elements']
-    doc = landmarks(elements, to_xy)
-    doc['monuments'] = monuments(elements, to_xy, bd_topo())
+    south, west, north, east = CITY_WALLS_BOX
+    walls_box = box(*to_xy(south, west), *to_xy(north, east))
+    found = elements([CITY_WALLS], walls_box, to_xy, set(ELEMENTS))
+    doc = landmarks(found, to_xy)
+    doc['monuments'] = monuments(found, to_xy, bd_topo())
     print(
         f'{len(doc["walls"])} murs, {len(doc["cable_car"]["pylons"])} pylones, {len(doc["monuments"])} blocs'
     )

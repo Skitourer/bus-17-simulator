@@ -1,4 +1,5 @@
-"""Downloads from the open-data sources (GTFS, IGN elevation and BD TOPO, OSM), cached in tools/cache/."""
+"""Downloads from the open-data sources (GTFS, IGN elevation and BD TOPO, OSM extract), cached in
+tools/cache/."""
 
 import hashlib
 import json
@@ -24,12 +25,7 @@ SAVE_EVERY = 40  # batches between two writes of the elevation cache (a crash lo
 # IGN Geoplateforme WFS (BD TOPO), Licence Ouverte 2.0
 WFS_URL = 'https://data.geopf.fr/wfs/ows'
 WFS_PAGE = 2000  # features per request, well under the server limit of 5000
-# tried in turn: public instances, one may be down for hours
-OVERPASS_SERVERS = [
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.private.coffee/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
-]
+DOWNLOAD_CHUNK = 1 << 20  # bytes read at a time from a large download
 
 _elev_cache: dict[str, float | None] | None = None
 
@@ -122,27 +118,22 @@ def elevations(latlons: list[Point]) -> list[float | None]:
     return [cache[k] for k in keys]
 
 
-def overpass(query: str) -> Any:
-    """Run an Overpass QL query (JSON output), cached on disk by query hash."""
-    os.makedirs(CACHE, exist_ok=True)
-    digest = hashlib.md5(query.encode(), usedforsecurity=False).hexdigest()[:10]
-    cpath = os.path.join(CACHE, f'overpass_{digest}.json')
-    if os.path.exists(cpath):
-        with open(cpath, encoding='utf-8') as f:
-            return json.load(f)
-    data = urllib.parse.urlencode({'data': query}).encode()
-    for attempt in range(6):
-        url = OVERPASS_SERVERS[attempt % len(OVERPASS_SERVERS)]
-        try:
-            res = json.loads(fetch(url, data, timeout=300))
-        except (OSError, ValueError) as e:
-            print(f'  overpass: nouvel essai ({e})')
-            time.sleep(10 * (attempt + 1))
-            continue
-        with open(cpath, 'w', encoding='utf-8') as f:
-            json.dump(res, f)
-        return res
-    raise SystemExit('Overpass injoignable')
+def download(url: str, path: str) -> None:
+    """Stream a large file to `path` (written whole or not at all), with progress."""
+    if not url.startswith('https://'):
+        raise ValueError(f'refusing non-HTTPS url: {url}')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + '.tmp'
+    req = urllib.request.Request(url, headers=UA)  # noqa: S310 (scheme checked above)
+    with urllib.request.urlopen(req, timeout=120) as r, open(tmp, 'wb') as f:  # noqa: S310 (scheme checked above)
+        total = int(r.headers.get('Content-Length', 0))
+        done = 0
+        while chunk := r.read(DOWNLOAD_CHUNK):
+            f.write(chunk)
+            done += len(chunk)
+            if total:
+                progress(f'telechargement {os.path.basename(path)}', done, total)
+    os.replace(tmp, path)
 
 
 def wfs_features(typename: str, bbox: tuple[float, float, float, float]) -> list[dict[str, Any]]:

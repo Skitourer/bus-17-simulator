@@ -18,40 +18,26 @@ from typing import Any
 
 from buildings import Footprint, building_record, footprint, osm_tags_for
 from geo import Point, Projection, make_proj
-from lines import LINES_DIR, corridor, overpass_polys, read_lines, routes_xy
+from lines import LINES_DIR, corridor, read_lines, routes_xy
+from osm import Selector, elements
 from shapely import LineString, box
 from shapely import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
-from sources import CACHE, overpass, progress, read_json, wfs_features, write_json
+from sources import CACHE, progress, read_json, wfs_features, write_json
 
 LINE_INDEX = os.path.join(LINES_DIR, 'index.json')
 OUT = os.path.join(CACHE, 'buildings.json')
 CORRIDOR = 450  # m on each side of the lines
 TREE_CORRIDOR = CORRIDOR + 300  # m: trees a little farther, they fill the view beyond the buildings
 WFS_BOX = 2000  # m: the BD TOPO is read by boxes of this side that touch the corridor
-POLY_SIMPLIFY = 25  # m: corridor outline sent to Overpass (a shorter query)
 BDTOPO_LAYER = 'BDTOPO_V3:batiment'
 
 
-def osm_elements(selector: str, area: BaseGeometry, to_ll: Projection, output: str) -> list[dict[str, Any]]:
-    """OSM elements matching `selector` in an area, one Overpass query per part, without duplicates."""
-    seen: dict[int, dict[str, Any]] = {}
-    polys = overpass_polys(area, to_ll, POLY_SIMPLIFY)
-    for k, poly in enumerate(polys):
-        res = overpass(f'[out:json][timeout:300];{selector}(poly:"{poly}");out {output} qt;')
-        for el in res['elements']:
-            seen[el['id']] = el
-        progress(f'Overpass {selector}', k + 1, len(polys))
-    return list(seen.values())
-
-
-def osm_buildings(
-    area: BaseGeometry, to_xy: Projection, to_ll: Projection
-) -> list[tuple[list[Point], dict[str, str]]]:
+def osm_buildings(area: BaseGeometry, to_xy: Projection) -> list[tuple[list[Point], dict[str, str]]]:
     """OSM building outlines and tags along the lines (they complete the BD TOPO attributes)."""
-    print(f'Requete Overpass (batiments a {CORRIDOR} m des lignes)...')
+    print(f'Batiments OSM a {CORRIDOR} m des lignes...')
     out: list[tuple[list[Point], dict[str, str]]] = []
-    for el in osm_elements('way["building"]', area, to_ll, 'geom'):
+    for el in elements([Selector('way', 'building')], area, to_xy):
         if 'geometry' in el and len(el['geometry']) >= 4:
             out.append(([to_xy(g['lat'], g['lon']) for g in el['geometry']], el.get('tags', {})))
     return out
@@ -86,7 +72,7 @@ def main() -> None:
         fp = footprint(feature, to_xy)
         if fp is not None and area.contains(ShapelyPoint(LineString(fp.ring).centroid)):
             footprints.append(fp)
-    tags = osm_tags_for(footprints, osm_buildings(area, to_xy, to_ll))
+    tags = osm_tags_for(footprints, osm_buildings(area, to_xy))
     out = [building_record(fp, t) for fp, t in zip(footprints, tags, strict=True)]
     with_height = sum(fp.height is not None and fp.height >= 2 for fp in footprints)
     completed = sum(bool(t) for t in tags)
@@ -94,9 +80,9 @@ def main() -> None:
     print('  styles :', dict(sorted(Counter(rec[2] for rec in out).items())))
     print(f'  toits en pente : {sum(rec[3] > 0 for rec in out)}')
 
-    print('Requete Overpass (arbres)...')
+    print('Arbres OSM...')
     trees: list[int] = []
-    for el in osm_elements('node["natural"="tree"]', corridor(routes, TREE_CORRIDOR), to_ll, 'skel'):
+    for el in elements([Selector('node', 'natural', '^tree$')], corridor(routes, TREE_CORRIDOR), to_xy):
         x, y = to_xy(el['lat'], el['lon'])
         trees += [round(x * 10), round(y * 10)]
     print(f'{len(trees) // 2} arbres')

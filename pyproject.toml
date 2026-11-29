@@ -5,6 +5,7 @@ description = "Scripts that build the game data (route, map, terrain, buildings)
 license = "MIT"
 requires-python = ">=3.13"
 dependencies = [
+    "osmium==4.3.2",
     "shapely==2.2.0",
 ]
 
@@ -47,7 +48,7 @@ extraPaths = ["tools"]
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
 pythonpath = ["tools"]
-addopts = "--cov=geo --cov=roads --cov=streets --cov=shapes --cov=water --cov=lines --cov=terraces --cov=overpasses --cov=landmarks --cov-report=term-missing --cov-fail-under=80"
+addopts = "--cov=geo --cov=roads --cov=streets --cov=shapes --cov=water --cov=lines --cov=terraces --cov=overpasses --cov=landmarks --cov=osm --cov-report=term-missing --cov-fail-under=80"
 
 [tool.poe.tasks]
 format = "ruff format"

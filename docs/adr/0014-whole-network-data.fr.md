@@ -1,6 +1,6 @@
 # ADR 0014 : Données du réseau de bus complet
 
-_[English](0014-whole-network-data.md)_ · Statut : acceptée · Date : 2026-11-28
+_[English](0014-whole-network-data.md)_ · Statut : acceptée ; les boîtes Overpass sont remplacées par l'ADR 0015 · Date : 2026-11-28
 
 ## Contexte
 

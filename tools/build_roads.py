@@ -15,11 +15,11 @@ Output (local frame, coordinates in decimetres, compact arrays to keep the file 
 """
 
 import os
-from typing import Any
 
 from buildings import RECORD_HEAD
 from geo import douglas_peucker, make_proj
-from lines import LINES_DIR, corridor, overpass_polys, read_lines, routes_xy
+from lines import LINES_DIR, corridor, read_lines, routes_xy
+from osm import Selector, elements
 from roads import (
     HIGHWAY_REGEX,
     ROAD_CLASSES,
@@ -35,7 +35,7 @@ from roads import (
     split_ways,
 )
 from shapely import LineString
-from sources import CACHE, ROOT, overpass, progress, read_json, write_json
+from sources import CACHE, ROOT, read_json, write_json
 
 LINE_INDEX = os.path.join(LINES_DIR, 'index.json')
 OUT = os.path.join(ROOT, 'data', 'grenoble', 'roads.json')
@@ -52,7 +52,6 @@ BUILT_UP_COVER = 0.12
 BUILT_UP_STEP = 20.0  # m between road samples
 BUILT_UP_SHARE = 0.5  # share of the samples of a road piece
 SIMPLIFY_M = 0.3  # Douglas-Peucker tolerance: well below a lane width, halves the file size
-POLY_SIMPLIFY = 25.0  # m: corridor outline sent to Overpass (a shorter query)
 ROUTE_TOLERANCE = 6.0  # m: the GTFS shape drifts up to a few metres from the OSM centre line
 ROUTE_SHARE = 0.6  # share of an edge length along the route for the edge to carry the line
 # OSM signals stand on the junction node or a few metres before the stop line of each approach
@@ -125,20 +124,12 @@ def main() -> None:
     lines = read_lines()
     routes = [route for line in lines for route in routes_xy(line)]
     area = corridor(routes)
-    to_xy, to_ll = make_proj(*read_json(LINE_INDEX)['origin'])
-    # one query per part of the corridor, smaller than the whole bounding box of the lines
-    polys = overpass_polys(area, to_ll, POLY_SIMPLIFY)
-    print(f'Requete Overpass (graphe routier, {len(polys)} zone(s))...')
-    by_id: dict[int, dict[str, Any]] = {}
-    for k, poly in enumerate(polys):
-        query = f'[out:json][timeout:300];way["highway"~"{HIGHWAY_REGEX}"](poly:"{poly}");out geom qt;'
-        by_id.update((el['id'], el) for el in overpass(query)['elements'])
-        progress('Overpass routes', k + 1, len(polys))
-    elements = list(by_id.values())
+    to_xy, _ = make_proj(*read_json(LINE_INDEX)['origin'])
+    print('Graphe routier OSM...')
     ways = [
         Way(el['id'], el['nodes'], [to_xy(g['lat'], g['lon']) for g in el['geometry']], el.get('tags', {}))
-        for el in elements
-        if el['type'] == 'way' and 'geometry' in el and highway_base(el.get('tags', {}))
+        for el in elements([Selector('way', 'highway', HIGHWAY_REGEX)], area, to_xy)
+        if 'geometry' in el and highway_base(el.get('tags', {}))
     ]
     all_nodes, all_edges = split_ways(ways)
     # only the roads of the corridor around the lines, like the tiles (ADR 0010)
@@ -148,12 +139,10 @@ def main() -> None:
     index = {nid: i for i, nid in enumerate(nodes)}
     print(f'{len(ways)} voies, {len(nodes)} noeuds, {len(edges)} troncons ({len(all_edges)} dans l emprise)')
 
-    print('Requete Overpass (feux)...')
-    signal_nodes: dict[int, dict[str, Any]] = {}
-    for k, poly in enumerate(polys):
-        query = f'[out:json][timeout:120];node["highway"="traffic_signals"](poly:"{poly}");out qt;'
-        signal_nodes.update((el['id'], el) for el in overpass(query)['elements'] if el['type'] == 'node')
-        progress('Overpass feux', k + 1, len(polys))
+    print('Feux OSM...')
+    signal_nodes = {
+        el['id']: el for el in elements([Selector('node', 'highway', '^traffic_signals$')], area, to_xy)
+    }
     signals = [to_xy(el['lat'], el['lon']) for el in signal_nodes.values()]
     groups = signal_groups(signals, nodes, edges, SIGNAL_REACH, SIGNAL_GATHER)
     print(f'{len(signals)} feux, {len(groups)} carrefours a feux')
