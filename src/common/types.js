@@ -57,6 +57,7 @@
  * @property {string} color
  * @property {string} text_color
  * @property {string[]} termini first and last stop of the main route of the first direction
+ * @property {'tram'} [mode] tram lines only (ADR 0016); no mode = bus
  */
 
 /**

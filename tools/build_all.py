@@ -2,7 +2,7 @@
 
 Usage:  uv run poe build-data                  (every step)
         uv run poe build-data --from streets   (resume from a step: line, map, terrain, buildings, roads,
-                                                streets, landmarks)
+                                                tracks, streets, landmarks)
 Each step is a script of tools/ run on its own; downloads are cached in tools/cache/, so a step run again
 only downloads what is missing.
 """
@@ -21,6 +21,7 @@ STEPS: tuple[tuple[str, str, str], ...] = (
     ('terrain', 'build_terrain.py', 'relief (IGN RGE ALTI)'),
     ('buildings', 'build_buildings.py', 'batiments et arbres (IGN BD TOPO, OSM)'),
     ('roads', 'build_roads.py', 'graphe routier et feux (OSM)'),
+    ('tracks', 'build_tracks.py', 'voies et quais de tram (OSM)'),
     ('streets', 'build_streets.py', 'tuiles du monde'),
     ('landmarks', 'build_landmarks.py', 'monuments (OSM)'),
 )

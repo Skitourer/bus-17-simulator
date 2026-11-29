@@ -1,0 +1,216 @@
+"""Pure tram-track logic (#138): OSM tracks -> graph, tram routes matched on it, stops matched to platforms.
+
+No network and no files: tools/build_tracks.py reads the OSM extract and the line files and writes the result.
+"""
+
+import heapq
+import itertools
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import numpy as np
+import shapely
+from geo import Point
+from roads import Edge
+from shapely import LineString, STRtree
+from shapely import Point as ShapelyPoint
+from shapely.geometry.base import BaseGeometry
+from shapely.ops import nearest_points, substring
+from shapes import distances, interpolate
+
+# depot and storage tracks, never on a route; crossovers and spurs stay (turning back at a terminus)
+EXCLUDED_SERVICE = ('yard', 'siding')
+END_SLACK = 5.0  # m: gaps this short at the first or last point of a route are ignored
+RIGHT_SIDE = (
+    -1
+)  # trams run on the right-hand track in France: the track is right of the shape (signed offset)
+
+
+def is_running_track(tags: dict[str, str]) -> bool:
+    """Whether an OSM `railway=tram` way is a track that trams run on in service."""
+    return tags.get('railway') == 'tram' and tags.get('service') not in EXCLUDED_SERVICE
+
+
+def directions(tags: dict[str, str]) -> tuple[bool, bool]:
+    """(forward allowed, backward allowed) along the OSM way: `oneway` gives the running direction."""
+    oneway = tags.get('oneway')
+    if oneway == 'yes':
+        return True, False
+    if oneway == '-1':
+        return False, True
+    return True, True
+
+
+@dataclass(frozen=True)
+class MatchSettings:
+    """How a route is matched on the tracks."""
+
+    reach: float  # m: tracks farther from the route are left out
+    offset_cost: float  # extra cost per metre of mean distance between a track and the route
+    wrong_side_cost: float  # extra cost per metre a track lies left of the route (trams run on the right)
+    end_reach: float  # m along the route: where a matched path may start and end
+    skip_cost: float  # cost per metre of route left out at its start or its end (a path that stops short)
+    gap: float  # m: route points farther than this from the matched path are reported as gaps
+
+
+@dataclass(frozen=True)
+class Match:
+    """A route matched on the tracks: edges in running order (index, forward), gaps (m along the route)."""
+
+    edges: list[tuple[int, bool]]
+    gaps: list[tuple[float, float]]
+
+
+def signed_offsets(points: Sequence[Point], route: LineString) -> list[tuple[float, float]]:
+    """(position along the route, signed distance) of points: positive left of the route, negative right."""
+    out: list[tuple[float, float]] = []
+    for x, y in points:
+        s = route.project(ShapelyPoint(x, y))
+        a = route.interpolate(max(s - 1.0, 0.0))
+        b = route.interpolate(min(s + 1.0, route.length))
+        tx, ty = b.x - a.x, b.y - a.y
+        foot = route.interpolate(s)
+        side = math.copysign(1.0, tx * (y - foot.y) - ty * (x - foot.x))
+        out.append((s, side * math.hypot(x - foot.x, y - foot.y)))
+    return out
+
+
+def densified(coords: Sequence[Point], step: float = 5.0) -> list[Point]:
+    """Points every `step` m along a polyline, vertices included (offsets measured along long straights)."""
+    out: list[Point] = [coords[0]]
+    for (ax, ay), (bx, by) in itertools.pairwise(coords):
+        n = max(1, math.ceil(math.hypot(bx - ax, by - ay) / step))
+        out += [(ax + (bx - ax) * i / n, ay + (by - ay) * i / n) for i in range(1, n + 1)]
+    return out
+
+
+def runs_along(track: LineString, route: LineString) -> bool:
+    """Whether a track runs the same way as the route where they meet (direction at the track middle)."""
+    middle = track.interpolate(track.length / 2)
+    a = track.interpolate(max(track.length / 2 - 1.0, 0.0))
+    b = track.interpolate(min(track.length / 2 + 1.0, track.length))
+    s = route.project(middle)
+    c = route.interpolate(max(s - 1.0, 0.0))
+    d = route.interpolate(min(s + 1.0, route.length))
+    return (b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y) >= 0
+
+
+def edge_cost(edge: Edge, route: LineString, forward: bool, settings: MatchSettings) -> float | None:
+    """Cost of running along an edge in one direction for a route, None when the edge runs against it."""
+    coords = edge.coords if forward else edge.coords[::-1]
+    if not runs_along(LineString(coords), route):
+        return None  # against the route: a tram does not run backwards through a crossover
+    every = signed_offsets(densified(coords), route)
+    # the track beyond the first or last stop (a terminus track) is not off the route
+    inside = [(s, d) for s, d in every if 0.0 < s < route.length]
+    samples = inside or every
+    length = LineString(coords).length
+    mean = sum(abs(d) for _, d in samples) / len(samples)
+    left = sum(max(0.0, d * -RIGHT_SIDE) for _, d in samples) / len(samples)
+    return length * (1 + settings.offset_cost * mean + settings.wrong_side_cost * left)
+
+
+def match_route(route_pts: Sequence[Point], edges: Sequence[Edge], settings: MatchSettings) -> Match:
+    """The cheapest chain of tracks from the start of a route to its end (Dijkstra on the edges near it)."""
+    route = LineString(route_pts)
+    tree = STRtree([LineString(e.coords) for e in edges])
+    near: list[int] = tree.query(route.buffer(settings.reach)).tolist()
+    arcs: dict[int, list[tuple[int, int, bool, float]]] = {}
+    starts: dict[int, float] = {}
+    ends: dict[int, float] = {}
+    start, end = ShapelyPoint(route_pts[0]), ShapelyPoint(route_pts[-1])
+    # the ends are looked for on the first and last stretches only: a route that comes back near its start
+    # (a loop, the other track) would otherwise project a track end far along it
+    head = substring(route, 0.0, settings.end_reach)
+    tail = substring(route, route.length - settings.end_reach, route.length)
+    for k in sorted(near):
+        e = edges[k]
+        line = LineString(e.coords)
+        if line.distance(route) > settings.reach:
+            continue
+        ahead, back = directions(e.tags)
+        for forward, allowed in ((True, ahead), (False, back)):
+            cost = edge_cost(e, route, forward, settings) if allowed else None
+            if cost is None:
+                continue
+            a, b = (e.a, e.b) if forward else (e.b, e.a)
+            arcs.setdefault(a, []).append((b, k, forward, cost))
+            first, last = (
+                ShapelyPoint(e.coords[0 if forward else -1]),
+                ShapelyPoint(e.coords[-1 if forward else 0]),
+            )
+            # an edge running past the first stop starts the path; else a track end on the first stretch
+            if line.distance(start) < settings.reach:
+                starts[a] = 0.0
+            elif head.distance(first) < settings.reach:
+                starts[a] = min(starts.get(a, math.inf), head.project(first) * settings.skip_cost)
+            if line.distance(end) < settings.reach:
+                ends[b] = 0.0
+            elif tail.distance(last) < settings.reach:
+                ends[b] = min(ends.get(b, math.inf), (tail.length - tail.project(last)) * settings.skip_cost)
+    path = cheapest_path(arcs, starts, ends)
+    return Match(path, coverage_gaps(route, [edges[k] for k, _ in path], settings.gap))
+
+
+def cheapest_path(
+    arcs: dict[int, list[tuple[int, int, bool, float]]], starts: dict[int, float], ends: dict[int, float]
+) -> list[tuple[int, bool]]:
+    """Edges (index, forward) of the cheapest path from a start node to an end node, [] when none. Each start
+    and end node carries the cost of the route it leaves out, so the path does not stop short."""
+    sink = -1  # virtual node reached from every end node
+    best: dict[int, float] = dict(starts)
+    back: dict[int, tuple[int, int, bool]] = {}
+    queue = [(cost, n) for n, cost in sorted(starts.items())]
+    heapq.heapify(queue)
+    while queue:
+        cost, node = heapq.heappop(queue)
+        if cost > best.get(node, math.inf):
+            continue
+        if node == sink:
+            node = back[sink][0]
+            path: list[tuple[int, bool]] = []
+            while node in back:
+                node, k, forward = back[node]
+                path.append((k, forward))
+            return path[::-1]
+        steps = [*arcs.get(node, [])]
+        if node in ends:
+            steps.append((sink, -1, True, ends[node]))
+        for nxt, k, forward, step in steps:
+            if cost + step < best.get(nxt, math.inf):
+                best[nxt] = cost + step
+                back[nxt] = (node, k, forward)
+                heapq.heappush(queue, (cost + step, nxt))
+    return []
+
+
+def coverage_gaps(route: LineString, path: Sequence[Edge], gap: float) -> list[tuple[float, float]]:
+    """Stretches (m along the route) farther than `gap` m from the matched tracks, sampled every metre."""
+    if not path:
+        return [(0.0, route.length)]
+    tracks = shapely.union_all([LineString(e.coords) for e in path])
+    along = np.linspace(0.0, route.length, max(2, math.ceil(route.length) + 1))
+    far = distances(tracks, interpolate(route, along)) > gap
+    out: list[tuple[float, float]] = []
+    start: float | None = None
+    for s, is_far in zip(along.tolist(), far.tolist(), strict=True):
+        if is_far and start is None:
+            start = s
+        elif not is_far and start is not None:
+            out.append((start, s))
+            start = None
+    if start is not None:
+        out.append((start, route.length))
+    # the first and last points of a GTFS shape may stand a few metres off the track (on the stop): not a gap
+    return [(a, b) for a, b in out if b - a > END_SLACK or 0.0 < a < b < route.length]
+
+
+def platform_side(track: LineString, s: float, platform: BaseGeometry) -> str:
+    """Side of a platform ('left' or 'right') seen from a tram running along `track` at `s` m."""
+    a = track.interpolate(max(s - 1.0, 0.0))
+    b = track.interpolate(min(s + 1.0, track.length))
+    foot = track.interpolate(s)
+    target = nearest_points(platform, foot)[0]
+    cross = (b.x - a.x) * (target.y - foot.y) - (b.y - a.y) * (target.x - foot.x)
+    return 'left' if cross > 0 else 'right'
