@@ -32,6 +32,9 @@ LINES = (
     'NAVD',
     'NAVE',
 )
+# M reso tram lines (GTFS route_type 0, #138): in the line files with "mode": "tram" (ADR 0016); the bus files
+# have no mode
+TRAMS = ('A', 'B', 'C', 'D', 'E')
 # Fixed origin of the local frame (first point of the line 17 shape in the 2026 GTFS): every data file shares
 # it, so adding a line does not move the others (ADR 0010).
 ORIGIN: Point = (45.2134, 5.78085)
@@ -138,5 +141,10 @@ def network_of(lines: list[dict[str, Any]], every: int) -> dict[str, Any]:
 
 
 def read_lines() -> list[dict[str, Any]]:
-    """Every line file written by build_line.py, in menu order."""
+    """Every bus line file written by build_line.py, in menu order."""
     return [read_json(os.path.join(LINES_DIR, f'{name}.json')) for name in LINES]
+
+
+def read_trams() -> list[dict[str, Any]]:
+    """Every tram line file written by build_line.py (#138)."""
+    return [read_json(os.path.join(LINES_DIR, f'{name}.json')) for name in TRAMS]

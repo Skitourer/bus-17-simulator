@@ -1,0 +1,135 @@
+"""Builds data/grenoble/tracks.json: the tram tracks, the tram routes matched on them, their platforms (#138).
+
+Usage:  uv run python tools/build_tracks.py      (after build_line.py)
+Data (c) OpenStreetMap contributors, ODbL (Geofabrik extract, tools/osm.py, ADR 0015).
+
+Output (local frame of the lines, decimetres):
+  { "attribution": ...,
+    "nodes": [x, y, ...],                       graph nodes (track ends, switches, crossings)
+    "edges": [[a, b, oneway, x0, y0, x1, y1, ...], ...]   a, b: node indices; oneway (OSM `oneway`):
+                                                0 both ways, 1 from a to b only, -1 from b to a only
+    "platforms": [[x0, y0, x1, y1, ...], ...]   platform outlines (closed) or lines
+    "routes": { line id: [ { "edges": [k, ...]  (k >= 0: edge k from a to b; k < 0: edge -k-1 from b to a),
+                             "stops": [[platform, "left" | "right"], ...] }, ... ] } }
+                                                one entry per route of the line file, stops in its order;
+                                                [-1, ""] when no platform was found
+"""
+
+import os
+from typing import Any
+
+from geo import make_proj
+from lines import ORIGIN, corridor, read_trams, routes_xy
+from osm import Selector, elements
+from roads import Edge, Way, split_ways
+from shapely import LineString, Polygon, STRtree
+from shapely import Point as ShapelyPoint
+from shapely.geometry.base import BaseGeometry
+from sources import ROOT, write_json
+from tracks import MatchSettings, directions, is_running_track, match_route, platform_side
+
+OUT = os.path.join(ROOT, 'data', 'grenoble', 'tracks.json')
+TRACK_AREA = 60.0  # m around the tram routes: the tracks and platforms read from OSM
+# the GTFS shapes follow the track axis within a few metres; the two tracks of a line are about 3.5 m apart
+SETTINGS = MatchSettings(
+    reach=12.0, offset_cost=0.2, wrong_side_cost=2.0, end_reach=60.0, skip_cost=10.0, gap=8.0
+)
+PLATFORM_REACH = 25.0  # m from the GTFS stop position to its platform (the stop sits on the platform)
+
+
+def platform_shape(coords: list[tuple[float, float]]) -> BaseGeometry:
+    """A platform as an area when its way is closed, as a line otherwise."""
+    if len(coords) >= 4 and coords[0] == coords[-1]:
+        return Polygon(coords)
+    return LineString(coords)
+
+
+def track_line(path: list[tuple[int, bool]], edges: list[Edge]) -> LineString:
+    """The matched tracks of a route as one line, in running order."""
+    pts: list[tuple[float, float]] = []
+    for k, forward in path:
+        coords = edges[k].coords if forward else edges[k].coords[::-1]
+        pts += coords if not pts else coords[1:]
+    return LineString(pts)
+
+
+def dm(v: float) -> int:
+    return round(v * 10)
+
+
+def main() -> None:
+    to_xy, _ = make_proj(*ORIGIN)
+    trams = read_trams()
+    area = corridor([route for line in trams for route in routes_xy(line)], TRACK_AREA)
+    print('Voies de tram OSM...')
+    ways = [
+        Way(el['id'], el['nodes'], [to_xy(g['lat'], g['lon']) for g in el['geometry']], el['tags'])
+        for el in elements([Selector('way', 'railway', '^tram$')], area, to_xy)
+        if 'geometry' in el and is_running_track(el['tags'])
+    ]
+    nodes, edges = split_ways(ways)
+    index = {n: i for i, n in enumerate(nodes)}
+    print(f'{len(ways)} voies, {len(nodes)} noeuds, {len(edges)} troncons')
+    platform_els = [
+        el for el in elements([Selector('way', 'railway', '^platform$')], area, to_xy) if 'geometry' in el
+    ]
+    platforms = [platform_shape([to_xy(g['lat'], g['lon']) for g in el['geometry']]) for el in platform_els]
+    tree = STRtree(platforms)
+    print(f'{len(platforms)} quais')
+
+    routes: dict[str, list[dict[str, Any]]] = {}
+    for line in trams:
+        routes[line['id']] = []
+        for k, (route, pts) in enumerate(zip(line['routes'], routes_xy(line), strict=True)):
+            match = match_route(pts, edges, SETTINGS)
+            track = track_line(match.edges, edges) if match.edges else LineString(pts)
+            stops: list[list[Any]] = []
+            for stop in route['stops']:
+                spot = ShapelyPoint(stop['x'], stop['y'])
+                near = tree.query_nearest(spot, max_distance=PLATFORM_REACH).tolist()
+                if not near:
+                    stops.append([-1, ''])
+                    continue
+                p = int(near[0])
+                stops.append([p, platform_side(track, track.project(spot), platforms[p])])
+            missing = [s['name'] for s, (p, _) in zip(route['stops'], stops, strict=True) if p < 0]
+            gaps = ', '.join(f'{a:.0f}-{b:.0f} m' for a, b in match.gaps) or 'aucun'
+            print(
+                f'  ligne {line["id"]} parcours {k} : {len(match.edges)} troncons, trous : {gaps}, ', end=''
+            )
+            print(f'arrets sans quai : {missing or "aucun"}')
+            routes[line['id']].append(
+                {'edges': [e if forward else -e - 1 for e, forward in match.edges], 'stops': stops}
+            )
+    write_json(
+        OUT,
+        {
+            'attribution': '© contributeurs OpenStreetMap (ODbL)',
+            'nodes': [dm(v) for xy in nodes.values() for v in xy],
+            'edges': [
+                [index[e.a], index[e.b], oneway_code(*directions(e.tags))]
+                + [dm(v) for xy in e.coords for v in xy]
+                for e in edges
+            ],
+            'platforms': [platform_coords(p) for p in platforms],
+            'routes': routes,
+        },
+    )
+
+
+def oneway_code(forward: bool, backward: bool) -> int:
+    """0 both ways, 1 forward only, -1 backward only."""
+    return 0 if forward and backward else 1 if forward else -1
+
+
+def platform_coords(platform: BaseGeometry) -> list[int]:
+    """Flat decimetre coordinates of a platform outline or line."""
+    if isinstance(platform, Polygon):
+        return [dm(v) for xy in platform.exterior.coords for v in xy]
+    if isinstance(platform, LineString):
+        return [dm(v) for xy in platform.coords for v in xy]
+    raise TypeError(f'quai inattendu : {platform.geom_type}')
+
+
+if __name__ == '__main__':
+    main()

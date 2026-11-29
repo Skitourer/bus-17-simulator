@@ -1,0 +1,66 @@
+"""Tests of the tram tracks: running tracks, route matching and platform sides (tools/tracks.py)."""
+
+from roads import Edge
+from shapely import LineString, Polygon
+from tracks import MatchSettings, coverage_gaps, directions, is_running_track, match_route, platform_side
+
+SETTINGS = MatchSettings(
+    reach=12.0, offset_cost=0.2, wrong_side_cost=2.0, end_reach=60.0, skip_cost=10.0, gap=8.0
+)
+ROUTE = [(float(x), 0.0) for x in range(0, 401, 10)]  # eastwards along y = 0
+
+
+def track(a: int, b: int, y: float, x0: float, x1: float, oneway: str | None = None) -> Edge:
+    tags = {'railway': 'tram'} | ({'oneway': oneway} if oneway else {})
+    return Edge(a, b, [(x0, y), ((x0 + x1) / 2, y), (x1, y)], a * 100 + b, tags)
+
+
+def double_track(oneway: bool) -> list[Edge]:
+    """Two tracks 3.5 m apart from x = -30 to 430 in two pieces each: the right one (y < 0) runs east."""
+    east, west = ('yes', 'yes') if oneway else (None, None)
+    return [
+        track(1, 2, -1.75, -30, 200, east),
+        track(2, 3, -1.75, 200, 430, east),
+        track(13, 12, 1.75, 430, 200, west),
+        track(12, 11, 1.75, 200, -30, west),
+    ]
+
+
+def test_running_tracks_and_their_directions() -> None:
+    assert is_running_track({'railway': 'tram'})
+    assert is_running_track({'railway': 'tram', 'service': 'crossover'})
+    assert not is_running_track({'railway': 'tram', 'service': 'yard'})
+    assert not is_running_track({'railway': 'rail'})
+    assert directions({'oneway': 'yes'}) == (True, False)
+    assert directions({'oneway': '-1'}) == (False, True)
+    assert directions({}) == (True, True)
+
+
+def test_a_route_runs_on_its_own_track_from_end_to_end() -> None:
+    match = match_route(ROUTE, double_track(oneway=True), SETTINGS)
+    assert match.edges == [(0, True), (1, True)]
+    assert match.gaps == []
+
+
+def test_without_oneway_tags_the_tram_keeps_right() -> None:
+    match = match_route(ROUTE, double_track(oneway=False), SETTINGS)
+    assert match.edges == [(0, True), (1, True)]
+
+
+def test_a_route_beyond_the_tracks_is_reported_as_a_gap() -> None:
+    longer = [*ROUTE, (500.0, 0.0), (600.0, 0.0)]
+    match = match_route(longer, double_track(oneway=True), SETTINGS)
+    assert match.edges == []  # no track reaches the last stop
+    assert match.gaps == [(0.0, 600.0)]
+    route = LineString(longer)
+    [(start, end)] = coverage_gaps(route, double_track(oneway=True)[:2], 8.0)
+    assert (round(start), end) == (438, 600.0)
+
+
+def test_the_platform_side_seen_from_the_tram() -> None:
+    line = LineString([(0.0, -1.75), (100.0, -1.75)])
+    right = Polygon([(40, -5), (60, -5), (60, -3.5), (40, -3.5)])
+    island = Polygon([(40, -0.5), (60, -0.5), (60, 0.5), (40, 0.5)])
+    assert platform_side(line, 50.0, right) == 'right'
+    assert platform_side(line, 50.0, island) == 'left'
+    assert platform_side(line, 50.0, LineString([(40, 3), (60, 3)])) == 'left'

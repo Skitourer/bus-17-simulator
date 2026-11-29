@@ -539,7 +539,9 @@ async function start() {
     seasons = (await loadSettings()).seasons;
     const res = await fetch('data/grenoble/lines/index.json');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    lineIndex = /** @type {import('./common/types.js').LineIndex} */ (await res.json());
+    const index = /** @type {import('./common/types.js').LineIndex} */ (await res.json());
+    // the trams cannot be driven yet (#139): the menu lists the bus lines only
+    lineIndex = { ...index, lines: index.lines.filter((l) => l.mode !== 'tram') };
   } catch (e) {
     $('lineChips').replaceChildren(emptyNote(t('menu.loadError', { error: String(e) })));
     return;

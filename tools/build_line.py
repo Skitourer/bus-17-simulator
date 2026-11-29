@@ -3,20 +3,23 @@
 Usage:  uv run python tools/build_line.py [gtfs.zip]
   - without argument, downloads the GTFS from data.mobilites-m.fr (ODbL licence), cached in tools/cache/;
   - elevations: IGN Geoplateforme elevation API (RGE ALTI), cached in tools/cache/.
-Lines: tools/lines.py (LINES); every trip pattern of a line is a route of its own (ADR 0010).
+Lines: tools/lines.py (LINES, then the tram lines TRAMS, ADR 0016); every trip pattern of a line is a route of
+its own (ADR 0010).
 
 Output (local metres, x = east, y = north, origin = lines.ORIGIN shared by every data file):
   lines/<line>.json { "id": "17", "name": ..., "color": "#33A457", "text_color": "#FFFFFF", "step": 2,
+      "mode": "tram" (tram lines only; no mode = bus),
       "routes": [ { "direction": 0, "headsign": ..., "length": m, "trips": n,
                     "pts": [x0, y0, z0, x1, y1, z1, ...],      # one point every `step` m, 10 cm precision
                     "stops": [ {"name": ..., "s": m, ...}, ... ],
                     "services": { service_id: ["06:32", ...] } }, ... ],
       "calendar": { service_id: {"days": "1111100", "start": "20261117", "end": "20261218"} } }
   lines/index.json { "origin": [lat, lon], "bbox": [x0, y0, x1, y1] (all routes),
-      "lines": [ { "id", "name", "color", "text_color", "termini": [first stop, last stop] }, ... ] }
+      "lines": [ { "id", "name", "color", "text_color", "termini": [first stop, last stop],
+                   "mode": "tram" (tram lines only) }, ... ] }
   lines/network.json { "step": 20, "lines": [ { "id", "color", "calendar",
       "routes": [ { "xy": [x0, y0, ...] (one point every `step` m), "stops": [s0, t0, s1, t1, ...],
-                    "services": {...} }, ... ] }, ... ] }   (every line on the minimap, #130)
+                    "services": {...} }, ... ] }, ... ] }   (every bus line on the minimap, #130)
 """
 
 import csv
@@ -45,6 +48,7 @@ from lines import (
     LINES,
     LINES_DIR,
     ORIGIN,
+    TRAMS,
     Pattern,
     bounds_of,
     departures_by_service,
@@ -217,10 +221,11 @@ def read_shapes(table: Table, shape_ids: set[str], to_xy: Projection) -> Shapes:
 def main() -> None:
     table = load_gtfs(sys.argv[1] if len(sys.argv) > 1 else None)
     routes_by_name = {r['route_short_name']: r for r in table('routes.txt')}
-    missing = [name for name in LINES if name not in routes_by_name]
+    names = (*LINES, *TRAMS)
+    missing = [name for name in names if name not in routes_by_name]
     if missing:
         raise SystemExit(f'lignes absentes du GTFS : {missing}')
-    route_ids = {routes_by_name[name]['route_id']: name for name in LINES}
+    route_ids = {routes_by_name[name]['route_id']: name for name in names}
     trips = [t for t in table('trips.txt') if t['route_id'] in route_ids]
     trip_ids = {t['trip_id'] for t in trips}
     times: defaultdict[str, list[Row]] = defaultdict(list)
@@ -236,7 +241,7 @@ def main() -> None:
     index: list[dict[str, Any]] = []
     built: list[dict[str, Any]] = []
     every_route: list[list[Point]] = []
-    for name in LINES:
+    for name in names:
         gtfs_route = routes_by_name[name]
         line_trips = [t for t in trips if t['route_id'] == gtfs_route['route_id']]
         patterns = trip_patterns(line_trips, {k: [r['stop_id'] for r in v] for k, v in times.items()})
@@ -252,23 +257,28 @@ def main() -> None:
             'routes': routes,
             'calendar': line_calendar(table, routes),
         }
+        if name in TRAMS:
+            line['mode'] = 'tram'
         write_json(os.path.join(LINES_DIR, f'{name}.json'), line)
         built.append(line)
         main_route = routes[0]
-        index.append(
-            {
-                'id': name,
-                'name': line['name'],
-                'color': line['color'],
-                'text_color': line['text_color'],
-                'termini': [main_route['stops'][0]['name'], main_route['stops'][-1]['name']],
-            }
-        )
+        summary: dict[str, Any] = {
+            'id': name,
+            'name': line['name'],
+            'color': line['color'],
+            'text_color': line['text_color'],
+            'termini': [main_route['stops'][0]['name'], main_route['stops'][-1]['name']],
+        }
+        if name in TRAMS:
+            summary['mode'] = 'tram'
+        index.append(summary)
     write_json(
         os.path.join(LINES_DIR, 'index.json'),
         {'origin': list(ORIGIN), 'bbox': [round(v, 1) for v in bounds_of(every_route)], 'lines': index},
     )
-    write_json(os.path.join(LINES_DIR, 'network.json'), network_of(built, NETWORK_EVERY))
+    # the trams join the minimap with their own vehicles (#140)
+    buses = [line for line in built if line['id'] in LINES]
+    write_json(os.path.join(LINES_DIR, 'network.json'), network_of(buses, NETWORK_EVERY))
 
 
 if __name__ == '__main__':
