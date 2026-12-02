@@ -578,6 +578,43 @@
         "doc": "Passenger view: vertical field of view."
       }
     },
+    "tramCabin": {
+      "eyeFromFront": {
+        "value": 1.8,
+        "unit": "m",
+        "min": 0.5,
+        "max": 3,
+        "doc": "Tram cab view: distance of the eye behind the front of the tram."
+      },
+      "eyeHeight": {
+        "value": 2.05,
+        "unit": "m",
+        "min": 1.2,
+        "max": 3,
+        "doc": "Tram cab view: height of the eye above the rails (seated driver, raised cab floor)."
+      },
+      "eyeSide": {
+        "value": 0,
+        "unit": "m",
+        "min": -1,
+        "max": 1,
+        "doc": "Tram cab view: side offset of the eye; the driver of a modern tram sits in the middle of the cab."
+      },
+      "pitch": {
+        "value": 0.17,
+        "unit": "rad",
+        "min": 0.02,
+        "max": 0.8,
+        "doc": "Tram cab view: angle of the view below the horizon."
+      },
+      "fov": {
+        "value": 72,
+        "unit": "°",
+        "min": 30,
+        "max": 100,
+        "doc": "Tram cab view: vertical field of view."
+      }
+    },
     "dashboard": {
       "wheelAhead": {
         "value": 0.55,
@@ -2301,6 +2338,111 @@
       "min": 0.5,
       "max": 2,
       "doc": "Speaking rate of the announcement of the next stop (1 is the normal rate of the voice)."
+    },
+    "tramWhineLowHz": {
+      "value": 170,
+      "unit": "Hz",
+      "min": 50,
+      "max": 1000,
+      "doc": "Pitch of the traction motors when the tram starts; it rises with the speed (motor and inverter frequencies)."
+    },
+    "tramWhineHighHz": {
+      "value": 1250,
+      "unit": "Hz",
+      "min": 200,
+      "max": 4000,
+      "doc": "Pitch of the traction motors at `tramTopSpeed`."
+    },
+    "tramWhineGain": {
+      "value": 0.05,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Loudness of the traction motors at full power."
+    },
+    "tramRollGain": {
+      "value": 0.35,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Loudness of the wheels rolling on the rails at `tramTopSpeed`."
+    },
+    "tramRollCutoffHz": {
+      "value": 900,
+      "unit": "Hz",
+      "min": 100,
+      "max": 5000,
+      "doc": "Brightness of the rolling noise at `tramTopSpeed`; lower at low speed."
+    },
+    "tramSquealHz": {
+      "value": 3100,
+      "unit": "Hz",
+      "min": 1000,
+      "max": 8000,
+      "doc": "Squeal of the wheels when braking at low speed."
+    },
+    "tramSquealGain": {
+      "value": 0.025,
+      "unit": "ratio",
+      "min": 0,
+      "max": 0.5,
+      "doc": "Loudness of the squeal."
+    },
+    "tramSquealSpeed": {
+      "value": 5,
+      "unit": "m/s",
+      "min": 0,
+      "max": 20,
+      "doc": "Below this speed the brakes squeal."
+    },
+    "tramTopSpeed": {
+      "value": 19.4,
+      "unit": "m/s",
+      "min": 5,
+      "max": 30,
+      "doc": "Speed at which the tram sounds reach their top pitch and loudness (70 km/h)."
+    },
+    "tramDoorBeepHz": {
+      "value": 1300,
+      "unit": "Hz",
+      "min": 200,
+      "max": 4000,
+      "doc": "Warning beeps of the tram doors before they close."
+    },
+    "gongHz": {
+      "value": 620,
+      "unit": "Hz",
+      "min": 100,
+      "max": 2000,
+      "doc": "Base pitch of the tram warning gong (two strokes per press)."
+    },
+    "gongGain": {
+      "value": 0.3,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Loudness of the tram gong."
+    },
+    "hornLowHz": {
+      "value": 330,
+      "unit": "Hz",
+      "min": 100,
+      "max": 1000,
+      "doc": "Lower note of the two-tone bus horn."
+    },
+    "hornHighHz": {
+      "value": 415,
+      "unit": "Hz",
+      "min": 100,
+      "max": 1500,
+      "doc": "Higher note of the two-tone bus horn (a major third above)."
+    },
+    "hornGain": {
+      "value": 0.12,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Loudness of the bus horn."
     }
   },
   "debug": {
@@ -3530,6 +3672,189 @@
       "value": "#2b2d30",
       "unit": "colour",
       "doc": "Contact wire and pole arms."
+    }
+  },
+  "tramDrive": {
+    "maxSpeed": {
+      "value": 70,
+      "unit": "km/h",
+      "min": 20,
+      "max": 90,
+      "doc": "Top speed of the tram.",
+      "source": "Alstom Citadis 402 of Grenoble: 70 km/h in service"
+    },
+    "reverseMaxSpeed": {
+      "value": 0,
+      "unit": "km/h",
+      "min": 0,
+      "max": 10,
+      "doc": "Top speed in reverse: none, a tram in service never reverses (it has a cab at each end)."
+    },
+    "acceleration": {
+      "value": 1.4,
+      "unit": "m/s²",
+      "min": 0.2,
+      "max": 3,
+      "doc": "Acceleration from standstill; it falls to zero at the top speed. A little firmer than a real tram so that the game feels responsive.",
+      "source": "Low-floor trams start at about 1.1 to 1.3 m/s²"
+    },
+    "reverseAcceleration": {
+      "value": 0.5,
+      "unit": "m/s²",
+      "min": 0.1,
+      "max": 3,
+      "doc": "Unused while `reverseMaxSpeed` is 0; kept so that the tram shares the speed rule of the bus."
+    },
+    "brakingStart": {
+      "value": 1.5,
+      "unit": "m/s²",
+      "min": 0.5,
+      "max": 5,
+      "doc": "Deceleration as soon as the brake key is pressed; it grows up to `braking` while the key is held.",
+      "source": "Service braking of a tram, about 1.2 to 1.5 m/s²"
+    },
+    "braking": {
+      "value": 2.8,
+      "unit": "m/s²",
+      "min": 0.5,
+      "max": 5,
+      "doc": "Largest deceleration, reached after `brakeRampTime` with the brake key held (the track brakes of an emergency stop).",
+      "source": "Emergency braking of a tram with magnetic track brakes, about 2.5 to 3 m/s² (EN 13452)"
+    },
+    "brakeRampTime": {
+      "value": 1.2,
+      "unit": "s",
+      "min": 0,
+      "max": 5,
+      "doc": "Time the brake key must be held to go from `brakingStart` to `braking`."
+    },
+    "rollingDeceleration": {
+      "value": 0.12,
+      "unit": "m/s²",
+      "min": 0,
+      "max": 2,
+      "doc": "Slowing down when coasting: steel wheels on rails roll far more freely than tyres on a road."
+    },
+    "airDrag": {
+      "value": 0.002,
+      "unit": "1/m",
+      "min": 0,
+      "max": 0.05,
+      "doc": "Air drag when coasting, times the speed squared."
+    },
+    "slopeFactor": {
+      "value": 0.55,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Share of the gravity along the slope felt by the tram, like the bus."
+    }
+  },
+  "tramCar": {
+    "endModuleLength": {
+      "value": 9.0,
+      "unit": "m",
+      "min": 5,
+      "max": 15,
+      "doc": "Length of each end module, the one with a cab.",
+      "source": "Alstom Citadis 402: 43.7 m in five bodies"
+    },
+    "middleModuleLength": {
+      "value": 8.2,
+      "unit": "m",
+      "min": 3,
+      "max": 15,
+      "doc": "Length of each middle module.",
+      "source": "Alstom Citadis 402: 43.7 m in five bodies"
+    },
+    "middleModules": {
+      "value": 3,
+      "unit": "count",
+      "min": 1,
+      "max": 5,
+      "integer": true,
+      "doc": "Number of middle modules between the two end modules."
+    },
+    "jointGap": {
+      "value": 0.27,
+      "unit": "m",
+      "min": 0.1,
+      "max": 1,
+      "doc": "Gap between two modules, closed by the bellows."
+    },
+    "bodyWidth": {
+      "value": 2.4,
+      "unit": "m",
+      "min": 2,
+      "max": 3,
+      "doc": "Width of the tram.",
+      "source": "Alstom Citadis 402 of Grenoble: 2.4 m"
+    },
+    "bodyHeight": {
+      "value": 3.3,
+      "unit": "m",
+      "min": 2.5,
+      "max": 4,
+      "doc": "Height of the body from the rails to the roof, without the pantograph.",
+      "source": "Low-floor trams: about 3.3 m"
+    },
+    "frontDoorSetback": {
+      "value": 3.4,
+      "unit": "m",
+      "min": 1,
+      "max": 6,
+      "doc": "Distance from the front of the tram to the middle of its first door, the one that must face the stop."
+    },
+    "stopMargin": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0,
+      "max": 10,
+      "doc": "Where the tram stops: its front this far before the far end of the platform."
+    },
+    "stopSlack": {
+      "value": 4,
+      "unit": "m",
+      "min": 0,
+      "max": 20,
+      "doc": "Extra distance allowed between the first door and its place at the stop: a tram serves a stop with every door along a long platform."
+    },
+    "waitOffset": {
+      "value": 2.6,
+      "unit": "m",
+      "min": 1.5,
+      "max": 6,
+      "doc": "Distance from the track axis to the people waiting on a platform."
+    },
+    "texturePixelsPerMetre": {
+      "value": 8,
+      "unit": "px/m",
+      "min": 2,
+      "max": 32,
+      "integer": true,
+      "doc": "Pixel density of the tram pixel-art textures, like the bus."
+    },
+    "bodyColor": {
+      "value": "#e8ebef",
+      "unit": "colour",
+      "doc": "Painted body of the tram."
+    },
+    "glassColor": {
+      "value": "#1c2a42",
+      "unit": "colour",
+      "doc": "Windows of the tram."
+    },
+    "cameraZoom": {
+      "value": 1.8,
+      "unit": "ratio",
+      "min": 1,
+      "max": 3,
+      "doc": "Starting distance of the exterior cameras behind the tram, as a multiple of their distance behind a bus: a tram is more than three times as long."
+    },
+    "bellowsColor": {
+      "value": "#2e3238",
+      "unit": "colour",
+      "doc": "Bellows between the modules."
     }
   }
 }

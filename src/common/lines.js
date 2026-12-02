@@ -55,14 +55,15 @@ export function routeNote(line, route, main) {
   return null;
 }
 
-/** @typedef {'chrono' | 'proximo' | 'flexo' | 'other'} LineFamily */
+/** @typedef {'tram' | 'chrono' | 'proximo' | 'flexo' | 'other'} LineFamily */
 
 /**
- * Family of an M réso line from its number (#132): Chrono "C1"…, Proximo 12 to 39, Flexo 40 to 99, the
- * night lines and the tram shuttles apart. The menu lists the lines by family.
+ * Family of an M réso line from its number (#132): the trams A to E (#139), Chrono "C1"…, Proximo 12 to 39,
+ * Flexo 40 to 99, the night lines and the tram shuttles apart. The menu lists the lines by family.
  * @param {string} id @returns {LineFamily}
  */
 export function lineFamily(id) {
+  if (/^[A-E]$/.test(id)) return 'tram';
   if (/^C\d+$/.test(id)) return 'chrono';
   const n = /^\d+$/.test(id) ? Number(id) : NaN;
   if (n >= 12 && n < 40) return 'proximo';
@@ -81,4 +82,4 @@ export function showLineNumber(badge, id) {
 }
 
 /** Menu order of the families. */
-export const FAMILIES = /** @type {const} */ (['chrono', 'proximo', 'flexo', 'other']);
+export const FAMILIES = /** @type {const} */ (['tram', 'chrono', 'proximo', 'flexo', 'other']);

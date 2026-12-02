@@ -220,6 +220,9 @@ function render() {
   renderSeason(line);
   renderDepartures(line, routes);
 
+  // a tram line is driven with its tram (#139): no bus to choose
+  const tram = line.mode === 'tram';
+  /** @type {HTMLElement} */ ($('busChips').closest('.group')).hidden = tram;
   for (const chip of $('busChips').querySelectorAll('[data-bus]')) {
     const button = /** @type {HTMLButtonElement} */ (chip);
     button.classList.toggle('on', button.dataset.bus === sel.bus);
@@ -277,7 +280,7 @@ $('goBtn').onclick = () => {
     day: sel.day,
     date: sel.date,
     dep: sel.dep,
-    bus: sel.bus,
+    bus: lineFiles.get(sel.line)?.mode === 'tram' ? 'tram' : sel.bus,
   });
   location.href = 'hd2d.html?' + q;
 };
@@ -540,8 +543,7 @@ async function start() {
     const res = await fetch('data/grenoble/lines/index.json');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const index = /** @type {import('./common/types.js').LineIndex} */ (await res.json());
-    // the trams cannot be driven yet (#139): the menu lists the bus lines only
-    lineIndex = { ...index, lines: index.lines.filter((l) => l.mode !== 'tram') };
+    lineIndex = index;
   } catch (e) {
     $('lineChips').replaceChildren(emptyNote(t('menu.loadError', { error: String(e) })));
     return;

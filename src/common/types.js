@@ -48,6 +48,7 @@
  * @property {number} step
  * @property {Route[]} routes by direction, the main (longest) route of each direction first
  * @property {Calendar} calendar
+ * @property {'tram'} [mode] tram lines only (ADR 0016); no mode = bus
  */
 
 /**

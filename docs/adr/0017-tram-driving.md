@@ -1,0 +1,34 @@
+# ADR 0017: Driving a tram
+
+_[Français](0017-tram-driving.fr.md)_ · Status: accepted · Date: 2026-12-02
+
+## Context
+
+The tram lines A to E (ADR 0016) become drivable (#139). A tram follows its track: the player only
+controls the speed, the doors and the gong. The game was written for a bus: free steering
+(`Drive`), one or two bodies, stops at the kerb.
+
+## Decision
+
+- The menu lists the tram lines (family "Tram") and starts the game with `bus=tram`.
+- `RailDrive` (`src/hd2d/tram.js`) extends `Drive`: same speed rule (traction, service brake,
+  slope), its own parameters (`tramDrive` in `game.json`, no reverse), and the position is a
+  distance along the matched tracks of the route (`tracks.json`), resampled every `step` m. Its
+  `x, y, h` are those of the front module, so the rest of the game sees a bus.
+- The tram is five modules (`tramCar`), each the chord between its two ends on the track.
+- A stop is served with the first door on the platform side, the front of the tram a little
+  before the far end of the platform; the people wait on the platform.
+- The tram sounds (traction whine, rolling, squeal, door beeps, gong) and the bus horn are
+  synthesised: no tram recording under a free licence has been chosen yet.
+- T sounds the horn of the bus and the gong of the tram.
+
+## Consequences
+
+- The bus code paths stay as they were; the tram branches are in `main.js` behind `TRAM`.
+- No tram signals, no speed limits along the track, no other trams yet (#140).
+
+## Rejected alternatives
+
+- **Steering the tram along the guidance line like the autopilot**: the tram could leave its
+  track, and the articulation would follow the bus model of one trailer.
+- **A separate game page for the tram**: most of the game (world, stops, traffic, HUD) is shared.

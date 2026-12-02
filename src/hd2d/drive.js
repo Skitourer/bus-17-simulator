@@ -131,35 +131,10 @@ export class Drive {
     /** @type {'bump'|null} */
     let ev = null;
     const { p, bus } = this;
-    const v = this.v,
-      vmax = this.maxSpeed;
-    let a = 0;
-    this.braking = false;
-    if (!inp.down) this.stopHeld = false;
-    if (inp.up) a += v >= -0.05 ? p.acceleration * (1 - (v / vmax) ** 2) : p.braking;
-    if (inp.down && v > 0.15) {
-      this.brakeHeld += dt;
-      a -= this.brakeDeceleration(this.brakeHeld);
-      this.braking = true;
-    } else {
-      this.brakeHeld = 0;
-      if (this.stopHeld) this.braking = true;
-      else if (inp.down) a -= p.reverseAcceleration;
-    }
-    if (!inp.up && !inp.down)
-      a -= Math.sign(v) * Math.min(Math.abs(v) / dt, p.rollingDeceleration + p.airDrag * v * v);
-    const c = this.center;
-    a -= 9.81 * hf.slope(c.x, c.y, this.h) * p.slopeFactor;
-    let nv = v + a * dt;
-    if (inp.down && v > 0 && nv <= 0.15) this.stopHeld = true;
-    if (this.stopHeld) nv = 0;
-    else if (inp.down && v > 0 && nv < 0) nv = 0;
-    if (inp.up && v < 0 && nv > 0) nv = 0;
-    if (!inp.up && !inp.down && Math.abs(nv) < 0.05) nv = 0;
-    this.v = Math.max(-this.reverseMaxSpeed, Math.min(vmax, nv));
+    this.accelerate(inp, dt, hf);
 
     // volant : on braque en maintenant, il revient seul au centre ; moins de braquage a haute vitesse
-    const lim = p.maxSteer * (1 - p.steerReductionAtMaxSpeed * Math.min(1, Math.abs(this.v) / vmax));
+    const lim = p.maxSteer * (1 - p.steerReductionAtMaxSpeed * Math.min(1, Math.abs(this.v) / this.maxSpeed));
     const target = ((inp.left ? 1 : 0) - (inp.right ? 1 : 0)) * lim;
     const rate = target === 0 ? p.steerReturnRate : p.steerRate;
     this.delta += Math.max(-rate * dt, Math.min(rate * dt, target - this.delta));
@@ -189,6 +164,42 @@ export class Drive {
     }
     if (!hit && trailerState) this.trailer?.commit(trailerState);
     return ev;
+  }
+
+  /**
+   * Speed after `dt`: accelerator, service brake (stopping, then reverse on a new press), rolling resistance
+   * and slope. Shared by the bus and the tram (#139).
+   * @param {{up: boolean, down: boolean}} inp @param {number} dt
+   * @param {{slope: (x: number, y: number, hd: number) => number}} hf surface slope along a heading
+   */
+  accelerate(inp, dt, hf) {
+    const p = this.p;
+    const v = this.v,
+      vmax = this.maxSpeed;
+    let a = 0;
+    this.braking = false;
+    if (!inp.down) this.stopHeld = false;
+    if (inp.up) a += v >= -0.05 ? p.acceleration * (1 - (v / vmax) ** 2) : p.braking;
+    if (inp.down && v > 0.15) {
+      this.brakeHeld += dt;
+      a -= this.brakeDeceleration(this.brakeHeld);
+      this.braking = true;
+    } else {
+      this.brakeHeld = 0;
+      if (this.stopHeld) this.braking = true;
+      else if (inp.down) a -= p.reverseAcceleration;
+    }
+    if (!inp.up && !inp.down)
+      a -= Math.sign(v) * Math.min(Math.abs(v) / dt, p.rollingDeceleration + p.airDrag * v * v);
+    const c = this.center;
+    a -= 9.81 * hf.slope(c.x, c.y, this.h) * p.slopeFactor;
+    let nv = v + a * dt;
+    if (inp.down && v > 0 && nv <= 0.15) this.stopHeld = true;
+    if (this.stopHeld) nv = 0;
+    else if (inp.down && v > 0 && nv < 0) nv = 0;
+    if (inp.up && v < 0 && nv > 0) nv = 0;
+    if (!inp.up && !inp.down && Math.abs(nv) < 0.05) nv = 0;
+    this.v = Math.max(-this.reverseMaxSpeed, Math.min(vmax, nv));
   }
 }
 

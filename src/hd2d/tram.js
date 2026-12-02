@@ -1,0 +1,318 @@
+// @ts-check
+/**
+ * Driving a tram (#139): the track the tram follows (its matched chain of tracks, ADR 0016), the place of
+ * each stop at its platform, the poses of the modules along the track, and the driving itself: traction and
+ * brake only, the track steers. Pure logic, no DOM and no WebGL.
+ * Frame: x east, y north (m), heading h = math angle (0 = east, counter-clockwise).
+ */
+import { Drive } from './drive.js';
+
+/** @typedef {import('../settings/settings.js').Settings} Settings */
+/** @typedef {import('../world/track.js').Track} Track */
+
+/**
+ * @typedef {object} TracksData tracks.json (tools/build_tracks.py)
+ * @property {number[]} nodes
+ * @property {number[][]} edges [from node, to node, oneway, level, x, y, ...] coordinates in decimetres
+ * @property {number[][]} platforms flat decimetre outlines
+ * @property {Record<string, {edges: number[], stops: [number, string][]}[]>} routes matched routes by line;
+ * an edge `e` run backwards is written `-e - 1`; each stop is [platform index or -1, "left" | "right" | ""]
+ */
+
+/**
+ * @typedef {object} TramGeometry
+ * @property {number[]} modules length of each module from the front (m)
+ * @property {number} gap gap between two modules (m)
+ * @property {number} length overall length (m)
+ */
+
+/**
+ * The modules of the tram, front to back, and the bus-like geometry of its front module that the game
+ * drives: its reference point is the back of the front module (rear overhang 0).
+ * @param {Settings['tramCar']} car @param {Settings['bus']} bus
+ */
+export function tramGeometry(car, bus) {
+  const modules = [
+    car.endModuleLength,
+    ...Array.from({ length: car.middleModules }, () => car.middleModuleLength),
+    car.endModuleLength,
+  ];
+  const length = modules.reduce((a, b) => a + b, 0) + car.jointGap * (modules.length - 1);
+  return {
+    ...bus,
+    bodyLength: car.endModuleLength,
+    bodyWidth: car.bodyWidth,
+    bodyHeight: car.bodyHeight,
+    rearOverhang: 0,
+    // between the two bogies of the module; only used for the body roll
+    wheelbase: car.endModuleLength * 0.7,
+    frontDoorSetback: car.frontDoorSetback,
+    texturePixelsPerMetre: car.texturePixelsPerMetre,
+    trailer: null,
+    /** @type {TramGeometry} */
+    tram: { modules, gap: car.jointGap, length },
+  };
+}
+
+/**
+ * The matched tracks of a tram route as one polyline in running order (m), with the level of each point
+ * (0 ground, 1 bridge, 2 tunnel); null when the route has no matched track.
+ * @param {TracksData} tracks @param {string} lineId @param {number} routeIndex
+ * @returns {{points: number[][], levels: number[]} | null}
+ */
+export function railChain(tracks, lineId, routeIndex) {
+  const route = tracks.routes[lineId]?.[routeIndex];
+  if (!route || !route.edges.length) return null;
+  /** @type {number[][]} */
+  const points = [];
+  /** @type {number[]} */
+  const levels = [];
+  for (const code of route.edges) {
+    const forward = code >= 0;
+    const edge = tracks.edges[forward ? code : -code - 1];
+    /** @type {number[][]} */
+    const pts = [];
+    for (let k = 4; k + 1 < edge.length; k += 2) pts.push([edge[k] / 10, edge[k + 1] / 10]);
+    if (!forward) pts.reverse();
+    for (const p of pts) {
+      const last = points[points.length - 1];
+      if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.05) continue;
+      points.push(p);
+      levels.push(edge[3]);
+    }
+  }
+  return points.length >= 2 ? { points, levels } : null;
+}
+
+/**
+ * A polyline resampled every `step` m from its start (the last point closes it), with the level of the
+ * nearest original point before each sample.
+ * @param {number[][]} points @param {number[]} levels @param {number} step
+ * @returns {{points: number[][], levels: number[]}}
+ */
+export function resample(points, levels, step) {
+  const out = [points[0]];
+  const outLevels = [levels[0]];
+  let carried = 0;
+  for (let k = 0; k + 1 < points.length; k++) {
+    const [ax, ay] = points[k],
+      [bx, by] = points[k + 1];
+    const length = Math.hypot(bx - ax, by - ay);
+    let at = step - carried;
+    while (at <= length) {
+      const f = at / length;
+      out.push([ax + (bx - ax) * f, ay + (by - ay) * f]);
+      outLevels.push(levels[k]);
+      at += step;
+    }
+    carried = length - (at - step);
+  }
+  // the last piece, shorter than a step, is dropped to keep the constant spacing
+  if (out.length < 2) {
+    out.push(points[points.length - 1]);
+    outLevels.push(levels[levels.length - 1]);
+  }
+  return { points: out, levels: outLevels };
+}
+
+/**
+ * Distance along a track of the point nearest to (x, y), searched between `from` and `to` m.
+ * @param {Track} track @param {number} x @param {number} y @param {number} from @param {number} to
+ */
+export function nearestAlong(track, x, y, from, to) {
+  const i0 = Math.max(0, Math.floor(from / track.step));
+  const i1 = Math.min(track.n - 1, Math.ceil(to / track.step));
+  let best = Infinity,
+    bi = i0;
+  for (let i = i0; i <= i1; i++) {
+    const d = (track.x[i] - x) ** 2 + (track.y[i] - y) ** 2;
+    if (d < best) {
+      best = d;
+      bi = i;
+    }
+  }
+  return { s: bi * track.step, d: Math.sqrt(best) };
+}
+
+/**
+ * @typedef {object} TramStop
+ * @property {number} front where the front of the tram stops, along the rail track (m)
+ * @property {number} side 1 when the platform is on the right, -1 on the left
+ * @property {{x: number, y: number}} door where the first door must stand (m)
+ * @property {{x: number, y: number, h: number}} wait where the people wait on the platform, h turned so that
+ * the platform lies on the right of it (the frame of the crowd at a bus stop)
+ */
+
+/**
+ * The place of each stop of a tram route along its rail track: the front of the tram a little before the
+ * far end of the platform, the door on the platform side. A stop without a platform keeps its GTFS
+ * position in the middle of the tram, the platform on the right.
+ * @param {Track} rail the rail track @param {{x: number, y: number}[]} stops GTFS stop positions, in order
+ * @param {[number, string][]} matched platform and side of each stop (tracks.json)
+ * @param {number[][]} platforms flat decimetre outlines
+ * @param {{length: number, halfWidth: number, frontDoorSetback: number, stopMargin: number, waitOffset: number}} p
+ * @returns {TramStop[]}
+ */
+export function tramStops(rail, stops, matched, platforms, p) {
+  let from = 0;
+  return stops.map((stop, i) => {
+    const [platform, sideName] = matched[i] ?? [-1, ''];
+    const side = sideName === 'left' ? -1 : 1;
+    const at = nearestAlong(rail, stop.x, stop.y, from, rail.length).s;
+    let front = Math.min(rail.length, at + p.length / 2);
+    if (platform >= 0 && platforms[platform]) {
+      const outline = platforms[platform];
+      let far = -Infinity;
+      for (let k = 0; k + 1 < outline.length; k += 2) {
+        const s = nearestAlong(rail, outline[k] / 10, outline[k + 1] / 10, at - 80, at + 80).s;
+        far = Math.max(far, s);
+      }
+      if (far > at) front = far - p.stopMargin;
+    }
+    from = at;
+    const doorAt = front - p.frontDoorSetback;
+    const door = rail.pos(doorAt, side * p.halfWidth);
+    const wait = rail.pos(doorAt, side * p.waitOffset);
+    return {
+      front,
+      side,
+      door: { x: door.x, y: door.y },
+      wait: { x: wait.x, y: wait.y, h: side > 0 ? wait.h : wait.h + Math.PI },
+    };
+  });
+}
+
+/**
+ * @typedef {object} ModulePose
+ * @property {number} x @property {number} y back of the module, on its axis (m)
+ * @property {number} h heading of the module, from its back to its front
+ */
+
+/**
+ * Pose of each module with its front `front` m along the rail track: each module is the chord between its
+ * two ends on the track, like a body on two bogies.
+ * @param {Track} rail @param {number} front @param {TramGeometry} tram @returns {ModulePose[]}
+ */
+export function modulePoses(rail, front, tram) {
+  /** @type {ModulePose[]} */
+  const poses = [];
+  let at = front;
+  for (const length of tram.modules) {
+    const a = rail.pos(at),
+      b = rail.pos(at - length);
+    poses.push({ x: b.x, y: b.y, h: Math.atan2(a.y - b.y, a.x - b.x) });
+    at -= length + tram.gap;
+  }
+  return poses;
+}
+
+/**
+ * The tram the player drives: the speed rule of the bus (Drive.accelerate), the position along the rail
+ * track. `x, y, h` are those of the front module (its back, rear overhang 0), so the rest of the game sees
+ * a bus; `front` is the distance of the front of the tram along the track.
+ */
+export class RailDrive extends Drive {
+  /**
+   * @param {Settings['tramDrive']} params
+   * @param {ReturnType<typeof tramGeometry>} geometry
+   */
+  constructor(params, geometry) {
+    super(/** @type {Settings['drive']} */ (/** @type {unknown} */ (params)), geometry);
+    this.tram = geometry.tram;
+    /** @type {Track | null} */
+    this.rail = null;
+    this.front = 0;
+  }
+
+  /** @param {Track} rail */
+  setTrack(rail) {
+    this.rail = rail;
+  }
+
+  /** The front of the tram `front` m along the track, stopped. @param {number} front */
+  placeAt(front) {
+    const rail = /** @type {Track} */ (this.rail);
+    super.place(0, 0, 0);
+    this.moveTo(Math.max(this.tram.length, Math.min(rail.length, front)));
+  }
+
+  /** Move the front of the tram to `front` m along the track, keeping its speed and brake. @param {number} front */
+  moveTo(front) {
+    this.front = front;
+    const [pose] = modulePoses(/** @type {Track} */ (this.rail), front, this.tram);
+    this.x = pose.x;
+    this.y = pose.y;
+    this.h = pose.h;
+  }
+
+  /**
+   * Put the back of the front module at the track point nearest (x, y), whatever the heading: the track
+   * decides it.
+   * @param {number} x @param {number} y @param {number} _h
+   */
+  place(x, y, _h) {
+    if (!this.rail) return super.place(x, y, _h);
+    const rail = this.rail;
+    this.placeAt(nearestAlong(rail, x, y, 0, rail.length).s + this.bus.bodyLength);
+  }
+
+  /** @param {number} x @param {number} y @param {number} h */
+  placeCentre(x, y, h) {
+    this.place(x, y, h);
+  }
+
+  /** The tram never touches a building: the track keeps it clear. */
+  blocked() {
+    return false;
+  }
+
+  /** Poses of all the modules. */
+  modules() {
+    return modulePoses(/** @type {Track} */ (this.rail), this.front, this.tram);
+  }
+
+  /**
+   * Traction and brake only; the tram stops at the end of its track.
+   * @param {import('../common/types.js').DriveInput} inp @param {number} dt
+   * @param {{slope: (x: number, y: number, hd: number) => number}} hf
+   * @returns {'bump' | null}
+   */
+  update(inp, dt, hf) {
+    this.accelerate(inp, dt, hf);
+    const rail = /** @type {Track} */ (this.rail);
+    let front = this.front + this.v * dt;
+    if (front >= rail.length) {
+      front = rail.length;
+      this.hold();
+    }
+    this.moveTo(front);
+    this.bump += dt;
+    return null;
+  }
+}
+
+/**
+ * The guidance line of a tram (#139): each point of the GTFS route moved onto the rail track, searched
+ * forward from the previous one so that a track running back on itself is not picked up.
+ * @param {Track} route GTFS route @param {Track} rail
+ * @returns {import('./guidance.js').GuidanceLine}
+ */
+export function railGuide(route, rail) {
+  const n = route.n;
+  const x = new Float64Array(n),
+    y = new Float64Array(n);
+  let at = nearestAlong(rail, route.x[0], route.y[0], 0, rail.length).s;
+  for (let i = 0; i < n; i++) {
+    at = nearestAlong(rail, route.x[i], route.y[i], at - 10, at + 10 + 4 * route.step).s;
+    const p = rail.pos(at);
+    x[i] = p.x;
+    y[i] = p.y;
+  }
+  return {
+    x,
+    y,
+    onRoad: new Uint8Array(n).fill(1),
+    lane: new Int32Array(n).fill(-1),
+    along: new Float64Array(n),
+  };
+}

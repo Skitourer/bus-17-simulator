@@ -1,0 +1,38 @@
+# ADR 0017 : Conduire un tram
+
+_[English](0017-tram-driving.md)_ · Statut : acceptée · Date : 2026-12-02
+
+## Contexte
+
+Les lignes de tram A à E (ADR 0016) deviennent conduisibles (#139). Un tram suit sa voie : le
+joueur ne règle que la vitesse, les portes et le gong. Le jeu a été écrit pour un bus : direction
+libre (`Drive`), une ou deux caisses, arrêts au trottoir.
+
+## Décision
+
+- Le menu liste les lignes de tram (famille « Tram ») et lance le jeu avec `bus=tram`.
+- `RailDrive` (`src/hd2d/tram.js`) étend `Drive` : même règle de vitesse (traction, frein de
+  service, pente), ses propres paramètres (`tramDrive` dans `game.json`, pas de marche arrière), et
+  la position est une distance le long des voies recalées du parcours (`tracks.json`),
+  rééchantillonnées tous les `step` m. Ses `x, y, h` sont ceux du module avant : le reste du jeu
+  voit un bus.
+- Le tram compte cinq modules (`tramCar`), chacun la corde entre ses deux extrémités sur la voie.
+- Un arrêt est desservi avec la première porte côté quai, l'avant du tram un peu avant le bout du
+  quai ; les voyageurs attendent sur le quai.
+- Les sons du tram (sifflement de traction, roulement, crissement, bips des portes, gong) et le
+  klaxon du bus sont synthétisés : aucun enregistrement de tram sous licence libre n'a encore été
+  choisi.
+- T actionne le klaxon du bus et le gong du tram.
+
+## Conséquences
+
+- Les chemins de code du bus restent tels quels ; les branches du tram sont dans `main.js`
+  derrière `TRAM`.
+- Pas encore de signaux de tram, de limites de vitesse le long de la voie ni d'autres trams (#140).
+
+## Alternatives rejetées
+
+- **Diriger le tram le long de la ligne de guidage comme le pilote automatique** : le tram
+  pourrait quitter sa voie, et l'articulation suivrait le modèle de bus à une remorque.
+- **Une page de jeu séparée pour le tram** : l'essentiel du jeu (monde, arrêts, circulation,
+  affichages) est commun.

@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { doorSound, engineTone, masterGain, stopBell } from '../../src/hd2d/sounds.js';
+import { doorSound, engineTone, masterGain, stopBell, tramTone } from '../../src/hd2d/sounds.js';
 import { SETTINGS } from './fixtures.js';
 
 const A = SETTINGS.audio;
@@ -43,5 +43,30 @@ describe('door and bell events', () => {
     expect(stopBell(0, 1)).toBe(true);
     expect(stopBell(1, 2)).toBe(false);
     expect(stopBell(2, 0)).toBe(false);
+  });
+});
+
+describe('tramTone', () => {
+  const p = SETTINGS.audio;
+
+  it('is silent at a standstill without traction', () => {
+    const tone = tramTone(0, 0, false, p);
+    expect(tone.whineGain).toBe(0);
+    expect(tone.rollGain).toBe(0);
+    expect(tone.squealGain).toBe(0);
+  });
+
+  it('whines higher and rolls louder with the speed', () => {
+    const slow = tramTone(3, 1, false, p),
+      fast = tramTone(15, 1, false, p);
+    expect(fast.whineHz).toBeGreaterThan(slow.whineHz);
+    expect(fast.rollGain).toBeGreaterThan(slow.rollGain);
+    expect(tramTone(p.tramTopSpeed * 2, 1, false, p).whineHz).toBe(p.tramWhineHighHz);
+  });
+
+  it('squeals only when braking slowly', () => {
+    expect(tramTone(2, 0, true, p).squealGain).toBeGreaterThan(0);
+    expect(tramTone(2, 0, false, p).squealGain).toBe(0);
+    expect(tramTone(p.tramSquealSpeed + 1, 0, true, p).squealGain).toBe(0);
   });
 });
