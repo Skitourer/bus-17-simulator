@@ -3,10 +3,11 @@
  * Sounds of the game with the Web Audio API: the engine and the doors from recordings of a MAN SG 220 city
  * bus (Work With Sounds, Wikimedia Commons, CC BY 4.0, see assets/audio/CREDITS.md), the warning beeps and
  * the stop request bell synthesised, and the spoken announcement of the next stop (Web Speech API, the voice
- * of the browser). Browsers start audio only after a key press or a click on the page: `wake()` is called on
- * each of them.
+ * of the browser). The tram (#139) is synthesised: whine of the traction motors, rolling on the rails, brake
+ * squeal, door beeps and the warning gong; the bus horn too. Browsers start audio only after a key press or
+ * a click on the page: `wake()` is called on each of them.
  */
-import { engineTone } from './sounds.js';
+import { engineTone, tramTone } from './sounds.js';
 
 /** @typedef {import('../settings/settings.js').Settings['audio']} AudioSettings */
 
@@ -17,9 +18,15 @@ export class SoundPlayer {
   /**
    * @param {AudioSettings} params @param {number} gain master gain (0 mutes everything)
    * @param {{announce: boolean, language: string}} speech spoken announcements, and their language
+   * @param {'bus' | 'tram'} vehicle what the player drives
    */
-  constructor(params, gain, speech) {
+  constructor(params, gain, speech, vehicle = 'bus') {
     this.p = params;
+    this.vehicle = vehicle;
+    /** @type {{whine: OscillatorNode, band: BiquadFilterNode, whineLevel: GainNode, roll: BiquadFilterNode, rollLevel: GainNode, squeal: OscillatorNode, squealLevel: GainNode} | null} */
+    this.tram = null;
+    /** @type {{oscillators: OscillatorNode[], level: GainNode} | null} */
+    this.hornNotes = null;
     this.gain = gain;
     this.speech = speech;
     /** @type {AudioContext | null} */
@@ -46,6 +53,10 @@ export class SoundPlayer {
     this.master.gain.value = this.gain;
     // a compressor softens the peaks when several sounds play together
     this.master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
+    if (this.vehicle === 'tram') {
+      this.tram = tramVoices(ctx, this.master);
+      return;
+    }
     const [engine, doors] = await Promise.all([ENGINE_URL, DOORS_URL].map((url) => load(ctx, url)));
     this.doorRecording = doors;
     // the engine: the idling part of the recording in a loop, its rate and filter following the drive
@@ -65,10 +76,12 @@ export class SoundPlayer {
   }
 
   /**
-   * Engine sound of this frame; silent while the game is paused.
+   * Engine sound of this frame, or the tram sounds; silent while the game is paused.
    * @param {number} speed m/s @param {number} throttle 0 to 1 @param {boolean} paused
+   * @param {boolean} [braking] the brakes are on (tram squeal)
    */
-  setEngine(speed, throttle, paused) {
+  setEngine(speed, throttle, paused, braking = false) {
+    if (this.tram) return this.setTram(speed, throttle, braking, paused);
     if (!this.context || !this.engine) return;
     const tone = engineTone(speed, throttle, this.p);
     const at = this.context.currentTime,
@@ -78,8 +91,76 @@ export class SoundPlayer {
     this.engine.level.gain.setTargetAtTime(paused ? 0 : tone.gain, at, glide);
   }
 
+  /**
+   * @param {number} speed m/s @param {number} throttle 0 to 1 @param {boolean} braking
+   * @param {boolean} paused
+   */
+  setTram(speed, throttle, braking, paused) {
+    if (!this.context || !this.tram) return;
+    const tone = tramTone(speed, throttle, braking, this.p);
+    const at = this.context.currentTime,
+      glide = this.p.engineGlide,
+      v = this.tram;
+    v.whine.frequency.setTargetAtTime(tone.whineHz, at, glide);
+    v.band.frequency.setTargetAtTime(tone.whineHz * 2, at, glide);
+    v.whineLevel.gain.setTargetAtTime(paused ? 0 : tone.whineGain, at, glide);
+    v.roll.frequency.setTargetAtTime(tone.rollCutoff, at, glide);
+    v.rollLevel.gain.setTargetAtTime(paused ? 0 : tone.rollGain, at, glide);
+    // the squeal wavers a little, like wheels slipping on the rail
+    v.squeal.frequency.setTargetAtTime(this.p.tramSquealHz * (1 + 0.02 * Math.sin(at * 9)), at, 0.05);
+    v.squealLevel.gain.setTargetAtTime(paused ? 0 : tone.squealGain, at, glide);
+  }
+
+  /** The tram warning gong: two strokes of a bell, its overtones fading faster than its note. */
+  gong() {
+    if (!this.context) return;
+    const at = this.context.currentTime;
+    // partials of a struck bell (ratios of a circular plate): [ratio, share of the gain, length in s]
+    const partials = [
+      [1, 1, 1.6],
+      [2.76, 0.45, 0.9],
+      [5.4, 0.2, 0.45],
+      [8.93, 0.1, 0.25],
+    ];
+    for (const start of [at, at + 0.32])
+      for (const [ratio, share, length] of partials)
+        this.tone(this.p.gongHz * ratio, start, length, this.p.gongGain * share);
+  }
+
+  /** Start the two-tone bus horn; it sounds until `hornStop`. */
+  hornStart() {
+    if (!this.context || !this.master || this.hornNotes) return;
+    const ctx = this.context;
+    const level = ctx.createGain();
+    level.gain.setValueAtTime(0, ctx.currentTime);
+    level.gain.linearRampToValueAtTime(this.p.hornGain, ctx.currentTime + 0.03);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 2200;
+    filter.connect(level).connect(this.master);
+    const oscillators = [this.p.hornLowHz, this.p.hornHighHz].map((frequency) => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = frequency;
+      o.connect(filter);
+      o.start();
+      return o;
+    });
+    this.hornNotes = { oscillators, level };
+  }
+
+  /** Stop the bus horn. */
+  hornStop() {
+    if (!this.context || !this.hornNotes) return;
+    const end = this.context.currentTime + 0.06;
+    this.hornNotes.level.gain.linearRampToValueAtTime(0, end);
+    for (const o of this.hornNotes.oscillators) o.stop(end + 0.01);
+    this.hornNotes = null;
+  }
+
   /** @param {'open' | 'close'} kind */
   doors(kind) {
+    if (this.vehicle === 'tram') return this.tramDoors(kind);
     if (!this.context || !this.master || !this.doorRecording) return;
     const ctx = this.context,
       p = this.p,
@@ -94,6 +175,20 @@ export class SoundPlayer {
     level.gain.value = p.doorGain;
     air.connect(level).connect(this.master);
     air.start(kind === 'close' ? at + 0.9 : at, from, to - from);
+  }
+
+  /**
+   * Electric doors of the tram: a rising two-note chime when they open, fast beeps before they close.
+   * @param {'open' | 'close'} kind
+   */
+  tramDoors(kind) {
+    if (!this.context) return;
+    const at = this.context.currentTime,
+      p = this.p;
+    if (kind === 'open') {
+      this.tone(p.tramDoorBeepHz * 0.75, at, 0.25, p.doorBeepGain);
+      this.tone(p.tramDoorBeepHz, at + 0.2, 0.35, p.doorBeepGain);
+    } else for (let k = 0; k < 6; k++) this.tone(p.tramDoorBeepHz, at + k * 0.18, 0.09, p.doorBeepGain);
   }
 
   /**
@@ -142,6 +237,47 @@ export class SoundPlayer {
     speechSynthesis.cancel();
     speechSynthesis.speak(line);
   }
+}
+
+/**
+ * The tram voices, silent until `setTram`: a sawtooth whine through a band-pass, white noise through a
+ * low-pass for the rolling, a sine for the squeal.
+ * @param {AudioContext} ctx @param {GainNode} out
+ */
+function tramVoices(ctx, out) {
+  const whine = ctx.createOscillator();
+  whine.type = 'sawtooth';
+  const band = ctx.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.value = 2;
+  const whineLevel = ctx.createGain();
+  whineLevel.gain.value = 0;
+  whine.connect(band).connect(whineLevel).connect(out);
+  const noise = ctx.createBufferSource();
+  noise.buffer = whiteNoise(ctx, 2);
+  noise.loop = true;
+  const roll = ctx.createBiquadFilter();
+  roll.type = 'lowpass';
+  const rollLevel = ctx.createGain();
+  rollLevel.gain.value = 0;
+  noise.connect(roll).connect(rollLevel).connect(out);
+  const squeal = ctx.createOscillator();
+  const squealLevel = ctx.createGain();
+  squealLevel.gain.value = 0;
+  squeal.connect(squealLevel).connect(out);
+  for (const source of [whine, noise, squeal]) source.start();
+  return { whine, band, whineLevel, roll, rollLevel, squeal, squealLevel };
+}
+
+/**
+ * A buffer of white noise.
+ * @param {AudioContext} ctx @param {number} seconds
+ */
+function whiteNoise(ctx, seconds) {
+  const buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let k = 0; k < data.length; k++) data[k] = Math.random() * 2 - 1;
+  return buffer;
 }
 
 /**

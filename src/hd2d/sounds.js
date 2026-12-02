@@ -52,3 +52,28 @@ export function doorSound(before, now) {
 export function stopBell(before, now) {
   return before <= 0 && now > 0;
 }
+
+/**
+ * Tram sounds of this frame (#139): the whine of the traction motors rising with the speed, louder under
+ * power; the rolling of the wheels on the rails, louder and brighter with the speed; the squeal of the
+ * brakes at low speed.
+ * @param {number} speed m/s @param {number} throttle 0 to 1 @param {boolean} braking @param {AudioSettings} p
+ * @returns {{whineHz: number, whineGain: number, rollGain: number, rollCutoff: number, squealGain: number}}
+ */
+export function tramTone(speed, throttle, braking, p) {
+  const pace = Math.min(1, Math.abs(speed) / p.tramTopSpeed);
+  const push = Math.min(1, Math.max(0, throttle));
+  // the motors also sing when they brake (electric braking), more softly
+  const load = Math.max(push, braking ? 0.5 : 0);
+  const moving = Math.abs(speed) > 0.1;
+  return {
+    whineHz: p.tramWhineLowHz + (p.tramWhineHighHz - p.tramWhineLowHz) * pace,
+    whineGain: moving || push > 0 ? p.tramWhineGain * (0.25 + 0.75 * load) * Math.min(1, 0.3 + pace * 3) : 0,
+    rollGain: p.tramRollGain * pace,
+    rollCutoff: p.tramRollCutoffHz * (0.3 + 0.7 * pace),
+    squealGain:
+      braking && moving && Math.abs(speed) < p.tramSquealSpeed
+        ? p.tramSquealGain * (1 - Math.abs(speed) / p.tramSquealSpeed)
+        : 0,
+  };
+}

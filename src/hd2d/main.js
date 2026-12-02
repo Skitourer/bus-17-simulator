@@ -62,6 +62,8 @@ import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from
 import { SoundPlayer } from './audio.js';
 import { doorSound, masterGain, stopBell } from './sounds.js';
 import { IndicatorSwitch, blinkOn } from './indicators.js';
+import { RailDrive, railChain, railGuide, resample, tramGeometry, tramStops } from './tram.js';
+import { makeTram } from './tram3d.js';
 
 /** @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -72,12 +74,18 @@ const bindings = bindingsWith(preferences.keys);
 /** debug mode: forced by `?debug`, or chosen in the settings and switched in game (#67) */
 let debug = P.debug || preferences.debug;
 const S = await boot();
-const B = busGeometry(S, P.bus);
+/** the player drives a tram (#139): the menu passes `bus=tram` for a tram line */
+const TRAM = P.bus === 'tram';
+const tramShape = TRAM ? tramGeometry(S.tramCar, S.bus) : null;
+/** @type {import('./trailer.js').BusGeometry} */
+const B = tramShape ?? busGeometry(S, P.bus);
 // sounds start at the first key press or click on the page (browser rule)
-const sound = new SoundPlayer(S.audio, masterGain(preferences.volume, S.audio), {
-  announce: preferences.announcements,
-  language: document.documentElement.lang || 'fr',
-});
+const sound = new SoundPlayer(
+  S.audio,
+  masterGain(preferences.volume, S.audio),
+  { announce: preferences.announcements, language: document.documentElement.lang || 'fr' },
+  TRAM ? 'tram' : 'bus',
+);
 for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.wake());
 /** turn signals of the bus (#119), and whether their lamps were lit at the last frame (relay tick) */
 const indicators = new IndicatorSwitch(S.indicators);
@@ -214,15 +222,25 @@ let ownStopLines = [];
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
 /** whether the test pilot is stopping at a traffic light */
 let autopilotHolds = false;
-const drive = new Drive(S.drive, B);
-/** overall length of the player's bus, both bodies of an articulated bus (m) */
-const playerLength = B.trailer
-  ? B.bodyLength -
-    B.rearOverhang +
-    B.trailer.hitchOffset +
-    B.trailer.trailerWheelbase +
-    B.trailer.trailerRearOverhang
-  : B.bodyLength;
+/** driving parameters of the player's vehicle (the tram shares the speed rule of the bus) */
+const driveParams = TRAM ? /** @type {typeof S.drive} */ (/** @type {unknown} */ (S.tramDrive)) : S.drive;
+/** the tram on its track (#139), null for a bus */
+const rail = tramShape ? new RailDrive(S.tramDrive, tramShape) : null;
+const drive = rail ?? new Drive(S.drive, B);
+/** overall length of the player's bus, both bodies of an articulated bus, or of the tram (m) */
+const playerLength = tramShape
+  ? tramShape.tram.length
+  : B.trailer
+    ? B.bodyLength -
+      B.rearOverhang +
+      B.trailer.hitchOffset +
+      B.trailer.trailerWheelbase +
+      B.trailer.trailerRearOverhang
+    : B.bodyLength;
+/** where each stop of the tram route is served, set by load() @type {import('./tram.js').TramStop[]} */
+let tramStopList = [];
+/** the 3D tram, set by load() @type {ReturnType<typeof makeTram> | null} */
+let tramLook = null;
 const clock = new ServiceClock(P.dep);
 /** date of the game "YYYYMMDD" (#55), from the URL or the service @type {string} */
 let gameDate = P.date;
@@ -249,7 +267,8 @@ const INTERIOR = /** @type {const} */ (['cabin', 'passenger']);
 const VIEW_COUNT = CAMS.length + INTERIOR.length;
 const mirrors = new Mirrors(renderer, S.camera.mirrors, B);
 let camMode = +(new URLSearchParams(location.search).get('cam') || 0) % VIEW_COUNT,
-  zoom = 1,
+  // a tram is far longer than a bus: the exterior cameras start further away (#139)
+  zoom = TRAM ? S.tramCar.cameraZoom : 1,
   camYaw = 0;
 const orbit = new OrbitCamera(S.camera.orbit);
 const doors = new Doors(S.gameplay);
@@ -286,7 +305,7 @@ let walkerSprites;
 let solid;
 // debug mode: free flight, collisions off (ghost), turbo
 const fly = new FreeFly(S.debug, S.camera.orbit);
-const turboParams = turboDrive(S.drive, S.debug);
+const turboParams = turboDrive(driveParams, S.debug);
 const flyKeys = { up: false, down: false, fast: false };
 let flying = false,
   ghost = false,
@@ -328,11 +347,57 @@ function laneAt(s) {
 
 /** Place the bus on the line the buses drive (#85), at `s` m along the route. @param {number} s */
 function placeOnRoute(s) {
+  if (rail) {
+    const p = track.pos(s);
+    rail.place(p.x, p.y, p.h);
+    return afterTramMove();
+  }
   const p = driveTrack.pos(s);
   drive.place(p.x, p.y, p.h);
   busZ = p.z; // route altitude: picks the deck when the route is on a bridge
   progress = s + B.rearOverhang;
   camYaw = p.h;
+}
+
+/** Put the front of the tram `front` m along its track (#139). @param {number} front */
+function placeTram(front) {
+  /** @type {RailDrive} */ (rail).placeAt(front);
+  afterTramMove();
+}
+
+/** Height, progress along the route and camera of the tram after a move. */
+function afterTramMove() {
+  const r = /** @type {RailDrive} */ (rail);
+  busZ = driveTrack.pos(r.front - B.bodyLength).z;
+  const c = drive.center;
+  progress = nearest(c.x, c.y, 0, 0).s;
+  camYaw = drive.h;
+}
+
+/**
+ * The rail track of the tram route (#139): its matched tracks resampled every `step` m, at the height of
+ * the ground, or of the deck on a bridge.
+ * @param {import('./tram.js').TracksData} tracks @param {number} step
+ */
+function railTrack(tracks, step) {
+  const chain = railChain(tracks, line.id, P.route);
+  if (!chain) throw new Error(`no track for tram ${line.id} route ${P.route}`);
+  const { points, levels } = resample(chain.points, chain.levels, step);
+  const pts = points.flatMap(([x, y], k) => [x, y, (levels[k] === 1 ? hf.deckAt(x, y) : null) ?? hf.h(x, y)]);
+  return new Track({ ...line.routes[P.route], pts, stops: [] }, step);
+}
+
+/**
+ * The view settings of an inside view: the cab of the tram has its own (#139).
+ * @param {(typeof INTERIOR)[number]} id
+ */
+function insideView(id) {
+  return TRAM && id === 'cabin' ? S.camera.tramCabin : S.camera[id];
+}
+
+/** Side of the doors at the next stop: 1 right, -1 left (the platform of a tram stop). */
+function doorSide() {
+  return tramStopList[service.next]?.side ?? 1;
 }
 
 // ------------------------------------------------------------------ chargement
@@ -347,7 +412,7 @@ async function load() {
       if (!r.ok) throw new Error(f);
       return r.json();
     });
-  const [index, l, networkData, map, terrain, tileIndex, roads, landmarks] = await Promise.all([
+  const [index, l, networkData, map, terrain, tileIndex, roads, landmarks, tracks] = await Promise.all([
     get('lines/index.json'),
     get(`lines/${encodeURIComponent(P.line)}.json`),
     // every line on the minimap (#130); the game runs without it
@@ -358,9 +423,17 @@ async function load() {
     get('roads.json'),
     // landmarks drawn by hand (#16); the world stands without them
     get('landmarks.json').catch(() => null),
+    TRAM ? get('tracks.json') : null,
   ]);
   lineIndex = index;
   line = l;
+  // a tram line is driven with a tram, a bus line with a bus: fix an address typed by hand
+  if ((line.mode === 'tram') !== TRAM) {
+    const q = new URLSearchParams(location.search);
+    q.set('bus', line.mode === 'tram' ? 'tram' : 'std');
+    location.replace('hd2d.html?' + q);
+    return;
+  }
   if (!line.routes[P.route]) throw new Error(`route ${P.route} of line ${line.id}`);
   const routes = line.routes.map((route) => new Track(route, line.step));
   track = routes[P.route];
@@ -388,15 +461,18 @@ async function load() {
   lane = laneOffsets(track, kerbs, laneParams);
   const roadLanes = guidanceLanes(roads);
   const guideParams = { ...S.guidance, bodyWidth: B.bodyWidth, kerbMargin: S.gameplay.kerbMargin };
-  const guide = guidanceLine(track, roadLanes, lane, guideParams);
+  const rails = tracks ? railTrack(tracks, line.step) : null;
+  const guide = rails ? railGuide(track, rails) : guidanceLine(track, roadLanes, lane, guideParams);
   // the buses drive the guidance line and stop at the traffic lights on their way (#85)
   const network = new RoadNetwork(roads, S.traffic.speeds, hf.tunnelEdges);
   signals = new SignalMap(roads, network, S.signals);
   /** @param {import('./guidance.js').GuidanceLine} g */
   const stopLinesOf = (g) =>
     routeStopLines(g, roadLanes, (from, to) => signals.approachOf(from, to), line.step);
-  driveTrack = new Track(drivingRoute(line.routes[P.route], guide), line.step);
-  ownStopLines = stopLinesOf(guide);
+  driveTrack = rails ?? new Track(drivingRoute(line.routes[P.route], guide), line.step);
+  rail?.setTrack(driveTrack);
+  // the tram has no signals of its own yet: no stop line of the road lights on its way
+  ownStopLines = rails ? [] : stopLinesOf(guide);
   if (debug)
     console.info('guidance off the roads (m along the route):', offRoadStretches(guide.onRoad, track.step));
   // the service date of the timetable; without one, the first day type of the line
@@ -412,7 +488,8 @@ async function load() {
       i,
       departures: departuresOf(line, [i], serviceDay).map((d) => toSec(d.time)),
     }))
-    .filter((r) => r.i === P.route || r.departures.length);
+    // the other trams of the line come with #140: none of them for now
+    .filter((r) => !TRAM && (r.i === P.route || r.departures.length));
   const fleetDirections = fleetRoutes.map(({ route, i, departures }) => {
     const g =
       i === P.route
@@ -452,7 +529,7 @@ async function load() {
     { dir: fleetRoutes.findIndex((r) => r.i === P.route), dep: toSec(P.dep) },
     { light: (group, phase) => signals.light(group, phase), ...lightRule },
   );
-  const places = placeStops(track, kerbs, {
+  const busPlaces = placeStops(track, kerbs, {
     kerbSearch: S.world.kerbSearch,
     shelterSetback: S.world.shelterSetback,
     laneOffset: S.gameplay.laneOffset,
@@ -468,8 +545,34 @@ async function load() {
   };
   /** @type {import('./kerb.js').StopPlace[]} */
   const otherPlaces = [];
+  if (tracks && rails)
+    tramStopList = tramStops(
+      rails,
+      track.stops,
+      tracks.routes[line.id]?.[P.route]?.stops ?? [],
+      tracks.platforms,
+      {
+        length: playerLength,
+        halfWidth: B.bodyWidth / 2,
+        frontDoorSetback: B.frontDoorSetback,
+        stopMargin: S.tramCar.stopMargin,
+        waitOffset: S.tramCar.waitOffset,
+      },
+    );
+  // the tram stops at its platforms: no bus stop drawn, the people wait on the platform
+  /** @type {import('./kerb.js').StopPlace[]} */
+  const places = TRAM
+    ? tramStopList.map((stop) => ({
+        x: stop.door.x,
+        y: stop.door.y,
+        shelterX: stop.wait.x,
+        shelterY: stop.wait.y,
+        h: stop.wait.h,
+        kerb: true,
+      }))
+    : busPlaces;
   routes.forEach((route, i) => {
-    if (i === P.route) return;
+    if (i === P.route || TRAM) return;
     for (const p of placeStops(route, kerbs, stopParams))
       if (![...places, ...otherPlaces].some((q) => Math.hypot(q.x - p.x, q.y - p.y) < S.world.stopMerge))
         otherPlaces.push(p);
@@ -478,6 +581,8 @@ async function load() {
     // the front door must reach the kerb, not the GTFS point that may lie on the carriageway
     s.x = places[i].x;
     s.y = places[i].y;
+    // a tram stop is where its first door stands, along the platform
+    if (TRAM) s.s = nearest(s.x, s.y, s.s, 80).s;
     s.served = false;
     s.missed = false;
   });
@@ -490,7 +595,7 @@ async function load() {
   world = buildWorld(
     scene,
     hf,
-    { map, tiles, stops: [...places, ...otherPlaces], guide, line, streets, landmarks },
+    { map, tiles, stops: TRAM ? [] : [...places, ...otherPlaces], guide, line, streets, landmarks },
     track,
     S,
     season,
@@ -513,7 +618,11 @@ async function load() {
   trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators);
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
   solid = { hit: (x, y) => world.index.hit(x, y) || fleet.hit(x, y) || traffic.hit(x, y, busZ) };
-  bus = makeBus(B, S.lights, S.camera, S.indicators, line.id);
+  if (tramShape) {
+    tramLook = makeTram(tramShape, S, line);
+    bus = /** @type {ReturnType<typeof makeBus>} */ (/** @type {unknown} */ (tramLook));
+    scene.add(...tramLook.others);
+  } else bus = makeBus(B, S.lights, S.camera, S.indicators, line.id);
   scene.add(bus.group);
   // headlights at the front corners of the bus, aimed at the road ahead
   headlights.forEach((light, i) => {
@@ -536,7 +645,8 @@ async function load() {
     time: P.dep,
   });
   updateDaylight();
-  placeOnRoute(P.s !== null ? P.s : Math.max(0, track.stops[0].s - 4));
+  if (TRAM && P.s === null) placeTram(tramStopList[0].front);
+  else placeOnRoute(P.s !== null ? P.s : Math.max(0, track.stops[0].s - 4));
   // arrets deja derriere le point de depart (mode test)
   const plan = drawService(track.stops.length, serviceSeed(P.dep, P.route), S.gameplay, S.passengers);
   service = new StopService(track.stops, plan, S.gameplay, S.passengers);
@@ -545,7 +655,7 @@ async function load() {
     hf,
     // under the shelter, or at the kerb where a building leaves no room for one
     places.map((p, i) =>
-      world.shelters[i] ? { x: p.shelterX, y: p.shelterY, h: p.h } : { x: p.x, y: p.y, h: p.h },
+      TRAM || world.shelters[i] ? { x: p.shelterX, y: p.shelterY, h: p.h } : { x: p.x, y: p.y, h: p.h },
     ),
     plan.stops.map((r) => r.board),
     S.passengers,
@@ -631,17 +741,26 @@ function trafficObstacles(centre) {
       out.push({ x: x + Math.cos(h) * along, y: y + Math.sin(h) * along, r, v, h, priority, z });
     }
   };
+  // the tram: each module along its own heading (#139)
+  if (rail)
+    rail.modules().forEach((pose, k) => {
+      const length = rail.tram.modules[k];
+      const x = pose.x + (Math.cos(pose.h) * length) / 2,
+        y = pose.y + (Math.sin(pose.h) * length) / 2;
+      discs(x, y, pose.h, length, Math.max(0, drive.v), true, busZ);
+    });
   // the player's bus: from its front back over its whole length, rear body included (taken straight)
   const middle = B.bodyLength / 2 - playerLength / 2;
-  discs(
-    centre.x + Math.cos(drive.h) * middle,
-    centre.y + Math.sin(drive.h) * middle,
-    drive.h,
-    playerLength,
-    Math.max(0, drive.v),
-    true,
-    busZ,
-  );
+  if (!rail)
+    discs(
+      centre.x + Math.cos(drive.h) * middle,
+      centre.y + Math.sin(drive.h) * middle,
+      drive.h,
+      playerLength,
+      Math.max(0, drive.v),
+      true,
+      busZ,
+    );
   // and the room just before its nose, where a crossing car would stop it (#95)
   const claim = B.bodyLength / 2 + r;
   out.push({
@@ -759,19 +878,23 @@ function update(dt) {
   offT = n.d > G.offRouteDistance ? offT + dt : 0;
   $('offroute').hidden = offT < G.offRouteDelay;
 
-  // stop service: the front door (front right of the bus) at the stop, doors open long enough
+  // stop service: the front door (front right of the bus) at the stop, doors open long enough; the first
+  // door of a tram on the platform side, anywhere near its place (#139)
   const st = track.stops[service.next];
-  const door = drive.point(doorAhead(), B.bodyWidth / 2);
+  const side = doorSide();
+  const door = drive.point(doorAhead(), (side * B.bodyWidth) / 2);
   const at = service.next;
+  const slack = TRAM ? S.tramCar.stopSlack : 0;
   const { event, moves } = service.update(dt, {
     progress,
-    doorDistance: st ? Math.hypot(door.x - st.x, door.y - st.y) : Infinity,
+    doorDistance: st ? Math.max(0, Math.hypot(door.x - st.x, door.y - st.y) - slack) : Infinity,
     doorsOpen: doors.open,
     onRoute: n.d < 25,
   });
   for (const move of moves) {
     if (move === 'board') crowd.board(at, door);
-    else crowd.alight(door, drive.h);
+    // people step off away from the vehicle, on the platform side
+    else crowd.alight(door, side > 0 ? drive.h : drive.h + Math.PI);
   }
   if (event) stopToast(event);
 }
@@ -898,6 +1021,10 @@ function render(dt) {
   showIndicators();
   for (const w of bus.wheels) w.rotation.z -= (drive.v * dt) / 0.5;
   renderRearBody(dt, sh);
+  if (rail && tramLook) {
+    tramLook.placeModules(rail.modules(), sh);
+    tramLook.setCab(keys.up ? 1 : keys.down ? -1 : 0, dt, Math.abs(drive.v) * 3.6, !doors.closed);
+  }
 
   // camera
   const inside = flying ? null : interiorView();
@@ -907,7 +1034,7 @@ function render(dt) {
   else followCamera(dt, m, sh);
   bus.interior.visible = inside !== null;
   document.body.classList.toggle('cabin', inside === 'cabin');
-  const fov = inside ? S.camera[inside].fov : m.fov,
+  const fov = inside ? insideView(inside).fov : m.fov,
     near = inside ? S.camera.interiorNear : 1;
   if (camera.fov !== fov || camera.near !== near) {
     camera.fov = fov;
@@ -1007,7 +1134,7 @@ function interiorView() {
 function autoView() {
   const inside = interiorView();
   return inside
-    ? { yaw: drive.h, pitch: S.camera[inside].pitch }
+    ? { yaw: drive.h, pitch: insideView(inside).pitch }
     : { yaw: camYaw, pitch: CAMS[camMode].pitch };
 }
 
@@ -1017,10 +1144,10 @@ function autoView() {
  * @param {number} dt @param {(typeof INTERIOR)[number]} id
  */
 function insideCamera(dt, id) {
-  const eye = eyePosition(S.camera[id], B);
+  const eye = eyePosition(insideView(id), B);
   bus.group.updateMatrixWorld();
   const p = bus.body.localToWorld(tmpV.set(eye.x, eye.y, eye.z));
-  const view = orbit.view(dt, drive.h, S.camera[id].pitch);
+  const view = orbit.view(dt, drive.h, insideView(id).pitch);
   const look = lookTarget({ x: p.x, y: -p.z, z: p.y }, view.yaw, view.pitch);
   $('camReset').hidden = orbit.state === 'auto';
   camera.position.copy(p);
@@ -1169,7 +1296,8 @@ const doorAhead = () => B.bodyLength - B.rearOverhang - B.frontDoorSetback;
 
 /** Place the bus with its front door at stop `i`. @param {number} i */
 function placeAtStop(i) {
-  placeOnRoute(Math.max(0, track.stops[i].s - doorAhead()));
+  if (TRAM) placeTram(tramStopList[i].front);
+  else placeOnRoute(Math.max(0, track.stops[i].s - doorAhead()));
   service.reset(progress);
   doors.reset();
   toast(t('debug.teleported', { stop: track.stops[i].name }));
@@ -1234,7 +1362,7 @@ function setDebug(on) {
     if (flying) setFlying(false);
     ghost = false;
     flyKeys.up = flyKeys.down = flyKeys.fast = false;
-    drive.tune(S.drive);
+    drive.tune(driveParams);
   }
   preferences.debug = on;
   savePreferences(storage(), preferences);
@@ -1270,7 +1398,7 @@ function debugKey(e) {
 function debugKeyUp(e) {
   if (isAction('turbo', e.code, bindings)) {
     flyKeys.fast = false;
-    drive.tune(S.drive);
+    drive.tune(driveParams);
   }
   if (isAction('flyUp', e.code, bindings)) flyKeys.up = false;
   if (isAction('flyDown', e.code, bindings)) flyKeys.down = false;
@@ -1316,7 +1444,7 @@ function frame(t) {
       acc -= STEP;
     }
   }
-  sound.setEngine(drive.v, throttle, paused);
+  sound.setEngine(drive.v, throttle, paused, drive.braking);
   render(el);
 }
 requestAnimationFrame(frame);
@@ -1338,6 +1466,11 @@ addEventListener('keydown', (e) => {
     if (doors.toggle(drive.v)) toast(t('toast.doorsTooFast'), 'bad');
     e.preventDefault();
   }
+  // horn of the bus, gong of the tram (#139)
+  if (is('horn') && !e.repeat && !flying) {
+    if (TRAM) sound.gong();
+    else sound.hornStart();
+  }
   if (is('indicatorLeft')) indicators.press('left');
   if (is('indicatorRight')) indicators.press('right');
   if (is('map')) minimap.cycleSize();
@@ -1348,7 +1481,7 @@ addEventListener('keydown', (e) => {
   }
   if (is('camera')) {
     camMode = (camMode + 1) % VIEW_COUNT;
-    zoom = 1;
+    zoom = TRAM ? S.tramCar.cameraZoom : 1;
     orbit.snap();
     const id = interiorView();
     toast(t('toast.camera', { name: t(id ? 'camera.' + id : CAMS[camMode].name) }));
@@ -1370,10 +1503,12 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => {
   const k = driveKey(e.code);
   if (k) keys[k] = false;
+  if (isAction('horn', e.code, bindings)) sound.hornStop();
   if (debug) debugKeyUp(e);
 });
 addEventListener('blur', () => {
   keys.up = keys.down = keys.left = keys.right = false;
+  sound.hornStop();
 });
 // camera libre : glisser avec le bouton gauche sur la vue 3D
 /** @type {{x: number, y: number} | null} */

@@ -16,6 +16,8 @@ export const BINDINGS = Object.freeze({
   // turn signals (#119): A and E on AZERTY, Q and E on QWERTY, around the steering keys
   indicatorLeft: ['KeyQ'],
   indicatorRight: ['KeyE'],
+  // horn of the bus, warning gong of the tram (#139)
+  horn: ['KeyT'],
   camera: ['KeyC'],
   resetView: ['KeyV'],
   guidance: ['KeyG'],
@@ -34,8 +36,8 @@ export const BINDINGS = Object.freeze({
   flyUp: ['Space'],
   flyDown: ['KeyX'],
   land: ['Enter'],
-  laterLight: ['KeyT'],
   earlierLight: ['KeyY'],
+  laterLight: ['KeyU'],
 });
 
 /** @typedef {keyof typeof BINDINGS} Action */

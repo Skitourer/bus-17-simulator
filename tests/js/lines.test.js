@@ -73,6 +73,8 @@ describe('routeNote', () => {
 
 describe('lineFamily', () => {
   it.each([
+    ['A', 'tram'],
+    ['E', 'tram'],
     ['C1', 'chrono'],
     ['C14', 'chrono'],
     ['17', 'proximo'],
