@@ -19,7 +19,8 @@ Output (local metres, x = east, y = north, origin = lines.ORIGIN shared by every
                    "mode": "tram" (tram lines only) }, ... ] }
   lines/network.json { "step": 20, "lines": [ { "id", "color", "calendar",
       "routes": [ { "xy": [x0, y0, ...] (one point every `step` m), "stops": [s0, t0, s1, t1, ...],
-                    "services": {...} }, ... ] }, ... ] }   (every bus line on the minimap, #130)
+                    "services": {...} }, ... ], "mode": "tram" (trams only) }, ... ] }
+                                                (every bus line on the minimap, #130, then the trams, #140)
 """
 
 import csv
@@ -276,9 +277,11 @@ def main() -> None:
         os.path.join(LINES_DIR, 'index.json'),
         {'origin': list(ORIGIN), 'bbox': [round(v, 1) for v in bounds_of(every_route)], 'lines': index},
     )
-    # the trams join the minimap with their own vehicles (#140)
-    buses = [line for line in built if line['id'] in LINES]
-    write_json(os.path.join(LINES_DIR, 'network.json'), network_of(buses, NETWORK_EVERY))
+    # the trams come after the buses, with their mode (#140)
+    vehicles = [line for line in built if line['id'] in LINES] + [
+        line for line in built if line['id'] in TRAMS
+    ]
+    write_json(os.path.join(LINES_DIR, 'network.json'), network_of(vehicles, NETWORK_EVERY))
 
 
 if __name__ == '__main__':

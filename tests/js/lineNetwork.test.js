@@ -63,7 +63,15 @@ describe('networkBuses', () => {
     expect(buses).toHaveLength(1);
     expect(buses[0].x).toBeGreaterThan(0);
     expect(buses[0].x).toBeLessThan(300);
-    expect(buses[0]).toMatchObject({ y: 0, color: '#ff0000', line: '19' });
+    expect(buses[0]).toMatchObject({ y: 0, color: '#ff0000', line: '19', tram: false });
+  });
+  it('tells the trams from the buses (#140)', () => {
+    const trams = daySchedule(
+      { ...network, lines: [{ ...network.lines[0], mode: 'tram' }] },
+      '20261130',
+      params,
+    );
+    expect(networkBuses(trams, 100, at('08:00') + 70, params, new Set())[0].tram).toBe(true);
   });
   it('shows no bus before the departure nor after the last dwell', () => {
     expect(networkBuses(schedule, 100, at('06:59'), params, new Set())).toEqual([]);

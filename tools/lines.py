@@ -135,7 +135,10 @@ def network_of(lines: list[dict[str, Any]], every: int) -> dict[str, Any]:
                     'services': route['services'],
                 }
             )
-        out.append({'id': line['id'], 'color': line['color'], 'calendar': line['calendar'], 'routes': routes})
+        entry = {'id': line['id'], 'color': line['color'], 'calendar': line['calendar'], 'routes': routes}
+        if 'mode' in line:
+            entry['mode'] = line['mode']  # the trams (#140)
+        out.append(entry)
     step = lines[0]['step'] * every if lines else 0
     return {'step': step, 'lines': out}
 

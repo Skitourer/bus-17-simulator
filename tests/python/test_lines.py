@@ -76,3 +76,5 @@ def test_network_of_keeps_one_point_in_every_and_the_last() -> None:
     assert route['xy'] == [0.0, 0.0, 6.0, 0.0, 8.0, 0.0]
     assert route['stops'] == [0.0, 0, 8.0, 60]
     assert network['lines'][0]['color'] == '#33A457'
+    assert 'mode' not in network['lines'][0]
+    assert network_of([{**line, 'mode': 'tram'}], 3)['lines'][0]['mode'] == 'tram'
