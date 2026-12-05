@@ -103,7 +103,15 @@ from streets import (
     sidewalk_zone,
     tunnel_portals,
 )
-from terraces import BELOW_REACH, footprint, split_edges, terrace_record, terrace_runs, terraced_ground
+from terraces import (
+    BELOW_REACH,
+    footprint,
+    split_edges,
+    terrace_record,
+    terrace_runs,
+    terraced_ground,
+    track_terraces,
+)
 from trackbed import (
     bed_zone,
     bridge_edges,
@@ -323,9 +331,15 @@ class TerracedRoads:
         surface: Polygon | MultiPolygon,
         junction_surfaces: BaseGeometry,
         defects: BaseGeometry,
+        tracks: list[tuple[RoadEdge, Profile]],
     ) -> None:
-        runs = terrace_runs(edges, profiles, junction_surfaces, defects)
+        runs = terrace_runs(edges, profiles, junction_surfaces, defects, tracks)
         ground_edges, ground_profiles, self.edges, self.profiles = split_edges(edges, profiles, runs)
+        free = min([0, *(n for e in [*ground_edges, *self.edges] for n in (e.a, e.b))]) - 1
+        raised = track_terraces(tracks, edges, profiles, junction_surfaces, free)
+        print(f'  {len(raised)} plateformes de tram tenues par un mur au-dessus des routes')
+        self.edges += [e for e, _ in raised]
+        self.profiles += [p for _, p in raised]
         self.area = footprint(self.edges)
         self.ground_surface = MultiPolygon(polygon_parts(surface.difference(self.area)))
         self.ground_heights = RoadHeights(ground_edges, ground_profiles)
@@ -390,6 +404,7 @@ class World:
     water: BaseGeometry
     origin: Point
     track_heights: RoadHeights | None  # heights along the ground-level tram tracks (#153)
+    track_beds: list[tuple[RoadEdge, Profile]]  # their edges and profiles
     beds: BaseGeometry  # their flat beds
     axes: BaseGeometry  # their axes
     terraces: TerracedRoads | None = None
@@ -474,6 +489,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         water=Polygon(),
         origin=(bx0, by0),
         track_heights=RoadHeights(beds, bed_profiles) if beds else None,
+        track_beds=list(zip(beds, bed_profiles, strict=True)),
         beds=bed_area,
         axes=MultiLineString([e.coords for e in beds]),
     )
@@ -625,14 +641,21 @@ def tram_beds(
         return ground, []
     pts = points(xs, ys)
     keep = distances(local, pts) <= SIDEWALK if not local.is_empty else np.zeros(len(xs), dtype=bool)
-    if w.terraces is not None:
-        keep |= distances(clip(w.terraces.area, near), pts) <= 0
+    raised = clip(w.terraces.area, near) if w.terraces is not None else Polygon()
+    if not raised.is_empty:
+        keep |= distances(raised, pts) <= 0
     ground = track_ground(xs, ys, ground, beds, w.track_heights, keep)
     ox, oy = float(xs[0]), float(ys[0])
     n = round(math.sqrt(len(xs)))
     axes = clip(w.axes, box(ox, oy, ox + TILE, oy + TILE))
     lines = [g for g in getattr(axes, 'geoms', [axes]) if isinstance(g, LineString) and not g.is_empty]
-    return ground, track_tilts(ground, ox, oy, n, STEP, lines)
+    tilts = track_tilts(ground, ox, oy, n, STEP, lines)
+    if tilts and not raised.is_empty:
+        # a track held by a wall lies on its flat terrace, not on the ground grid
+        where = np.array([t[:2] for t in tilts])
+        clear = distances(raised, points(where[:, 0], where[:, 1])) > 0
+        tilts = [t for t, ok in zip(tilts, clear.tolist(), strict=True) if ok]
+    return ground, tilts
 
 
 def run_tiles[T, R](task: Callable[[T], R], jobs: list[T], world: World, workers: int, label: str) -> list[R]:
@@ -730,6 +753,7 @@ def main() -> None:
         world.surface,
         terrace_junctions(world.edges),
         MultiPoint([(x, y) for x, y, slope in before if slope > CROSS_SLOPE_MAX]),
+        world.track_beds,
     )
     print(f'  avant les terrasses : {sum(s[2] > CROSS_SLOPE_MAX for s in before)} triangles trop en devers')
     jobs = [(key, shaped[key][0], shaped[key][1]) for key in chosen]

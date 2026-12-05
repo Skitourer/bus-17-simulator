@@ -36,6 +36,11 @@ from streets import (
 BED_WIDTH = 3.0
 # m along a track over which its height eases from the road it leaves back to its own profile
 TIE_LENGTH = 30.0
+# a track on a road takes its height where it crosses the road (more than about 30 degrees) or runs in it at
+# nearly its height; a track along a road more than this far below or above it runs beside it (the outlines
+# of OSM overlap), held by a wall (terraces.above_tracks)
+TIE_STEP = 1.0  # m
+TIE_CROSSING = 0.87  # cosine of the smallest angle between a track and a road it crosses
 TILT_HALF = 1.5  # m each side of the axis where the build check measures the tilt across a track
 TILT_MAX = 0.04  # m/m: tilt across a track reported by the build check (the bed of a tramway is level)
 TILT_STEP = 2.0  # m between the samples of the build check
@@ -52,6 +57,8 @@ def track_edges(records: Sequence[Sequence[int]]) -> list[RoadEdge]:
             BED_WIDTH,
             frozenset({'oneway'}),
             [(r[k] / 10, r[k + 1] / 10) for k in range(4, len(r), 2)],
+            # no sidewalk: a terrace of a track is as wide as its bed
+            'service',
         )
         for r in records
         if r[3] == 0
@@ -101,6 +108,13 @@ def track_profiles(
         road = np.zeros_like(p.s)
         if on_road.any():
             road[on_road] = roads.heights(xs[on_road], ys[on_road])
+            rx, ry = roads.directions(xs[on_road], ys[on_road])
+            ax, ay = coordinates(interpolate(line, np.maximum(p.s[on_road] - 1.0, 0.0)))
+            bx, by = coordinates(interpolate(line, p.s[on_road] + 1.0))
+            norm = np.maximum(np.hypot(bx - ax, by - ay), 1e-9)
+            crossing = np.abs(rx * (bx - ax) / norm + ry * (by - ay) / norm) < TIE_CROSSING
+            level = np.abs(road[on_road] - tied.z[on_road]) <= TIE_STEP
+            on_road[on_road] = crossing | level
         out.append(tied_to_roads(tied, on_road, road))
     return out
 
