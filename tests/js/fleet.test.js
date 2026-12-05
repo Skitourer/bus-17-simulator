@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { Fleet, projectOnTrack, scheduledPosition } from '../../src/hd2d/fleet.js';
+import { DrawnHeights, Fleet, projectOnTrack, scheduledPosition } from '../../src/hd2d/fleet.js';
 import { SETTINGS, straightTrack } from './fixtures.js';
 
 const params = { ...SETTINGS.fleet, dwellTime: 20, maxDwellShare: 0.4, catchUpSpeed: 14, gap: 4 };
@@ -124,5 +124,36 @@ describe('Fleet', () => {
     // driving off: brake lights off
     for (let t = 200.2; t < 203; t += 0.1) fleet.update(t, 0.1, far);
     expect(fleet.buses[0].braking).toBe(false);
+  });
+});
+
+describe('DrawnHeights', () => {
+  // a bridge 8 m above the ground between x = 40 and x = 60; the route altitude is on its deck there
+  const deckCatch = 1.5;
+  /** @param {number} x @param {number} zRef */
+  const surface = (x, zRef) => (x >= 40 && x <= 60 && Math.abs(8 - zRef) < deckCatch ? 8 : 0);
+  /** @param {number} x */
+  const routeAltitude = (x) => (x >= 40 && x <= 60 ? 8 : 0);
+
+  it('keeps a bus on the road under a bridge although its route altitude is on the deck (#147)', () => {
+    const heights = new DrawnHeights();
+    const bus = { dir: 0, dep: 3600 };
+    const key = DrawnHeights.key(/** @type {any} */ (bus));
+    for (let x = 0; x <= 100; x += 2) {
+      const z = surface(x, heights.reference(key, routeAltitude(x)));
+      expect(z).toBe(0);
+      heights.keep(key, z);
+      heights.endFrame();
+    }
+  });
+
+  it('places a bus first drawn on the deck at its route altitude, then forgets the buses not drawn', () => {
+    const heights = new DrawnHeights();
+    expect(heights.reference('0:3600', 8)).toBe(8);
+    heights.keep('0:3600', 8);
+    heights.endFrame();
+    expect(heights.reference('0:3600', 0)).toBe(8);
+    heights.endFrame();
+    expect(heights.reference('0:3600', 0)).toBe(0);
   });
 });
