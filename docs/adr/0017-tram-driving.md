@@ -25,7 +25,14 @@ controls the speed, the doors and the gong. The game was written for a bus: free
 ## Consequences
 
 - The bus code paths stay as they were; the tram branches are in `main.js` behind `TRAM`.
-- No tram signals, no speed limits along the track, no other trams yet (#140).
+- Speed limits along the track come from the OSM `maxspeed` of the tracks (`maxspeed` in
+  `tracks.json`, `tramSignals.defaultSpeedLimit` when missing); the lowest limit under the whole
+  tram applies.
+- The tram has its own signals (R17 white bars) where its track enters a junction with traffic
+  lights; it calls the junction `callDistance` m ahead, the roads get their amber and clearance
+  red, then its signal goes; the cycle starts again once the tram has cleared the junction. It no
+  longer obeys the road lights.
+- No other trams yet (#140).
 
 ## Rejected alternatives
 

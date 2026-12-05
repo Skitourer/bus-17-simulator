@@ -6,6 +6,7 @@ No network and no files: tools/build_tracks.py reads the OSM extract and the lin
 import heapq
 import itertools
 import math
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -223,6 +224,16 @@ def track_level(tags: dict[str, str]) -> int:
     if tags.get('tunnel', 'no') not in ('no', 'building_passage'):
         return 2
     return 0
+
+
+def speed_limit(tags: dict[str, str]) -> int:
+    """Speed limit of a track in km/h from its OSM `maxspeed` (a number, or a number with km/h or mph), 0
+    when it is missing or not a number (`signals`, `walk`...)."""
+    match = re.fullmatch(r'\s*(\d+(?:\.\d+)?)\s*(km/h|kmh|mph)?\s*', tags.get('maxspeed', ''))
+    if not match:
+        return 0
+    value = float(match.group(1)) * (1.609344 if match.group(2) == 'mph' else 1.0)
+    return round(value)
 
 
 def split_line(coords: Sequence[Point], longest: float) -> list[list[Point]]:

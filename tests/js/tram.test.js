@@ -73,6 +73,11 @@ describe('railChain', () => {
       [150, 0],
     ]);
     expect(chain?.levels).toEqual([0, 0, 0, 1]);
+    expect(chain?.limits).toEqual([0, 0, 0, 0]);
+  });
+
+  it('carries the speed limit of each track (#139)', () => {
+    expect(railChain({ ...TRACKS, maxspeed: [50, 30] }, 'T', 0)?.limits).toEqual([50, 50, 50, 30]);
   });
 
   it('is null for a line or a route without matched tracks', () => {
@@ -99,6 +104,15 @@ describe('resample', () => {
       [3, 3],
     ]);
     expect(levels).toEqual([0, 0, 1, 1]);
+  });
+
+  it('carries the speed limits like the levels (#139)', () => {
+    const square = [
+      [0, 0],
+      [3, 0],
+      [3, 4],
+    ];
+    expect(resample(square, [0, 1, 1], 2, [50, 30, 30]).limits).toEqual([50, 50, 30, 30]);
   });
 
   it('keeps both ends of a line shorter than a step', () => {

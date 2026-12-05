@@ -28,7 +28,14 @@ libre (`Drive`), une ou deux caisses, arrêts au trottoir.
 
 - Les chemins de code du bus restent tels quels ; les branches du tram sont dans `main.js`
   derrière `TRAM`.
-- Pas encore de signaux de tram, de limites de vitesse le long de la voie ni d'autres trams (#140).
+- Les limites de vitesse le long de la voie viennent du `maxspeed` OSM des voies (`maxspeed` dans
+  `tracks.json`, `tramSignals.defaultSpeedLimit` quand il manque) ; la limite la plus basse sous
+  tout le tram s'applique.
+- Le tram a ses propres signaux (barres blanches R17) là où sa voie entre dans un carrefour à
+  feux ; il appelle le carrefour `callDistance` m avant, les routes passent à l'orange puis au
+  rouge de dégagement, puis son signal s'ouvre ; le cycle reprend une fois le carrefour dégagé
+  par le tram. Il n'obéit plus aux feux de la route.
+- Pas encore d'autres trams (#140).
 
 ## Alternatives rejetées
 

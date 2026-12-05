@@ -10,6 +10,7 @@ from tracks import (
     match_route,
     platform_side,
     pole_positions,
+    speed_limit,
     split_line,
     track_level,
 )
@@ -93,3 +94,11 @@ def test_overhead_line_poles_stand_right_of_the_track() -> None:
     poles = pole_positions([(0.0, 0.0), (100.0, 0.0)], 30.0, 2.0)
     assert [(round(x), round(y)) for x, y, _ in poles] == [(15, -2), (45, -2), (75, -2)]
     assert all(h == 0.0 for _, _, h in poles)
+
+
+def test_speed_limits_read_numbers_and_units() -> None:
+    assert speed_limit({'maxspeed': '50'}) == 50
+    assert speed_limit({'maxspeed': '30 km/h'}) == 30
+    assert speed_limit({'maxspeed': '20 mph'}) == 32
+    assert speed_limit({'maxspeed': 'signals'}) == 0
+    assert speed_limit({}) == 0

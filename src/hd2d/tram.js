@@ -15,6 +15,7 @@ import { Drive } from './drive.js';
  * @property {number[]} nodes
  * @property {number[][]} edges [from node, to node, oneway, level, x, y, ...] coordinates in decimetres
  * @property {number[][]} platforms flat decimetre outlines
+ * @property {number[]} [maxspeed] speed limit of each edge (km/h, OSM `maxspeed`), 0 when unknown
  * @property {Record<string, {edges: number[], stops: [number, string][]}[]>} routes matched routes by line;
  * an edge `e` run backwards is written `-e - 1`; each stop is [platform index or -1, "left" | "right" | ""]
  */
@@ -56,9 +57,10 @@ export function tramGeometry(car, bus) {
 
 /**
  * The matched tracks of a tram route as one polyline in running order (m), with the level of each point
- * (0 ground, 1 bridge, 2 tunnel); null when the route has no matched track.
+ * (0 ground, 1 bridge, 2 tunnel) and the speed limit of its track (km/h, 0 unknown); null when the route
+ * has no matched track.
  * @param {TracksData} tracks @param {string} lineId @param {number} routeIndex
- * @returns {{points: number[][], levels: number[]} | null}
+ * @returns {{points: number[][], levels: number[], limits: number[]} | null}
  */
 export function railChain(tracks, lineId, routeIndex) {
   const route = tracks.routes[lineId]?.[routeIndex];
@@ -67,9 +69,12 @@ export function railChain(tracks, lineId, routeIndex) {
   const points = [];
   /** @type {number[]} */
   const levels = [];
+  /** @type {number[]} */
+  const limits = [];
   for (const code of route.edges) {
     const forward = code >= 0;
-    const edge = tracks.edges[forward ? code : -code - 1];
+    const index = forward ? code : -code - 1;
+    const edge = tracks.edges[index];
     /** @type {number[][]} */
     const pts = [];
     for (let k = 4; k + 1 < edge.length; k += 2) pts.push([edge[k] / 10, edge[k + 1] / 10]);
@@ -79,20 +84,23 @@ export function railChain(tracks, lineId, routeIndex) {
       if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.05) continue;
       points.push(p);
       levels.push(edge[3]);
+      limits.push(tracks.maxspeed?.[index] ?? 0);
     }
   }
-  return points.length >= 2 ? { points, levels } : null;
+  return points.length >= 2 ? { points, levels, limits } : null;
 }
 
 /**
- * A polyline resampled every `step` m from its start (the last point closes it), with the level of the
- * nearest original point before each sample.
+ * A polyline resampled every `step` m from its start (the last point closes it), with the level (and the
+ * speed limit) of the nearest original point before each sample.
  * @param {number[][]} points @param {number[]} levels @param {number} step
- * @returns {{points: number[][], levels: number[]}}
+ * @param {number[]} [limits] one per point
+ * @returns {{points: number[][], levels: number[], limits: number[]}}
  */
-export function resample(points, levels, step) {
+export function resample(points, levels, step, limits = levels.map(() => 0)) {
   const out = [points[0]];
   const outLevels = [levels[0]];
+  const outLimits = [limits[0]];
   let carried = 0;
   for (let k = 0; k + 1 < points.length; k++) {
     const [ax, ay] = points[k],
@@ -103,6 +111,7 @@ export function resample(points, levels, step) {
       const f = at / length;
       out.push([ax + (bx - ax) * f, ay + (by - ay) * f]);
       outLevels.push(levels[k]);
+      outLimits.push(limits[k]);
       at += step;
     }
     carried = length - (at - step);
@@ -111,8 +120,9 @@ export function resample(points, levels, step) {
   if (out.length < 2) {
     out.push(points[points.length - 1]);
     outLevels.push(levels[levels.length - 1]);
+    outLimits.push(limits[limits.length - 1]);
   }
-  return { points: out, levels: outLevels };
+  return { points: out, levels: outLevels, limits: outLimits };
 }
 
 /**
