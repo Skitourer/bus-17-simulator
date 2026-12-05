@@ -60,6 +60,16 @@ Les étapes (`build_line`, `build_map`, `build_terrain`, `build_buildings`, `bui
 La première génération du réseau complet demande environ une heure de requêtes d'altitude IGN
 (ADR 0014).
 
+Les tuiles du monde sont construites en parallèle, un processus par cœur moins deux (`--workers N` pour
+changer). Pour vérifier vite une modification, ne reconstruire que quelques tuiles (leurs clés `i_j` sont
+dans `data/grenoble/tiles/`), en liste ou en rectangle ; la génération complète reste la référence (les
+terrasses ne voient que les tuiles autour) :
+
+```sh
+uv run python tools/build_streets.py --tiles 20_30,21_30
+uv run python tools/build_streets.py --tiles 20_30:22_32
+```
+
 ## Documentation
 
 - Cahier des charges : [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md)
