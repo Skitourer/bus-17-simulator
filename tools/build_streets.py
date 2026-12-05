@@ -113,6 +113,7 @@ from terraces import (
     track_terraces,
 )
 from trackbed import (
+    BESIDE_GAP,
     bed_zone,
     bridge_edges,
     deck_ends,
@@ -465,7 +466,9 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     near_tracks = clip(surface, union_all([LineString(e.coords) for e in beds]).buffer(SIDEWALK + 1)).buffer(
         SIDEWALK
     )
-    bed_profiles = track_profiles(beds, terrain, heights, near_tracks, deck_heights)
+    axes = union_all([LineString(e.coords) for e in beds])
+    beside = clip(surface, axes.buffer(BESIDE_GAP + 1)).buffer(BESIDE_GAP)
+    bed_profiles = track_profiles(beds, terrain, heights, near_tracks, deck_heights, beside)
     return World(
         terrain=terrain,
         edges=edges,

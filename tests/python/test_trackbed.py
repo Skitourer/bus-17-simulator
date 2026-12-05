@@ -6,6 +6,8 @@ from shapely import LineString, Polygon
 from streets import Profile, RoadEdge, RoadHeights, TerrainGrid, road_profiles
 from trackbed import (
     BED_WIDTH,
+    BESIDE_GAP,
+    BESIDE_STEP,
     TILT_MAX,
     TRAM_NODE_OFFSET,
     bed_zone,
@@ -169,3 +171,31 @@ def test_track_at_a_deck_end_is_not_tied_to_the_road_passing_under_the_deck() ->
     zone = LineString(quay.coords).buffer(5.5)
     p = track_profiles(edges, terrain, roads, zone, {0: 206.0})[0]
     assert p.z[0] == pytest.approx(206.0)
+
+
+def test_a_track_along_a_road_lies_at_its_height_unless_far_above_or_at_a_deck_end() -> None:
+    # #166: the terrain raised a track 4 m over the road it runs along; much higher, it keeps a wall
+    terrain = side_slope(0.0)
+    street = road([(-200, 0), (200, 0)])
+    edges = track_edges([record(0, 1, 0, [(-200, 8), (200, 8)])])
+    zone = LineString(street.coords).buffer(3.0)
+    beside = zone.buffer(BESIDE_GAP)
+
+    def track_over(drop: float, fixed: dict[int, float] | None = None) -> Profile:
+        flat_road = [Profile(np.array([0.0, 400.0]), np.array([200.0 - drop, 200.0 - drop]))]
+        roads = RoadHeights([street], flat_road)
+        return track_profiles(edges, terrain, roads, zone, fixed, beside)[0]
+
+    assert track_over(4.0).at(200) == pytest.approx(196.0)
+    assert track_over(BESIDE_STEP + 3).at(200) == pytest.approx(200.0)
+    assert track_over(4.0, {0: 200.0}).z[0] == pytest.approx(200.0)
+
+
+def test_both_tracks_of_a_double_track_follow_the_road_when_only_one_is_near_it() -> None:
+    terrain = side_slope(0.0)
+    street = road([(-200, -8), (200, -8)])
+    zone = LineString(street.coords).buffer(3.0)
+    beside = zone.buffer(6.0)  # the track at y = 0 is inside, the one at y = 3.5 is not
+    roads = RoadHeights([street], [Profile(np.array([0.0, 400.0]), np.array([197.0, 197.0]))])
+    profiles = track_profiles(track_edges(DOUBLE_TRACK), terrain, roads, zone, None, beside)
+    assert [p.at(200) for p in profiles] == pytest.approx([197.0, 197.0])
