@@ -233,6 +233,65 @@ body {
 #cabin .blinker.on {
   color: #3ddc5a;
 }
+/* tram speed limit (#139): a French round sign, red ring, black figures; flashing red when speeding */
+.limit {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 5px solid #d0202a;
+  background: #fff;
+  color: #111;
+  font-weight: 800;
+  font-size: 15px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+.limit[hidden],
+.tramSignal[hidden] {
+  display: none;
+}
+.limit.over {
+  background: #ffd5d5;
+}
+#speed .limit {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+}
+/* next tram signal (#139): a white bar on black, horizontal at stop, vertical to go (R17) */
+.tramSignal {
+  width: 30px;
+  height: 30px;
+  background: #111214;
+  border: 2px solid #3b3f44;
+  border-radius: 4px;
+  position: relative;
+  box-sizing: border-box;
+}
+.tramSignal::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 4px;
+  background: #f4f4f0;
+  transform: translate(-50%, -50%);
+}
+.tramSignal.go::after {
+  width: 4px;
+  height: 18px;
+}
+#speed .tramSignal {
+  position: absolute;
+  right: 15px;
+  top: 54px;
+}
+#cabin .limit,
+#cabin .tramSignal {
+  align-self: center;
+}
 #cabin .blinker {
   align-self: center;
   font-size: 26px;

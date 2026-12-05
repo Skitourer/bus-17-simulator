@@ -185,6 +185,18 @@ export class SignalMap {
       const h = Math.atan2(lane.pts[n - 1] - lane.pts[n - 3], lane.pts[n - 2] - lane.pts[n - 4]);
       entering[group].push({ lane: id, group, h });
     });
+    /** @type {import('./tramSignals.js').JunctionArea[]} the junctions as the trams see them (#139) */
+    this.junctions = this.groups.map((g, group) => {
+      const nodes = [...g.nodes];
+      const widest = Math.max(0, ...entering[group].map((e) => network.lanes[e.lane].width / 2));
+      return {
+        xs: nodes.map((n) => roads.nodes[2 * n] / 10),
+        ys: nodes.map((n) => roads.nodes[2 * n + 1] / 10),
+        reach: widest + settings.stopLineGap,
+      };
+    });
+    /** @type {Map<number, number>} junctions called by a tram (#139): time of the call */
+    this.calls = new Map();
     entering.forEach((list, group) => {
       const axis = mainAxis(list.map((e) => e.h));
       for (const { lane: id, h } of list) {
@@ -231,9 +243,43 @@ export class SignalMap {
     this.time += dt;
   }
 
-  /** Light of a phase of a group now. @param {number} group @param {0 | 1} phase @returns {Light} */
+  /**
+   * Light of a phase of a group now. A junction called by a tram ends its green with the amber, then
+   * holds every phase at red until the tram has gone (#139).
+   * @param {number} group @param {0 | 1} phase @returns {Light}
+   */
   light(group, phase) {
-    return lightAt(this.time + this.groups[group].offset, phase, this.p);
+    const call = this.calls.get(group);
+    if (call === undefined) return lightAt(this.time + this.groups[group].offset, phase, this.p);
+    const before = lightAt(call + this.groups[group].offset, phase, this.p);
+    return this.time - call < this.p.amber && before !== 'red' ? 'amber' : 'red';
+  }
+
+  /**
+   * A tram coming to a junction asks for priority (#139): its signal goes once the roads have had their
+   * amber and the clearance red. @param {number} group
+   */
+  call(group) {
+    if (!this.calls.has(group)) this.calls.set(group, this.time);
+  }
+
+  /**
+   * The tram has cleared the junction: the cycle starts again with the green of the main axis.
+   * @param {number} group
+   */
+  release(group) {
+    if (!this.calls.delete(group)) return;
+    const cycle = 2 * (this.p.green + this.p.amber + this.p.allRed);
+    this.groups[group].offset = ((-this.time % cycle) + cycle) % cycle;
+  }
+
+  /**
+   * Signal of the trams at a junction: go once their call has emptied it.
+   * @param {number} group @returns {import('./tramSignals.js').TramLight}
+   */
+  tramLight(group) {
+    const call = this.calls.get(group);
+    return call !== undefined && this.time - call >= this.p.amber + this.p.allRed ? 'go' : 'stop';
   }
 }
 

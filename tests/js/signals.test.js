@@ -127,6 +127,33 @@ describe('SignalMap', () => {
     expect(map.light(0, 0)).not.toBe(before === 'green' ? 'green' : 'none');
   });
 
+  it('gives the junction its tram area: its nodes and the reach of its stop lines (#139)', () => {
+    const { map } = lights();
+    expect(map.junctions).toEqual([{ xs: [0], ys: [0], reach: 3 + P.stopLineGap }]);
+  });
+
+  it('ends the green with the amber when a tram calls, then lets the tram go (#139)', () => {
+    const { map } = lights();
+    const green = map.light(0, 0) === 'green' ? 0 : 1;
+    const red = /** @type {0 | 1} */ (1 - green);
+    expect(map.tramLight(0)).toBe('stop');
+    map.call(0);
+    expect(map.light(0, green)).toBe('amber');
+    expect(map.light(0, red)).toBe('red');
+    map.advance(P.amber);
+    expect(map.light(0, green)).toBe('red');
+    expect(map.tramLight(0)).toBe('stop');
+    map.advance(P.allRed);
+    expect(map.tramLight(0)).toBe('go');
+    map.advance(100);
+    expect(map.light(0, green)).toBe('red');
+    map.release(0);
+    expect(map.tramLight(0)).toBe('stop');
+    expect(map.light(0, 0)).toBe('green');
+    map.release(0);
+    expect(map.light(0, 0)).toBe('green');
+  });
+
   it('works without signal data', () => {
     const roads = crossroads();
     delete roads.signals;

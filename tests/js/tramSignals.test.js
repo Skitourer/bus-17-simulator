@@ -1,0 +1,61 @@
+// @ts-check
+import { describe, expect, it } from 'vitest';
+import { calledGroups, limitAt, runAtStop, speedLimits, tramStopLines } from '../../src/hd2d/tramSignals.js';
+import { Track } from '../../src/world/track.js';
+
+/** A straight track eastwards along y = 0 from x = 0 to x = 400, sampled every 5 m. */
+function straightTrack() {
+  const pts = [];
+  for (let x = 0; x <= 400; x += 5) pts.push(x, 0, 200);
+  return new Track(/** @type {any} */ ({ pts, stops: [] }), 5);
+}
+
+describe('speed limits', () => {
+  it('turns km/h into m/s and fills the unknown limits', () => {
+    expect([...speedLimits([36, 0], 54)]).toEqual([10, 15]);
+  });
+
+  it('keeps the lowest limit under the whole tram', () => {
+    const limits = Float64Array.from([20, 20, 10, 10, 20, 20, 20, 20]);
+    expect(limitAt(limits, 5, 5, 4)).toBe(20);
+    expect(limitAt(limits, 5, 10, 4)).toBe(10);
+    // the back of a 12 m tram is still on the slow stretch
+    expect(limitAt(limits, 5, 25, 12)).toBe(10);
+    expect(limitAt(limits, 5, 32, 12)).toBe(20);
+    expect(limitAt(limits, 5, 1000, 12)).toBe(20);
+  });
+});
+
+describe('tram stop lines', () => {
+  const rail = straightTrack();
+  const junctions = [
+    { xs: [200], ys: [3], reach: 10 },
+    { xs: [1000], ys: [0], reach: 10 },
+  ];
+
+  it('stand where the track enters a junction, with the pole on its right', () => {
+    const lines = tramStopLines(rail, junctions, 2);
+    expect(lines).toHaveLength(1);
+    const [line] = lines;
+    expect(line.group).toBe(0);
+    expect(line.s).toBeCloseTo(195);
+    expect(line.clear).toBeCloseTo(210);
+    expect(line.x).toBeCloseTo(195);
+    expect(line.y).toBeCloseTo(-2);
+  });
+
+  it('call the junction from a distance until the back of the tram has cleared it', () => {
+    const lines = tramStopLines(rail, junctions, 2);
+    expect(calledGroups(lines, 50, 30, 120)).toEqual(new Set());
+    expect(calledGroups(lines, 80, 30, 120)).toEqual(new Set([0]));
+    expect(calledGroups(lines, 235, 30, 120)).toEqual(new Set([0]));
+    expect(calledGroups(lines, 245, 30, 120)).toEqual(new Set());
+  });
+
+  it('tell when the tram passes its signal at stop', () => {
+    const lines = tramStopLines(rail, junctions, 2);
+    expect(runAtStop(lines, 190, 196, () => 'stop')?.group).toBe(0);
+    expect(runAtStop(lines, 190, 196, () => 'go')).toBeNull();
+    expect(runAtStop(lines, 196, 200, () => 'stop')).toBeNull();
+  });
+});

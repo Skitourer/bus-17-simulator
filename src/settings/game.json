@@ -3885,5 +3885,52 @@
       "unit": "colour",
       "doc": "Bellows between the modules."
     }
+  },
+  "tramSignals": {
+    "defaultSpeedLimit": {
+      "value": 50,
+      "unit": "km/h",
+      "min": 10,
+      "max": 70,
+      "doc": "Speed limit of a tram track without OSM `maxspeed` (#139).",
+      "source": "Code de la route R413-3: 50 km/h in built-up areas; most Grenoble tracks are tagged 50"
+    },
+    "overspeedTolerance": {
+      "value": 5,
+      "unit": "km/h",
+      "min": 0,
+      "max": 20,
+      "doc": "The tram counts as speeding only beyond its speed limit plus this margin."
+    },
+    "callDistance": {
+      "value": 150,
+      "unit": "m",
+      "min": 30,
+      "max": 400,
+      "doc": "A tram calls the junction ahead for priority when its front comes this close to the tram stop line: the roads then get their amber and their clearance red, and the tram signal goes.",
+      "source": "French tram priority systems detect the tram 100 to 200 m before the junction"
+    },
+    "poleSetback": {
+      "value": 2.2,
+      "unit": "m",
+      "min": 1.5,
+      "max": 5,
+      "doc": "Distance of a tram signal pole to the right of the track axis: clear of a 2.4 m wide tram."
+    },
+    "headSize": {
+      "value": 0.36,
+      "unit": "m",
+      "min": 0.2,
+      "max": 0.6,
+      "doc": "Side of the square face of a tram signal head (one white bar, horizontal at stop, vertical to go).",
+      "source": "R17 tram signals (IISR part 6): a white bar on a black background"
+    },
+    "runMinSpeed": {
+      "value": 1,
+      "unit": "m/s",
+      "min": 0,
+      "max": 5,
+      "doc": "Slower than this when its front passes a tram signal at stop, the tram is not counted as running it (it is being placed)."
+    }
   }
 }

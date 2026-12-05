@@ -153,6 +153,8 @@
       "closing": "Fermeture…"
     },
     "doorsLamp": "PORTES",
+    "speedLimit": "Vitesse limite de la voie (km/h)",
+    "tramSignal": "Prochain signal tram : barre horizontale à l'arrêt, verticale pour passer",
     "onBoard": "{count} voyageurs à bord"
   },
   "toast": {
@@ -161,6 +163,8 @@
     "endOfService": "Terminus ! Fin du service.",
     "bump": "Accrochage !",
     "redLight": "Feu rouge grillé !",
+    "tramSignal": "Signal tram franchi à l'arrêt !",
+    "tramSpeeding": "Excès de vitesse : limite {limit} km/h",
     "servedOnTime": "{stop} · à l'heure !",
     "servedDelta": "{stop} · {delta}",
     "missedStop": "Arrêt manqué : {stop}",

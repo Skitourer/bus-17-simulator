@@ -46,6 +46,8 @@ import { RoadNetwork, Traffic } from './traffic.js';
 import { TrafficLook } from './traffic3d.js';
 import { RedLightWatch, SignalMap, approachSpeed, routeStopLines, stopLineAhead } from './signals.js';
 import { SignalLook } from './signals3d.js';
+import { calledGroups, limitAt, runAtStop, speedLimits, tramStopLines } from './tramSignals.js';
+import { TramSignalLook } from './tramSignals3d.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
 import { BillboardPool } from './instances.js';
@@ -222,6 +224,17 @@ let driveTrack;
 let ownStopLines = [];
 /** the traffic light rule of the buses: the decelerations of the traffic (#85) */
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
+/** the tram signals on the way of the tram, set by load() (#139) @type {import('./tramSignals.js').TramStopLine[]} */
+let tramLines = [];
+/** speed limit of every sample of the rail track (m/s), set by load() (#139) */
+let tramLimits = new Float64Array(0);
+/** junctions the tram calls for priority, the front of the tram at the last step, signals run, speeding */
+let tramCalls = new Set();
+let tramFront = 0;
+let tramSignalsRun = 0;
+let speeding = false;
+/** @type {TramSignalLook | null} */
+let tramSignalLook = null;
 /** whether the test pilot is stopping at a traffic light */
 let autopilotHolds = false;
 /** driving parameters of the player's vehicle (the tram shares the speed rule of the bus) */
@@ -389,6 +402,7 @@ function placeTram(front) {
 function afterTramMove() {
   const r = /** @type {RailDrive} */ (rail);
   busZ = driveTrack.pos(r.front - B.bodyLength).z;
+  tramFront = r.front;
   const c = drive.center;
   progress = nearest(c.x, c.y, 0, 0).s;
   camYaw = drive.h;
@@ -402,8 +416,9 @@ function afterTramMove() {
 function railTrack(tracks, step) {
   const chain = railChain(tracks, line.id, P.route);
   if (!chain) throw new Error(`no track for tram ${line.id} route ${P.route}`);
-  const { points, levels } = resample(chain.points, chain.levels, step);
+  const { points, levels, limits } = resample(chain.points, chain.levels, step, chain.limits);
   const pts = points.flatMap(([x, y], k) => [x, y, (levels[k] === 1 ? hf.deckAt(x, y) : null) ?? hf.h(x, y)]);
+  tramLimits = speedLimits(limits, S.tramSignals.defaultSpeedLimit);
   return new Track({ ...line.routes[P.route], pts, stops: [] }, step);
 }
 
@@ -530,8 +545,9 @@ async function load() {
     routeStopLines(g, roadLanes, (from, to) => signals.approachOf(from, to), line.step);
   driveTrack = rails ?? new Track(drivingRoute(line.routes[P.route], guide), line.step);
   rail?.setTrack(driveTrack);
-  // the tram has no signals of its own yet: no stop line of the road lights on its way
-  ownStopLines = rails ? [] : stopLinesOf(guide);
+  // the tram stops at its own signals, not at the road lights (#139)
+  tramLines = rails ? tramStopLines(rails, signals.junctions, S.tramSignals.poleSetback) : [];
+  ownStopLines = rails ? tramLines.map((l) => ({ s: l.s, group: l.group, phase: 0 })) : stopLinesOf(guide);
   if (debug)
     console.info('guidance off the roads (m along the route):', offRoadStretches(guide.onRoad, track.step));
   // the service date of the timetable; without one, the first day type of the line
@@ -676,6 +692,11 @@ async function load() {
   scene.add(walkerSprites.mesh);
   trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators);
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
+  if (TRAM)
+    tramSignalLook = new TramSignalLook(scene, tramLines, (x, y) => hf.h(x, y), {
+      poleHeight: S.signals.poleHeight,
+      headSize: S.tramSignals.headSize,
+    });
   solid = { hit: (x, y) => world.index.hit(x, y) || fleet.hit(x, y) || traffic.hit(x, y, busZ) };
   if (tramShape) {
     tramLook = makeTram(tramShape, S, line);
@@ -781,6 +802,35 @@ function buildSynoptic() {
 }
 
 // ------------------------------------------------------------------ simulation
+/**
+ * The rules of the tram (#139): it calls the junctions ahead for priority and releases them once cleared,
+ * it is told when it passes its signal at stop or drives above its speed limit.
+ * @param {RailDrive} tram
+ */
+function tramRules(tram) {
+  const p = S.tramSignals;
+  const wanted = calledGroups(tramLines, tram.front, tram.tram.length, p.callDistance);
+  for (const group of tramCalls) if (!wanted.has(group)) signals.release(group);
+  for (const group of wanted) signals.call(group);
+  tramCalls = wanted;
+  const run = runAtStop(tramLines, tramFront, tram.front, (group) => signals.tramLight(group));
+  tramFront = tram.front;
+  if (run && tram.v >= p.runMinSpeed) {
+    tramSignalsRun++;
+    toast(t('toast.tramSignal'), 'bad');
+  }
+  const limit = currentLimit(tram);
+  if (!speeding && tram.v > limit + p.overspeedTolerance / 3.6) {
+    speeding = true;
+    toast(t('toast.tramSpeeding', { limit: Math.round(limit * 3.6) }), 'bad');
+  } else if (tram.v <= limit) speeding = false;
+}
+
+/** Speed limit of the tram now (m/s). @param {RailDrive} tram */
+function currentLimit(tram) {
+  return limitAt(tramLimits, driveTrack.step, tram.front, tram.tram.length);
+}
+
 /**
  * What the cars and bikes stop before: the player's bus and the other buses near it, as discs along each bus.
  * @param {{x: number, y: number}} centre @returns {import('./traffic.js').Obstacle[]}
@@ -899,6 +949,7 @@ function update(dt) {
   fleet.update(clock.t, dt, { x: centre.x, y: centre.y, h: drive.h, length: playerLength });
   const busDiscs = trafficObstacles(centre);
   signals.advance(dt);
+  if (rail) tramRules(rail);
   traffic.update(dt, centre, [...busDiscs, ...walkers.obstacles()]);
   // a car the driver keeps pushing against, or standing just before the bus held by it, gives way (#95)
   if (doors.closed && !ghost && (inp.up || inp.down || trafficWait > 0)) {
@@ -921,7 +972,7 @@ function update(dt) {
   });
   if (ev) toast(t('toast.' + ev), 'bad');
   const nose = drive.point(B.bodyLength - B.rearOverhang, 0);
-  if (redLights.step(nose.x, nose.y, drive.h, drive.v) >= 0) {
+  if (!TRAM && redLights.step(nose.x, nose.y, drive.h, drive.v) >= 0) {
     redLightsRun++;
     toast(t('toast.redLight'), 'bad');
   }
@@ -958,6 +1009,24 @@ function update(dt) {
   if (event) stopToast(event);
 }
 
+/**
+ * The speed limit sign and the next tram signal on the dashboards (#139).
+ * @param {RailDrive} tram
+ */
+function tramHud(tram) {
+  const limit = String(Math.round(currentLimit(tram) * 3.6));
+  for (const id of ['limitSign', 'cabLimit']) {
+    $(id).hidden = false;
+    $(id).textContent = limit;
+    $(id).classList.toggle('over', speeding);
+  }
+  const next = tramLines.find((l) => l.s >= tram.front - 1 && l.s - tram.front < S.tramSignals.callDistance);
+  for (const id of ['tramSignal', 'cabSignal']) {
+    $(id).hidden = !next;
+    $(id).className = 'tramSignal ' + (next ? signals.tramLight(next.group) : '');
+  }
+}
+
 /** Test pilot (?auto): drives the line the buses drive (#85) and stops at the red lights. */
 function autopilot() {
   // 8 m ahead: a longer look cuts the corners onto the bridges, over the quays (water collision)
@@ -968,12 +1037,17 @@ function autopilot() {
   while (err > Math.PI) err -= 2 * Math.PI;
   while (err < -Math.PI) err += 2 * Math.PI;
   const nose = drive.point(B.bodyLength - B.rearOverhang, 0);
-  const front = projectOnTrack(driveTrack, nose.x, nose.y, progress + B.bodyLength / 2, 20).s;
-  // once it brakes for a line, it waits there until green (its speed no longer decides)
+  const front = rail
+    ? rail.front
+    : projectOnTrack(driveTrack, nose.x, nose.y, progress + B.bodyLength / 2, 20).s;
+  // once it brakes for a line, it waits there until green (its speed no longer decides); the tram waits
+  // for its own signal (#139)
   const gap = stopLineAhead(
     ownStopLines,
     front,
-    (group, phase) => signals.light(group, phase),
+    rail
+      ? (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red')
+      : (group, phase) => signals.light(group, phase),
     autopilotHolds ? 0 : drive.v,
     lightRule,
   );
@@ -986,7 +1060,8 @@ function autopilot() {
   }
   // aim a metre before the line: the bus brakes progressively
   const room = Math.min(gap === null ? Infinity : gap - 1, clear);
-  const speed = Math.min(S.simulation.autopilotSpeed, approachSpeed(room, S.traffic.braking));
+  const top = rail ? Math.min(S.simulation.autopilotSpeed, currentLimit(rail)) : S.simulation.autopilotSpeed;
+  const speed = Math.min(top, approachSpeed(room, S.traffic.braking));
   // held by the traffic: waiting for a vehicle ahead, or wanting to go and not moving (pushed back)
   const held = (clear < 3 || speed > 1) && drive.v < S.traffic.stuckSpeed;
   trafficWait = held ? trafficWait + STEP : 0;
@@ -1117,6 +1192,7 @@ function render(dt) {
   );
   drawWalkers(camera.position.x, -camera.position.z);
   signalLook.update();
+  tramSignalLook?.update((group) => signals.tramLight(group));
   trafficLook.draw(
     traffic.vehicles,
     camera.position.x,
@@ -1307,6 +1383,7 @@ function hud() {
   if (debug) debugPanel();
   $('clk').textContent = hms(clock.t);
   $('spd').textContent = String(Math.round(Math.abs(drive.v) * 3.6));
+  if (rail) tramHud(rail);
   const c = drive.center;
   $('alt').textContent = Math.round(busZ) + ' m';
   const sl = hf.slopeAt(c.x, c.y, drive.h, busZ, 10) * 100;
