@@ -187,9 +187,12 @@ export class StopService {
   /**
    * @param {ServiceStop[]} stops updated in place (`served`, `missed`) for the displays
    * @param {ServicePlan} plan @param {Settings['gameplay']} gameplay @param {Settings['passengers']} passengers
+   * @param {boolean} [everyStop] the vehicle serves every stop, without stop requests: the trams of Grenoble
+   * stop at every stop (#160)
    */
-  constructor(stops, plan, gameplay, passengers) {
+  constructor(stops, plan, gameplay, passengers, everyStop = false) {
     this.stops = stops;
+    this.everyStop = everyStop;
     this.requests = plan.stops;
     this.g = gameplay;
     this.onBoard = plan.onBoard;
@@ -259,7 +262,7 @@ export class StopService {
     }
     if (bus.onRoute && bus.progress > st.s + this.g.missedStopDistance) {
       const { alight, board } = this.request;
-      st.missed = alight > 0 || board > 0;
+      st.missed = this.everyStop || alight > 0 || board > 0;
       this.advance();
       return { event: { type: st.missed ? 'missed' : 'passed', index }, moves };
     }

@@ -123,6 +123,16 @@ describe('StopService', () => {
     expect(moves).toEqual([]);
   });
 
+  it('counts every stop passed by a tram as missed, even an empty one (#160)', () => {
+    const service = new StopService(stops(), plan(), G, PX, true);
+    service.update(0.1, at(G.missedStopDistance + 1));
+    expect(service.update(0.1, at(300 + G.missedStopDistance + 1)).event).toEqual({
+      type: 'missed',
+      index: 1,
+    });
+    expect(service.stops[1].missed).toBe(true);
+  });
+
   it('does not serve with the doors open away from the stop', () => {
     const service = make();
     expect(service.update(10, at(0, true, G.stopDistance + 1)).event).toBeNull();
