@@ -25,6 +25,7 @@ from streets import (
     RoadHeights,
     TerrainGrid,
     dual_carriageways,
+    facing_samples,
     flat_vertices,
     natural_profiles,
     node_heights,
@@ -44,6 +45,12 @@ TIE_CROSSING = 0.87  # cosine of the smallest angle between a track and a road i
 # m: a road crossed more than this below or above the track passes under or over it (a bridge deck stands at
 # least overpasses.CLEARANCE, 5.55 m, above the road below): the track is not tied to it (#164)
 TIE_CROSSING_STEP = 3.0
+# a track running along a road within BESIDE_GAP m of its carriageway lies at the road height, up to
+# BESIDE_STEP m above or below it: the terrain model catches the foot of a slope or a cliff beside the road
+# and raised the track over it on a wall (#166: line E along the N481, at the height of the expressway behind
+# a low barrier). Farther or higher, the track keeps its own profile, held by a wall.
+BESIDE_GAP = 6.0
+BESIDE_STEP = 5.0
 TILT_HALF = 1.5  # m each side of the axis where the build check measures the tilt across a track
 TILT_MAX = 0.04  # m/m: tilt across a track reported by the build check (the bed of a tramway is level)
 TILT_STEP = 2.0  # m between the samples of the build check
@@ -94,31 +101,84 @@ def track_profiles(
     roads: RoadHeights,
     on_roads: BaseGeometry,
     fixed: dict[int, float] | None = None,
+    beside: BaseGeometry | None = None,
 ) -> list[Profile]:
     """Heights along the tracks: natural profiles, double tracks at a common height, tied at the switches
     and to the `fixed` node heights (the ends of the bridge decks), then to the roads they run on (`on_roads`:
-    the carriageway and the flat sidewalk beside it)."""
+    the carriageway and the flat sidewalk beside it) or along (`beside`: within BESIDE_GAP m of the
+    carriageway, away from the deck ends), the two tracks of a double track alike."""
     natural, nodes = track_nodes(edges, terrain)
     nodes |= fixed or {}
+    deck_ends = end_points(edges, set(fixed or {}))
+    before: list[Profile] = []
     out: list[Profile] = []
     for e, p in zip(edges, natural, strict=True):
         t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
         za, zb = nodes.get(e.a, float(p.z[0])), nodes.get(e.b, float(p.z[-1]))
         tied = Profile(p.s, p.z + (za - p.z[0]) * (1 - t) + (zb - p.z[-1]) * t)
+        before.append(tied)
         line = LineString(e.coords)
         xs, ys = coordinates(interpolate(line, p.s))
         on_road = distances(on_roads, points(xs, ys)) <= 0
+        along = np.zeros_like(on_road)
+        if beside is not None:
+            along = (distances(beside, points(xs, ys)) <= 0) & ~on_road & ~near_points(xs, ys, deck_ends)
+        near = on_road | along
         road = np.zeros_like(p.s)
-        if on_road.any():
-            road[on_road] = roads.heights(xs[on_road], ys[on_road])
-            rx, ry = roads.directions(xs[on_road], ys[on_road])
-            ax, ay = coordinates(interpolate(line, np.maximum(p.s[on_road] - 1.0, 0.0)))
-            bx, by = coordinates(interpolate(line, p.s[on_road] + 1.0))
+        if near.any():
+            road[near] = roads.heights(xs[near], ys[near])
+            rx, ry = roads.directions(xs[near], ys[near])
+            ax, ay = coordinates(interpolate(line, np.maximum(p.s[near] - 1.0, 0.0)))
+            bx, by = coordinates(interpolate(line, p.s[near] + 1.0))
             norm = np.maximum(np.hypot(bx - ax, by - ay), 1e-9)
             crossing = np.abs(rx * (bx - ax) / norm + ry * (by - ay) / norm) < TIE_CROSSING
-            step = np.abs(road[on_road] - tied.z[on_road])
-            on_road[on_road] = (crossing & (step <= TIE_CROSSING_STEP)) | (step <= TIE_STEP)
-        out.append(tied_to_roads(tied, on_road, road))
+            step = np.abs(road[near] - tied.z[near])
+            near[near] = np.where(
+                on_road[near],
+                (crossing & (step <= TIE_CROSSING_STEP)) | (step <= TIE_STEP),
+                ~crossing & (step <= BESIDE_STEP),
+            )
+        out.append(tied_to_roads(tied, near, road))
+    return shared_ties(edges, before, out)
+
+
+def end_points(edges: Sequence[RoadEdge], nodes: set[int]) -> FloatArray:
+    """(x, y) of the given nodes of the edges, one row each."""
+    ends = {e.a: e.coords[0] for e in edges if e.a in nodes} | {
+        e.b: e.coords[-1] for e in edges if e.b in nodes
+    }
+    return np.array(list(ends.values()), dtype=np.float64).reshape(-1, 2)
+
+
+def near_points(xs: FloatArray, ys: FloatArray, ends: FloatArray) -> BoolArray:
+    """Samples within TIE_LENGTH m of one of the `ends` (rows of x, y): a track meets a bridge deck there."""
+    if not len(ends):
+        return np.zeros(len(xs), dtype=bool)
+    gap = np.hypot(xs[:, None] - ends[None, :, 0], ys[:, None] - ends[None, :, 1])
+    return np.asarray(gap.min(axis=1) < TIE_LENGTH)
+
+
+def shared_ties(
+    edges: Sequence[RoadEdge], before: Sequence[Profile], after: Sequence[Profile]
+) -> list[Profile]:
+    """The two tracks of a double track tied alike: where only one of them was tied to a road (the other one
+    beyond reach of it), the larger change of two facing samples applies to both, so the bed stays level
+    across (#166)."""
+    if len(edges) < 2:
+        return list(after)
+    i, j = facing_samples(edges, list(after))
+    delta = np.concatenate([a.z - b.z for a, b in zip(after, before, strict=True)])
+    larger = np.abs(delta[j]) > np.abs(delta[i])
+    i, j = i[larger], j[larger]
+    order = np.argsort(np.abs(delta[j]))
+    shared = delta.copy()
+    shared[i[order]] = delta[j[order]]  # the largest change of each sample is written last
+    out: list[Profile] = []
+    start = 0
+    for b in before:
+        size = len(b.s)
+        out.append(Profile(b.s, b.z + shared[start : start + size]))
+        start += size
     return out
 
 

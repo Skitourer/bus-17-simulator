@@ -29,6 +29,7 @@ from shapes import (
     BoolArray,
     FloatArray,
     GeometryArray,
+    IntArray,
     clip,
     contains,
     coordinates,
@@ -199,21 +200,8 @@ def dual_carriageways(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) ->
     out = list(profiles)
     if len(kept) < 2:
         return out
-    xs, ys, tx, ty = sample_frames([edges[k] for k in kept], [profiles[k] for k in kept])
+    i, j = facing_samples([edges[k] for k in kept], [profiles[k] for k in kept])
     z = np.concatenate([profiles[k].z for k in kept])
-    owner = np.concatenate([np.full(len(profiles[k].s), n) for n, k in enumerate(kept)])
-    half = np.array([edges[k].width / 2 for k in kept])[owner]
-    tree = STRtree(points(xs, ys))
-    reach = 2 * float(half.max()) + DUAL_MEDIAN
-    i, j = tree.query(points(xs, ys), predicate='dwithin', distance=reach)
-    dx, dy = xs[j] - xs[i], ys[j] - ys[i]
-    facing = (
-        (owner[i] != owner[j])
-        & (np.abs(dx * tx[i] + dy * ty[i]) <= PROFILE_STEP / 2)
-        & (np.abs(dx * -ty[i] + dy * tx[i]) <= half[i] + half[j] + DUAL_MEDIAN)
-        & (np.abs(tx[i] * tx[j] + ty[i] * ty[j]) >= DUAL_PARALLEL)
-    )
-    i, j = i[facing], j[facing]
     total = np.bincount(i, weights=z[j], minlength=len(z))
     count = np.bincount(i, minlength=len(z))
     correction = np.where(count > 0, (total / np.maximum(count, 1) - z) / 2, 0.0)
@@ -224,6 +212,25 @@ def dual_carriageways(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) ->
         out[k] = Profile(profiles[k].s, profiles[k].z + smooth)
         start += size
     return out
+
+
+def facing_samples(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) -> tuple[IntArray, IntArray]:
+    """Pairs (i, j) of profile samples, numbered across the edges in order, that face each other on two
+    parallel edges side by side (the two carriageways of a road, the two tracks of a double track)."""
+    xs, ys, tx, ty = sample_frames(edges, profiles)
+    owner = np.concatenate([np.full(len(p.s), n) for n, p in enumerate(profiles)])
+    half = np.array([e.width / 2 for e in edges])[owner]
+    tree = STRtree(points(xs, ys))
+    reach = 2 * float(half.max()) + DUAL_MEDIAN
+    i, j = tree.query(points(xs, ys), predicate='dwithin', distance=reach)
+    dx, dy = xs[j] - xs[i], ys[j] - ys[i]
+    facing = (
+        (owner[i] != owner[j])
+        & (np.abs(dx * tx[i] + dy * ty[i]) <= PROFILE_STEP / 2)
+        & (np.abs(dx * -ty[i] + dy * tx[i]) <= half[i] + half[j] + DUAL_MEDIAN)
+        & (np.abs(tx[i] * tx[j] + ty[i] * ty[j]) >= DUAL_PARALLEL)
+    )
+    return i[facing], j[facing]
 
 
 def turn_samples(line: LineString, s: FloatArray) -> BoolArray:

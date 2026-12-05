@@ -14,6 +14,7 @@ from shapely.geometry.base import BaseGeometry
 
 type FloatArray = npt.NDArray[np.float64]
 type GeometryArray = npt.NDArray[np.object_]
+type IntArray = npt.NDArray[np.intp]
 type BoolArray = npt.NDArray[np.bool_]
 
 
