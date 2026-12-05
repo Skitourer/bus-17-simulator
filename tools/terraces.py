@@ -66,6 +66,65 @@ def upper_samples(edges: Sequence[RoadEdge], profiles: Sequence[Profile], kept: 
     return upper
 
 
+def above(upper: Sequence[tuple[RoadEdge, Profile]], lower: Sequence[tuple[RoadEdge, Profile]]) -> np.ndarray:
+    """Whether each profile sample of the `upper` edges (edge after edge) lies higher than TERRACE_RISE above
+    a sample of a `lower` edge less than TERRACE_GAP beside it."""
+    xs, ys, _, _ = sample_frames([e for e, _ in upper], [p for _, p in upper])
+    z = np.concatenate([p.z for _, p in upper])
+    out = np.zeros(len(z), dtype=bool)
+    if not lower:
+        return out
+    half = np.concatenate([np.full(len(p.s), e.width / 2) for e, p in upper])
+    lx, ly, _, _ = sample_frames([e for e, _ in lower], [p for _, p in lower])
+    lz = np.concatenate([p.z for _, p in lower])
+    l_half = np.concatenate([np.full(len(p.s), e.width / 2) for e, p in lower])
+    reach = float(half.max()) + float(l_half.max()) + TERRACE_GAP
+    i, j = STRtree(points(lx, ly)).query(points(xs, ys), predicate='dwithin', distance=reach)
+    gap = np.hypot(xs[i] - lx[j], ys[i] - ly[j]) - half[i] - l_half[j]
+    hit = (gap < TERRACE_GAP) & (z[i] - lz[j] > TERRACE_RISE)
+    out[i[hit]] = True
+    return out
+
+
+def above_tracks(
+    edges: Sequence[RoadEdge],
+    profiles: Sequence[Profile],
+    kept: Sequence[int],
+    tracks: Sequence[tuple[RoadEdge, Profile]],
+) -> np.ndarray:
+    """Whether each profile sample of the edges `kept` lies higher than TERRACE_RISE above a sample of a tram
+    track (bed and profile) less than TERRACE_GAP beside it (#153): a wall then holds the road above the
+    flat bed of the track, which keeps its own height."""
+    return above([(edges[k], profiles[k]) for k in kept], tracks)
+
+
+def track_terraces(
+    tracks: Sequence[tuple[RoadEdge, Profile]],
+    edges: Sequence[RoadEdge],
+    profiles: Sequence[Profile],
+    junctions: BaseGeometry,
+    first_node: int,
+) -> list[tuple[RoadEdge, Profile]]:
+    """Stretches of tram track higher than TERRACE_RISE above a ground-level road beside them (#153): a wall
+    holds the flat bed above the road (a road in a cutting, or dipping under a bridge, beside the track).
+    Cut ends get new node numbers from `first_node` downwards."""
+    kept = [(e, p) for e, p in zip(edges, profiles, strict=True) if e.level == 'ground']
+    if not tracks or not kept:
+        return []
+    flags = above(tracks, kept)
+    out: list[tuple[RoadEdge, Profile]] = []
+    start, node = 0, first_node
+    for e, p in tracks:
+        line = LineString(e.coords)
+        own = flags[start : start + len(p.s)]
+        start += len(p.s)
+        for s0, s1 in runs_of(own, p.s, TERRACE_PAD, line.length):
+            for a, b in outside(line, s0, s1, junctions):
+                out.append(sub_edge(e, p, a, b, node, node - 1))
+                node -= 2
+    return out
+
+
 def runs_of(flags: np.ndarray, s: np.ndarray, pad: float, length: float) -> list[tuple[float, float]]:
     """Intervals [start, end] around the flagged positions s, widened by `pad` and merged."""
     runs: list[tuple[float, float]] = []
@@ -83,10 +142,12 @@ def terrace_runs(
     profiles: Sequence[Profile],
     junctions: BaseGeometry,
     defects: BaseGeometry | None = None,
+    tracks: Sequence[tuple[RoadEdge, Profile]] = (),
 ) -> list[Terrace]:
     """The terraces of the ground-level roads, kept out of the `junctions` areas (a wall there would cut
     the junction surface); with `defects` (the places where the ground under a road is tilted across it),
-    only where the road is tilted: elsewhere the close roads already share a fitting ground."""
+    only where the road is tilted: elsewhere the close roads already share a fitting ground. A road above a
+    tram track beside it (`tracks`: ground-level beds and their profiles) is always a terrace."""
     kept = [k for k, e in enumerate(edges) if e.level == 'ground']
     if len(kept) < 2:
         return []
@@ -97,6 +158,9 @@ def terrace_runs(
         tilted[:] = False
         if not defects.is_empty:
             tilted[upper] = distances(defects, points(xs[upper], ys[upper])) < DEFECT_REACH
+    over_tracks = above_tracks(edges, profiles, kept, tracks)
+    upper |= over_tracks
+    tilted |= over_tracks
     out: list[Terrace] = []
     start = 0
     for k in kept:

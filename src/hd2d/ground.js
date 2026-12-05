@@ -47,7 +47,9 @@ import { Heightfield } from './heightfield.js';
  * @property {number[][]} banks water edges: [x, y, ...] (dm, relative to the tile origin)
  * @property {number[][]} [rails] axes of the tram tracks on the ground: [x, y, ...] (dm, relative; #79)
  * @property {number[][]} [platforms] tram platforms: outlines (closed) or lines [x, y, ...] (dm, relative)
- * @property {number[][]} [poles] overhead-line poles: [x, y, heading] (dm, relative; milliradians)
+ * @property {number[][]} [bridge_rails] axes of the tram tracks on bridges, like `rails` (#155)
+ * @property {number[][]} [poles] overhead-line poles: [x, y, heading] (dm, relative; milliradians), and a
+ * fourth value 1 on a bridge (#155)
  */
 
 /**

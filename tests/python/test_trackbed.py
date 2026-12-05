@@ -1,0 +1,160 @@
+"""Unit tests of the ground under the tram tracks (#153), on fictitious terrain and tracks only."""
+
+import numpy as np
+import pytest
+from shapely import LineString, Polygon
+from streets import Profile, RoadEdge, RoadHeights, TerrainGrid, road_profiles
+from trackbed import (
+    BED_WIDTH,
+    TILT_MAX,
+    TRAM_NODE_OFFSET,
+    bed_zone,
+    bridge_edges,
+    deck_ends,
+    deck_profiles,
+    grid_height,
+    report_tilts,
+    tied_to_roads,
+    track_edges,
+    track_ground,
+    track_profiles,
+    track_tilts,
+)
+
+
+def side_slope(slope_y: float) -> TerrainGrid:
+    """200 m + slope_y * y on a 40 m grid covering [-400, 400]^2: a hillside across tracks running east."""
+    n = 21
+    xs = -400 + np.arange(n) * 40.0
+    z = [round((200 + slope_y * y) * 10) for y in xs for _ in xs]
+    return TerrainGrid(-400, -400, n, n, 40, z)
+
+
+def record(a: int, b: int, level: int, coords: list[tuple[float, float]]) -> list[int]:
+    """A tracks.json edge: nodes, oneway, level, then x, y in decimetres."""
+    return [a, b, 1, level, *(round(v * 10) for p in coords for v in p)]
+
+
+def tile_grid(ox: float, oy: float, n: int, step: float) -> tuple[np.ndarray, np.ndarray]:
+    gx, gy = np.meshgrid(ox + np.arange(n) * step, oy + np.arange(n) * step)
+    return gx.ravel().astype(np.float64), gy.ravel().astype(np.float64)
+
+
+DOUBLE_TRACK = [
+    record(0, 1, 0, [(-200, 0), (200, 0)]),
+    record(2, 3, 0, [(200, 3.5), (-200, 3.5)]),
+]
+
+
+def road(coords: list[tuple[float, float]]) -> RoadEdge:
+    return RoadEdge(10, 11, 6.0, frozenset(), coords, 'primary')
+
+
+def test_track_edges_keep_the_ground_level_tracks_as_beds() -> None:
+    edges = track_edges([*DOUBLE_TRACK, record(4, 5, 1, [(0, 50), (10, 50)])])
+    assert len(edges) == 2
+    assert edges[0].width == BED_WIDTH
+    assert edges[0].coords[0] == (-200.0, 0.0)
+    assert 'oneway' in edges[0].flags
+
+
+def test_double_track_shares_one_height_on_a_hillside() -> None:
+    terrain = side_slope(0.2)
+    edges = track_edges(DOUBLE_TRACK)
+    far = road([(-200, 300), (200, 300)])
+    roads = RoadHeights([far], road_profiles([far], terrain))
+    profiles = track_profiles(edges, terrain, roads, Polygon())
+    # 3.5 m apart on a 20 % slope: 0.7 m apart naturally, the same height once shared
+    middle = [p.at(p.s[-1] / 2) for p in profiles]
+    assert abs(middle[0] - middle[1]) < 0.05
+
+
+def test_track_takes_the_road_height_where_it_runs_on_a_road() -> None:
+    p = Profile(np.array([0.0, 10, 20, 30, 40, 80]), np.zeros(6))
+    on = np.array([False, True, True, False, False, False])
+    road_z = np.array([0.0, 1.0, 1.0, 0.0, 0.0, 0.0])
+    tied = tied_to_roads(p, on, road_z)
+    assert tied.z[1] == 1.0 and tied.z[2] == 1.0
+    assert 0 < tied.z[3] < 1  # eases back over TIE_LENGTH
+    assert tied.z[-1] == 0.0  # beyond it, its own profile
+    assert tied.z[0] > 0  # before the road too
+    assert tied_to_roads(p, np.zeros(6, dtype=bool), road_z) is p
+
+
+def test_track_profiles_tie_a_track_to_the_road_it_crosses() -> None:
+    terrain = side_slope(0.1)
+    crossing = road([(0, -200), (0, 200)])
+    roads = RoadHeights([crossing], road_profiles([crossing], terrain))
+    edges = track_edges([record(0, 1, 0, [(-200, 20), (200, 20)])])
+    zone = LineString(crossing.coords).buffer(5.5)
+    p = track_profiles(edges, terrain, roads, zone)[0]
+    assert abs(p.at(200) - float(roads.heights(np.array([0.0]), np.array([20.0]))[0])) < 1e-6
+
+
+def test_track_ground_is_flat_across_the_bed_and_keeps_the_roads() -> None:
+    terrain = side_slope(0.2)
+    edges = track_edges(DOUBLE_TRACK)
+    far = road([(-200, 300), (200, 300)])
+    roads = RoadHeights([far], road_profiles([far], terrain))
+    profiles = track_profiles(edges, terrain, roads, Polygon())
+    tracks = RoadHeights(edges, profiles)
+    n, step, ox, oy = 21, 5.0, -50.0, -50.0
+    xs, ys = tile_grid(ox, oy, n, step)
+    natural = terrain.heights(xs, ys)
+    keep = ys > 40  # say, a road there
+    ground = track_ground(xs, ys, natural, bed_zone(edges), tracks, keep)
+    assert np.array_equal(ground[keep], natural[keep])
+    tilts = track_tilts(ground, ox, oy, n, step, [LineString(e.coords) for e in edges])
+    assert tilts and max(t[2] for t in tilts) < 0.01
+    before = track_tilts(natural, ox, oy, n, step, [LineString(e.coords) for e in edges])
+    assert min(t[2] for t in before) > TILT_MAX
+    assert track_ground(xs, ys, natural, Polygon(), tracks, keep) is natural
+
+
+def test_grid_height_follows_the_two_triangles_of_a_cell() -> None:
+    # one cell: corners sw 0, se 1, nw 2, ne 4
+    ground = np.array([0.0, 1.0, 2.0, 4.0])
+    assert grid_height(ground, 0, 0, 2, 5, 0, 0) == 0
+    assert grid_height(ground, 0, 0, 2, 5, 5, 5) == 4
+    assert grid_height(ground, 0, 0, 2, 5, 5, 0) == 1  # south-east of the diagonal
+    assert grid_height(ground, 0, 0, 2, 5, 0, 5) == 2
+
+
+def test_report_tilts_lists_the_worst_first() -> None:
+    lines = report_tilts([(0, 0, 0.01), (1, 1, 0.2), (2, 2, 0.1)])
+    assert lines[0].startswith('voies de tram : 2 points sur 3')
+    assert '20%' in lines[1] and '10%' in lines[2]
+
+
+def test_double_track_bridge_shares_one_deck_between_the_track_heights() -> None:
+    records = [
+        record(0, 1, 1, [(0, 0), (100, 0)]),
+        record(3, 2, 1, [(100, 3.5), (0, 3.5)]),
+        record(4, 5, 1, [(0, 50), (100, 50)]),
+    ]
+    bridges = bridge_edges(records)
+    assert len(bridges.edges) == 2
+    deck = bridges.edges[0]
+    assert deck.level == 'bridge' and 'tram' in deck.flags
+    assert deck.width == pytest.approx(3.5 + BED_WIDTH)
+    assert deck.coords[0] == pytest.approx((0, 1.75))
+    assert deck.a == TRAM_NODE_OFFSET
+    # the other track runs the other way: its node 3 is at the end of the deck, its node 2 at the start
+    assert bridges.ends[3 + TRAM_NODE_OFFSET] == (0, False)
+    assert bridges.ends[2 + TRAM_NODE_OFFSET] == (0, True)
+    flat = [Profile(np.array([0.0, 50, 100]), np.zeros(3)) for _ in bridges.edges]
+    decks = deck_profiles(bridges, flat, {0: 10.0, 2: 12.0, 1: 20.0, 3: 20.0})
+    assert decks[0].z.tolist() == pytest.approx([11.0, 15.5, 20.0])
+    assert decks[1].z.tolist() == [0.0, 0.0, 0.0]  # no track reaches its ends
+    ends = deck_ends(bridges, decks)
+    assert ends[0] == pytest.approx(11.0) and ends[3] == pytest.approx(20.0)
+
+
+def test_track_profiles_meet_the_fixed_heights_of_the_deck_ends() -> None:
+    terrain = side_slope(0.0)
+    far = road([(-200, 300), (200, 300)])
+    roads = RoadHeights([far], road_profiles([far], terrain))
+    edges = track_edges([record(0, 1, 0, [(-200, 0), (0, 0)])])
+    p = track_profiles(edges, terrain, roads, Polygon(), {1: 205.0})[0]
+    assert p.z[-1] == pytest.approx(205.0)
+    assert p.z[0] == pytest.approx(200.0)

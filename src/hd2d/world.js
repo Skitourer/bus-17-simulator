@@ -1687,6 +1687,7 @@ export function buildWorld(scene, hf, data, track, settings, season) {
             {
               origin: tileOrigin(hf, key),
               rails: tile.rails ?? [],
+              bridgeRails: tile.bridge_rails ?? [],
               platforms: tile.platforms ?? [],
               poles: tile.poles ?? [],
             },

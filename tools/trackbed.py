@@ -1,0 +1,283 @@
+"""Ground under the tram tracks (#153): flat across the track bed, like the ground under the roads (#76).
+
+A track on its own right of way (beside a road, on grass, along a hillside) lay on the natural ground, and the
+two tracks of a double track each followed their own natural height, so the bed and the tram tilted sideways.
+The tracks get a profile like the roads: the smoothed natural height along the track, the two tracks of a
+double track at a common height, tied at the switches, and equal to the road height where a track runs on a
+road. The ground of the bed takes that height, then banks back to the ground around it.
+
+Pure logic: tools/build_streets.py reads tracks.json and applies it to the tiles.
+"""
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import numpy as np
+from shapely import LineString, union_all
+from shapely import Point as ShapelyPoint
+from shapely.geometry.base import BaseGeometry
+from shapes import BoolArray, FloatArray, coordinates, distances, interpolate, points
+from streets import (
+    BANK,
+    Profile,
+    RoadEdge,
+    RoadHeights,
+    TerrainGrid,
+    dual_carriageways,
+    flat_vertices,
+    natural_profiles,
+    node_heights,
+    smoothstep,
+)
+
+# m: width of the flat bed of one track: a 2.65 m wide tram and a margin (Grenoble trams, Citadis 402 and
+# TFS: 2.30 m to 2.65 m wide)
+BED_WIDTH = 3.0
+# m along a track over which its height eases from the road it leaves back to its own profile
+TIE_LENGTH = 30.0
+# a track on a road takes its height where it crosses the road (more than about 30 degrees) or runs in it at
+# nearly its height; a track along a road more than this far below or above it runs beside it (the outlines
+# of OSM overlap), held by a wall (terraces.above_tracks)
+TIE_STEP = 1.0  # m
+TIE_CROSSING = 0.87  # cosine of the smallest angle between a track and a road it crosses
+TILT_HALF = 1.5  # m each side of the axis where the build check measures the tilt across a track
+TILT_MAX = 0.04  # m/m: tilt across a track reported by the build check (the bed of a tramway is level)
+TILT_STEP = 2.0  # m between the samples of the build check
+
+
+def track_edges(records: Sequence[Sequence[int]]) -> list[RoadEdge]:
+    """The ground-level tracks of tracks.json (level 0; bridges and tunnels left out), as edges of a bed of
+    BED_WIDTH m. They are marked one-way so that the two tracks of a double track share their height, like
+    two carriageways (dual_carriageways)."""
+    return [
+        RoadEdge(
+            int(r[0]),
+            int(r[1]),
+            BED_WIDTH,
+            frozenset({'oneway'}),
+            [(r[k] / 10, r[k + 1] / 10) for k in range(4, len(r), 2)],
+            # no sidewalk: a terrace of a track is as wide as its bed
+            'service',
+        )
+        for r in records
+        if r[3] == 0
+    ]
+
+
+def tied_to_roads(p: Profile, on_road: BoolArray, road: FloatArray) -> Profile:
+    """A track profile equal to the road height where the track is on a road (`on_road`, `road`: per
+    sample), the difference interpolated between two such places and fading over TIE_LENGTH m beyond."""
+    if not on_road.any():
+        return p
+    s_on = p.s[on_road]
+    delta_on = road[on_road] - p.z[on_road]
+    delta = np.interp(p.s, s_on, delta_on)
+    before = np.clip(1 - (s_on[0] - p.s) / TIE_LENGTH, 0.0, 1.0)
+    after = np.clip(1 - (p.s - s_on[-1]) / TIE_LENGTH, 0.0, 1.0)
+    fade = np.where(p.s < s_on[0], before, np.where(p.s > s_on[-1], after, 1.0))
+    return Profile(p.s, p.z + delta * fade)
+
+
+def track_nodes(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> tuple[list[Profile], dict[int, float]]:
+    """Natural profiles of the tracks, double tracks at a common height, and the height of every node."""
+    natural = dual_carriageways(edges, natural_profiles(edges, terrain))
+    return natural, node_heights(edges, natural)
+
+
+def track_profiles(
+    edges: Sequence[RoadEdge],
+    terrain: TerrainGrid,
+    roads: RoadHeights,
+    on_roads: BaseGeometry,
+    fixed: dict[int, float] | None = None,
+) -> list[Profile]:
+    """Heights along the tracks: natural profiles, double tracks at a common height, tied at the switches
+    and to the `fixed` node heights (the ends of the bridge decks), then to the roads they run on (`on_roads`:
+    the carriageway and the flat sidewalk beside it)."""
+    natural, nodes = track_nodes(edges, terrain)
+    nodes |= fixed or {}
+    out: list[Profile] = []
+    for e, p in zip(edges, natural, strict=True):
+        t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
+        za, zb = nodes.get(e.a, float(p.z[0])), nodes.get(e.b, float(p.z[-1]))
+        tied = Profile(p.s, p.z + (za - p.z[0]) * (1 - t) + (zb - p.z[-1]) * t)
+        line = LineString(e.coords)
+        xs, ys = coordinates(interpolate(line, p.s))
+        on_road = distances(on_roads, points(xs, ys)) <= 0
+        road = np.zeros_like(p.s)
+        if on_road.any():
+            road[on_road] = roads.heights(xs[on_road], ys[on_road])
+            rx, ry = roads.directions(xs[on_road], ys[on_road])
+            ax, ay = coordinates(interpolate(line, np.maximum(p.s[on_road] - 1.0, 0.0)))
+            bx, by = coordinates(interpolate(line, p.s[on_road] + 1.0))
+            norm = np.maximum(np.hypot(bx - ax, by - ay), 1e-9)
+            crossing = np.abs(rx * (bx - ax) / norm + ry * (by - ay) / norm) < TIE_CROSSING
+            level = np.abs(road[on_road] - tied.z[on_road]) <= TIE_STEP
+            on_road[on_road] = crossing | level
+        out.append(tied_to_roads(tied, on_road, road))
+    return out
+
+
+def bed_zone(edges: Sequence[RoadEdge]) -> BaseGeometry:
+    """The flat beds of the tracks."""
+    return union_all([LineString(e.coords).buffer(e.width / 2, quad_segs=2) for e in edges])
+
+
+def track_ground(
+    xs: FloatArray,
+    ys: FloatArray,
+    ground: FloatArray,
+    bed: BaseGeometry,
+    tracks: RoadHeights,
+    keep: BoolArray,
+) -> FloatArray:
+    """Ground of a tile (n x n vertices from its south-west corner) with the track beds: the track height on
+    every triangle touching a bed, then a bank of BANK m back to `ground`. The `keep` vertices (roads,
+    terraces) keep their height: a track on a road lies on the road."""
+    if bed.is_empty:
+        return ground
+    n = round(len(xs) ** 0.5)
+    step = float(xs[1] - xs[0])
+    flat = flat_vertices(bed, float(xs[0]), float(ys[0]), n, step)
+    dist = np.where(flat, 0.0, distances(bed, points(xs, ys)))
+    near = (dist < BANK) & ~keep
+    out = ground.copy()
+    if near.any():
+        z = tracks.heights(xs[near], ys[near])
+        blend = smoothstep(dist[near] / BANK)
+        out[near] = z + (ground[near] - z) * blend
+    return out
+
+
+def grid_height(ground: FloatArray, ox: float, oy: float, n: int, step: float, x: float, y: float) -> float:
+    """Height of an n x n ground grid at (x, y), on the two triangles of each cell like the drawn mesh
+    (src/hd2d/ground.js)."""
+    fx, fy = (x - ox) / step, (y - oy) / step
+    ci, cj = min(n - 2, max(0, int(fx // 1))), min(n - 2, max(0, int(fy // 1)))
+    tx, ty = fx - ci, fy - cj
+    a, b = float(ground[cj * n + ci]), float(ground[cj * n + ci + 1])
+    c, d = float(ground[(cj + 1) * n + ci]), float(ground[(cj + 1) * n + ci + 1])
+    return a + (b - a) * tx + (d - b) * ty if tx >= ty else a + (c - a) * ty + (d - c) * tx
+
+
+def track_tilts(
+    ground: FloatArray, ox: float, oy: float, n: int, step: float, axes: Sequence[LineString]
+) -> list[tuple[float, float, float]]:
+    """Build check: (x, y, tilt across the track in m/m) every TILT_STEP m along the track axes, inside the
+    tile."""
+    size = (n - 1) * step
+    out: list[tuple[float, float, float]] = []
+    for axis in axes:
+        s = np.arange(0.0, axis.length, TILT_STEP)
+        xs, ys = coordinates(interpolate(axis, s))
+        ax, ay = coordinates(interpolate(axis, np.maximum(s - 1.0, 0.0)))
+        bx, by = coordinates(interpolate(axis, s + 1.0))
+        norm = np.maximum(np.hypot(bx - ax, by - ay), 1e-9)
+        nx, ny = -(by - ay) / norm * TILT_HALF, (bx - ax) / norm * TILT_HALF
+        for x, y, dx, dy in zip(xs.tolist(), ys.tolist(), nx.tolist(), ny.tolist(), strict=True):
+            ends = ((x + dx, y + dy), (x - dx, y - dy))
+            if not all(ox <= px <= ox + size and oy <= py <= oy + size for px, py in ends):
+                continue
+            left, right = (grid_height(ground, ox, oy, n, step, px, py) for px, py in ends)
+            out.append((x, y, abs(left - right) / (2 * TILT_HALF)))
+    return out
+
+
+def report_tilts(tilts: Sequence[tuple[float, float, float]]) -> list[str]:
+    """Lines of the build log: the samples tilted across a track more than TILT_MAX, the worst first."""
+    steep = sorted((t for t in tilts if t[2] > TILT_MAX), key=lambda t: -t[2])
+    lines = [f'voies de tram : {len(steep)} points sur {len(tilts)} penches de plus de {TILT_MAX:.0%}']
+    lines += [f'    ({x:7.0f}, {y:7.0f}) {tilt:.0%}' for x, y, tilt in steep[:10]]
+    return lines
+
+
+# tram bridges (#155) -------------------------------------------------------------------------------------
+
+TRAM_NODE_OFFSET = 10_000_000  # added to the node ids of the tracks: they never meet a road node
+PAIR_DISTANCE = 8.0  # m: two bridge tracks closer than this (Hausdorff) share one deck (a double track)
+
+
+@dataclass(frozen=True)
+class TramBridges:
+    """Decks of the tram bridges as bridge edges of the road graph, and for every track node at an end of a
+    deck: (deck index, True at the start of the deck)."""
+
+    edges: list[RoadEdge]
+    ends: dict[int, tuple[int, bool]]
+
+
+def bridge_edges(records: Sequence[Sequence[int]]) -> TramBridges:
+    """The tram bridges of tracks.json (level 1) as bridge edges, their nodes offset by TRAM_NODE_OFFSET: the
+    roads below them get their headroom like under a road bridge. The two tracks of a double track share one
+    deck along their middle line, as wide as both beds."""
+    tracks = [
+        RoadEdge(
+            int(r[0]) + TRAM_NODE_OFFSET,
+            int(r[1]) + TRAM_NODE_OFFSET,
+            BED_WIDTH,
+            frozenset({'bridge', 'tram'}),
+            [(r[k] / 10, r[k + 1] / 10) for k in range(4, len(r), 2)],
+        )
+        for r in records
+        if r[3] == 1
+    ]
+    lines = [LineString(e.coords) for e in tracks]
+    used: set[int] = set()
+    edges: list[RoadEdge] = []
+    ends: dict[int, tuple[int, bool]] = {}
+    for k, e in enumerate(tracks):
+        if k in used:
+            continue
+        used.add(k)
+        deck = len(edges)
+        ends[e.a], ends[e.b] = (deck, True), (deck, False)
+        partner = next(
+            (
+                m
+                for m in range(k + 1, len(tracks))
+                if m not in used and lines[k].hausdorff_distance(lines[m]) < PAIR_DISTANCE
+            ),
+            None,
+        )
+        if partner is None:
+            edges.append(e)
+            continue
+        used.add(partner)
+        other, pair = lines[partner], tracks[partner]
+        feet = [other.interpolate(other.project(ShapelyPoint(x, y))) for x, y in e.coords]
+        middle = [((x + f.x) / 2, (y + f.y) / 2) for (x, y), f in zip(e.coords, feet, strict=True)]
+        gap = float(np.mean([math.hypot(x - f.x, y - f.y) for (x, y), f in zip(e.coords, feet, strict=True)]))
+        start = ShapelyPoint(e.coords[0])
+        a_first = start.distance(ShapelyPoint(pair.coords[0])) <= start.distance(
+            ShapelyPoint(pair.coords[-1])
+        )
+        ends[pair.a], ends[pair.b] = (deck, a_first), (deck, not a_first)
+        edges.append(RoadEdge(e.a, e.b, gap + BED_WIDTH, e.flags, middle))
+    return TramBridges(edges, ends)
+
+
+def deck_profiles(
+    bridges: TramBridges, profiles: Sequence[Profile], nodes: dict[int, float]
+) -> list[Profile]:
+    """Deck profiles straight between the heights of the tracks at their ends (`nodes`, by track node), each
+    end the mean of the tracks that reach it; an end no track reaches keeps its height in `profiles`."""
+    reach: dict[tuple[int, bool], list[float]] = {}
+    for node, end in bridges.ends.items():
+        if node - TRAM_NODE_OFFSET in nodes:
+            reach.setdefault(end, []).append(nodes[node - TRAM_NODE_OFFSET])
+    out: list[Profile] = []
+    for k, p in enumerate(profiles):
+        za = float(np.mean(reach[(k, True)])) if (k, True) in reach else float(p.z[0])
+        zb = float(np.mean(reach[(k, False)])) if (k, False) in reach else float(p.z[-1])
+        t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
+        out.append(Profile(p.s, za + (zb - za) * t))
+    return out
+
+
+def deck_ends(bridges: TramBridges, profiles: Sequence[Profile]) -> dict[int, float]:
+    """Height of every track node at an end of a deck (track node ids, without the offset)."""
+    return {
+        node - TRAM_NODE_OFFSET: float(profiles[deck].z[0] if at_start else profiles[deck].z[-1])
+        for node, (deck, at_start) in bridges.ends.items()
+    }

@@ -3613,6 +3613,13 @@
     }
   },
   "trams": {
+    "railSampleStep": {
+      "value": 2.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 10,
+      "doc": "The track bed and the rails are drawn with a point at least this often, half the 5 m ground grid, so that they follow the ground triangles instead of cutting under them (#148)."
+    },
     "gauge": {
       "value": 1.435,
       "unit": "m",

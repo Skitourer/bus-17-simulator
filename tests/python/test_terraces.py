@@ -7,6 +7,7 @@ from streets import SIDEWALK, Profile, RoadEdge
 from terraces import (
     TERRACE_PAD,
     Terrace,
+    above_tracks,
     footprint,
     footprint_half_width,
     runs_of,
@@ -14,6 +15,7 @@ from terraces import (
     terrace_record,
     terrace_runs,
     terraced_ground,
+    track_terraces,
 )
 
 
@@ -109,3 +111,34 @@ def test_only_the_stretches_that_tilt_a_road_become_terraces() -> None:
     assert terrace_runs(edges, profiles, Polygon(), MultiPoint([(0.0, 12.0)])) == [Terrace(1, 0.0, 200.0)]
     assert terrace_runs(edges, profiles, Polygon(), MultiPoint([(0.0, 300.0)])) == []
     assert terrace_runs(edges, profiles, Polygon(), MultiPoint()) == []
+
+
+def test_a_road_above_a_tram_track_beside_it_is_a_terrace() -> None:
+    road = RoadEdge(0, 1, 6.0, frozenset(), [(0, 0), (100, 0)])
+    other = RoadEdge(2, 3, 6.0, frozenset(), [(0, 200), (100, 200)])
+    s = np.linspace(0, 100, 21)
+    profiles = [Profile(s, np.full(21, 104.0)), Profile(s, np.full(21, 100.0))]
+    # a short track with fewer samples than the roads
+    track = RoadEdge(10, 11, 3.0, frozenset({'oneway'}), [(0, 6), (40, 6)])
+    low = (track, Profile(np.linspace(0, 40, 9), np.full(9, 100.0)))
+    above = above_tracks([road, other], profiles, [0, 1], [low])
+    assert above[:5].all() and not above[15:].any()
+    assert not above_tracks([road, other], profiles, [0, 1], [])[:21].any()
+    runs = terrace_runs([road, other], profiles, Polygon(), MultiPoint(), [low])
+    assert [t.edge for t in runs] == [0]
+    level = (track, Profile(np.linspace(0, 40, 9), np.full(9, 104.0)))
+    assert terrace_runs([road, other], profiles, Polygon(), MultiPoint(), [level]) == []
+
+
+def test_a_track_above_a_road_beside_it_is_held_by_a_wall() -> None:
+    road = RoadEdge(0, 1, 6.0, frozenset(), [(0, 0), (100, 0)])
+    s = np.linspace(0, 100, 21)
+    track = RoadEdge(10, 11, 3.0, frozenset({'oneway'}), [(0, 6), (100, 6)], 'service')
+    high = [(track, Profile(s, np.full(21, 104.0)))]
+    raised = track_terraces(high, [road], [Profile(s, np.full(21, 100.0))], Polygon(), -5)
+    assert len(raised) == 1
+    edge, profile = raised[0]
+    assert (edge.a, edge.b) == (-5, -6)
+    assert profile.z.tolist() == pytest.approx([104.0] * len(profile.s))
+    assert track_terraces(high, [road], [Profile(s, np.full(21, 104.0))], Polygon(), -5) == []
+    assert track_terraces([], [road], [Profile(s, np.full(21, 100.0))], Polygon(), -5) == []
