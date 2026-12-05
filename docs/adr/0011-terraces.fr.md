@@ -13,7 +13,7 @@ n'y a pas de place entre les routes.
 ## Décision
 
 - `tools/terraces.py` repère les portions de route à plus de 0,5 m au-dessus d'une route à moins
-  de 7,5 m à côté, et garde celles où le contrôle du build trouve un triangle de chaussée penché.
+  de 14,5 m à côté (7,5 m avant #150), et garde celles où le contrôle du build trouve un triangle de chaussée penché.
   Chacune, avec 10 m de plus à chaque bout et hors des carrefours, devient une **terrasse**.
 - Une terrasse garde les hauteurs du profil de sa route, à plat en travers. Le sol sous elle et
   entre elle et la route basse est façonné par les autres routes seules, et ne monte jamais

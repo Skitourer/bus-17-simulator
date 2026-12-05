@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 from shapely import LineString, MultiPolygon, Point, Polygon
-from shapes import FloatArray
+from shapes import FloatArray, coordinates, interpolate
 from streets import (
     BANK,
     BUILDING_CLEARANCE,
@@ -26,6 +26,8 @@ from streets import (
     junction_radii,
     keep_out_zone,
     kerb_lines,
+    level_hairpins,
+    limit_grade,
     lintels,
     load_edges,
     natural_profiles,
@@ -44,6 +46,7 @@ from streets import (
     triangle_gradients,
     trimmed,
     tunnel_portals,
+    turn_samples,
 )
 
 
@@ -400,3 +403,49 @@ def test_rings_of_keeps_small_pieces_and_drops_flattened_ones() -> None:
     )
     assert rings_of(MultiPolygon([small, flat]), 0.0, 0.0) == [[[100, 100, 110, 100, 100, 106]]]
     assert rings_of(holed, 0.0, 0.0) == [[[0, 0, 40, 0, 40, 40, 0, 40]]]
+
+
+def hairpin_line() -> LineString:
+    """Up 100 m east, a half turn of 8 m radius, back 100 m west."""
+    arc = [(100 + 8 * np.sin(a), 8 - 8 * np.cos(a)) for a in np.linspace(0, np.pi, 13)]
+    return LineString([(0, 0), *arc, (0, 16)])
+
+
+def test_turn_samples_find_the_hairpin_only() -> None:
+    line = hairpin_line()
+    s = np.arange(0.0, line.length, 5.0)
+    turns = turn_samples(line, s)
+    x, _ = coordinates(interpolate(line, s[turns]))
+    assert turns.any() and (x > 85).all()
+    assert not turn_samples(LineString([(0, 0), (200, 0)]), np.arange(0.0, 200, 5.0)).any()
+    assert not turn_samples(LineString([(0, 0), (20, 0)]), np.arange(0.0, 20, 5.0)).any()
+
+
+def test_level_hairpins_holds_the_bend_level_and_keeps_the_ends() -> None:
+    line = hairpin_line()
+    s = np.arange(0.0, line.length + 0.1, 5.0)
+    s[-1] = line.length
+    p = Profile(s, 0.1 * s)  # climbing at 10 %
+    level = level_hairpins(p, turn_samples(line, s))
+    turns = turn_samples(line, s)
+    assert np.ptp(level.z[turns]) == pytest.approx(0.0)
+    assert level.z[0] == p.z[0] and level.z[-1] == p.z[-1]
+    assert np.all(np.diff(level.z) >= -1e-9)  # still climbing, never down
+    assert level_hairpins(p, np.zeros(len(s), dtype=bool)) is p
+
+
+def test_limit_grade_smooths_steep_stretches_and_keeps_the_ends() -> None:
+    s = np.arange(0.0, 101.0, 5.0)
+    z = np.where(s < 50, 0.0, 10.0)  # a 10 m step in the middle of a flat road
+    limited = limit_grade(Profile(s, z), 0.15)
+    assert limited.z[0] == 0.0 and limited.z[-1] == 10.0
+    assert np.all(np.abs(np.diff(limited.z)) <= 0.15 * 5.0 + 1e-9)
+    gentle = Profile(s, 0.05 * s)
+    assert np.allclose(limit_grade(gentle, 0.15).z, gentle.z)
+
+
+def test_limit_grade_allows_the_mean_grade_of_a_steep_edge() -> None:
+    s = np.arange(0.0, 21.0, 5.0)
+    limited = limit_grade(Profile(s, np.array([0.0, 0.0, 0.0, 0.0, 6.0])), 0.15)
+    assert limited.z[0] == 0.0 and limited.z[-1] == 6.0
+    assert np.all(np.abs(np.diff(limited.z)) <= 0.3 * 5.0 + 1e-9)

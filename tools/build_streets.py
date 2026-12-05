@@ -306,6 +306,8 @@ def report_cross_slopes(slopes: list[tuple[float, float, float]], routes: BaseGe
         print(f'    ({x:7.0f}, {y:7.0f}) {slope:.0%}')
     on_routes = [s for s in steep if routes.distance(ShapelyPoint(s[0], s[1])) < ROUTE_REACH]
     print(f'  dont {len(on_routes)} sur le trajet des lignes')
+    # the full list, to look at the places one by one (tools/cache is not versioned)
+    write_json(os.path.join(CACHE, 'cross_slopes.json'), {'all': steep, 'routes': on_routes})
     for x, y, slope in on_routes[:10]:
         print(f'    ({x:7.0f}, {y:7.0f}) {slope:.0%}')
 
@@ -555,7 +557,9 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
     slopes: Slopes = []
     if isinstance(local, Polygon | MultiPolygon) and not local.is_empty:
         ground, on_ground = terraces.ground(xs, ys, ground, natural, near)
-        on_roads = distances(local, points(xs, ys)) <= SIDEWALK
+        # every vertex of a triangle under the carriageway keeps the road height: the cover of a tunnel
+        # beside the road tilted that triangle across the road (#150)
+        on_roads = (distances(local, points(xs, ys)) <= SIDEWALK) | flat_vertices(local, ox, oy, n, STEP)
         ground = covered_ground(xs, ys, ground, [(edges[k], profiles[k]) for k in w.underpasses], on_roads)
         slopes = road_cross_slopes(ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, w.junctions)
     ground, tilts = tram_beds(w, xs, ys, ground, local, near)
