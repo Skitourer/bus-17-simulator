@@ -1,6 +1,14 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { buildOrder, rectDistance, tileLevels, tilesNear } from '../../src/hd2d/tiling.js';
+import {
+  buildOrder,
+  rectDistance,
+  tileLevels,
+  tileRect,
+  tilesNear,
+  tilesToDrop,
+  tilesToStream,
+} from '../../src/hd2d/tiling.js';
 import { SETTINGS } from './fixtures.js';
 
 const p = {
@@ -71,5 +79,22 @@ describe('tilesNear', () => {
     expect(tilesNear(index, [route([290], [290])], 12)).toEqual([]);
     expect(tilesNear(index, [route([290], [290])], 15)).toEqual(['3_3']);
     expect(tilesNear(index, [route([450], [50]), route([50], [150])], 60)).toEqual(['0_0', '3_0', '0_1']);
+  });
+});
+
+describe('tiles loaded on the way (#149)', () => {
+  const index = { x0: 0, y0: 0, size: 500, tiles: ['0_0', '1_0', '2_0', '5_5', '0_1'] };
+
+  it('loads the tiles of the index near the viewer, nearest first, not those loaded', () => {
+    const loaded = new Set(['0_0']);
+    expect(tilesToStream(index, loaded, 1200, 250, 600)).toEqual(['2_0', '1_0']);
+    expect(tilesToStream(index, loaded, 1200, 250, 100)).toEqual(['2_0']);
+    // not in the index: no data, the natural terrain stays
+    expect(tilesToStream(index, new Set(), 1200, 1200, 200)).toEqual([]);
+  });
+
+  it('drops the tiles loaded on the way once far', () => {
+    expect(tilesToDrop(index, ['1_0', '5_5'], 0, 0, 1000)).toEqual(['5_5']);
+    expect(tileRect(index, '1_0')).toEqual({ x0: 500, y0: 0, x1: 1000, y1: 500 });
   });
 });

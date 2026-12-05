@@ -25,7 +25,7 @@ import { buildLandmarks, skips } from './landmarks.js';
 /** @typedef {import('./ground.js').Ground} Ground */
 /** @typedef {import('./ground.js').TileData} TileData */
 
-/** @typedef {{ring: number[][], x0: number, y0: number, x1: number, y1: number}} Footprint */
+/** @typedef {{ring: number[][], x0: number, y0: number, x1: number, y1: number, tile?: string}} Footprint */
 
 /** @param {THREE.Texture} t */
 const NEAREST = (t) => {
@@ -530,9 +530,9 @@ function streetDetails(ground, tiles, street) {
 
 /**
  * Bridge decks (flat across, straight between their ends) with parapets and piers.
- * @param {Ground} ground
+ * @param {Ground} ground @param {import('./ground.js').Deck[]} decks
  */
-function bridges(ground) {
+function bridges(ground, decks) {
   /** @type {number[]} */
   const P = [];
   /** @type {number[]} */
@@ -545,7 +545,7 @@ function bridges(ground) {
     P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
     for (let k = 0; k < 6; k++) C.push(col.r, col.g, col.b);
   };
-  for (const deck of ground.decks) {
+  for (const deck of decks) {
     const w = deck.halfWidth;
     let sinceLastPier = 15;
     for (let i = 0; i + 1 < deck.x.length; i++) {
@@ -1298,6 +1298,8 @@ export class FootprintIndex {
       else tp.set(k, [i]);
     }
     let skipped = 0;
+    /** @type {Footprint[]} */
+    const kept = [];
     for (const f of fps) {
       let near = false;
       for (let cx = Math.floor((f.x0 - 3) / this.C); cx <= Math.floor((f.x1 + 3) / this.C) && !near; cx++)
@@ -1311,10 +1313,20 @@ export class FootprintIndex {
               break;
             }
           }
-      if (near) {
-        skipped++;
-        continue;
-      }
+      if (near) skipped++;
+      else kept.push(f);
+    }
+    this.add(kept);
+    this.skipped = skipped;
+  }
+
+  /**
+   * Footprints that stop the bus, with the tile they came with when it was loaded on the way (#149).
+   * @param {Footprint[]} fps @param {string} [tile]
+   */
+  add(fps, tile) {
+    for (const f of fps) {
+      if (tile) f.tile = tile;
       for (let cx = Math.floor(f.x0 / this.C); cx <= Math.floor(f.x1 / this.C); cx++)
         for (let cy = Math.floor(f.y0 / this.C); cy <= Math.floor(f.y1 / this.C); cy++) {
           const k = cx * 100000 + cy;
@@ -1323,8 +1335,17 @@ export class FootprintIndex {
           else this.cells.set(k, [f]);
         }
     }
-    this.skipped = skipped;
   }
+
+  /** Forget the footprints of a tile loaded on the way (#149). @param {string} tile */
+  remove(tile) {
+    for (const [k, cell] of this.cells) {
+      const kept = cell.filter((f) => f.tile !== tile);
+      if (kept.length) this.cells.set(k, kept);
+      else this.cells.delete(k);
+    }
+  }
+
   /** @param {number} x @param {number} y */
   hit(x, y) {
     const list = this.cells.get(Math.floor(x / this.C) * 100000 + Math.floor(y / this.C));
@@ -1626,17 +1647,31 @@ export function buildWorld(scene, hf, data, track, settings, season) {
   const street = settings.world;
   const { lights } = settings;
   scene.add(terrainCoarse(hf, season, settings.seasons));
-  const groundMaterial = new THREE.MeshLambertMaterial({ map: groundTexture(data.map, hf.bounds, season) });
+  const textured = hf.bounds;
+  const groundMaterial = new THREE.MeshLambertMaterial({ map: groundTexture(data.map, textured, season) });
+  // tiles loaded on the way beyond the map texture (#149): the land colour of the season, like the far terrain
+  const plainMaterial = new THREE.MeshLambertMaterial({ color: css(season.land) });
+  /** @param {string} key */
+  const materialOf = (key) => {
+    const [x0, y0] = tileOrigin(hf, key);
+    const inside =
+      x0 >= textured.x0 && y0 >= textured.y0 && x0 + ix.size <= textured.x1 && y0 + ix.size <= textured.y1;
+    return inside ? groundMaterial : plainMaterial;
+  };
   const ix = hf.index;
-  const keys = [...data.tiles.keys()];
-  const tiles = keys.map((key) => {
+  /** seed of the facades of a tile, from its place: the same look whatever the order the tiles load in */
+  const seedOf = (/** @type {string} */ key) => {
+    const [i, j] = key.split('_').map(Number);
+    return 3 + i * 1009 + j * 7;
+  };
+  const tiles = [...data.tiles.keys()].map((key) => {
     const [x0, y0] = tileOrigin(hf, key);
     return { key, rect: { x0, y0, x1: x0 + ix.size, y1: y0 + ix.size } };
   });
   const tileSet = new TileSet(
     scene,
     tiles,
-    (key) => terrainTileLight(hf, key, groundMaterial, settings.tiles.lightGroundStep),
+    (key) => terrainTileLight(hf, key, materialOf(key), settings.tiles.lightGroundStep),
     (key) => {
       const tile = /** @type {TileData} */ (data.tiles.get(key));
       const one = new Map([[key, tile]]);
@@ -1661,25 +1696,18 @@ export function buildWorld(scene, hf, data, track, settings, season) {
         ),
         streetLamps(hf, data.streets.keep(placesAlong(kerbLines(hf, one), lights.lampSpacing)), lights),
       );
-      const houses = buildings(hf, objects.buildings, 3 + keys.indexOf(key), walls(lights), street);
+      const houses = buildings(hf, objects.buildings, seedOf(key), walls(lights), street);
       const block = new THREE.Group();
       block.add(houses.walls, houses.roofs);
       if (objects.over.b.length) {
-        const above = buildings(
-          hf,
-          objects.over,
-          3 + keys.indexOf(key),
-          walls(lights),
-          street,
-          objects.lifts,
-        );
+        const above = buildings(hf, objects.over, seedOf(key), walls(lights), street, objects.lifts);
         block.add(above.walls, above.roofs);
       }
       if (tile.portals?.length) streets.add(tunnelMouths(hf, key, tile.portals));
       if (tile.tunnels?.length) streets.add(underpasses(hf, key, tile.tunnels));
       if (tile.terraces?.length) streets.add(retainingWalls(hf, key, tile.terraces, street));
       return {
-        fineGround: terrainTile(hf, key, tile, groundMaterial),
+        fineGround: terrainTile(hf, key, tile, materialOf(key)),
         streets,
         trees: treeBillboards(hf, objects.trees, season),
         buildings: block,
@@ -1687,13 +1715,16 @@ export function buildWorld(scene, hf, data, track, settings, season) {
     },
     settings.tiles,
   );
-  scene.add(bridges(hf));
+  scene.add(bridges(hf, hf.decks));
   const water = waterSurface(hf, data.tiles, settings.water);
   scene.add(water, quayWalls(hf, data.tiles, settings.water));
   const route = routeStrip(hf, track, data.guide);
   scene.add(route);
   // collisions need every building from the start, drawn or not: their outlines are light
   const footprints = footprintsOf(tileObjects(hf, data.tiles, data.landmarks).buildings);
+  const index = new FootprintIndex(footprints, track);
+  /** @type {Map<string, THREE.Group>} bridges and water of the tiles loaded on the way */
+  const extras = new Map();
   const landmarks = data.landmarks
     ? buildLandmarks(scene, hf, data.landmarks, settings.landmarks, settings.monuments)
     : null;
@@ -1718,9 +1749,47 @@ export function buildWorld(scene, hf, data, track, settings, season) {
       look.pool.opacity = level * lights.lampPoolGlow;
       look.cone.visible = look.pool.visible = level > 0.01;
     },
-    index: new FootprintIndex(footprints, track),
+    index,
     water: water.material,
     shelters: blocked.map((b) => !b),
     tiles: tileSet,
+    /**
+     * A tile loaded on the way (#149), already added to the ground: its ground, streets and buildings by
+     * distance, its bridges, water and collisions at once.
+     * @param {string} key @param {TileData} tile
+     */
+    addTile(key, tile) {
+      if (data.tiles.has(key)) return;
+      data.tiles.set(key, tile);
+      const [x0, y0] = tileOrigin(hf, key);
+      tileSet.add(key, { x0, y0, x1: x0 + ix.size, y1: y0 + ix.size });
+      const one = new Map([[key, tile]]);
+      const group = new THREE.Group();
+      const decks = hf.parts.get(key)?.decks ?? [];
+      if (decks.length) group.add(bridges(hf, decks));
+      if (tile.water.length) {
+        const surface = waterSurface(hf, one, settings.water);
+        surface.material.dispose();
+        surface.material = water.material;
+        group.add(surface, quayWalls(hf, one, settings.water));
+      }
+      scene.add(group);
+      extras.set(key, group);
+      index.add(footprintsOf(tileObjects(hf, one, data.landmarks).buildings), key);
+    },
+    /** Forget a tile loaded on the way, once far (#149). @param {string} key */
+    removeTile(key) {
+      const group = extras.get(key);
+      if (!group) return;
+      scene.remove(group);
+      group.traverse((child) => {
+        const mesh = /** @type {THREE.Mesh} */ (child);
+        if (mesh.geometry) mesh.geometry.dispose();
+      });
+      extras.delete(key);
+      tileSet.remove(key);
+      index.remove(key);
+      data.tiles.delete(key);
+    },
   };
 }

@@ -128,8 +128,10 @@ export class Ground {
     this.terraces = [];
     /** @type {Map<string, Deck[]>} terraces by the tiles their box touches */
     this.terracesByTile = new Map();
-    /** tile range [i0, j0, i1, j1] of the loaded tiles */
+    /** tile range [i0, j0, i1, j1] of the tiles loaded at the start */
     this.range = [Infinity, Infinity, -Infinity, -Infinity];
+    /** @type {Map<string, {decks: Deck[], tunnels: Deck[], terraces: Deck[]}>} what each tile brought */
+    this.parts = new Map();
     for (const [key, tile] of tiles) {
       const [ti, tj] = key.split('_').map(Number);
       this.range = [
@@ -138,26 +140,63 @@ export class Ground {
         Math.max(this.range[2], ti),
         Math.max(this.range[3], tj),
       ];
-      if (tile.water.length) this.water.set(key, this.piecesByTriangle(tile.water));
-      this.grids.set(
-        key,
-        Float32Array.from(tile.ground, (v) => v / 10),
-      );
-      if (tile.water_level.length)
-        this.levels.set(
-          key,
-          Float32Array.from(tile.water_level, (v) => v / 10),
-        );
-      const [i, j] = key.split('_').map(Number);
-      const ox = index.x0 + i * index.size,
-        oy = index.y0 + j * index.size;
-      for (const rec of tile.bridges) this.decks.push(deckFromRecord(rec, ox, oy));
-      for (const rec of tile.terraces ?? []) this.addTerrace(deckFromRecord(rec, ox, oy));
-      for (const [edge, ...rec] of tile.tunnels ?? []) {
-        this.tunnels.push(deckFromRecord(rec, ox, oy));
-        this.tunnelEdges.add(edge);
-      }
+      this.addTile(key, tile);
     }
+  }
+
+  /**
+   * Heights, water, decks, underpasses and terraces of a tile, at the start or when it is loaded on the way
+   * (#149).
+   * @param {string} key "i_j" @param {TileData} tile
+   */
+  addTile(key, tile) {
+    if (this.grids.has(key)) return;
+    const index = this.index;
+    if (tile.water.length) this.water.set(key, this.piecesByTriangle(tile.water));
+    this.grids.set(
+      key,
+      Float32Array.from(tile.ground, (v) => v / 10),
+    );
+    if (tile.water_level.length)
+      this.levels.set(
+        key,
+        Float32Array.from(tile.water_level, (v) => v / 10),
+      );
+    const [i, j] = key.split('_').map(Number);
+    const ox = index.x0 + i * index.size,
+      oy = index.y0 + j * index.size;
+    const decks = tile.bridges.map((rec) => deckFromRecord(rec, ox, oy));
+    const terraces = (tile.terraces ?? []).map((rec) => deckFromRecord(rec, ox, oy));
+    const tunnels = (tile.tunnels ?? []).map(([edge, ...rec]) => {
+      this.tunnelEdges.add(edge);
+      return deckFromRecord(rec, ox, oy);
+    });
+    this.decks.push(...decks);
+    this.tunnels.push(...tunnels);
+    for (const terrace of terraces) this.addTerrace(terrace);
+    this.parts.set(key, { decks, tunnels, terraces });
+  }
+
+  /**
+   * Forget a tile loaded on the way, once far (#149): heights fall back to the natural terrain there.
+   * @param {string} key
+   */
+  removeTile(key) {
+    const parts = this.parts.get(key);
+    if (!parts) return;
+    this.grids.delete(key);
+    this.levels.delete(key);
+    this.water.delete(key);
+    const gone = new Set([...parts.decks, ...parts.tunnels, ...parts.terraces]);
+    this.decks = this.decks.filter((d) => !gone.has(d));
+    this.tunnels = this.tunnels.filter((d) => !gone.has(d));
+    this.terraces = this.terraces.filter((d) => !gone.has(d));
+    for (const [tileKey, list] of this.terracesByTile) {
+      const kept = list.filter((d) => !gone.has(d));
+      if (kept.length) this.terracesByTile.set(tileKey, kept);
+      else this.terracesByTile.delete(tileKey);
+    }
+    this.parts.delete(key);
   }
 
   /** @param {Deck} terrace */
@@ -294,7 +333,7 @@ export class Ground {
     return this.inWater(x, y) && !this.onDeck(x, y, zRef, this.deckMargin);
   }
 
-  /** Rectangle around the loaded tiles. */
+  /** Rectangle around the tiles loaded at the start. */
   get bounds() {
     const ix = this.index,
       [i0, j0, i1, j1] = this.range;

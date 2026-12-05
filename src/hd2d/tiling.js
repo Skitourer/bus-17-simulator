@@ -86,3 +86,58 @@ export function tilesNear(index, routes, margin) {
     }
   return index.tiles.filter((key) => wanted.has(key));
 }
+
+/**
+ * Tiles of the world to load on the way (#149): the tiles of the index within `radius` m of the viewer that
+ * are neither loaded nor being loaded, nearest first.
+ * @param {{x0: number, y0: number, size: number, tiles: string[]}} index
+ * @param {{has: (key: string) => boolean}} loaded tiles loaded or being loaded
+ * @param {number} x @param {number} y viewer (m) @param {number} radius
+ * @returns {string[]}
+ */
+export function tilesToStream(index, loaded, x, y, radius) {
+  const reach = Math.ceil(radius / index.size);
+  const ci = Math.floor((x - index.x0) / index.size),
+    cj = Math.floor((y - index.y0) / index.size);
+  const known = indexKeys(index);
+  /** @type {{key: string, d: number}[]} */
+  const out = [];
+  for (let j = cj - reach; j <= cj + reach; j++)
+    for (let i = ci - reach; i <= ci + reach; i++) {
+      const key = i + '_' + j;
+      if (!known.has(key) || loaded.has(key)) continue;
+      const d = rectDistance(tileRect(index, key), x, y);
+      if (d <= radius) out.push({ key, d });
+    }
+  return out.sort((a, b) => a.d - b.d).map((t) => t.key);
+}
+
+/**
+ * Tiles loaded on the way that are farther than `radius` m from the viewer, to forget (#149).
+ * @param {{x0: number, y0: number, size: number}} index @param {Iterable<string>} streamed
+ * @param {number} x @param {number} y @param {number} radius @returns {string[]}
+ */
+export function tilesToDrop(index, streamed, x, y, radius) {
+  return [...streamed].filter((key) => rectDistance(tileRect(index, key), x, y) > radius);
+}
+
+/**
+ * Rectangle of a tile.
+ * @param {{x0: number, y0: number, size: number}} index @param {string} key "i_j" @returns {Rect}
+ */
+export function tileRect(index, key) {
+  const [i, j] = key.split('_').map(Number);
+  const x0 = index.x0 + i * index.size,
+    y0 = index.y0 + j * index.size;
+  return { x0, y0, x1: x0 + index.size, y1: y0 + index.size };
+}
+
+/** @type {WeakMap<object, Set<string>>} */
+const keySets = new WeakMap();
+
+/** The keys of an index as a set, made once. @param {{tiles: string[]}} index */
+function indexKeys(index) {
+  let keys = keySets.get(index);
+  if (!keys) keySets.set(index, (keys = new Set(index.tiles)));
+  return keys;
+}
