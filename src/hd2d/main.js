@@ -897,7 +897,8 @@ function callJunctions() {
 function tramRules(tram) {
   const p = S.tramSignals;
   const run = runAtStop(tramLines, tramFront, tram.front, (group) => signals.tramLight(group));
-  tramFront = tram.front;
+  // the farthest point reached: a signal passed again after backing up is not run twice (#165)
+  tramFront = Math.max(tramFront, tram.front);
   if (run && tram.v >= p.runMinSpeed) {
     tramSignalsRun++;
     toast(t('toast.tramSignal'), 'bad');

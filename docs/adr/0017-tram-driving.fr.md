@@ -12,7 +12,7 @@ libre (`Drive`), une ou deux caisses, arrêts au trottoir.
 
 - Le menu liste les lignes de tram (famille « Tram ») et lance le jeu avec `bus=tram`.
 - `RailDrive` (`src/hd2d/tram.js`) étend `Drive` : même règle de vitesse (traction, frein de
-  service, pente), ses propres paramètres (`tramDrive` dans `game.json`, pas de marche arrière), et
+  service, pente), ses propres paramètres (`tramDrive` dans `game.json`, marche arrière à 6 km/h au plus, #165), et
   la position est une distance le long des voies recalées du parcours (`tracks.json`),
   rééchantillonnées tous les `step` m. Ses `x, y, h` sont ceux du module avant : le reste du jeu
   voit un bus.

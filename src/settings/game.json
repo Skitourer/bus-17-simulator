@@ -3721,11 +3721,11 @@
       "source": "Alstom Citadis 402 of Grenoble: 70 km/h in service"
     },
     "reverseMaxSpeed": {
-      "value": 0,
+      "value": 6,
       "unit": "km/h",
       "min": 0,
       "max": 10,
-      "doc": "Top speed in reverse: none, a tram in service never reverses (it has a cab at each end)."
+      "doc": "Top speed in reverse (#165): a tram backs up only at walking pace, to come back to a platform or a signal it stopped past; 0 forbids it. Game choice: a real tram backs up from its front cab with a sight restriction."
     },
     "acceleration": {
       "value": 1.4,
@@ -3740,7 +3740,7 @@
       "unit": "m/s²",
       "min": 0.1,
       "max": 3,
-      "doc": "Unused while `reverseMaxSpeed` is 0; kept so that the tram shares the speed rule of the bus."
+      "doc": "Acceleration when backing up from a standstill, on a new press of the brake."
     },
     "brakingStart": {
       "value": 1.5,

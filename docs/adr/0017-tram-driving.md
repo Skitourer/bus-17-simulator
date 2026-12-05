@@ -12,7 +12,7 @@ controls the speed, the doors and the gong. The game was written for a bus: free
 
 - The menu lists the tram lines (family "Tram") and starts the game with `bus=tram`.
 - `RailDrive` (`src/hd2d/tram.js`) extends `Drive`: same speed rule (traction, service brake,
-  slope), its own parameters (`tramDrive` in `game.json`, no reverse), and the position is a
+  slope), its own parameters (`tramDrive` in `game.json`, reverse at 6 km/h at most, #165), and the position is a
   distance along the matched tracks of the route (`tracks.json`), resampled every `step` m. Its
   `x, y, h` are those of the front module, so the rest of the game sees a bus.
 - The tram is five modules (`tramCar`), each the chord between its two ends on the track.
