@@ -92,7 +92,8 @@ export function railChain(tracks, lineId, routeIndex) {
 
 /**
  * A polyline resampled every `step` m from its start (the last point closes it), with the level (and the
- * speed limit) of the nearest original point before each sample.
+ * speed limit) of the segment under each sample: that of the point ending the segment, as railChain gives
+ * the level of its track to the points it adds (a joint keeps the track before it, #164).
  * @param {number[][]} points @param {number[]} levels @param {number} step
  * @param {number[]} [limits] one per point
  * @returns {{points: number[][], levels: number[], limits: number[]}}
@@ -110,8 +111,8 @@ export function resample(points, levels, step, limits = levels.map(() => 0)) {
     while (at <= length) {
       const f = at / length;
       out.push([ax + (bx - ax) * f, ay + (by - ay) * f]);
-      outLevels.push(levels[k]);
-      outLimits.push(limits[k]);
+      outLevels.push(levels[k + 1]);
+      outLimits.push(limits[k + 1]);
       at += step;
     }
     carried = length - (at - step);

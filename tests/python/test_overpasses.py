@@ -172,3 +172,23 @@ def test_the_ground_opens_over_the_tunnel_mouths_but_not_under_the_road_above() 
     corners = np.array([[95.0, 95.0, cover], [cover, cover, cover], [95.0, 95.0, 95.0]])
     assert opened_triangles(tris, corners, openings, [(edges[1], dug[1])]) == [0]
     assert opened_triangles(tris, corners, Polygon(), [(edges[1], dug[1])]) == []
+
+
+def test_the_streets_joined_to_the_road_below_dip_with_it_and_a_street_only_nearby_does_not() -> None:
+    # #164: a quay beside a bridge end, not joined to the road that passes under the bridge, keeps its height
+    edges, profiles = overpass(40.0)
+    edges = [
+        *edges[:3],
+        RoadEdge(5, 7, 8.0, frozenset(), [(0.0, 150.0), (0.0, -20.0)]),
+        RoadEdge(7, 6, 8.0, frozenset(), [(0.0, -20.0), (0.0, -150.0)]),
+        RoadEdge(7, 8, 8.0, frozenset(), [(0.0, -20.0), (100.0, -20.0)]),
+        RoadEdge(9, 10, 8.0, frozenset(), [(10.0, -25.0), (100.0, -25.0)]),
+    ]
+    profiles = [*profiles[:3], *(flat(e, 100.0) for e in edges[3:])]
+    out = separate_levels(edges, profiles)
+    below, side, quay = out[3], out[5], out[6]
+    assert below.at(170.0) < 100.0
+    assert side.z[0] == pytest.approx(below.z[-1])
+    assert np.max(np.abs(np.diff(side.z) / np.diff(side.s))) <= CUT_GRADE + 1e-9
+    assert side.z[-1] == pytest.approx(100.0)
+    assert quay is profiles[6]

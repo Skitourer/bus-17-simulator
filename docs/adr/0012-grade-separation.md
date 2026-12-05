@@ -15,8 +15,10 @@ by the cars under it (#75).
   approaches, and the height missing for 5.55 m between the road below and the deck (4.75 m of
   headroom for French roads plus the 0.8 m deck drawn by the game).
 - The deck rises in a hump at 6 % at most, its ends unchanged so the ramps still meet the
-  streets; the road below, with the roads around it except the approaches of the bridge, dips by
-  the rest in a cutting at 8 % at most. The ground follows both profiles as usual.
+  streets; the road below dips by the rest in a cutting at 8 % at most, and so do the streets joined
+  to it, from junction to junction, except the approaches of the bridge. A street that only lies
+  near the crossing keeps its height (#164: a radius of about 60 m lowered the quays beside a
+  bridge end by 5 m). The ground follows both profiles as usual.
 - Underpasses (#86): where a tunnel passes under a ground-level road that does not join it, the
   tunnel dips around the crossing until the road above stands 5.55 m over it, at 8 % at most, and
   each ramp joined to a tunnel end climbs back to its other end (steeper when it is short). The

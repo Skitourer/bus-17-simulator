@@ -420,10 +420,15 @@ function placeTram(front) {
   afterTramMove();
 }
 
+/** Height of the rail track under the back of the front module: the deck on a bridge (#164). */
+function tramZ() {
+  return driveTrack.pos(/** @type {RailDrive} */ (rail).front - B.bodyLength).z;
+}
+
 /** Height, progress along the route and camera of the tram after a move. */
 function afterTramMove() {
   const r = /** @type {RailDrive} */ (rail);
-  busZ = driveTrack.pos(r.front - B.bodyLength).z;
+  busZ = tramZ();
   tramFront = r.front;
   const c = drive.center;
   progress = nearest(c.x, c.y, 0, 0).s;
@@ -1041,7 +1046,8 @@ function update(dt) {
   if (doors.closed) ev = drive.update(inp, dt, { slope: (x, y, hd) => hf.slopeAt(x, y, hd, busZ) }, walls);
   else drive.hold();
   // height on the drivable surface, kept by the simulation (fast-forward runs without rendering)
-  busZ = hf.surface(drive.x, drive.y, busZ);
+  // a tram keeps the height of its rail track, even after a jump (debug): the deck on a bridge (#164)
+  busZ = hf.surface(drive.x, drive.y, rail ? tramZ() : busZ);
   if (drive.bump === 0) bumps++;
   const centre = drive.center;
   const player = { x: centre.x, y: centre.y, h: drive.h, length: playerLength };

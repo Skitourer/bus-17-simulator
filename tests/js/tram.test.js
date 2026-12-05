@@ -104,7 +104,13 @@ describe('resample', () => {
       [3, 1],
       [3, 3],
     ]);
-    expect(levels).toEqual([0, 0, 1, 1]);
+    expect(levels).toEqual([0, 1, 1, 1]);
+  });
+
+  it('puts the samples between a ground track and a bridge on the bridge (#164)', () => {
+    const chain = /** @type {NonNullable<ReturnType<typeof railChain>>} */ (railChain(TRACKS, 'T', 0));
+    const { points, levels } = resample(chain.points, chain.levels, 10, chain.limits);
+    points.forEach(([x], k) => expect(levels[k]).toBe(x > 100 ? 1 : 0));
   });
 
   it('carries the speed limits like the levels (#139)', () => {
@@ -113,7 +119,7 @@ describe('resample', () => {
       [3, 0],
       [3, 4],
     ];
-    expect(resample(square, [0, 1, 1], 2, [50, 30, 30]).limits).toEqual([50, 50, 30, 30]);
+    expect(resample(square, [0, 1, 1], 2, [50, 30, 30]).limits).toEqual([50, 30, 30, 30]);
   });
 
   it('keeps both ends of a line shorter than a step', () => {

@@ -15,8 +15,10 @@ le tablier, et le bus sur le tablier était bloqué par les voitures en dessous 
   une de ses rampes, et la hauteur qui manque pour 5,55 m entre la route basse et le tablier
   (4,75 m de hauteur libre des routes françaises plus le tablier de 0,8 m dessiné par le jeu).
 - Le tablier monte en dos d'âne à 6 % au plus, ses extrémités inchangées pour que les rampes
-  rejoignent toujours les rues ; la route basse, avec les routes autour sauf les rampes du pont,
-  descend du reste en déblai à 8 % au plus. Le sol suit les deux profils comme d'habitude.
+  rejoignent toujours les rues ; la route basse descend du reste en déblai à 8 % au plus, ainsi que
+  les rues qui la rejoignent, de carrefour en carrefour, sauf les rampes du pont. Une rue
+  seulement proche du croisement garde sa hauteur (#164 : un rayon d'environ 60 m abaissait de
+  5 m les quais au bout d'un pont). Le sol suit les deux profils comme d'habitude.
 - Passages inférieurs (#86) : là où un tunnel passe sous une route au sol qui ne le rejoint pas,
   le tunnel descend autour du croisement jusqu'à ce que la route du dessus soit 5,55 m au-dessus,
   à 8 % au plus, et chaque rampe reliée à une extrémité du tunnel remonte jusqu'à son autre
