@@ -17,16 +17,16 @@ import { scheduledPosition } from './fleet.js';
  * @typedef {object} NetworkData
  * @property {number} step m between two points of a route
  * @property {{id: string, color: string, calendar: import('../common/types.js').Calendar,
- *   routes: NetworkRoute[]}[]} lines
+ *   routes: NetworkRoute[], mode?: 'tram'}[]} lines the bus lines, then the trams (#140)
  */
 /**
  * @typedef {object} RouteSchedule a route on one day
- * @property {string} line @property {string} color
+ * @property {string} line @property {string} color @property {boolean} tram a tram line (#140)
  * @property {number[]} xy @property {{s: number, t: number}[]} stops
  * @property {number[]} departures s since midnight, sorted
  * @property {number} duration s from the departure to the end of the last dwell
  */
-/** @typedef {{x: number, y: number, color: string, line: string}} NetworkBus */
+/** @typedef {{x: number, y: number, color: string, line: string, tram: boolean}} NetworkBus */
 
 /**
  * The routes of every line on a service date, with their departures of that day.
@@ -50,6 +50,7 @@ export function daySchedule(network, ymd, params) {
       out.push({
         line: line.id,
         color: line.color,
+        tram: line.mode === 'tram',
         xy: route.xy,
         stops,
         departures: [...times].map(toSec).sort((a, b) => a - b),
@@ -108,7 +109,13 @@ export function networkBuses(schedule, step, now, params, skip) {
       const dep = route.departures[k];
       if (dep > now) break;
       const at = scheduledPosition(route.stops, now - dep, params);
-      if (at) out.push({ ...pointAlong(route.xy, step, at.s), color: route.color, line: route.line });
+      if (at)
+        out.push({
+          ...pointAlong(route.xy, step, at.s),
+          color: route.color,
+          line: route.line,
+          tram: route.tram,
+        });
     }
   }
   return out;

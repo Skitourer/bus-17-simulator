@@ -35,7 +35,12 @@ libre (`Drive`), une ou deux caisses, arrêts au trottoir.
   feux ; il appelle le carrefour `callDistance` m avant, les routes passent à l'orange puis au
   rouge de dégagement, puis son signal s'ouvre ; le cycle reprend une fois le carrefour dégagé
   par le tram. Il n'obéit plus aux feux de la route.
-- Pas encore d'autres trams (#140).
+- Les autres trams des lignes qui traversent les tuiles chargées suivent leur horaire sur leurs
+  voies (#140), avec le même `Fleet` que les autres bus : ils s'arrêtent à leurs quais et à
+  leurs signaux et appellent les carrefours en priorité ; la circulation leur cède le passage.
+  Ils sont dessinés module par module, les `trams.otherTramsDrawn` plus proches seulement, et
+  affichés sur la minicarte (`network.json` liste les trams après les bus, avec
+  `mode: "tram"`).
 
 ## Alternatives rejetées
 

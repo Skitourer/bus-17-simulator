@@ -384,6 +384,47 @@ function makeInterior(geometry, view, line, maxSpeed) {
 }
 
 /**
+ * A module at its pose, tilted with the ground.
+ * @param {{group: THREE.Group, body: THREE.Group}} part @param {import('./tram.js').ModulePose} pose
+ * @param {number} length @param {(x: number, y: number) => number} surface
+ */
+function placeModule(part, pose, length, surface) {
+  const z = surface(pose.x, pose.y);
+  const fx = pose.x + Math.cos(pose.h) * length,
+    fy = pose.y + Math.sin(pose.h) * length;
+  part.group.position.set(pose.x, z, -pose.y);
+  part.group.rotation.set(0, pose.h, 0);
+  part.body.rotation.set(0, 0, Math.atan2(surface(fx, fy) - z, length));
+}
+
+/**
+ * A tram of the other services (#140): the modules and the pantograph, without the cab inside.
+ * @param {TramBus} geometry @param {Settings} S @param {{id: string, color: string}} line
+ */
+export function makeOtherTram(geometry, S, line) {
+  const lengths = geometry.tram.modules;
+  const parts = lengths.map((length, k) =>
+    module(S.tramCar, line, length, k === 0 ? 'front' : k === lengths.length - 1 ? 'back' : 'middle', k > 0),
+  );
+  const middle = Math.floor(parts.length / 2);
+  const panto = pantograph(S.tramCar.bodyHeight, S.trams.wireHeight);
+  panto.position.x = lengths[middle] / 2;
+  parts[middle].body.add(panto);
+  const group = new THREE.Group();
+  for (const part of parts) group.add(part.group);
+  return {
+    group,
+    /**
+     * Every module at its pose. @param {import('./tram.js').ModulePose[]} poses
+     * @param {(x: number, y: number) => number} surface
+     */
+    place(poses, surface) {
+      parts.forEach((part, k) => placeModule(part, poses[k], lengths[k], surface));
+    },
+  };
+}
+
+/**
  * The tram of the player: the front module is `group` (placed like a bus), the others follow on the track.
  * @param {TramBus} geometry @param {Settings} S @param {{id: string, color: string}} line
  */
@@ -443,16 +484,7 @@ export function makeTram(geometry, S, line) {
      * @param {import('./tram.js').ModulePose[]} poses @param {(x: number, y: number) => number} surface
      */
     placeModules(poses, surface) {
-      others.forEach((part, k) => {
-        const pose = poses[k + 1],
-          length = lengths[k + 1];
-        const z = surface(pose.x, pose.y);
-        const fx = pose.x + Math.cos(pose.h) * length,
-          fy = pose.y + Math.sin(pose.h) * length;
-        part.group.position.set(pose.x, z, -pose.y);
-        part.group.rotation.set(0, pose.h, 0);
-        part.body.rotation.set(0, 0, Math.atan2(surface(fx, fy) - z, length));
-      });
+      others.forEach((part, k) => placeModule(part, poses[k + 1], lengths[k + 1], surface));
     },
     /**
      * The cab: the manipulator eases towards traction (1), neutral (0) or brake (-1), and the screens.

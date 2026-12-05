@@ -33,7 +33,10 @@ export class Minimap {
     this.lineId = line.id;
     /** @type {Record<string, string>} map colour of each line (#130) */
     this.colours = {};
-    /** buses shown: every line, the chosen line only, none (#130) @type {'all' | 'line' | 'none'} */
+    /**
+     * vehicles shown: every line, every bus line without the trams (#140), the chosen line only, none (#130)
+     * @type {'all' | 'buses' | 'line' | 'none'}
+     */
     this.busView = 'all';
     /** @type {{x: number, y: number}[]} stops of the other routes of the line */
     this.otherStops = [];
@@ -90,16 +93,17 @@ export class Minimap {
     this.otherStops = stops;
   }
 
-  /** Next bus view: every line, then the chosen line only, then none. */
+  /** Next vehicle view: every line, then without the trams, then the chosen line only, then none. */
   cycleBuses() {
-    this.busView = this.busView === 'all' ? 'line' : this.busView === 'line' ? 'none' : 'all';
+    const order = /** @type {const} */ (['all', 'buses', 'line', 'none']);
+    this.busView = order[(order.indexOf(this.busView) + 1) % order.length];
     this._syncBuses();
   }
 
   _syncBuses() {
     const b = /** @type {HTMLButtonElement | null} */ (this.root.querySelector('[data-act="buses"]'));
     if (!b) return;
-    b.textContent = { all: '▦', line: '▣', none: '▢' }[this.busView];
+    b.textContent = { all: '▦', buses: '▤', line: '▣', none: '▢' }[this.busView];
     b.title = t(`game.mapBuses_${this.busView}`);
   }
 
@@ -200,7 +204,8 @@ export class Minimap {
 
   /**
    * @param {{x:number, y:number, h:number}} bp position et cap du bus @param {number} nextStop
-   * @param {readonly {x: number, y: number, line: string}[]} [buses] the other buses of every line (#48, #130)
+   * @param {readonly {x: number, y: number, line: string, tram?: boolean}[]} [buses] the other buses of every
+   * line (#48, #130) and the trams (#140)
    */
   draw(bp, nextStop, buses = []) {
     if (this.root.classList.contains('hidden') || !this.track) return;
@@ -327,16 +332,31 @@ export class Minimap {
       g.fillRect(ox - half, oy - half, 2 * half, 2 * half);
       g.strokeRect(ox - half, oy - half, 2 * half, 2 * half);
     };
+    /** a tram: a diamond (#140) @param {number} x @param {number} y @param {number} half */
+    const diamond = (x, y, half) => {
+      const [ox, oy] = toS(x, y);
+      if (ox < -10 || oy < -10 || ox > w + 10 || oy > h + 10) return;
+      g.beginPath();
+      g.moveTo(ox, oy - half);
+      g.lineTo(ox + half, oy);
+      g.lineTo(ox, oy + half);
+      g.lineTo(ox - half, oy);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    };
+    /** @param {{x: number, y: number, tram?: boolean}} o @param {number} half */
+    const mark = (o, half) => (o.tram ? diamond(o.x, o.y, half * 1.4) : square(o.x, o.y, half));
     g.lineWidth = 1;
-    if (this.busView === 'all')
+    if (this.busView === 'all' || this.busView === 'buses')
       for (const o of buses)
-        if (o.line !== this.lineId) {
+        if (o.line !== this.lineId && (this.busView === 'all' || !o.tram)) {
           g.fillStyle = this.colours[o.line] ?? '#808080';
-          square(o.x, o.y, 3.5);
+          mark(o, 3.5);
         }
     g.fillStyle = this.color;
     g.lineWidth = 2;
-    if (this.busView !== 'none') for (const o of buses) if (o.line === this.lineId) square(o.x, o.y, 5);
+    if (this.busView !== 'none') for (const o of buses) if (o.line === this.lineId) mark(o, 5);
     // bus : fleche orientee
     const [bx, by] = toS(bp.x, bp.y);
     g.save();

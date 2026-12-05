@@ -64,7 +64,17 @@ import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from
 import { SoundPlayer } from './audio.js';
 import { doorSound, masterGain, stopBell } from './sounds.js';
 import { IndicatorSwitch, blinkOn } from './indicators.js';
-import { RailDrive, railChain, railGuide, resample, tramGeometry, tramStops } from './tram.js';
+import {
+  RailDrive,
+  modulePoses,
+  railChain,
+  railGuide,
+  resample,
+  tramGeometry,
+  tramHit,
+  tramStops,
+} from './tram.js';
+import { OtherTrams } from './otherTrams.js';
 import { makeTram } from './tram3d.js';
 
 /** @param {string} id */
@@ -315,6 +325,18 @@ let stress = null;
 let fleet;
 /** @type {OtherBuses} */
 let otherBuses;
+/**
+ * @typedef {import('./fleet.js').FleetDirection & {line: string, route: number,
+ *   tramLines: import('./tramSignals.js').TramStopLine[]}} TramDirection a tram route of the fleet (#140)
+ */
+/** the other trams, on the tram lines through the loaded tiles (#140), set by load() @type {Fleet} */
+let trams;
+/** @type {TramDirection[]} */
+let tramDirections = [];
+/** @type {OtherTrams} */
+let otherTrams;
+/** the shape of a tram, whatever the player drives */
+const TRAM_SHAPE = tramShape ?? tramGeometry(S.tramCar, S.bus);
 /** the routes of every line on the service day, for the minimap (#130) @type {import('./lineNetwork.js').RouteSchedule[]} */
 let networkRoutes = [];
 let networkStep = 0;
@@ -409,17 +431,32 @@ function afterTramMove() {
 }
 
 /**
- * The rail track of the tram route (#139): its matched tracks resampled every `step` m, at the height of
- * the ground, or of the deck on a bridge.
- * @param {import('./tram.js').TracksData} tracks @param {number} step
+ * The rail track of a tram route (#139): its matched tracks resampled every `step` m, at the height of the
+ * ground, or of the deck on a bridge, with the given stops; and the speed limit of every point (m/s). Null
+ * when the route has no matched track.
+ * @param {import('./tram.js').TracksData} tracks @param {import('../common/types.js').LineData} data
+ * @param {number} routeIndex @param {import('../common/types.js').Stop[]} stops
  */
-function railTrack(tracks, step) {
-  const chain = railChain(tracks, line.id, P.route);
-  if (!chain) throw new Error(`no track for tram ${line.id} route ${P.route}`);
-  const { points, levels, limits } = resample(chain.points, chain.levels, step, chain.limits);
+function railOf(tracks, data, routeIndex, stops) {
+  const chain = railChain(tracks, data.id, routeIndex);
+  if (!chain) return null;
+  const { points, levels, limits } = resample(chain.points, chain.levels, data.step, chain.limits);
   const pts = points.flatMap(([x, y], k) => [x, y, (levels[k] === 1 ? hf.deckAt(x, y) : null) ?? hf.h(x, y)]);
-  tramLimits = speedLimits(limits, S.tramSignals.defaultSpeedLimit);
-  return new Track({ ...line.routes[P.route], pts, stops: [] }, step);
+  return {
+    track: new Track({ ...data.routes[routeIndex], pts, stops }, data.step),
+    limits: speedLimits(limits, S.tramSignals.defaultSpeedLimit),
+  };
+}
+
+/** Where the stops of a tram route lie along its rail track (#139). @param {import('./tram.js').TracksData} tracks @param {Track} rail @param {string} lineId @param {number} routeIndex @param {{x: number, y: number}[]} stops */
+function tramStopsOf(tracks, rail, lineId, routeIndex, stops) {
+  return tramStops(rail, stops, tracks.routes[lineId]?.[routeIndex]?.stops ?? [], tracks.platforms, {
+    length: TRAM_SHAPE.tram.length,
+    halfWidth: TRAM_SHAPE.bodyWidth / 2,
+    frontDoorSetback: TRAM_SHAPE.frontDoorSetback,
+    stopMargin: S.tramCar.stopMargin,
+    waitOffset: S.tramCar.waitOffset,
+  });
 }
 
 /**
@@ -494,7 +531,8 @@ async function load() {
     get('roads.json'),
     // landmarks drawn by hand (#16); the world stands without them
     get('landmarks.json').catch(() => null),
-    TRAM ? get('tracks.json') : null,
+    // the tracks of every tram: the player's, and the other trams in the world (#140)
+    get('tracks.json').catch(() => null),
   ]);
   lineIndex = index;
   line = l;
@@ -535,7 +573,10 @@ async function load() {
   lane = laneOffsets(track, kerbs, laneParams);
   const roadLanes = guidanceLanes(roads);
   const guideParams = { ...S.guidance, bodyWidth: B.bodyWidth, kerbMargin: S.gameplay.kerbMargin };
-  const rails = tracks ? railTrack(tracks, line.step) : null;
+  const ownRail = TRAM && tracks ? railOf(tracks, line, P.route, []) : null;
+  if (TRAM && !ownRail) throw new Error(`no track for tram ${line.id} route ${P.route}`);
+  const rails = ownRail?.track ?? null;
+  if (ownRail) tramLimits = ownRail.limits;
   const guide = rails ? railGuide(track, rails) : guidanceLine(track, roadLanes, lane, guideParams);
   // the buses drive the guidance line and stop at the traffic lights on their way (#85)
   const network = new RoadNetwork(roads, S.traffic.speeds, hf.tunnelEdges);
@@ -603,6 +644,19 @@ async function load() {
     S.bus,
     { dir: fleetRoutes.findIndex((r) => r.i === P.route), dep: toSec(P.dep) },
     { light: (group, phase) => signals.light(group, phase), ...lightRule },
+  );
+  tramDirections =
+    networkData && tracks ? await tramRoutes(networkData, tracks, tileIndex, tiles, serviceDay, get) : [];
+  // the trams stop at their own signals (#139), the front of the tram at its platforms
+  trams = new Fleet(
+    tramDirections,
+    S.fleet,
+    { bodyLength: TRAM_SHAPE.tram.length, bodyWidth: TRAM_SHAPE.bodyWidth, frontDoorSetback: 0 },
+    {
+      dir: TRAM ? tramDirections.findIndex((d) => d.line === line.id && d.route === P.route) : -1,
+      dep: toSec(P.dep),
+    },
+    { light: (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red'), ...lightRule },
   );
   const busPlaces = placeStops(track, kerbs, {
     kerbSearch: S.world.kerbSearch,
@@ -692,12 +746,25 @@ async function load() {
   scene.add(walkerSprites.mesh);
   trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators);
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
-  if (TRAM)
-    tramSignalLook = new TramSignalLook(scene, tramLines, (x, y) => hf.h(x, y), {
-      poleHeight: S.signals.poleHeight,
-      headSize: S.tramSignals.headSize,
-    });
-  solid = { hit: (x, y) => world.index.hit(x, y) || fleet.hit(x, y) || traffic.hit(x, y, busZ) };
+  // the signals of every tram route, once each (the routes of a line share their tracks)
+  const seen = new Set();
+  const signalHeads = [...tramLines, ...tramDirections.flatMap((d) => d.tramLines)].filter((l) => {
+    const key = Math.round(l.x) + '_' + Math.round(l.y);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  tramSignalLook = new TramSignalLook(scene, signalHeads, (x, y) => hf.h(x, y), {
+    poleHeight: S.signals.poleHeight,
+    headSize: S.tramSignals.headSize,
+  });
+  solid = {
+    hit: (x, y) => world.index.hit(x, y) || fleet.hit(x, y) || tramAt(x, y) || traffic.hit(x, y, busZ),
+  };
+  otherTrams = new OtherTrams(scene, TRAM_SHAPE, S, (id) => ({
+    id,
+    color: networkData?.lines.find((/** @type {{id: string}} */ l) => l.id === id)?.color ?? '#808080',
+  }));
   if (tramShape) {
     tramLook = makeTram(tramShape, S, line);
     bus = /** @type {ReturnType<typeof makeBus>} */ (/** @type {unknown} */ (tramLook));
@@ -803,16 +870,27 @@ function buildSynoptic() {
 
 // ------------------------------------------------------------------ simulation
 /**
- * The rules of the tram (#139): it calls the junctions ahead for priority and releases them once cleared,
- * it is told when it passes its signal at stop or drives above its speed limit.
+ * The trams call the junctions ahead for priority and release them once cleared (#139): the player's tram
+ * and the other trams (#140).
+ */
+function callJunctions() {
+  const reach = S.tramSignals.callDistance,
+    length = TRAM_SHAPE.tram.length;
+  const wanted = rail ? calledGroups(tramLines, rail.front, length, reach) : new Set();
+  for (const b of trams.buses)
+    for (const group of calledGroups(tramDirections[b.dir].tramLines, b.s, length, reach)) wanted.add(group);
+  for (const group of tramCalls) if (!wanted.has(group)) signals.release(group);
+  for (const group of wanted) signals.call(group);
+  tramCalls = wanted;
+}
+
+/**
+ * The rules of the player's tram (#139): it is told when it passes its signal at stop or drives above its
+ * speed limit.
  * @param {RailDrive} tram
  */
 function tramRules(tram) {
   const p = S.tramSignals;
-  const wanted = calledGroups(tramLines, tram.front, tram.tram.length, p.callDistance);
-  for (const group of tramCalls) if (!wanted.has(group)) signals.release(group);
-  for (const group of wanted) signals.call(group);
-  tramCalls = wanted;
   const run = runAtStop(tramLines, tramFront, tram.front, (group) => signals.tramLight(group));
   tramFront = tram.front;
   if (run && tram.v >= p.runMinSpeed) {
@@ -884,7 +962,27 @@ function trafficObstacles(centre) {
   for (const b of fleet.buses)
     if (Math.hypot(b.x - centre.x, b.y - centre.y) < S.traffic.despawnRadius)
       discs(b.x, b.y, b.h, S.bus.bodyLength, 0, false);
+  // the other trams, module by module; the traffic gives way to them (#140)
+  for (const b of trams.buses)
+    if (Math.hypot(b.x - centre.x, b.y - centre.y) < S.traffic.despawnRadius)
+      modulePoses(tramDirections[b.dir].track, b.s, TRAM_SHAPE.tram).forEach((pose, k) => {
+        const length = TRAM_SHAPE.tram.modules[k];
+        const x = pose.x + (Math.cos(pose.h) * length) / 2,
+          y = pose.y + (Math.sin(pose.h) * length) / 2;
+        discs(x, y, pose.h, length, b.v, true, b.z);
+      });
   return out;
+}
+
+/** Whether (x, y) is inside one of the other trams (#140). @param {number} x @param {number} y */
+function tramAt(x, y) {
+  const reach = TRAM_SHAPE.tram.length;
+  for (const b of trams.buses) {
+    if (Math.abs(b.x - x) > reach || Math.abs(b.y - y) > reach) continue;
+    const poses = modulePoses(tramDirections[b.dir].track, b.s, TRAM_SHAPE.tram);
+    if (tramHit(poses, TRAM_SHAPE.tram.modules, TRAM_SHAPE.bodyWidth / 2, x, y)) return true;
+  }
+  return false;
 }
 
 /**
@@ -946,9 +1044,12 @@ function update(dt) {
   busZ = hf.surface(drive.x, drive.y, busZ);
   if (drive.bump === 0) bumps++;
   const centre = drive.center;
-  fleet.update(clock.t, dt, { x: centre.x, y: centre.y, h: drive.h, length: playerLength });
+  const player = { x: centre.x, y: centre.y, h: drive.h, length: playerLength };
+  fleet.update(clock.t, dt, player);
+  trams.update(clock.t, dt, player);
   const busDiscs = trafficObstacles(centre);
   signals.advance(dt);
+  callJunctions();
   if (rail) tramRules(rail);
   traffic.update(dt, centre, [...busDiscs, ...walkers.obstacles()]);
   // a car the driver keeps pushing against, or standing just before the bus held by it, gives way (#95)
@@ -1187,6 +1288,9 @@ function render(dt) {
   else streamTiles(c.x, c.y);
   if (flying) world.tiles.update(fly.x, fly.y, S.tiles.buildBudget);
   else world.tiles.update(c.x, c.y, S.tiles.buildBudget);
+  otherTrams.draw(trams.buses, tramDirections, camera.position.x, -camera.position.z, (x, y, zRef) =>
+    hf.surface(x, y, zRef),
+  );
   otherBuses.draw(fleet.buses, fleetLines, camera.position.x, -camera.position.z, (x, y, zRef) =>
     hf.surface(x, y, zRef),
   );
@@ -1223,8 +1327,12 @@ function render(dt) {
 
   hud();
   // the simulated buses (the chosen line and the lines through its tiles), then the timetable of the others
-  const simulated = fleet.buses.map((b) => ({ x: b.x, y: b.y, line: fleetLines[b.dir] }));
-  const scheduled = networkBuses(networkRoutes, networkStep, clock.t, S.fleet, new Set(fleetLines));
+  const simulated = [
+    ...fleet.buses.map((b) => ({ x: b.x, y: b.y, line: fleetLines[b.dir], tram: false })),
+    ...trams.buses.map((b) => ({ x: b.x, y: b.y, line: tramDirections[b.dir].line, tram: true })),
+  ];
+  const skip = new Set([...fleetLines, ...tramDirections.map((d) => d.line)]);
+  const scheduled = networkBuses(networkRoutes, networkStep, clock.t, S.fleet, skip);
   minimap.draw({ x: c.x, y: c.y, h: drive.h }, service.next, [...simulated, ...scheduled]);
 }
 
@@ -1238,12 +1346,10 @@ function render(dt) {
  * @param {(file: string) => Promise<import('../common/types.js').LineData>} get
  */
 async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, drivable, get) {
-  /** @param {number} x @param {number} y */
-  const loaded = (x, y) =>
-    tiles.has(
-      Math.floor((x - tileIndex.x0) / tileIndex.size) + '_' + Math.floor((y - tileIndex.y0) / tileIndex.size),
-    );
-  const ids = linesThrough(network, loaded).filter((id) => id !== line.id);
+  const trams = new Set(network.lines.filter((l) => l.mode === 'tram').map((l) => l.id));
+  const ids = linesThrough(network, tileLoaded(tileIndex, tiles)).filter(
+    (id) => id !== line.id && !trams.has(id),
+  );
   const others = await Promise.all(ids.map((id) => get(`lines/${encodeURIComponent(id)}.json`)));
   for (const other of others)
     other.routes.forEach((route, i) => {
@@ -1252,6 +1358,66 @@ async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, 
       directions.push({ ...drivable(route, other.step), departures, lane: () => 0 });
       fleetLines.push(other.id);
     });
+}
+
+/**
+ * Whether a point lies on a loaded tile.
+ * @param {{x0: number, y0: number, size: number}} tileIndex @param {Map<string, unknown>} tiles
+ */
+function tileLoaded(tileIndex, tiles) {
+  /** @param {number} x @param {number} y */
+  return (x, y) =>
+    tiles.has(
+      Math.floor((x - tileIndex.x0) / tileIndex.size) + '_' + Math.floor((y - tileIndex.y0) / tileIndex.size),
+    );
+}
+
+/**
+ * The routes of the tram lines through the loaded tiles (#140), on their rail tracks, with their stops at
+ * the platforms and their tram signals.
+ * @param {import('./lineNetwork.js').NetworkData} network @param {import('./tram.js').TracksData} tracks
+ * @param {{x0: number, y0: number, size: number}} tileIndex @param {Map<string, unknown>} tiles
+ * @param {string} serviceDay @param {(path: string) => Promise<any>} get
+ * @returns {Promise<TramDirection[]>}
+ */
+async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
+  const ids = new Set(network.lines.filter((l) => l.mode === 'tram').map((l) => l.id));
+  const through = linesThrough(network, tileLoaded(tileIndex, tiles)).filter((id) => ids.has(id));
+  /** @type {import('../common/types.js').LineData[]} */
+  const datas = await Promise.all(
+    through.map((id) => (id === line.id ? line : get(`lines/${encodeURIComponent(id)}.json`))),
+  );
+  /** @type {TramDirection[]} */
+  const out = [];
+  for (const data of datas)
+    data.routes.forEach((route, i) => {
+      const departures = departuresOf(data, [i], serviceDay).map((d) => toSec(d.time));
+      const bare = departures.length ? railOf(tracks, data, i, []) : null;
+      if (!bare) return;
+      const fronts = tramStopsOf(tracks, bare.track, data.id, i, route.stops);
+      // the timetable of each stop, at the place where the front of the tram stops
+      const stops = route.stops.map((stop, k) => ({ ...stop, s: fronts[k].front }));
+      const rail = new Track({ ...route, pts: trackPoints(bare.track), stops }, data.step);
+      const tramLines = tramStopLines(rail, signals.junctions, S.tramSignals.poleSetback);
+      out.push({
+        track: rail,
+        departures,
+        lane: () => 0,
+        lines: tramLines.map((l) => ({ s: l.s, group: l.group, phase: /** @type {0} */ (0) })),
+        tramLines,
+        line: data.id,
+        route: i,
+      });
+    });
+  return out;
+}
+
+/** The points [x, y, z, ...] of a track. @param {Track} track */
+function trackPoints(track) {
+  /** @type {number[]} */
+  const pts = [];
+  for (let i = 0; i < track.n; i++) pts.push(track.x[i], track.y[i], track.z[i]);
+  return pts;
 }
 
 /**

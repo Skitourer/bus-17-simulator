@@ -32,7 +32,11 @@ controls the speed, the doors and the gong. The game was written for a bus: free
   lights; it calls the junction `callDistance` m ahead, the roads get their amber and clearance
   red, then its signal goes; the cycle starts again once the tram has cleared the junction. It no
   longer obeys the road lights.
-- No other trams yet (#140).
+- The other trams of the lines through the loaded tiles run their timetable on their rail tracks
+  (#140), with the same `Fleet` as the other buses: they stop at their platforms and their
+  signals and call the junctions for priority; the road traffic gives way to them. They are
+  drawn module by module, the nearest `trams.otherTramsDrawn` only, and shown on the minimap
+  (`network.json` lists the trams after the buses, with `mode: "tram"`).
 
 ## Rejected alternatives
 

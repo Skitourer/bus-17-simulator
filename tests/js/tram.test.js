@@ -8,6 +8,7 @@ import {
   railGuide,
   resample,
   tramGeometry,
+  tramHit,
   tramStops,
 } from '../../src/hd2d/tram.js';
 import { NO_INPUT, SETTINGS, straightTrack, trackFromPoints } from './fixtures.js';
@@ -265,5 +266,18 @@ describe('railGuide', () => {
     expect([...guide.x]).toEqual([0, 2, 4]);
     expect([...guide.y]).toEqual([0, 0, 0]);
     expect(guide.onRoad.every((v) => v === 1)).toBe(true);
+  });
+});
+
+describe('tramHit', () => {
+  it('finds a point inside a module, not beside it nor beyond its ends (#140)', () => {
+    const poses = [
+      { x: 10, y: 0, h: 0 },
+      { x: 0, y: 0, h: 0 },
+    ];
+    expect(tramHit(poses, [8, 8], 1.2, 14, 1)).toBe(true);
+    expect(tramHit(poses, [8, 8], 1.2, 4, -1)).toBe(true);
+    expect(tramHit(poses, [8, 8], 1.2, 9, 0)).toBe(false);
+    expect(tramHit(poses, [8, 8], 1.2, 14, 2)).toBe(false);
   });
 });

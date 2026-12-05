@@ -199,6 +199,21 @@ export function tramStops(rail, stops, matched, platforms, p) {
  */
 
 /**
+ * Whether (x, y) lies inside one of the modules of a tram (#140).
+ * @param {readonly ModulePose[]} poses @param {readonly number[]} lengths of the modules
+ * @param {number} halfWidth @param {number} x @param {number} y
+ */
+export function tramHit(poses, lengths, halfWidth, x, y) {
+  return poses.some((pose, k) => {
+    const dx = x - pose.x,
+      dy = y - pose.y;
+    const along = dx * Math.cos(pose.h) + dy * Math.sin(pose.h),
+      across = -dx * Math.sin(pose.h) + dy * Math.cos(pose.h);
+    return along >= 0 && along <= lengths[k] && Math.abs(across) <= halfWidth;
+  });
+}
+
+/**
  * Pose of each module with its front `front` m along the rail track: each module is the chord between its
  * two ends on the track, like a body on two bogies.
  * @param {Track} rail @param {number} front @param {TramGeometry} tram @returns {ModulePose[]}

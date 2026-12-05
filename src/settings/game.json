@@ -3613,6 +3613,14 @@
     }
   },
   "trams": {
+    "otherTramsDrawn": {
+      "value": 8,
+      "unit": "trams",
+      "min": 0,
+      "max": 30,
+      "integer": true,
+      "doc": "Largest number of other trams drawn at once, the nearest to the camera (#140): a tram is a few meshes per module, not an instanced model."
+    },
     "railSampleStep": {
       "value": 2.5,
       "unit": "m",
