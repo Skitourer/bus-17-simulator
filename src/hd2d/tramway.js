@@ -48,8 +48,9 @@ export function worldPoints(flat, ox, oy) {
 
 /**
  * The tram tracks, platforms and poles of tiles, as one mesh of vertex colours.
- * @param {{h: (x: number, y: number) => number}} ground drawn ground heights
- * @param {{origin: number[], rails: number[][], platforms: number[][], poles: number[][]}[]} tiles
+ * @param {{h: (x: number, y: number) => number, deckAt: (x: number, y: number) => number | null}} ground drawn
+ * ground heights and bridge decks
+ * @param {{origin: number[], rails: number[][], bridgeRails: number[][], platforms: number[][], poles: number[][]}[]} tiles
  * @param {import('../settings/settings.js').Settings['trams']} trams
  * @param {number} lift height of the bed above the road (m), like the road markings
  */
@@ -70,8 +71,12 @@ export function tramway(ground, tiles, trams, lift) {
     P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
     for (let k = 0; k < 6; k++) C.push(col.r, col.g, col.b);
   };
+  /** height of the ground, or of the deck for the tracks on bridges (#155) */
+  let base = (/** @type {number} */ x, /** @type {number} */ y) => ground.h(x, y);
+  const onGround = base;
+  const onDeck = (/** @type {number} */ x, /** @type {number} */ y) => ground.deckAt(x, y) ?? ground.h(x, y);
   /** @param {number} x @param {number} y @param {number} up */
-  const at = (x, y, up) => [x, ground.h(x, y) + up, -y];
+  const at = (x, y, up) => [x, base(x, y) + up, -y];
   /** @param {number[]} p [x, y] @param {number} up */
   const on = ([x, y], up) => at(x, y, up);
   /**
@@ -84,7 +89,11 @@ export function tramway(ground, tiles, trams, lift) {
   };
   for (const tile of tiles) {
     const [ox, oy] = tile.origin;
-    for (const flat of tile.rails) {
+    for (const [flat, deck] of [
+      ...tile.rails.map((r) => /** @type {[number[], boolean]} */ ([r, false])),
+      ...tile.bridgeRails.map((r) => /** @type {[number[], boolean]} */ ([r, true])),
+    ]) {
+      base = deck ? onDeck : onGround;
       const axis = densify(worldPoints(flat, ox, oy), trams.railSampleStep);
       const half = trams.trackBedWidth / 2;
       band(offsetLine(axis, half), offsetLine(axis, -half), lift, bed);
@@ -105,8 +114,10 @@ export function tramway(ground, tiles, trams, lift) {
         quad([at(x0, y0, h - 0.06), at(x1, y1, h - 0.06), at(x1, y1, h), at(x0, y0, h)], wire);
       }
     }
+    base = onGround;
     for (const flat of tile.platforms) platform(worldPoints(flat, ox, oy));
-    for (const [px, py, mrad] of tile.poles) mast(ox + px / 10, oy + py / 10, mrad / 1000);
+    for (const [px, py, mrad, level = 0] of tile.poles)
+      mast(ox + px / 10, oy + py / 10, mrad / 1000, level === 1);
   }
 
   /** A raised platform: an outline (closed) or a narrow line widened to 2 m. @param {number[][]} pts */
@@ -128,8 +139,11 @@ export function tramway(ground, tiles, trams, lift) {
     }
   }
 
-  /** An overhead-line pole beside the track, its arm over the track. @param {number} x @param {number} y @param {number} heading */
-  function mast(x, y, heading) {
+  /**
+   * An overhead-line pole beside the track, its arm over the track; on the deck for a bridge track.
+   * @param {number} x @param {number} y @param {number} heading @param {boolean} deck
+   */
+  function mast(x, y, heading, deck) {
     const w = trams.poleWidth / 2,
       H = trams.poleHeight;
     const corners = [
@@ -138,7 +152,7 @@ export function tramway(ground, tiles, trams, lift) {
       [x + w, y + w],
       [x - w, y + w],
     ];
-    const z = ground.h(x, y);
+    const z = deck ? onDeck(x, y) : ground.h(x, y);
     /** @param {number[]} c @param {number} up */
     const p = ([cx, cy], up) => [cx, z + up, -cy];
     for (let k = 0; k < 4; k++)

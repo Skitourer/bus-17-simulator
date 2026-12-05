@@ -1,12 +1,17 @@
 """Unit tests of the ground under the tram tracks (#153), on fictitious terrain and tracks only."""
 
 import numpy as np
+import pytest
 from shapely import LineString, Polygon
 from streets import Profile, RoadEdge, RoadHeights, TerrainGrid, road_profiles
 from trackbed import (
     BED_WIDTH,
     TILT_MAX,
+    TRAM_NODE_OFFSET,
     bed_zone,
+    bridge_edges,
+    deck_ends,
+    deck_profiles,
     grid_height,
     report_tilts,
     tied_to_roads,
@@ -119,3 +124,37 @@ def test_report_tilts_lists_the_worst_first() -> None:
     lines = report_tilts([(0, 0, 0.01), (1, 1, 0.2), (2, 2, 0.1)])
     assert lines[0].startswith('voies de tram : 2 points sur 3')
     assert '20%' in lines[1] and '10%' in lines[2]
+
+
+def test_double_track_bridge_shares_one_deck_between_the_track_heights() -> None:
+    records = [
+        record(0, 1, 1, [(0, 0), (100, 0)]),
+        record(3, 2, 1, [(100, 3.5), (0, 3.5)]),
+        record(4, 5, 1, [(0, 50), (100, 50)]),
+    ]
+    bridges = bridge_edges(records)
+    assert len(bridges.edges) == 2
+    deck = bridges.edges[0]
+    assert deck.level == 'bridge' and 'tram' in deck.flags
+    assert deck.width == pytest.approx(3.5 + BED_WIDTH)
+    assert deck.coords[0] == pytest.approx((0, 1.75))
+    assert deck.a == TRAM_NODE_OFFSET
+    # the other track runs the other way: its node 3 is at the end of the deck, its node 2 at the start
+    assert bridges.ends[3 + TRAM_NODE_OFFSET] == (0, False)
+    assert bridges.ends[2 + TRAM_NODE_OFFSET] == (0, True)
+    flat = [Profile(np.array([0.0, 50, 100]), np.zeros(3)) for _ in bridges.edges]
+    decks = deck_profiles(bridges, flat, {0: 10.0, 2: 12.0, 1: 20.0, 3: 20.0})
+    assert decks[0].z.tolist() == pytest.approx([11.0, 15.5, 20.0])
+    assert decks[1].z.tolist() == [0.0, 0.0, 0.0]  # no track reaches its ends
+    ends = deck_ends(bridges, decks)
+    assert ends[0] == pytest.approx(11.0) and ends[3] == pytest.approx(20.0)
+
+
+def test_track_profiles_meet_the_fixed_heights_of_the_deck_ends() -> None:
+    terrain = side_slope(0.0)
+    far = road([(-200, 300), (200, 300)])
+    roads = RoadHeights([far], road_profiles([far], terrain))
+    edges = track_edges([record(0, 1, 0, [(-200, 0), (0, 0)])])
+    p = track_profiles(edges, terrain, roads, Polygon(), {1: 205.0})[0]
+    assert p.z[-1] == pytest.approx(205.0)
+    assert p.z[0] == pytest.approx(200.0)

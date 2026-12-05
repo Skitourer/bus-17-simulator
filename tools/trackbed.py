@@ -9,10 +9,13 @@ road. The ground of the bed takes that height, then banks back to the ground aro
 Pure logic: tools/build_streets.py reads tracks.json and applies it to the tiles.
 """
 
+import math
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 from shapely import LineString, union_all
+from shapely import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
 from shapes import BoolArray, FloatArray, coordinates, distances, interpolate, points
 from streets import (
@@ -69,13 +72,24 @@ def tied_to_roads(p: Profile, on_road: BoolArray, road: FloatArray) -> Profile:
     return Profile(p.s, p.z + delta * fade)
 
 
-def track_profiles(
-    edges: Sequence[RoadEdge], terrain: TerrainGrid, roads: RoadHeights, on_roads: BaseGeometry
-) -> list[Profile]:
-    """Heights along the tracks: natural profiles, double tracks at a common height, tied at the switches,
-    then to the roads they run on (`on_roads`: the carriageway and the flat sidewalk beside it)."""
+def track_nodes(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> tuple[list[Profile], dict[int, float]]:
+    """Natural profiles of the tracks, double tracks at a common height, and the height of every node."""
     natural = dual_carriageways(edges, natural_profiles(edges, terrain))
-    nodes = node_heights(edges, natural)
+    return natural, node_heights(edges, natural)
+
+
+def track_profiles(
+    edges: Sequence[RoadEdge],
+    terrain: TerrainGrid,
+    roads: RoadHeights,
+    on_roads: BaseGeometry,
+    fixed: dict[int, float] | None = None,
+) -> list[Profile]:
+    """Heights along the tracks: natural profiles, double tracks at a common height, tied at the switches
+    and to the `fixed` node heights (the ends of the bridge decks), then to the roads they run on (`on_roads`:
+    the carriageway and the flat sidewalk beside it)."""
+    natural, nodes = track_nodes(edges, terrain)
+    nodes |= fixed or {}
     out: list[Profile] = []
     for e, p in zip(edges, natural, strict=True):
         t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
@@ -162,3 +176,94 @@ def report_tilts(tilts: Sequence[tuple[float, float, float]]) -> list[str]:
     lines = [f'voies de tram : {len(steep)} points sur {len(tilts)} penches de plus de {TILT_MAX:.0%}']
     lines += [f'    ({x:7.0f}, {y:7.0f}) {tilt:.0%}' for x, y, tilt in steep[:10]]
     return lines
+
+
+# tram bridges (#155) -------------------------------------------------------------------------------------
+
+TRAM_NODE_OFFSET = 10_000_000  # added to the node ids of the tracks: they never meet a road node
+PAIR_DISTANCE = 8.0  # m: two bridge tracks closer than this (Hausdorff) share one deck (a double track)
+
+
+@dataclass(frozen=True)
+class TramBridges:
+    """Decks of the tram bridges as bridge edges of the road graph, and for every track node at an end of a
+    deck: (deck index, True at the start of the deck)."""
+
+    edges: list[RoadEdge]
+    ends: dict[int, tuple[int, bool]]
+
+
+def bridge_edges(records: Sequence[Sequence[int]]) -> TramBridges:
+    """The tram bridges of tracks.json (level 1) as bridge edges, their nodes offset by TRAM_NODE_OFFSET: the
+    roads below them get their headroom like under a road bridge. The two tracks of a double track share one
+    deck along their middle line, as wide as both beds."""
+    tracks = [
+        RoadEdge(
+            int(r[0]) + TRAM_NODE_OFFSET,
+            int(r[1]) + TRAM_NODE_OFFSET,
+            BED_WIDTH,
+            frozenset({'bridge', 'tram'}),
+            [(r[k] / 10, r[k + 1] / 10) for k in range(4, len(r), 2)],
+        )
+        for r in records
+        if r[3] == 1
+    ]
+    lines = [LineString(e.coords) for e in tracks]
+    used: set[int] = set()
+    edges: list[RoadEdge] = []
+    ends: dict[int, tuple[int, bool]] = {}
+    for k, e in enumerate(tracks):
+        if k in used:
+            continue
+        used.add(k)
+        deck = len(edges)
+        ends[e.a], ends[e.b] = (deck, True), (deck, False)
+        partner = next(
+            (
+                m
+                for m in range(k + 1, len(tracks))
+                if m not in used and lines[k].hausdorff_distance(lines[m]) < PAIR_DISTANCE
+            ),
+            None,
+        )
+        if partner is None:
+            edges.append(e)
+            continue
+        used.add(partner)
+        other, pair = lines[partner], tracks[partner]
+        feet = [other.interpolate(other.project(ShapelyPoint(x, y))) for x, y in e.coords]
+        middle = [((x + f.x) / 2, (y + f.y) / 2) for (x, y), f in zip(e.coords, feet, strict=True)]
+        gap = float(np.mean([math.hypot(x - f.x, y - f.y) for (x, y), f in zip(e.coords, feet, strict=True)]))
+        start = ShapelyPoint(e.coords[0])
+        a_first = start.distance(ShapelyPoint(pair.coords[0])) <= start.distance(
+            ShapelyPoint(pair.coords[-1])
+        )
+        ends[pair.a], ends[pair.b] = (deck, a_first), (deck, not a_first)
+        edges.append(RoadEdge(e.a, e.b, gap + BED_WIDTH, e.flags, middle))
+    return TramBridges(edges, ends)
+
+
+def deck_profiles(
+    bridges: TramBridges, profiles: Sequence[Profile], nodes: dict[int, float]
+) -> list[Profile]:
+    """Deck profiles straight between the heights of the tracks at their ends (`nodes`, by track node), each
+    end the mean of the tracks that reach it; an end no track reaches keeps its height in `profiles`."""
+    reach: dict[tuple[int, bool], list[float]] = {}
+    for node, end in bridges.ends.items():
+        if node - TRAM_NODE_OFFSET in nodes:
+            reach.setdefault(end, []).append(nodes[node - TRAM_NODE_OFFSET])
+    out: list[Profile] = []
+    for k, p in enumerate(profiles):
+        za = float(np.mean(reach[(k, True)])) if (k, True) in reach else float(p.z[0])
+        zb = float(np.mean(reach[(k, False)])) if (k, False) in reach else float(p.z[-1])
+        t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
+        out.append(Profile(p.s, za + (zb - za) * t))
+    return out
+
+
+def deck_ends(bridges: TramBridges, profiles: Sequence[Profile]) -> dict[int, float]:
+    """Height of every track node at an end of a deck (track node ids, without the offset)."""
+    return {
+        node - TRAM_NODE_OFFSET: float(profiles[deck].z[0] if at_start else profiles[deck].z[-1])
+        for node, (deck, at_start) in bridges.ends.items()
+    }

@@ -35,8 +35,9 @@ Geometry: see tools/streets.py and ADR 0003. All coordinates in decimetres.
                       "banks": [[x, y, ...], ...]   (water edges, where quay walls stand),
                       "rails": [[x, y, ...], ...]   (axes of the tram tracks on the ground, #79),
                       "platforms": [[x, y, ...], ...]   (tram platforms: outlines, or lines for narrow ones),
-                      "poles": [[x, y, heading], ...]   (overhead-line poles; heading of the track in
-                                                         milliradians) }
+                      "bridge_rails": [[x, y, ...], ...]   (axes of the tram tracks on bridges, #155),
+                      "poles": [[x, y, heading(, 1)], ...]   (overhead-line poles; heading of the track in
+                                                         milliradians; 1 last on a bridge) }
 Tram tracks: tools/tracks.py, data/grenoble/tracks.json (ADR 0016).
 Water: see tools/water.py and ADR 0005.
 """
@@ -103,7 +104,18 @@ from streets import (
     tunnel_portals,
 )
 from terraces import BELOW_REACH, footprint, split_edges, terrace_record, terrace_runs, terraced_ground
-from trackbed import bed_zone, report_tilts, track_edges, track_ground, track_profiles, track_tilts
+from trackbed import (
+    bed_zone,
+    bridge_edges,
+    deck_ends,
+    deck_profiles,
+    report_tilts,
+    track_edges,
+    track_ground,
+    track_nodes,
+    track_profiles,
+    track_tilts,
+)
 from tracks import pole_positions, split_line
 from water import shore_lines, tile_water_level, water_area, water_cut
 
@@ -164,27 +176,38 @@ def track_zone(tracks: dict[str, Any], clearance: float) -> BaseGeometry:
     return union_all([line.buffer(clearance, quad_segs=2) for line in lines])
 
 
+type ByTile = dict[TileKey, list[list[Point]]]
+
+
 def tram_details(
     tracks: dict[str, Any], bx0: float, by0: float
-) -> tuple[
-    dict[TileKey, list[list[Point]]], dict[TileKey, list[list[Point]]], dict[TileKey, list[list[float]]]
-]:
-    """Tram track axes on the ground (in pieces), platforms and overhead-line poles, grouped by tile."""
+) -> tuple[ByTile, ByTile, ByTile, dict[TileKey, list[list[float]]]]:
+    """Tram track axes on the ground and on bridges (in pieces), platforms and overhead-line poles (with the
+    level of their track), grouped by tile."""
     rails: list[tuple[list[Point], bool]] = []
+    bridge_rails: list[tuple[list[Point], bool]] = []
     poles: defaultdict[TileKey, list[list[float]]] = defaultdict(list)
     for record in tracks['edges']:
         coords = [(record[k] / 10, record[k + 1] / 10) for k in range(4, len(record), 2)]
         if record[3] == 2:
             continue  # in a tunnel: not drawn
+        pieces = [(piece, False) for piece in split_line(coords, RAIL_PIECE)]
         if record[3] == 0:
-            rails += [(piece, False) for piece in split_line(coords, RAIL_PIECE)]
+            rails += pieces
+        else:
+            bridge_rails += pieces
         for x, y, heading in pole_positions(coords, POLE_SPACING, POLE_OFFSET):
-            poles[tile_of(x, y, bx0, by0)].append([x, y, heading])
+            poles[tile_of(x, y, bx0, by0)].append([x, y, heading, record[3]])
     outlines = [
         ([(flat[k] / 10, flat[k + 1] / 10) for k in range(0, len(flat), 2)], True)
         for flat in tracks['platforms']
     ]
-    return group_by_tile(rails, bx0, by0), group_by_tile(outlines, bx0, by0), poles
+    return (
+        group_by_tile(rails, bx0, by0),
+        group_by_tile(bridge_rails, bx0, by0),
+        group_by_tile(outlines, bx0, by0),
+        poles,
+    )
 
 
 def group_by_tile(
@@ -361,6 +384,7 @@ class World:
     trees: dict[TileKey, list[Point]]
     portals: dict[TileKey, list[tuple[float, float, float, float]]]
     rails: dict[TileKey, list[list[Point]]]
+    bridge_rails: dict[TileKey, list[list[Point]]]
     platforms: dict[TileKey, list[list[Point]]]
     poles: dict[TileKey, list[list[float]]]
     water: BaseGeometry
@@ -375,12 +399,23 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     """Road profiles, surfaces, markings, buildings, trees and tram details of the whole map."""
     terrain = TerrainGrid(**read_json(os.path.join(DATA, 'terrain.json'))['fine'])
     edges = load_edges(read_json(os.path.join(DATA, 'roads.json')))
-    print(f'{len(edges)} troncons : profils en long...')
+    tracks = read_json(os.path.join(DATA, 'tracks.json'))
+    # the tram bridges join the road bridges (#155): the roads below get their headroom the same way
+    tram_bridges = bridge_edges(tracks['edges'])
+    beds = track_edges(tracks['edges'])
+    _, tram_nodes = track_nodes(beds, terrain)
+    roads_count = len(edges)
+    edges = edges + tram_bridges.edges
+    print(f'{roads_count} troncons et {len(tram_bridges.edges)} ponts de tram : profils en long...')
     profiles = road_profiles(edges, terrain)
+    profiles[roads_count:] = deck_profiles(tram_bridges, profiles[roads_count:], tram_nodes)
     found = bridge_crossings(edges, profiles)
     profiles = separate_levels(edges, profiles)
     under = underpass_crossings(edges, profiles)
     profiles = dig_underpasses(edges, profiles)
+    deck_heights = deck_ends(tram_bridges, profiles[roads_count:])
+    bridges = [(e, p) for e, p in zip(edges, profiles, strict=True) if e.level == 'bridge']
+    edges, profiles = edges[:roads_count], profiles[:roads_count]
     underpasses = sorted({c.road for c in under})
     print(f'  {len(underpasses)} passages inferieurs sous {len(under)} routes')
     openings = tunnel_openings([edges[k] for k in underpasses], [edges[c.bridge] for c in under], SIDEWALK)
@@ -392,7 +427,6 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     radii = junction_radii(edges)
     ends = {e.a: e.coords[0] for e in edges} | {e.b: e.coords[-1] for e in edges}
     print('batiments et arbres...')
-    tracks = read_json(os.path.join(DATA, 'tracks.json'))
     buildings, over, trees = buildings_and_trees(
         read_json(os.path.join(CACHE, 'buildings.json')),
         map_data['polys'],
@@ -404,25 +438,24 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     for portal in tunnel_portals(edges):
         portals[tile_of(portal[0], portal[1], bx0, by0)].append(portal)
     print(f'  {sum(len(v) for v in portals.values())} entrees de tunnel')
-    rails, platforms, poles = tram_details(tracks, bx0, by0)
+    rails, bridge_rails, platforms, poles = tram_details(tracks, bx0, by0)
     print(f'  {sum(len(v) for v in poles.values())} poteaux de ligne aerienne de tram')
     heights = RoadHeights(edges, profiles)
     print('plateformes des voies de tram...')
-    beds = track_edges(tracks['edges'])
     bed_area = bed_zone(beds)
     # the rails lie at the height of the bed: a sidewalk over the bed hid them (#148)
     sidewalks = sidewalks.difference(bed_area)
     near_tracks = clip(surface, union_all([LineString(e.coords) for e in beds]).buffer(SIDEWALK + 1)).buffer(
         SIDEWALK
     )
-    bed_profiles = track_profiles(beds, terrain, heights, near_tracks)
+    bed_profiles = track_profiles(beds, terrain, heights, near_tracks, deck_heights)
     return World(
         terrain=terrain,
         edges=edges,
         profiles=profiles,
         surface=surface,
         heights=heights,
-        bridges=[(e, p) for e, p in zip(edges, profiles, strict=True) if e.level == 'bridge'],
+        bridges=bridges,
         underpasses=underpasses,
         openings=openings,
         sidewalks=sidewalks,
@@ -435,6 +468,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         trees=trees,
         portals=portals,
         rails=rails,
+        bridge_rails=bridge_rails,
         platforms=platforms,
         poles=poles,
         water=Polygon(),
@@ -571,7 +605,12 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
             'banks': [flat_dm(line, ox, oy) for line in shore_lines(w.water, ox, oy, TILE)] if wet else [],
             'rails': [flat_dm(line, ox, oy) for line in w.rails.get((i, j), [])],
             'platforms': [flat_dm(ring, ox, oy) for ring in w.platforms.get((i, j), [])],
-            'poles': [[dm(x - ox), dm(y - oy), round(h * 1000)] for x, y, h in w.poles.get((i, j), [])],
+            'bridge_rails': [flat_dm(line, ox, oy) for line in w.bridge_rails.get((i, j), [])],
+            # a pole of a bridge track stands on the deck (#155): its level comes fourth
+            'poles': [
+                [dm(x - ox), dm(y - oy), round(h * 1000), *([1] if level == 1 else [])]
+                for x, y, h, level in w.poles.get((i, j), [])
+            ],
         },
     )
     return slopes, tilts
