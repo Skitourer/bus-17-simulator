@@ -11,8 +11,8 @@ up to 120 % (#92, #108). A bank cannot separate them: there is no room between t
 
 ## Decision
 
-- `tools/terraces.py` finds the stretches of road more than 0.5 m above a road less than 7.5 m
-  beside it, and keeps those where the build check finds a tilted road triangle. Each one, with
+- `tools/terraces.py` finds the stretches of road more than 0.5 m above a road less than 14.5 m
+  beside it (7.5 m before #150), and keeps those where the build check finds a tilted road triangle. Each one, with
   10 m more at both ends and out of the junctions, becomes a **terrace**.
 - A terrace keeps the heights of its road profile, flat across. The ground under it and between
   it and the lower road is shaped by the other roads alone, and never rises above the terrace.
