@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { offsetLine, worldPoints } from '../../src/hd2d/tramway.js';
+import { densify, offsetLine, worldPoints } from '../../src/hd2d/tramway.js';
 
 describe('tramway geometry', () => {
   it('shifts a track axis to its left or right', () => {
@@ -22,5 +22,26 @@ describe('tramway geometry', () => {
       [101.5, 198],
       [100, 200.5],
     ]);
+  });
+});
+
+describe('densify (#148)', () => {
+  it('adds points so that no segment is longer than the step', () => {
+    expect(
+      densify(
+        [
+          [0, 0],
+          [5, 0],
+          [6, 0],
+        ],
+        2.5,
+      ),
+    ).toEqual([
+      [0, 0],
+      [2.5, 0],
+      [5, 0],
+      [6, 0],
+    ]);
+    expect(densify([[1, 2]], 2.5)).toEqual([[1, 2]]);
   });
 });

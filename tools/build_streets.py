@@ -409,6 +409,9 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     heights = RoadHeights(edges, profiles)
     print('plateformes des voies de tram...')
     beds = track_edges(tracks['edges'])
+    bed_area = bed_zone(beds)
+    # the rails lie at the height of the bed: a sidewalk over the bed hid them (#148)
+    sidewalks = sidewalks.difference(bed_area)
     near_tracks = clip(surface, union_all([LineString(e.coords) for e in beds]).buffer(SIDEWALK + 1)).buffer(
         SIDEWALK
     )
@@ -437,7 +440,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         water=Polygon(),
         origin=(bx0, by0),
         track_heights=RoadHeights(beds, bed_profiles) if beds else None,
-        beds=bed_zone(beds),
+        beds=bed_area,
         axes=MultiLineString([e.coords for e in beds]),
     )
 

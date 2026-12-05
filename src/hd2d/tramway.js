@@ -20,6 +20,23 @@ export function offsetLine(pts, d) {
 }
 
 /**
+ * A polyline with extra points so that no segment is longer than `step` m: drawn on the ground, the bed and
+ * the rails then follow the ground triangles instead of cutting under them (#148).
+ * @param {number[][]} pts [x, y] points @param {number} step @returns {number[][]}
+ */
+export function densify(pts, step) {
+  if (pts.length < 2) return pts.slice();
+  const out = [pts[0]];
+  for (let k = 1; k < pts.length; k++) {
+    const [ax, ay] = pts[k - 1],
+      [bx, by] = pts[k];
+    const parts = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step));
+    for (let q = 1; q <= parts; q++) out.push([ax + ((bx - ax) * q) / parts, ay + ((by - ay) * q) / parts]);
+  }
+  return out;
+}
+
+/**
  * Points of a flat [x, y, ...] list in decimetres relative to a tile origin, in metres in the world.
  * @param {number[]} flat @param {number} ox @param {number} oy @returns {number[][]}
  */
@@ -68,7 +85,7 @@ export function tramway(ground, tiles, trams, lift) {
   for (const tile of tiles) {
     const [ox, oy] = tile.origin;
     for (const flat of tile.rails) {
-      const axis = worldPoints(flat, ox, oy);
+      const axis = densify(worldPoints(flat, ox, oy), trams.railSampleStep);
       const half = trams.trackBedWidth / 2;
       band(offsetLine(axis, half), offsetLine(axis, -half), lift, bed);
       for (const side of [-1, 1]) {
