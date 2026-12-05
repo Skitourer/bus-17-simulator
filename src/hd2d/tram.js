@@ -298,7 +298,8 @@ export class RailDrive extends Drive {
   }
 
   /**
-   * Traction and brake only; the tram stops at the end of its track.
+   * Traction and brake only, backing up slowly on a new press of the brake (#165); the tram stops at either
+   * end of its track, its whole length on it.
    * @param {import('../common/types.js').DriveInput} inp @param {number} dt
    * @param {{slope: (x: number, y: number, hd: number) => number}} hf
    * @returns {'bump' | null}
@@ -309,6 +310,9 @@ export class RailDrive extends Drive {
     let front = this.front + this.v * dt;
     if (front >= rail.length) {
       front = rail.length;
+      this.hold();
+    } else if (front <= this.tram.length) {
+      front = this.tram.length;
       this.hold();
     }
     this.moveTo(front);

@@ -221,11 +221,19 @@ describe('RailDrive', () => {
     expect(d.h).toBeCloseTo(0);
   });
 
-  it('never reverses: the brake holds it stopped', () => {
+  it('backs up slowly on the brake from a standstill (#165)', () => {
     const d = tram();
-    for (let k = 0; k < 40; k++) d.update(brake, 0.05, flat);
-    expect(Math.abs(d.v)).toBe(0);
-    expect(d.front).toBe(100);
+    for (let k = 0; k < 200; k++) d.update(brake, 0.05, flat);
+    expect(d.v).toBeCloseTo(-S.tramDrive.reverseMaxSpeed / 3.6);
+    expect(d.front).toBeLessThan(100);
+    expect(d.x).toBeCloseTo(d.front - S.tramCar.endModuleLength);
+  });
+
+  it('stops at the start of its track when backing up, its whole length on it (#165)', () => {
+    const d = tram();
+    for (let k = 0; k < 4000; k++) d.update(brake, 0.05, flat);
+    expect(d.front).toBe(d.tram.length);
+    expect(d.v).toBe(0);
   });
 
   it('brakes harder the longer the brake is held, keeping the brake ramp between steps', () => {
