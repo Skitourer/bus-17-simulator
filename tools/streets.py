@@ -67,6 +67,10 @@ HAIRPIN_REACH = 20.0  # m
 # m before and after a hairpin over which the road takes back the climb of the level bend: at 10 % over a
 # 30 m bend, 1.5 m over 40 m, about 4 % more on the approaches (mountain roads climb up to 12 to 15 %)
 HAIRPIN_EASE = 40.0
+# steepest grade of a road profile (#150): the mountain roads around Grenoble climb by 10 to 12 %, up to
+# 15 % in places; steeper stretches of a natural profile come from the terrain grid cutting across the
+# hillside where the road winds along it (the legs of a hairpin climbed by 50 % and more)
+GRADE_MAX = 0.15  # m/m
 
 
 @dataclass(frozen=True)
@@ -265,6 +269,29 @@ def level_hairpins(p: Profile, turns: BoolArray) -> Profile:
     return Profile(p.s, z)
 
 
+def limit_grade(p: Profile, grade: float) -> Profile:
+    """The profile closest to `p` that climbs or falls by at most `grade` (or the mean grade of the edge
+    when it is steeper), with the same end heights: the mean of the highest and lowest profiles under that
+    grade that stay below and above `p`, kept between the grade lines from both ends."""
+    if len(p.s) < 2:
+        return p
+    z, s = p.z, p.s
+    length = float(s[-1])
+    za, zb = float(z[0]), float(z[-1])
+    g = max(grade, abs(zb - za) / length) if length > 0 else grade
+    gaps = np.diff(s) * g
+    below, above = z.copy(), z.copy()
+    for k in range(1, len(z)):
+        below[k] = min(below[k], below[k - 1] + gaps[k - 1])
+        above[k] = max(above[k], above[k - 1] - gaps[k - 1])
+    for k in range(len(z) - 2, -1, -1):
+        below[k] = min(below[k], below[k + 1] + gaps[k])
+        above[k] = max(above[k], above[k + 1] - gaps[k])
+    low = np.maximum(za - g * s, zb - g * (length - s))
+    high = np.minimum(za + g * s, zb + g * (length - s))
+    return Profile(s, np.clip((below + above) / 2, low, high))
+
+
 def runs_of_true(flags: BoolArray) -> list[tuple[int, int]]:
     """(first, last) indices of every run of True values."""
     out: list[tuple[int, int]] = []
@@ -282,7 +309,7 @@ def runs_of_true(flags: BoolArray) -> list[tuple[int, int]]:
 
 def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profile]:
     """Road heights: natural profiles, dual carriageways at a common height, tied to shared node heights,
-    level through the hairpins; bridges straight between their ends."""
+    level through the hairpins and no steeper than GRADE_MAX; bridges straight between their ends."""
     natural = dual_carriageways(edges, natural_profiles(edges, terrain))
     nodes = node_heights(edges, natural)
     out: list[Profile] = []
@@ -295,7 +322,8 @@ def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profi
         if e.level == 'bridge':
             out.append(Profile(p.s, straight))
         else:
-            out.append(level_hairpins(Profile(p.s, tied), turn_samples(LineString(e.coords), p.s)))
+            level = level_hairpins(Profile(p.s, tied), turn_samples(LineString(e.coords), p.s))
+            out.append(limit_grade(level, GRADE_MAX))
     return junction_approaches(edges, out)
 
 

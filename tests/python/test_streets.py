@@ -27,6 +27,7 @@ from streets import (
     keep_out_zone,
     kerb_lines,
     level_hairpins,
+    limit_grade,
     lintels,
     load_edges,
     natural_profiles,
@@ -431,3 +432,20 @@ def test_level_hairpins_holds_the_bend_level_and_keeps_the_ends() -> None:
     assert level.z[0] == p.z[0] and level.z[-1] == p.z[-1]
     assert np.all(np.diff(level.z) >= -1e-9)  # still climbing, never down
     assert level_hairpins(p, np.zeros(len(s), dtype=bool)) is p
+
+
+def test_limit_grade_smooths_steep_stretches_and_keeps_the_ends() -> None:
+    s = np.arange(0.0, 101.0, 5.0)
+    z = np.where(s < 50, 0.0, 10.0)  # a 10 m step in the middle of a flat road
+    limited = limit_grade(Profile(s, z), 0.15)
+    assert limited.z[0] == 0.0 and limited.z[-1] == 10.0
+    assert np.all(np.abs(np.diff(limited.z)) <= 0.15 * 5.0 + 1e-9)
+    gentle = Profile(s, 0.05 * s)
+    assert np.allclose(limit_grade(gentle, 0.15).z, gentle.z)
+
+
+def test_limit_grade_allows_the_mean_grade_of_a_steep_edge() -> None:
+    s = np.arange(0.0, 21.0, 5.0)
+    limited = limit_grade(Profile(s, np.array([0.0, 0.0, 0.0, 0.0, 6.0])), 0.15)
+    assert limited.z[0] == 0.0 and limited.z[-1] == 6.0
+    assert np.all(np.abs(np.diff(limited.z)) <= 0.3 * 5.0 + 1e-9)

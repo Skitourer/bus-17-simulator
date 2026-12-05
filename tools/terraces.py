@@ -19,9 +19,10 @@ from streets import BANK, NO_SIDEWALK, SIDEWALK, Profile, RoadEdge, sample_frame
 # a road this much higher than a road beside it gets a wall: a step of 0.5 m over a 5 m ground triangle tilts
 # it by about 10 %, beyond the 7 % of superelevation of French roads (SETRA, ARP 1994)
 TERRACE_RISE = 0.5  # m
-# gap between the two carriageway edges under which one ground triangle (5 m side, 7 m diagonal) and the
-# flat sidewalk margin beside the roads can hold both roads
-TERRACE_GAP = 7.5  # m
+# gap between the two carriageway edges under which a ground triangle can hold both roads: every corner of a
+# triangle touching a carriageway takes a road height, so a triangle on the edge of one road reaches one cell
+# diagonal (7 m) beyond it, and the nearer road gives its far corner its height up to two diagonals (#150)
+TERRACE_GAP = 14.5  # m
 # a terrace starts and ends this far beyond the last place where the roads are too close, so that the ground
 # eases from one road to the other under it
 TERRACE_PAD = 10.0  # m

@@ -40,6 +40,12 @@ def test_the_upper_of_two_close_roads_becomes_a_terrace() -> None:
     assert runs[0].end == pytest.approx(200.0)
 
 
+def test_a_road_two_cell_diagonals_away_still_becomes_a_terrace() -> None:
+    # the far corner of a ground triangle on the edge of one road takes the height of the other (#150)
+    edges, profiles = two_roads(12.0, 1.8)
+    assert [r.edge for r in terrace_runs(edges, profiles, Polygon())] == [1]
+
+
 @pytest.mark.parametrize(('gap', 'rise'), [(20.0, 2.0), (4.0, 0.2)])
 def test_distant_or_level_roads_get_no_terrace(gap: float, rise: float) -> None:
     edges, profiles = two_roads(gap, rise)
@@ -48,8 +54,8 @@ def test_distant_or_level_roads_get_no_terrace(gap: float, rise: float) -> None:
 
 def test_terraces_stop_before_junctions_and_stay_where_the_roads_are_close() -> None:
     low, high = straight(1, 2, 0.0, 100.0, 100.0), straight(3, 4, 10.0, 102.0, 102.0)
-    # the lower road only runs beside the middle of the upper one: samples less than 9.8 m from its ends
-    # (13.5 m between centre lines) are too close
+    # the lower road only runs beside the middle of the upper one: samples less than 17.9 m beyond its ends
+    # (20.5 m between centre lines) are too close
     low = (
         RoadEdge(1, 2, 6.0, frozenset(), [(-20.0, 0.0), (20.0, 0.0)]),
         Profile(np.linspace(0, 40, 9), np.full(9, 100.0)),
@@ -57,8 +63,8 @@ def test_terraces_stop_before_junctions_and_stay_where_the_roads_are_close() -> 
     junction = Polygon([(-5, 0), (5, 0), (5, 20), (-5, 20)])
     runs = terrace_runs([low[0], high[0]], [low[1], high[1]], junction)
     assert [(r.start, r.end) for r in runs] == [
-        pytest.approx((75 - TERRACE_PAD, 95.0), abs=1.0),
-        pytest.approx((105.0, 125 + TERRACE_PAD), abs=1.0),
+        pytest.approx((65 - TERRACE_PAD, 95.0), abs=1.0),
+        pytest.approx((105.0, 135 + TERRACE_PAD), abs=1.0),
     ]
 
 

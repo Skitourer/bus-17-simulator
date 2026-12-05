@@ -557,7 +557,9 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
     slopes: Slopes = []
     if isinstance(local, Polygon | MultiPolygon) and not local.is_empty:
         ground, on_ground = terraces.ground(xs, ys, ground, natural, near)
-        on_roads = distances(local, points(xs, ys)) <= SIDEWALK
+        # every vertex of a triangle under the carriageway keeps the road height: the cover of a tunnel
+        # beside the road tilted that triangle across the road (#150)
+        on_roads = (distances(local, points(xs, ys)) <= SIDEWALK) | flat_vertices(local, ox, oy, n, STEP)
         ground = covered_ground(xs, ys, ground, [(edges[k], profiles[k]) for k in w.underpasses], on_roads)
         slopes = road_cross_slopes(ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, w.junctions)
     ground, tilts = tram_beds(w, xs, ys, ground, local, near)
