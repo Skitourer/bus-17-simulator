@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { brakeLampGeometry, brakeMaterial, busLook, wheelsGeometry } from './bus3d.js';
 import { lodOf, nearestWithin } from './budget.js';
 import { groundPose } from './traffic.js';
+import { DrawnHeights } from './fleet.js';
 
 export class OtherBuses {
   /**
@@ -38,13 +39,15 @@ export class OtherBuses {
     this.width = bus.bodyWidth;
     scene.add(this.brakes.mesh, this.wheels.mesh);
     this.shown = 0;
+    this.heights = new DrawnHeights();
   }
 
   /**
    * Draw the buses near the camera. A bus is big and few are running: it stays a 3D model up to the sprite
    * distance, then disappears.
    * The buses stand on the drawn ground, like the player's bus and the cars, and not at the altitude of
-   * their route, which is smoothed differently.
+   * their route, which is smoothed differently and lies on the deck where the route passes under a bridge:
+   * each bus keeps to the surface it was drawn on (#147).
    * @param {import('./fleet.js').FleetBus[]} buses @param {string[]} lines line of each direction of the fleet
    * @param {number} x @param {number} y camera position (m)
    * @param {(x: number, y: number, zRef: number) => number} heightAt drawn surface nearest to an altitude
@@ -57,10 +60,12 @@ export class OtherBuses {
     for (const i of nearestWithin(buses, x, y, this.budget.spriteDistance, this.budget.capacity)) {
       const b = buses[i];
       if (lodOf(Math.hypot(b.x - x, b.y - y), this.budget) === 'hidden') continue;
-      // the route altitude picks the deck or the ground below at a bridge
+      const key = DrawnHeights.key(b);
+      const zRef = this.heights.reference(key, b.z);
       const pose = groundPose({ x: b.x, y: b.y, h: b.h, width: this.width }, this.wheelbase, (px, py) =>
-        heightAt(px, py, b.z),
+        heightAt(px, py, zRef),
       );
+      this.heights.keep(key, pose.z);
       const { z, pitch, roll } = pose;
       const line = lines[b.dir];
       const look = this.lookOf(line);
@@ -78,6 +83,7 @@ export class OtherBuses {
     }
     this.wheels.show(drawn);
     this.brakes.show(braking);
+    this.heights.endFrame();
     this.shown = drawn;
   }
 
