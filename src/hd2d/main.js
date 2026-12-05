@@ -87,6 +87,8 @@ const sound = new SoundPlayer(
   TRAM ? 'tram' : 'bus',
 );
 for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.wake());
+// a tram has no stop request: it serves every stop (#160)
+for (const id of ['saeAlight', 'cabStop']) $(id).hidden = TRAM;
 /** turn signals of the bus (#119), and whether their lamps were lit at the last frame (relay tick) */
 const indicators = new IndicatorSwitch(S.indicators);
 let blinkWasOn = false;
@@ -706,7 +708,7 @@ async function load() {
   else placeOnRoute(P.s !== null ? P.s : Math.max(0, track.stops[0].s - 4));
   // arrets deja derriere le point de depart (mode test)
   const plan = drawService(track.stops.length, serviceSeed(P.dep, P.route), S.gameplay, S.passengers);
-  service = new StopService(track.stops, plan, S.gameplay, S.passengers);
+  service = new StopService(track.stops, plan, S.gameplay, S.passengers, TRAM);
   crowd = new Crowd(
     scene,
     hf,
@@ -882,7 +884,7 @@ function update(dt) {
   indicators.update(drive.delta);
   throttle = doors.closed && inp.up ? 1 : 0;
   const alight = service.request.alight;
-  if (stopBell(soundAlight, alight)) sound.bell();
+  if (!TRAM && stopBell(soundAlight, alight)) sound.bell();
   soundAlight = alight;
   const walls = obstacles(solid, hf, () => busZ, ghost);
   // the bus stands still until the doors are closed again (brake on, even on a slope)
