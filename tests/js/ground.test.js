@@ -198,3 +198,23 @@ describe('bridge decks', () => {
     expect(deckHeight(deck, 900, 2000)).toBeNull();
   });
 });
+
+describe('Ground tiles loaded on the way (#149)', () => {
+  it('adds and forgets a tile with its decks', () => {
+    const ground = oneTile([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const tile = {
+      ...tileData(ground),
+      ground: [50, 50, 50, 50, 50, 50, 50, 50, 50],
+      bridges: [[60, 25, 50, 80, 35, 50, 80]],
+    };
+    const natural = ground.h(30, 10); // natural terrain outside the tiles
+    ground.addTile('1_0', tile);
+    ground.addTile('1_0', tile); // twice: once
+    expect(ground.h(30, 10)).toBeCloseTo(5);
+    expect(ground.decks).toHaveLength(1);
+    ground.removeTile('1_0');
+    ground.removeTile('1_0');
+    expect(ground.decks).toHaveLength(0);
+    expect(ground.h(30, 10)).toBe(natural);
+  });
+});

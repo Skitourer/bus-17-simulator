@@ -3315,6 +3315,28 @@
       "min": 500,
       "max": 5000,
       "doc": "The game loads the tiles of the shared world within this distance of a route of its line (ADR 0010); the data has tiles up to 1500 m from every line (tools/lines.py)."
+    },
+    "streamRadius": {
+      "value": 2000,
+      "unit": "m",
+      "min": 500,
+      "max": 10000,
+      "doc": "Off the corridor of the line, the tiles of the world within this distance of the bus or the free camera are loaded on the way (#149), so that the city is drawn wherever the viewer goes; at most loadRadius is useful."
+    },
+    "streamUnloadRadius": {
+      "value": 3000,
+      "unit": "m",
+      "min": 600,
+      "max": 12000,
+      "doc": "A tile loaded on the way is forgotten when the viewer is farther than this (beyond streamRadius, so that driving along the limit does not load and forget it in turn)."
+    },
+    "streamFetches": {
+      "value": 4,
+      "unit": "files",
+      "min": 1,
+      "max": 16,
+      "integer": true,
+      "doc": "Tile files fetched at the same time while loading on the way: a few, so that the nearest tiles come first."
     }
   },
   "budget": {

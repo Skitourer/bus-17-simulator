@@ -35,6 +35,7 @@ export class TileSet {
     this.scene = scene;
     this.tiles = tiles;
     this.build = build;
+    this.makeLight = light;
     this.p = params;
     /** @type {Map<string, THREE.Object3D>} */
     this.light = new Map(tiles.map((t) => [t.key, light(t.key)]));
@@ -73,6 +74,34 @@ export class TileSet {
       layers.streets.visible = levels.streets;
       layers.trees.visible = levels.trees;
     }
+  }
+
+  /**
+   * A tile loaded on the way (#149): its light ground at once, its detailed layers by distance like the others.
+   * @param {string} key @param {import('./tiling.js').Rect} rect
+   */
+  add(key, rect) {
+    if (this.light.has(key)) return;
+    const ground = this.makeLight(key);
+    this.scene.add(ground);
+    this.light.set(key, ground);
+    this.tiles.push({ key, rect });
+  }
+
+  /**
+   * Forget a tile loaded on the way, once far (#149).
+   * @param {string} key
+   */
+  remove(key) {
+    const ground = this.light.get(key);
+    if (!ground) return;
+    for (const object of [ground, ...Object.values(this.built.get(key) ?? {})]) {
+      this.scene.remove(object);
+      dispose(object);
+    }
+    this.light.delete(key);
+    this.built.delete(key);
+    this.tiles = this.tiles.filter((t) => t.key !== key);
   }
 
   /** Number of tiles with their detailed layers built, for the debug panel. */

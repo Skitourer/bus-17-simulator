@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Track } from '../world/track.js';
 import { departuresOf, showLineNumber } from '../common/lines.js';
-import { tilesNear } from './tiling.js';
+import { tilesNear, tilesToDrop, tilesToStream } from './tiling.js';
 import { Minimap } from '../ui/minimap.js';
 import {
   readParams,
@@ -274,6 +274,24 @@ const orbit = new OrbitCamera(S.camera.orbit);
 const doors = new Doors(S.gameplay);
 /** @type {StopService} */
 let service;
+/**
+ * Tiles of the world loaded on the way, off the corridor of the line (#149): the index, the loaded tiles,
+ * a reader of the data files, and the tiles being fetched, loaded on the way or missing.
+ */
+const stream = {
+  /** @type {import('./ground.js').TileIndex | null} */
+  index: null,
+  /** @type {Map<string, import('./ground.js').TileData>} */
+  tiles: new Map(),
+  /** @type {(file: string) => Promise<import('./ground.js').TileData>} */
+  get: () => Promise.reject(new Error('not loaded')),
+  /** @type {Set<string>} */
+  pending: new Set(),
+  /** @type {Set<string>} */
+  streamed: new Set(),
+  /** @type {Set<string>} */
+  failed: new Set(),
+};
 /** @type {Crowd} */
 let crowd;
 /** dummy traffic of the performance test (?debug&stress=N) @type {StressTest | null} */
@@ -400,6 +418,42 @@ function doorSide() {
   return tramStopList[service.next]?.side ?? 1;
 }
 
+/**
+ * Load the tiles of the world near the viewer that are off the corridor of the line, a few at a time, and
+ * forget them once far (#149). Without a tile the ground is the natural terrain.
+ * @param {number} x @param {number} y viewer (m)
+ */
+function streamTiles(x, y) {
+  const index = stream.index;
+  if (!index) return;
+  const busy = {
+    has: (/** @type {string} */ key) =>
+      stream.tiles.has(key) || stream.pending.has(key) || stream.failed.has(key),
+  };
+  for (const key of tilesToStream(index, busy, x, y, S.tiles.streamRadius)) {
+    if (stream.pending.size >= S.tiles.streamFetches) break;
+    stream.pending.add(key);
+    stream
+      .get(`tiles/t_${key}.json`)
+      .then((tile) => {
+        if (stream.tiles.has(key)) return;
+        hf.addTile(key, tile);
+        world.addTile(key, tile);
+        stream.streamed.add(key);
+      })
+      .catch((error) => {
+        stream.failed.add(key);
+        console.warn('tile not loaded', key, error);
+      })
+      .finally(() => stream.pending.delete(key));
+  }
+  for (const key of tilesToDrop(index, stream.streamed, x, y, S.tiles.streamUnloadRadius)) {
+    world.removeTile(key);
+    hf.removeTile(key);
+    stream.streamed.delete(key);
+  }
+}
+
 // ------------------------------------------------------------------ chargement
 async function load() {
   document.title = t('game.pageTitle', { line: P.line });
@@ -446,6 +500,9 @@ async function load() {
     ),
   );
   hf = new Ground(terrain, tileIndex, tiles, S.world.deckCatch, S.world.deckMargin);
+  stream.index = tileIndex;
+  stream.tiles = tiles;
+  stream.get = get;
   for (const badge of document.querySelectorAll('.badge')) {
     /** @type {HTMLElement} */ (badge).style.background = line.color;
     /** @type {HTMLElement} */ (badge).style.color = line.text_color;
@@ -1049,6 +1106,8 @@ function render(dt) {
   crowd.update(dt, service.onBoard);
   crowd.draw(camera.position.x, -camera.position.z);
   // the detailed tiles follow the free-flight camera while flying (#124), the bus otherwise
+  if (flying) streamTiles(fly.x, fly.y);
+  else streamTiles(c.x, c.y);
   if (flying) world.tiles.update(fly.x, fly.y, S.tiles.buildBudget);
   else world.tiles.update(c.x, c.y, S.tiles.buildBudget);
   otherBuses.draw(fleet.buses, fleetLines, camera.position.x, -camera.position.z, (x, y, zRef) =>
