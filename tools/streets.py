@@ -60,6 +60,13 @@ STRAIGHT_ON = (
     0.85  # cosine: a road leaving a node within about 30 degrees of straight on carries on through it
 )
 BEYOND_END = 1.0  # m past the end of a road where a point no longer lies beside it
+# hairpins (#150): the road turns by more than about 115 degrees between 20 m before and 20 m after a place
+# (a street corner turns by 90 degrees; a hairpin of 15 m radius by about 150 degrees)
+HAIRPIN_TURN = 2.0  # rad
+HAIRPIN_REACH = 20.0  # m
+# m before and after a hairpin over which the road takes back the climb of the level bend: at 10 % over a
+# 30 m bend, 1.5 m over 40 m, about 4 % more on the approaches (mountain roads climb up to 12 to 15 %)
+HAIRPIN_EASE = 40.0
 
 
 @dataclass(frozen=True)
@@ -215,9 +222,67 @@ def dual_carriageways(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) ->
     return out
 
 
+def turn_samples(line: LineString, s: FloatArray) -> BoolArray:
+    """Profile samples in a hairpin: the direction of the road HAIRPIN_REACH m after them differs from its
+    direction HAIRPIN_REACH m before by more than HAIRPIN_TURN."""
+    if line.length < 2 * HAIRPIN_REACH:
+        return np.zeros(len(s), dtype=bool)
+
+    def heading(at: FloatArray) -> FloatArray:
+        ax, ay = coordinates(interpolate(line, np.clip(at - 1.0, 0.0, line.length)))
+        bx, by = coordinates(interpolate(line, np.clip(at + 1.0, 0.0, line.length)))
+        return np.arctan2(by - ay, bx - ax)
+
+    before, after = heading(s - HAIRPIN_REACH), heading(s + HAIRPIN_REACH)
+    turn = np.abs(np.angle(np.exp(1j * (after - before))))
+    inside = (s >= HAIRPIN_REACH) & (s <= line.length - HAIRPIN_REACH)
+    result: BoolArray = (turn > HAIRPIN_TURN) & inside
+    return result
+
+
+def level_hairpins(p: Profile, turns: BoolArray) -> Profile:
+    """A profile level through its hairpins (#150): on a hillside the two sides of a tight bend lie at the
+    heights of different parts of the climb, so the ground under the bend tilted across the road. The height
+    of the middle of each bend holds over it; the climb it loses is taken back over HAIRPIN_EASE m before and
+    after, inside the edge (its ends keep their height)."""
+    if not turns.any():
+        return p
+    z = p.z.copy()
+    for start, end in runs_of_true(turns):
+        s0, s1 = float(p.s[start]), float(p.s[end])
+        middle = float(np.interp((s0 + s1) / 2, p.s, p.z))
+        inside = (p.s >= s0) & (p.s <= s1)
+        z[inside] = middle
+        for edge_s, sign in ((s0, -1.0), (s1, 1.0)):
+            room = edge_s if sign < 0 else float(p.s[-1]) - edge_s
+            ease = min(HAIRPIN_EASE, room)
+            if ease <= 0:
+                continue
+            gap = middle - float(np.interp(edge_s, p.s, p.z))
+            away = (p.s - edge_s) * sign
+            near = (away > 0) & (away < ease)
+            z[near] += gap * (1 - away[near] / ease)
+    return Profile(p.s, z)
+
+
+def runs_of_true(flags: BoolArray) -> list[tuple[int, int]]:
+    """(first, last) indices of every run of True values."""
+    out: list[tuple[int, int]] = []
+    start: int | None = None
+    for k, flag in enumerate(flags.tolist()):
+        if flag and start is None:
+            start = k
+        if not flag and start is not None:
+            out.append((start, k - 1))
+            start = None
+    if start is not None:
+        out.append((start, len(flags) - 1))
+    return out
+
+
 def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profile]:
-    """Road heights: natural profiles, dual carriageways at a common height, tied to shared node heights;
-    bridges straight between their ends."""
+    """Road heights: natural profiles, dual carriageways at a common height, tied to shared node heights,
+    level through the hairpins; bridges straight between their ends."""
     natural = dual_carriageways(edges, natural_profiles(edges, terrain))
     nodes = node_heights(edges, natural)
     out: list[Profile] = []
@@ -227,8 +292,10 @@ def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profi
         t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
         straight = za + (zb - za) * t
         tied = p.z + (za - p.z[0]) * (1 - t) + (zb - p.z[-1]) * t
-        z = straight if e.level == 'bridge' else tied
-        out.append(Profile(p.s, z))
+        if e.level == 'bridge':
+            out.append(Profile(p.s, straight))
+        else:
+            out.append(level_hairpins(Profile(p.s, tied), turn_samples(LineString(e.coords), p.s)))
     return junction_approaches(edges, out)
 
 

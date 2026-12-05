@@ -306,6 +306,8 @@ def report_cross_slopes(slopes: list[tuple[float, float, float]], routes: BaseGe
         print(f'    ({x:7.0f}, {y:7.0f}) {slope:.0%}')
     on_routes = [s for s in steep if routes.distance(ShapelyPoint(s[0], s[1])) < ROUTE_REACH]
     print(f'  dont {len(on_routes)} sur le trajet des lignes')
+    # the full list, to look at the places one by one (tools/cache is not versioned)
+    write_json(os.path.join(CACHE, 'cross_slopes.json'), {'all': steep, 'routes': on_routes})
     for x, y, slope in on_routes[:10]:
         print(f'    ({x:7.0f}, {y:7.0f}) {slope:.0%}')
 
