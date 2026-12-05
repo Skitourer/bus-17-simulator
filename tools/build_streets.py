@@ -41,10 +41,14 @@ Tram tracks: tools/tracks.py, data/grenoble/tracks.json (ADR 0016).
 Water: see tools/water.py and ADR 0005.
 """
 
+import argparse
 import glob
 import math
 import os
 from collections import defaultdict
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -118,6 +122,10 @@ POLE_SPACING = 30.0
 POLE_OFFSET = 2.0  # m from the track axis
 TRACK_CLEARANCE = 2.0  # m from a track axis kept free of buildings and trees: half a 2.65 m tram and a margin
 TERRACE_JUNCTION_MARGIN = 2.0  # m around a junction surface kept free of terraces (#108)
+# --tiles: the tiles around the chosen ones whose tilted roads choose the terraces (a terrace is a road
+# stretch of a few hundred metres at most)
+TERRACE_TILE_MARGIN = 1
+MAX_WORKERS = 12  # worker processes at most: each holds a copy of the world
 
 
 def dm(v: float) -> int:
@@ -330,11 +338,38 @@ class TerracedRoads:
         ]
 
 
-def main() -> None:
-    terrain_data = read_json(os.path.join(DATA, 'terrain.json'))['fine']
-    terrain = TerrainGrid(**terrain_data)
-    map_data = read_json(os.path.join(DATA, 'map.json'))
-    bx0, by0, bx1, by1 = (float(v) for v in map_data['bbox'])
+@dataclass
+class World:
+    """Everything a tile is built from, computed once and shared by the worker processes (#151)."""
+
+    terrain: TerrainGrid
+    edges: list[RoadEdge]
+    profiles: list[Profile]
+    surface: Polygon | MultiPolygon
+    heights: RoadHeights
+    bridges: list[tuple[RoadEdge, Profile]]
+    underpasses: list[int]
+    openings: BaseGeometry
+    sidewalks: BaseGeometry
+    junctions: BaseGeometry
+    marks: dict[TileKey, list[list[Point]]]
+    zebras: dict[TileKey, list[list[Point]]]
+    kerbs: dict[TileKey, list[list[Point]]]
+    buildings: Footprints
+    lintels: Footprints
+    trees: dict[TileKey, list[Point]]
+    portals: dict[TileKey, list[tuple[float, float, float, float]]]
+    rails: dict[TileKey, list[list[Point]]]
+    platforms: dict[TileKey, list[list[Point]]]
+    poles: dict[TileKey, list[list[float]]]
+    water: BaseGeometry
+    origin: Point
+    terraces: TerracedRoads | None = None
+
+
+def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
+    """Road profiles, surfaces, markings, buildings, trees and tram details of the whole map."""
+    terrain = TerrainGrid(**read_json(os.path.join(DATA, 'terrain.json'))['fine'])
     edges = load_edges(read_json(os.path.join(DATA, 'roads.json')))
     print(f'{len(edges)} troncons : profils en long...')
     profiles = road_profiles(edges, terrain)
@@ -348,20 +383,13 @@ def main() -> None:
     print(f'  {len(found)} croisements sous un pont, {sum(c.missing > 0 for c in found)} sans hauteur libre')
     print('chaussee (union des troncons)...')
     surface = carriageway(edges)
-    heights = RoadHeights(edges, profiles)
-    bridges = [(e, p) for e, p in zip(edges, profiles, strict=True) if e.level == 'bridge']
     print('trottoirs et marquage...')
     sidewalks = sidewalk_zone(edges, surface)
     radii = junction_radii(edges)
     ends = {e.a: e.coords[0] for e in edges} | {e.b: e.coords[-1] for e in edges}
-    junctions = union_all([ShapelyPoint(ends[k]).buffer(r + JUNCTION_MARGIN) for k, r in radii.items()])
-    slopes: list[tuple[float, float, float]] = []
-    marks = group_by_tile([(line, False) for line in centre_lines(edges, radii)], bx0, by0)
-    zebras = group_by_tile([(poly, True) for poly in crossings(edges, radii)], bx0, by0)
-    kerbs = group_by_tile([(line, False) for line in kerb_lines(surface, sidewalks)], bx0, by0)
     print('batiments et arbres...')
     tracks = read_json(os.path.join(DATA, 'tracks.json'))
-    by_tile_buildings, by_tile_lintels, by_tile_trees = buildings_and_trees(
+    buildings, over, trees = buildings_and_trees(
         read_json(os.path.join(CACHE, 'buildings.json')),
         map_data['polys'],
         union_all([surface, track_zone(tracks, TRACK_CLEARANCE)]),
@@ -374,128 +402,264 @@ def main() -> None:
     print(f'  {sum(len(v) for v in portals.values())} entrees de tunnel')
     rails, platforms, poles = tram_details(tracks, bx0, by0)
     print(f'  {sum(len(v) for v in poles.values())} poteaux de ligne aerienne de tram')
+    return World(
+        terrain=terrain,
+        edges=edges,
+        profiles=profiles,
+        surface=surface,
+        heights=RoadHeights(edges, profiles),
+        bridges=[(e, p) for e, p in zip(edges, profiles, strict=True) if e.level == 'bridge'],
+        underpasses=underpasses,
+        openings=openings,
+        sidewalks=sidewalks,
+        junctions=union_all([ShapelyPoint(ends[k]).buffer(r + JUNCTION_MARGIN) for k, r in radii.items()]),
+        marks=group_by_tile([(line, False) for line in centre_lines(edges, radii)], bx0, by0),
+        zebras=group_by_tile([(poly, True) for poly in crossings(edges, radii)], bx0, by0),
+        kerbs=group_by_tile([(line, False) for line in kerb_lines(surface, sidewalks)], bx0, by0),
+        buildings=buildings,
+        lintels=over,
+        trees=trees,
+        portals=portals,
+        rails=rails,
+        platforms=platforms,
+        poles=poles,
+        water=Polygon(),
+        origin=(bx0, by0),
+    )
 
+
+def terrace_junctions(edges: list[RoadEdge]) -> BaseGeometry:
+    """Junction surfaces with the margin kept free of terraces (#108)."""
+    ends = {e.a: e.coords[0] for e in edges} | {e.b: e.coords[-1] for e in edges}
+    return union_all(
+        [ShapelyPoint(ends[k]).buffer(r + TERRACE_JUNCTION_MARGIN) for k, r in junction_radii(edges).items()]
+    )
+
+
+type Slopes = list[tuple[float, float, float]]
+
+# the world of a worker process, set once by its initializer: sending it with every tile would copy it 2000
+# times
+_world: World | None = None
+
+
+def _set_world(world: World) -> None:
+    global _world
+    _world = world
+
+
+def _get_world() -> World:
+    if _world is None:
+        raise RuntimeError('world not set in this process')
+    return _world
+
+
+def shape_tile(key: TileKey) -> tuple[FloatArray, FloatArray, Slopes]:
+    """Ground of a tile shaped by the roads (before the terraces), its natural ground and its road cross
+    slopes."""
+    w = _get_world()
+    i, j = key
+    ox, oy = w.origin[0] + i * TILE, w.origin[1] + j * TILE
+    n = TILE // STEP + 1
+    xs, ys = tile_grid(ox, oy, n)
+    local = clip(w.surface, near_tile(ox, oy))
+    natural = w.terrain.heights(xs, ys)
+    if not isinstance(local, Polygon | MultiPolygon) or local.is_empty:
+        return natural, natural, []
+    flat = flat_vertices(local, ox, oy, n, STEP)
+    ground = shaped_ground(xs, ys, natural, local, w.heights, flat)
+    return ground, natural, road_cross_slopes(ground, ox, oy, n, STEP, local, w.heights, w.junctions)
+
+
+def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> Slopes:
+    """Writes the file of a tile from its shaped ground; returns the cross slopes of its roads."""
+    w = _get_world()
+    (i, j), ground, natural = job
+    terraces = w.terraces
+    if terraces is None:
+        raise RuntimeError('terraces not computed')
+    edges, profiles, origin = w.edges, w.profiles, w.origin
+    ox, oy = origin[0] + i * TILE, origin[1] + j * TILE
+    n = TILE // STEP + 1
+    xs, ys = tile_grid(ox, oy, n)
+    near = near_tile(ox, oy)
+    local = clip(w.surface, near)
+    slopes: Slopes = []
+    if isinstance(local, Polygon | MultiPolygon) and not local.is_empty:
+        ground, on_ground = terraces.ground(xs, ys, ground, natural, near)
+        on_roads = distances(local, points(xs, ys)) <= SIDEWALK
+        ground = covered_ground(xs, ys, ground, [(edges[k], profiles[k]) for k in w.underpasses], on_roads)
+        slopes = road_cross_slopes(ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, w.junctions)
+    road = local if isinstance(local, Polygon | MultiPolygon) else Polygon()
+    road = MultiPolygon(polygon_parts(road.difference(w.openings)))
+    pieces = split_pieces(road, terraces.area, ox, oy, n)
+    walk = clip(w.sidewalks.difference(w.openings), box(ox, oy, ox + TILE, oy + TILE))
+    holes = opened_triangles(
+        grid_triangles(ox, oy, n, STEP),
+        triangle_corners(ground, n),
+        clip(w.openings, near),
+        [(edges[k], profiles[k]) for k in w.underpasses],
+    )
+    walk_pieces = (
+        split_pieces(walk, terraces.area, ox, oy, n) if isinstance(walk, Polygon | MultiPolygon) else []
+    )
+    wet, wet_pieces, dry_pieces = water_cut(w.water, ox, oy, n, STEP)
+
+    def centred(e: RoadEdge) -> bool:
+        c = LineString(e.coords).centroid
+        return ox <= c.x < ox + TILE and oy <= c.y < oy + TILE
+
+    write_json(
+        os.path.join(OUT, f't_{i}_{j}.json'),
+        {
+            'ground': [dm(float(z)) for z in ground],
+            'road': rings_of(MultiPolygon(pieces), ox, oy) if pieces else [],
+            'bridges': [bridge_record(e, p, ox, oy) for e, p in w.bridges if centred(e)],
+            'terraces': terraces.records(ox, oy),
+            'tunnels': [
+                [k, *bridge_record(edges[k], profiles[k], ox, oy)] for k in w.underpasses if centred(edges[k])
+            ],
+            'sidewalks': rings_of(MultiPolygon(walk_pieces), ox, oy) if walk_pieces else [],
+            'kerbs': [flat_dm(line, ox, oy) for line in w.kerbs.get((i, j), [])],
+            'centre_lines': [flat_dm(line, ox, oy) for line in w.marks.get((i, j), [])],
+            'crossings': [flat_dm(poly, ox, oy) for poly in w.zebras.get((i, j), [])],
+            'buildings': [
+                [*head, *(v for x, y in ring for v in (dm(x - ox), dm(y - oy)))]
+                for head, ring in w.buildings.get((i, j), [])
+            ],
+            'lintels': [
+                [
+                    *head,
+                    dm(PASSAGE_CLEARANCE),
+                    *(v for x, y in ring for v in (dm(x - ox), dm(y - oy))),
+                ]
+                for head, ring in w.lintels.get((i, j), [])
+            ],
+            'portals': [
+                [dm(x - ox), dm(y - oy), round(heading * 1000), dm(width)]
+                for x, y, heading, width in w.portals.get((i, j), [])
+            ],
+            'trees': [v for x, y in w.trees.get((i, j), []) for v in (dm(x - ox), dm(y - oy))],
+            'water': rings_of(MultiPolygon(wet_pieces), ox, oy) if wet_pieces else [],
+            'water_level': [
+                dm(float(z)) for z in tile_water_level(w.water, w.terrain.heights, ox, oy, n, STEP)
+            ]
+            if wet
+            else [],
+            'wet': wet,
+            'holes': holes,
+            'dry': rings_of(MultiPolygon(dry_pieces), ox, oy) if dry_pieces else [],
+            'banks': [flat_dm(line, ox, oy) for line in shore_lines(w.water, ox, oy, TILE)] if wet else [],
+            'rails': [flat_dm(line, ox, oy) for line in w.rails.get((i, j), [])],
+            'platforms': [flat_dm(ring, ox, oy) for ring in w.platforms.get((i, j), [])],
+            'poles': [[dm(x - ox), dm(y - oy), round(h * 1000)] for x, y, h in w.poles.get((i, j), [])],
+        },
+    )
+    return slopes
+
+
+def run_tiles[T, R](task: Callable[[T], R], jobs: list[T], world: World, workers: int, label: str) -> list[R]:
+    """Results of `task` for every job, in the order of the jobs, on `workers` processes (1: this one)."""
+    if workers <= 1:
+        _set_world(world)
+        out: list[R] = []
+        for k, job in enumerate(jobs):
+            progress(label, k + 1, len(jobs))
+            out.append(task(job))
+        return out
+    with ProcessPoolExecutor(workers, initializer=_set_world, initargs=(world,)) as pool:
+        out = []
+        for k, result in enumerate(pool.map(task, jobs, chunksize=4)):
+            progress(label, k + 1, len(jobs))
+            out.append(result)
+        return out
+
+
+def parse_tiles(spec: str) -> set[TileKey]:
+    """Tiles of a --tiles option: "i_j,i_j,..." or a rectangle "i0_j0:i1_j1" (both corners included)."""
+    if ':' in spec:
+        (i0, j0), (i1, j1) = (tuple(int(v) for v in corner.split('_')) for corner in spec.split(':'))
+        return {
+            (i, j) for i in range(min(i0, i1), max(i0, i1) + 1) for j in range(min(j0, j1), max(j0, j1) + 1)
+        }
+    out: set[TileKey] = set()
+    for item in spec.split(','):
+        i, j = (int(v) for v in item.split('_'))
+        out.add((i, j))
+    return out
+
+
+def around(chosen: set[TileKey], kept: list[TileKey], margin: int) -> list[TileKey]:
+    """The kept tiles within `margin` tiles of a chosen tile, in the order of `kept`."""
+    return [
+        (i, j) for i, j in kept if any(abs(i - ci) <= margin and abs(j - cj) <= margin for ci, cj in chosen)
+    ]
+
+
+def arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description='Builds the world tiles (data/grenoble/tiles/).')
+    parser.add_argument(
+        '--tiles',
+        help='rebuild only these tiles, "i_j,i_j" or a rectangle "i0_j0:i1_j1", for quick checks: the '
+        'terraces only see the tiles around them, so a full build stays the reference',
+    )
+    parser.add_argument(
+        '--workers',
+        type=int,
+        default=default_workers(),
+        help='worker processes (default: one per core but two, at most %(default)s here)',
+    )
+    return parser.parse_args()
+
+
+def default_workers() -> int:
+    # each worker holds a copy of the world (about 1 GB): one per physical-ish core, a little room left
+    return max(1, min((os.cpu_count() or 2) - 2, MAX_WORKERS))
+
+
+def main() -> None:
+    args = arguments()
+    map_data = read_json(os.path.join(DATA, 'map.json'))
+    bx0, by0, bx1, by1 = (float(v) for v in map_data['bbox'])
     nx, ny = math.ceil((bx1 - bx0) / TILE), math.ceil((by1 - by0) / TILE)
     routes = world_routes()
-    area = corridor(routes)
-    kept = tiles_in(area, bx0, by0, nx, ny, TILE)
-    print(f'{len(kept)} tuiles sur {nx * ny} dans le couloir des lignes')
+    kept = tiles_in(corridor(routes), bx0, by0, nx, ny, TILE)
+    chosen = kept
+    shaped_keys = kept
+    if args.tiles:
+        wanted = parse_tiles(args.tiles)
+        chosen = [key for key in kept if key in wanted]
+        if not chosen:
+            raise SystemExit(f'aucune tuile du couloir dans --tiles {args.tiles}')
+        shaped_keys = around(set(chosen), kept, TERRACE_TILE_MARGIN)
+    world = prepare_world(map_data, bx0, by0)
+    print(f'{len(kept)} tuiles sur {nx * ny} dans le couloir des lignes, {len(chosen)} a construire')
     print('eau (niveau et rives)...')
-    water = water_area(map_data['polys']['water'], (bx0, by0, bx0 + nx * TILE, by0 + ny * TILE))
+    world.water = water_area(map_data['polys']['water'], (bx0, by0, bx0 + nx * TILE, by0 + ny * TILE))
     os.makedirs(OUT, exist_ok=True)
-    for old in glob.glob(os.path.join(OUT, 't_*.json')):
-        os.remove(old)
-    n = TILE // STEP + 1
-    print('sol des tuiles...')
-    shaped: dict[TileKey, tuple[FloatArray, FloatArray]] = {}
-    before: list[tuple[float, float, float]] = []
-    for k, (i, j) in enumerate(kept):
-        progress('sol des tuiles', k + 1, len(kept))
-        xs, ys = tile_grid(bx0 + i * TILE, by0 + j * TILE, n)
-        local = clip(surface, near_tile(bx0 + i * TILE, by0 + j * TILE))
-        natural = terrain.heights(xs, ys)
-        ground = natural
-        if isinstance(local, Polygon | MultiPolygon) and not local.is_empty:
-            flat = flat_vertices(local, bx0 + i * TILE, by0 + j * TILE, n, STEP)
-            ground = shaped_ground(xs, ys, natural, local, heights, flat)
-            before += road_cross_slopes(
-                ground, bx0 + i * TILE, by0 + j * TILE, n, STEP, local, heights, junctions
-            )
-        shaped[(i, j)] = (ground, natural)
+    if not args.tiles:
+        for old in glob.glob(os.path.join(OUT, 't_*.json')):
+            os.remove(old)
+    workers = min(args.workers, len(shaped_keys))
+    print(f'sol des tuiles ({workers} processus)...')
+    shaped = dict(
+        zip(shaped_keys, run_tiles(shape_tile, shaped_keys, world, workers, 'sol des tuiles'), strict=True)
+    )
+    before = [slope for key in shaped_keys for slope in shaped[key][2]]
     print('terrasses (murs de soutenement)...')
-    terraces = TerracedRoads(
-        edges,
-        profiles,
-        surface,
-        union_all([ShapelyPoint(ends[k]).buffer(r + TERRACE_JUNCTION_MARGIN) for k, r in radii.items()]),
+    world.terraces = TerracedRoads(
+        world.edges,
+        world.profiles,
+        world.surface,
+        terrace_junctions(world.edges),
         MultiPoint([(x, y) for x, y, slope in before if slope > CROSS_SLOPE_MAX]),
     )
     print(f'  avant les terrasses : {sum(s[2] > CROSS_SLOPE_MAX for s in before)} triangles trop en devers')
-    for k, (i, j) in enumerate(kept):
-        progress('tuiles', k + 1, len(kept))
-        ox, oy = bx0 + i * TILE, by0 + j * TILE
-        xs, ys = tile_grid(ox, oy, n)
-        near = near_tile(ox, oy)
-        local = clip(surface, near)
-        ground, natural = shaped[(i, j)]
-        if isinstance(local, Polygon | MultiPolygon) and not local.is_empty:
-            ground, on_ground = terraces.ground(xs, ys, ground, natural, near)
-            on_roads = distances(local, points(xs, ys)) <= SIDEWALK
-            ground = covered_ground(xs, ys, ground, [(edges[k], profiles[k]) for k in underpasses], on_roads)
-            slopes += road_cross_slopes(
-                ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, junctions
-            )
-        road = local if isinstance(local, Polygon | MultiPolygon) else Polygon()
-        road = MultiPolygon(polygon_parts(road.difference(openings)))
-        pieces = split_pieces(road, terraces.area, ox, oy, n)
-        walk = clip(sidewalks.difference(openings), box(ox, oy, ox + TILE, oy + TILE))
-        holes = opened_triangles(
-            grid_triangles(ox, oy, n, STEP),
-            triangle_corners(ground, n),
-            clip(openings, near),
-            [(edges[k], profiles[k]) for k in underpasses],
-        )
-        walk_pieces = (
-            split_pieces(walk, terraces.area, ox, oy, n) if isinstance(walk, Polygon | MultiPolygon) else []
-        )
-        wet, wet_pieces, dry_pieces = water_cut(water, ox, oy, n, STEP)
-        tile_bridges = [
-            bridge_record(e, p, ox, oy)
-            for e, p in bridges
-            if ox <= LineString(e.coords).centroid.x < ox + TILE
-            and oy <= LineString(e.coords).centroid.y < oy + TILE
-        ]
-        tile_tunnels = [
-            [k, *bridge_record(edges[k], profiles[k], ox, oy)]
-            for k in underpasses
-            if ox <= LineString(edges[k].coords).centroid.x < ox + TILE
-            and oy <= LineString(edges[k].coords).centroid.y < oy + TILE
-        ]
-        write_json(
-            os.path.join(OUT, f't_{i}_{j}.json'),
-            {
-                'ground': [dm(float(z)) for z in ground],
-                'road': rings_of(MultiPolygon(pieces), ox, oy) if pieces else [],
-                'bridges': tile_bridges,
-                'terraces': terraces.records(ox, oy),
-                'tunnels': tile_tunnels,
-                'sidewalks': rings_of(MultiPolygon(walk_pieces), ox, oy) if walk_pieces else [],
-                'kerbs': [flat_dm(line, ox, oy) for line in kerbs.get((i, j), [])],
-                'centre_lines': [flat_dm(line, ox, oy) for line in marks.get((i, j), [])],
-                'crossings': [flat_dm(poly, ox, oy) for poly in zebras.get((i, j), [])],
-                'buildings': [
-                    [*head, *(v for x, y in ring for v in (dm(x - ox), dm(y - oy)))]
-                    for head, ring in by_tile_buildings.get((i, j), [])
-                ],
-                'lintels': [
-                    [
-                        *head,
-                        dm(PASSAGE_CLEARANCE),
-                        *(v for x, y in ring for v in (dm(x - ox), dm(y - oy))),
-                    ]
-                    for head, ring in by_tile_lintels.get((i, j), [])
-                ],
-                'portals': [
-                    [dm(x - ox), dm(y - oy), round(heading * 1000), dm(width)]
-                    for x, y, heading, width in portals.get((i, j), [])
-                ],
-                'trees': [v for x, y in by_tile_trees.get((i, j), []) for v in (dm(x - ox), dm(y - oy))],
-                'water': rings_of(MultiPolygon(wet_pieces), ox, oy) if wet_pieces else [],
-                'water_level': [
-                    dm(float(z)) for z in tile_water_level(water, terrain.heights, ox, oy, n, STEP)
-                ]
-                if wet
-                else [],
-                'wet': wet,
-                'holes': holes,
-                'dry': rings_of(MultiPolygon(dry_pieces), ox, oy) if dry_pieces else [],
-                'banks': [flat_dm(line, ox, oy) for line in shore_lines(water, ox, oy, TILE)] if wet else [],
-                'rails': [flat_dm(line, ox, oy) for line in rails.get((i, j), [])],
-                'platforms': [flat_dm(ring, ox, oy) for ring in platforms.get((i, j), [])],
-                'poles': [[dm(x - ox), dm(y - oy), round(h * 1000)] for x, y, h in poles.get((i, j), [])],
-            },
-        )
-    report_cross_slopes(slopes, MultiLineString(routes))
+    jobs = [(key, shaped[key][0], shaped[key][1]) for key in chosen]
+    slopes = run_tiles(write_tile, jobs, world, min(workers, len(jobs)), 'tuiles')
+    report_cross_slopes([s for tile in slopes for s in tile], MultiLineString(routes))
+    if args.tiles:
+        return  # the index lists every tile of the corridor: only a full build writes it
     write_json(
         os.path.join(OUT, 'index.json'),
         {

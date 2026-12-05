@@ -57,6 +57,15 @@ The steps (`build_line`, `build_map`, `build_terrain`, `build_buildings`, `build
 `build_streets`, `build_landmarks`) can also be run one by one with `uv run python tools/<step>.py`.
 The first build of the whole network takes about an hour of IGN elevation requests (ADR 0014).
 
+The world tiles are built in parallel, one process per core but two (`--workers N` to change it). To
+check a change quickly, rebuild only some tiles (their keys `i_j` are in `data/grenoble/tiles/`), as a list
+or as a rectangle; a full build stays the reference (the terraces only see the tiles around them):
+
+```sh
+uv run python tools/build_streets.py --tiles 20_30,21_30
+uv run python tools/build_streets.py --tiles 20_30:22_32
+```
+
 ## Documentation
 
 - Requirements (French): [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md)
