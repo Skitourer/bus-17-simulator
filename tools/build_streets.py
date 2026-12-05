@@ -103,6 +103,7 @@ from streets import (
     tunnel_portals,
 )
 from terraces import BELOW_REACH, footprint, split_edges, terrace_record, terrace_runs, terraced_ground
+from trackbed import bed_zone, report_tilts, track_edges, track_ground, track_profiles, track_tilts
 from tracks import pole_positions, split_line
 from water import shore_lines, tile_water_level, water_area, water_cut
 
@@ -364,6 +365,9 @@ class World:
     poles: dict[TileKey, list[list[float]]]
     water: BaseGeometry
     origin: Point
+    track_heights: RoadHeights | None  # heights along the ground-level tram tracks (#153)
+    beds: BaseGeometry  # their flat beds
+    axes: BaseGeometry  # their axes
     terraces: TerracedRoads | None = None
 
 
@@ -402,12 +406,19 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     print(f'  {sum(len(v) for v in portals.values())} entrees de tunnel')
     rails, platforms, poles = tram_details(tracks, bx0, by0)
     print(f'  {sum(len(v) for v in poles.values())} poteaux de ligne aerienne de tram')
+    heights = RoadHeights(edges, profiles)
+    print('plateformes des voies de tram...')
+    beds = track_edges(tracks['edges'])
+    near_tracks = clip(surface, union_all([LineString(e.coords) for e in beds]).buffer(SIDEWALK + 1)).buffer(
+        SIDEWALK
+    )
+    bed_profiles = track_profiles(beds, terrain, heights, near_tracks)
     return World(
         terrain=terrain,
         edges=edges,
         profiles=profiles,
         surface=surface,
-        heights=RoadHeights(edges, profiles),
+        heights=heights,
         bridges=[(e, p) for e, p in zip(edges, profiles, strict=True) if e.level == 'bridge'],
         underpasses=underpasses,
         openings=openings,
@@ -425,6 +436,9 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         poles=poles,
         water=Polygon(),
         origin=(bx0, by0),
+        track_heights=RoadHeights(beds, bed_profiles) if beds else None,
+        beds=bed_zone(beds),
+        axes=MultiLineString([e.coords for e in beds]),
     )
 
 
@@ -471,8 +485,9 @@ def shape_tile(key: TileKey) -> tuple[FloatArray, FloatArray, Slopes]:
     return ground, natural, road_cross_slopes(ground, ox, oy, n, STEP, local, w.heights, w.junctions)
 
 
-def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> Slopes:
-    """Writes the file of a tile from its shaped ground; returns the cross slopes of its roads."""
+def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slopes]:
+    """Writes the file of a tile from its shaped ground; returns the cross slopes of its roads and the tilts
+    across its tram tracks."""
     w = _get_world()
     (i, j), ground, natural = job
     terraces = w.terraces
@@ -490,6 +505,7 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> Slopes:
         on_roads = distances(local, points(xs, ys)) <= SIDEWALK
         ground = covered_ground(xs, ys, ground, [(edges[k], profiles[k]) for k in w.underpasses], on_roads)
         slopes = road_cross_slopes(ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, w.junctions)
+    ground, tilts = tram_beds(w, xs, ys, ground, local, near)
     road = local if isinstance(local, Polygon | MultiPolygon) else Polygon()
     road = MultiPolygon(polygon_parts(road.difference(w.openings)))
     pieces = split_pieces(road, terraces.area, ox, oy, n)
@@ -555,7 +571,26 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> Slopes:
             'poles': [[dm(x - ox), dm(y - oy), round(h * 1000)] for x, y, h in w.poles.get((i, j), [])],
         },
     )
-    return slopes
+    return slopes, tilts
+
+
+def tram_beds(
+    w: World, xs: FloatArray, ys: FloatArray, ground: FloatArray, local: BaseGeometry, near: Polygon
+) -> tuple[FloatArray, Slopes]:
+    """Ground of a tile with the flat beds of the tram tracks (#153), and the tilts across its tracks."""
+    beds = clip(w.beds, near)
+    if w.track_heights is None or beds.is_empty:
+        return ground, []
+    pts = points(xs, ys)
+    keep = distances(local, pts) <= SIDEWALK if not local.is_empty else np.zeros(len(xs), dtype=bool)
+    if w.terraces is not None:
+        keep |= distances(clip(w.terraces.area, near), pts) <= 0
+    ground = track_ground(xs, ys, ground, beds, w.track_heights, keep)
+    ox, oy = float(xs[0]), float(ys[0])
+    n = round(math.sqrt(len(xs)))
+    axes = clip(w.axes, box(ox, oy, ox + TILE, oy + TILE))
+    lines = [g for g in getattr(axes, 'geoms', [axes]) if isinstance(g, LineString) and not g.is_empty]
+    return ground, track_tilts(ground, ox, oy, n, STEP, lines)
 
 
 def run_tiles[T, R](task: Callable[[T], R], jobs: list[T], world: World, workers: int, label: str) -> list[R]:
@@ -656,8 +691,10 @@ def main() -> None:
     )
     print(f'  avant les terrasses : {sum(s[2] > CROSS_SLOPE_MAX for s in before)} triangles trop en devers')
     jobs = [(key, shaped[key][0], shaped[key][1]) for key in chosen]
-    slopes = run_tiles(write_tile, jobs, world, min(workers, len(jobs)), 'tuiles')
-    report_cross_slopes([s for tile in slopes for s in tile], MultiLineString(routes))
+    results = run_tiles(write_tile, jobs, world, min(workers, len(jobs)), 'tuiles')
+    report_cross_slopes([s for slopes, _ in results for s in slopes], MultiLineString(routes))
+    for line in report_tilts([t for _, tilts in results for t in tilts]):
+        print(line)
     if args.tiles:
         return  # the index lists every tile of the corridor: only a full build writes it
     write_json(
