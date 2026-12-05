@@ -158,3 +158,14 @@ def test_track_profiles_meet_the_fixed_heights_of_the_deck_ends() -> None:
     p = track_profiles(edges, terrain, roads, Polygon(), {1: 205.0})[0]
     assert p.z[-1] == pytest.approx(205.0)
     assert p.z[0] == pytest.approx(200.0)
+
+
+def test_track_at_a_deck_end_is_not_tied_to_the_road_passing_under_the_deck() -> None:
+    # #164: a quay road runs under the bridge, 6 m below the deck end where the track starts
+    terrain = side_slope(0.0)
+    quay = road([(0, -200), (0, 200)])
+    roads = RoadHeights([quay], [Profile(np.array([0.0, 400.0]), np.array([200.0, 200.0]))])
+    edges = track_edges([record(0, 1, 0, [(0, 20), (200, 20)])])
+    zone = LineString(quay.coords).buffer(5.5)
+    p = track_profiles(edges, terrain, roads, zone, {0: 206.0})[0]
+    assert p.z[0] == pytest.approx(206.0)

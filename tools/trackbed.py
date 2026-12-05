@@ -41,6 +41,9 @@ TIE_LENGTH = 30.0
 # of OSM overlap), held by a wall (terraces.above_tracks)
 TIE_STEP = 1.0  # m
 TIE_CROSSING = 0.87  # cosine of the smallest angle between a track and a road it crosses
+# m: a road crossed more than this below or above the track passes under or over it (a bridge deck stands at
+# least overpasses.CLEARANCE, 5.55 m, above the road below): the track is not tied to it (#164)
+TIE_CROSSING_STEP = 3.0
 TILT_HALF = 1.5  # m each side of the axis where the build check measures the tilt across a track
 TILT_MAX = 0.04  # m/m: tilt across a track reported by the build check (the bed of a tramway is level)
 TILT_STEP = 2.0  # m between the samples of the build check
@@ -113,8 +116,8 @@ def track_profiles(
             bx, by = coordinates(interpolate(line, p.s[on_road] + 1.0))
             norm = np.maximum(np.hypot(bx - ax, by - ay), 1e-9)
             crossing = np.abs(rx * (bx - ax) / norm + ry * (by - ay) / norm) < TIE_CROSSING
-            level = np.abs(road[on_road] - tied.z[on_road]) <= TIE_STEP
-            on_road[on_road] = crossing | level
+            step = np.abs(road[on_road] - tied.z[on_road])
+            on_road[on_road] = (crossing & (step <= TIE_CROSSING_STEP)) | (step <= TIE_STEP)
         out.append(tied_to_roads(tied, on_road, road))
     return out
 
