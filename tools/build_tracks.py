@@ -24,12 +24,13 @@ from geo import make_proj
 from lines import ORIGIN, corridor, read_trams, routes_xy
 from osm import Selector, elements
 from roads import Edge, Way, split_ways
-from shapely import LineString, Polygon, STRtree
+from shapely import LineString, Polygon, STRtree, unary_union
 from shapely import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
 from sources import ROOT, write_json
 from tracks import (
     MatchSettings,
+    clear_platform,
     directions,
     is_running_track,
     match_route,
@@ -45,6 +46,9 @@ SETTINGS = MatchSettings(
     reach=12.0, offset_cost=0.2, wrong_side_cost=2.0, end_reach=60.0, skip_cost=10.0, gap=8.0
 )
 PLATFORM_REACH = 25.0  # m from the GTFS stop position to its platform (the stop sits on the platform)
+# a platform edge stands half a 2.4 m Citadis and a 0.1 m boarding gap from the track axis (#179)
+PLATFORM_CLEARANCE = 1.3
+PLATFORM_WIDTH = 3.0  # m: an OSM platform drawn as a line becomes a band this wide beside its track
 
 
 def platform_shape(coords: list[tuple[float, float]]) -> BaseGeometry:
@@ -83,7 +87,16 @@ def main() -> None:
     platform_els = [
         el for el in elements([Selector('way', 'railway', '^platform$')], area, to_xy) if 'geometry' in el
     ]
-    platforms = [platform_shape([to_xy(g['lat'], g['lon']) for g in el['geometry']]) for el in platform_els]
+    axes = unary_union([LineString(e.coords) for e in edges])
+    platforms = [
+        clear_platform(
+            platform_shape([to_xy(g['lat'], g['lon']) for g in el['geometry']]),
+            axes,
+            PLATFORM_CLEARANCE,
+            PLATFORM_WIDTH,
+        )
+        for el in platform_els
+    ]
     tree = STRtree(platforms)
     print(f'{len(platforms)} quais')
 

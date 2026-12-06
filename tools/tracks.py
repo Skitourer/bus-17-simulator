@@ -14,11 +14,11 @@ import numpy as np
 import shapely
 from geo import Point
 from roads import Edge
-from shapely import LineString, STRtree
+from shapely import LineString, Polygon, STRtree
 from shapely import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import nearest_points, substring
-from shapes import distances, interpolate
+from shapes import distances, interpolate, polygon_parts
 
 # depot and storage tracks, never on a route; crossovers and spurs stay (turning back at a terminus)
 EXCLUDED_SERVICE = ('yard', 'siding')
@@ -250,9 +250,16 @@ def split_line(coords: Sequence[Point], longest: float) -> list[list[Point]]:
 
 
 def pole_positions(
-    coords: Sequence[Point], spacing: float, offset: float
+    coords: Sequence[Point],
+    spacing: float,
+    offset: float,
+    tracks: BaseGeometry | None = None,
+    clearance: float = 0.0,
 ) -> list[tuple[float, float, float]]:
-    """Overhead-line poles every `spacing` m along a track, `offset` m to its right: (x, y, heading)."""
+    """Overhead-line poles every `spacing` m along a track, `offset` m to its right: (x, y, heading).
+
+    A pole closer than `clearance` to a track of `tracks` (another track of a double track, a junction)
+    goes to the left of its track instead, and is left out when the left is taken too (#179)."""
     line = LineString(coords)
     out: list[tuple[float, float, float]] = []
     s = spacing / 2
@@ -261,6 +268,37 @@ def pole_positions(
         b = line.interpolate(min(s + 1.0, line.length))
         heading = math.atan2(b.y - a.y, b.x - a.x)
         p = line.interpolate(s)
-        out.append((p.x + offset * math.sin(heading), p.y - offset * math.cos(heading), heading))
+        for side in (1.0, -1.0):
+            x, y = p.x + side * offset * math.sin(heading), p.y - side * offset * math.cos(heading)
+            if tracks is None or tracks.distance(ShapelyPoint(x, y)) >= clearance:
+                out.append((x, y, heading))
+                break
         s += spacing
     return out
+
+
+def clear_platform(platform: BaseGeometry, tracks: BaseGeometry, clearance: float, width: float) -> Polygon:
+    """A platform as an area kept `clearance` m from every track axis (#179).
+
+    An OSM platform drawn as a line usually follows its edge along the track: it becomes a band `width` m
+    wide on the side of the line away from the nearest track. The largest piece left is kept; a platform
+    with nothing left keeps its shape."""
+    if isinstance(platform, Polygon):
+        area: Polygon = platform
+    elif isinstance(platform, LineString) and platform.length > 0:
+        middle = platform.interpolate(0.5, normalized=True)
+        ahead = platform.interpolate(min(platform.project(middle) + 0.5, platform.length))
+        behind = platform.interpolate(max(platform.project(middle) - 0.5, 0.0))
+        near = nearest_points(tracks, middle)[0]
+        # left of the line when the cross product of its direction and the way to the track is negative
+        cross = (ahead.x - behind.x) * (near.y - middle.y) - (ahead.y - behind.y) * (near.x - middle.x)
+        area = platform.buffer(width if cross < 0 else -width, single_sided=True)
+    else:
+        raise TypeError(f'unexpected platform: {platform.geom_type}')
+    # a few segments per quarter circle, pushed out so that their chords stay `clearance` away
+    segments = 4
+    reach = clearance / math.cos(math.pi / (4 * segments))
+    parts = polygon_parts(area.difference(tracks.buffer(reach, quad_segs=segments)))
+    if not parts:
+        return area
+    return Polygon(max(parts, key=lambda q: q.area).exterior.coords)

@@ -1,9 +1,11 @@
 """Tests of the tram tracks: running tracks, route matching and platform sides (tools/tracks.py)."""
 
+import pytest
 from roads import Edge
-from shapely import LineString, Polygon
+from shapely import LineString, MultiLineString, Point, Polygon, box
 from tracks import (
     MatchSettings,
+    clear_platform,
     coverage_gaps,
     directions,
     is_running_track,
@@ -102,3 +104,36 @@ def test_speed_limits_read_numbers_and_units() -> None:
     assert speed_limit({'maxspeed': '20 mph'}) == 32
     assert speed_limit({'maxspeed': 'signals'}) == 0
     assert speed_limit({}) == 0
+
+
+def test_a_pole_crosses_to_the_left_of_its_track_when_another_track_takes_the_right() -> None:
+    right_track = LineString([(0.0, -3.5), (100.0, -3.5)])
+    poles = pole_positions([(0.0, 0.0), (100.0, 0.0)], 30.0, 2.0, right_track, 1.6)
+    assert [(round(x), round(y)) for x, y, _ in poles] == [(15, 2), (45, 2), (75, 2)]
+    both = MultiLineString([[(0.0, -3.0), (100.0, -3.0)], [(0.0, 3.0), (100.0, 3.0)]])
+    assert pole_positions([(0.0, 0.0), (100.0, 0.0)], 30.0, 2.0, both, 1.6) == []
+
+
+def test_a_platform_keeps_clear_of_the_tracks() -> None:
+    axis = LineString([(0.0, 0.0), (100.0, 0.0)])
+    bend = LineString([(0.0, 0.0), (50.0, 0.0), (50.0, 50.0)])
+
+    def gap(shape: Polygon, track: LineString = axis) -> float:
+        return shape.distance(track)
+
+    cleared = clear_platform(box(10, 0.8, 40, 4), axis, 1.3, 3.0)
+    assert 1.3 <= gap(cleared) < 1.33
+    assert cleared.bounds[3] == 4.0
+    # a line along the platform edge, either way round: a 3 m band away from the track
+    for edge in ([(10.0, 0.8), (40.0, 0.8)], [(40.0, 0.8), (10.0, 0.8)]):
+        band = clear_platform(LineString(edge), axis, 1.3, 3.0)
+        assert gap(band) >= 1.3 and round(band.bounds[3], 6) == 3.8
+    below = clear_platform(LineString([(10.0, -1.5), (40.0, -1.5)]), axis, 1.3, 3.0)
+    assert round(below.bounds[1], 6) == -4.5
+    # around the outside of a bend, the rounded clearance stays clear too
+    corner = clear_platform(box(50.2, -5, 56, -0.2), bend, 1.3, 3.0)
+    assert gap(corner, bend) > 1.3 - 1e-9
+    # nothing left: the shape stays
+    assert clear_platform(box(10, -1, 40, 1), axis, 1.3, 3.0).area == 60.0
+    with pytest.raises(TypeError):
+        clear_platform(Point(0, 0), axis, 1.3, 3.0)
