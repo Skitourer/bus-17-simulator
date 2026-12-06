@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
-from shapely import LineString, STRtree, union_all
+from shapely import LineString, Point, STRtree, union_all
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import substring
 from shapes import FloatArray, coordinates, distances, interpolate, points
@@ -31,6 +31,8 @@ SAME_ROAD_APART = 30.0  # m
 # ground vertices this close to a terrace stay below it: the ground triangles across its edge would otherwise
 # rise above the road (one cell diagonal of the 5 m grid)
 BELOW_REACH = 7.5  # m
+# a terrace end this close to a tram track keeps its round end: the bed beside it follows that ground (#153)
+ROUND_END_REACH = 15.0  # m
 # a road sample this close to a tilted ground triangle (its centre) is the cause of the tilt
 DEFECT_REACH = 10.0  # m
 
@@ -248,11 +250,22 @@ def split_edges(
     return ground_edges, ground_profiles, terrace_edges, terrace_profiles
 
 
-def footprint(terrace_edges: Sequence[RoadEdge]) -> BaseGeometry:
-    """Area of the terraces (carriageway and sidewalks), with round ends like the carriageway."""
-    return union_all(
-        [LineString(e.coords).buffer(footprint_half_width(e), quad_segs=4) for e in terrace_edges]
-    )
+def footprint(terrace_edges: Sequence[RoadEdge], keep_round: BaseGeometry | None = None) -> BaseGeometry:
+    """Area of the terraces (carriageway and sidewalks), with round ends like the carriageway. With
+    `keep_round`, the ends farther than ROUND_END_REACH from it are flat: there the road goes on at ground
+    level, and a round end would hold the ground of that road down to the terrace for half a road width,
+    tilting it (#150); near the tram tracks the round ends keep the beds beside them level (#153)."""
+    shapes: list[BaseGeometry] = []
+    for e in terrace_edges:
+        line, half = LineString(e.coords), footprint_half_width(e)
+        if keep_round is None:
+            shapes.append(line.buffer(half, quad_segs=4))
+            continue
+        shapes.append(line.buffer(half, quad_segs=4, cap_style='flat'))
+        for end in (Point(line.coords[0]), Point(line.coords[-1])):
+            if end.distance(keep_round) < ROUND_END_REACH:
+                shapes.append(end.buffer(half, quad_segs=4))
+    return union_all(shapes)
 
 
 def terrace_record(e: RoadEdge, p: Profile, ox: float, oy: float) -> list[int]:

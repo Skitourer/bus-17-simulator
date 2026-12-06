@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from shapely import LineString, MultiPoint, Polygon
+from shapely import LineString, MultiPoint, Point, Polygon
 from streets import SIDEWALK, Profile, RoadEdge
 from terraces import (
     TERRACE_PAD,
@@ -95,6 +95,10 @@ def test_footprint_and_record_cover_the_road_and_its_sidewalks() -> None:
     assert footprint_half_width(street) == 3.0 + SIDEWALK
     assert footprint_half_width(service) == 3.0
     assert footprint([street]).area == pytest.approx(200 * 11 + np.pi * 5.5**2, rel=0.01)
+    # flat ends where the road goes on at ground level, a round one near a track (#150)
+    assert footprint([street], keep_round=Point(500, 500)).area == pytest.approx(200 * 11, rel=0.01)
+    near_track = footprint([street], keep_round=Point(-110, 0)).area
+    assert near_track == pytest.approx(200 * 11 + np.pi * 5.5**2 / 2, rel=0.01)
     rec = terrace_record(street, p, -100.0, 0.0)
     assert rec[:4] == [110, 0, 0, 1000]
     assert len(rec) == 1 + 3 * len(p.s)

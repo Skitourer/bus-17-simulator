@@ -350,9 +350,12 @@ class TerracedRoads:
         free = min([0, *(n for e in [*ground_edges, *self.edges] for n in (e.a, e.b))]) - 1
         raised = track_terraces(tracks, edges, profiles, junction_surfaces, free)
         print(f'  {len(raised)} plateformes de tram tenues par un mur au-dessus des routes')
+        # flat road terrace ends where the road goes on at ground level, round ones near the tracks (#150)
+        axes = union_all([LineString(e.coords) for e, _ in tracks])
+        roads_area = footprint(self.edges, keep_round=axes)
         self.edges += [e for e, _ in raised]
         self.profiles += [p for _, p in raised]
-        self.area = footprint(self.edges)
+        self.area = union_all([roads_area, footprint([e for e, _ in raised])])
         self.ground_surface = MultiPolygon(polygon_parts(surface.difference(self.area)))
         self.ground_heights = RoadHeights(ground_edges, ground_profiles)
         self.heights = RoadHeights(self.edges, self.profiles) if self.edges else None
