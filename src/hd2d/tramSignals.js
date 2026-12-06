@@ -49,6 +49,20 @@ export function limitAt(limits, step, front, length) {
 }
 
 /**
+ * Next speed limit lower than `current` within `reach` m ahead of the front of the tram (#190): the limit
+ * (m/s) and the distance from the front to where it starts (m), or null.
+ * @param {Float64Array} limits m/s per sample @param {number} step m between samples
+ * @param {number} front @param {number} current speed limit now (m/s) @param {number} reach
+ * @returns {{limit: number, distance: number} | null}
+ */
+export function nextLimit(limits, step, front, current, reach) {
+  const last = Math.min(limits.length - 1, Math.floor((front + reach) / step));
+  for (let i = Math.max(0, Math.floor(front / step) + 1); i <= last; i++)
+    if (limits[i] < current) return { limit: limits[i], distance: i * step - front };
+  return null;
+}
+
+/**
  * Tram stop lines: each time the track enters a signalised junction (comes within `reach` of one of its
  * nodes), a line where it enters and a signal pole `setback` m to the right of the track there.
  * @param {Track} rail @param {readonly JunctionArea[]} junctions by signal group @param {number} setback

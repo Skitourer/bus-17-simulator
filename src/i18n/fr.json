@@ -155,6 +155,8 @@
     },
     "doorsLamp": "PORTES",
     "speedLimit": "Vitesse limite de la voie (km/h)",
+    "nextSpeedLimit": "Prochaine limitation de vitesse et distance avant elle",
+    "nextLimitDistance": "{distance} m",
     "tramSignal": "Prochain signal tram : barre horizontale à l'arrêt, verticale pour passer",
     "onBoard": "{count} voyageurs à bord"
   },

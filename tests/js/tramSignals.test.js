@@ -1,6 +1,13 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { calledGroups, limitAt, runAtStop, speedLimits, tramStopLines } from '../../src/hd2d/tramSignals.js';
+import {
+  calledGroups,
+  limitAt,
+  nextLimit,
+  runAtStop,
+  speedLimits,
+  tramStopLines,
+} from '../../src/hd2d/tramSignals.js';
 import { Track } from '../../src/world/track.js';
 
 /** A straight track eastwards along y = 0 from x = 0 to x = 400, sampled every 5 m. */
@@ -23,6 +30,22 @@ describe('speed limits', () => {
     expect(limitAt(limits, 5, 25, 12)).toBe(10);
     expect(limitAt(limits, 5, 32, 12)).toBe(20);
     expect(limitAt(limits, 5, 1000, 12)).toBe(20);
+  });
+});
+
+describe('nextLimit', () => {
+  const limits = Float64Array.from([20, 20, 20, 15, 15, 20, 10, 20]);
+
+  it('finds the next lower limit ahead and the distance to it (#190)', () => {
+    expect(nextLimit(limits, 5, 2, 20, 100)).toEqual({ limit: 15, distance: 13 });
+    // already on the 15 m/s stretch: the next lower one is 10
+    expect(nextLimit(limits, 5, 16, 15, 100)).toEqual({ limit: 10, distance: 14 });
+  });
+
+  it('finds nothing beyond the reach, nor past the end of the track', () => {
+    expect(nextLimit(limits, 5, 2, 20, 10)).toBeNull();
+    expect(nextLimit(limits, 5, 31, 10, 100)).toBeNull();
+    expect(nextLimit(limits, 5, 1000, 20, 100)).toBeNull();
   });
 });
 
