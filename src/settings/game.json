@@ -3121,6 +3121,27 @@
       "max": 5,
       "doc": "People walk this far from the edge of the carriageway."
     },
+    "trackClearance": {
+      "value": 2.0,
+      "unit": "m",
+      "min": 1,
+      "max": 5,
+      "doc": "A sidewalk point this close to a tram track axis lies on the track: half a 2.65 m tram and a margin (same as TRACK_CLEARANCE of tools/build_streets.py) (#191)."
+    },
+    "trackRun": {
+      "value": 10,
+      "unit": "m",
+      "min": 5,
+      "max": 50,
+      "doc": "Length of sidewalk in a row on a tram track over which nobody walks on that sidewalk; shorter runs are the tracks crossed at a junction (#191)."
+    },
+    "trackSample": {
+      "value": 2.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 10,
+      "doc": "Distance between the sidewalk points checked against the tram tracks at load time (#191)."
+    },
     "lookAhead": {
       "value": 1,
       "unit": "m",
