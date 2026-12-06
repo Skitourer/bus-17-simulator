@@ -33,8 +33,10 @@ SAME_ROAD_APART = 30.0  # m
 BELOW_REACH = 7.5  # m
 # a terrace end this close to a tram track keeps its round end: the bed beside it follows that ground (#153)
 ROUND_END_REACH = 15.0  # m
-# a road sample this close to a tilted ground triangle (its centre) is the cause of the tilt
-DEFECT_REACH = 10.0  # m
+# a road sample this close to a tilted ground triangle (its centre) is the cause of the tilt: as far as
+# TERRACE_GAP, since the tilted triangle may lie on the far edge of the lower road (#150; 10 m missed the
+# service roads beside the routes, 20 m adds walls without fewer tilts)
+DEFECT_REACH = 15.0  # m
 
 
 @dataclass(frozen=True)
