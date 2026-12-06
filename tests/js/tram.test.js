@@ -170,6 +170,15 @@ describe('tramStops', () => {
     expect(stop.wait.h).toBeCloseTo(Math.PI);
   });
 
+  it('stops at the platform when the timetable stop lies at its far end (#192)', () => {
+    const rail = railOf(150);
+    // GTFS stop at x = 80, the end of the platform: the tram used to stop 20 m past it
+    const [stop] = tramStops(rail, [{ x: 80, y: -3 }], [[0, 'right']], TRACKS.platforms, p);
+    expect(stop.front).toBeCloseTo(78);
+    const [beyond] = tramStops(rail, [{ x: 82, y: -3 }], [[0, 'right']], TRACKS.platforms, p);
+    expect(beyond.front).toBeCloseTo(78);
+  });
+
   it('keeps a stop without platform in the middle of the tram', () => {
     const rail = railOf(150);
     const [stop] = tramStops(rail, [{ x: 50, y: 0 }], [[-1, '']], TRACKS.platforms, p);

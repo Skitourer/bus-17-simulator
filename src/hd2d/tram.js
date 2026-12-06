@@ -178,7 +178,9 @@ export function tramStops(rail, stops, matched, platforms, p) {
         const s = nearestAlong(rail, outline[k] / 10, outline[k + 1] / 10, at - 80, at + 80).s;
         far = Math.max(far, s);
       }
-      if (far > at) front = far - p.stopMargin;
+      // the timetable stop often lies at the far end of the platform, or just past it: the front still
+      // stops at that end, never half a tram beyond it (#192)
+      if (far > -Infinity) front = Math.min(rail.length, far - p.stopMargin);
     }
     from = at;
     const doorAt = front - p.frontDoorSetback;
