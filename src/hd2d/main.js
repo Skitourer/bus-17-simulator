@@ -56,6 +56,7 @@ import { drivingRoute, guidanceLanes, guidanceLine, laneSpot, offRoadStretches }
 import { Mirrors } from './mirrors.js';
 import { INTERIOR_LAYER } from './interior.js';
 import { eyePosition, lookTarget, steeringWheelAngle } from './views.js';
+import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { isAction } from '../common/keys.js';
@@ -358,6 +359,8 @@ let walkers;
 let walkerSprites;
 /** what stops the player's bus besides the water: buildings and the other buses @type {{hit: (x: number, y: number) => boolean}} */
 let solid;
+/** called with the game canvas right after the next frame is drawn, for a report screenshot (#193) @type {((canvas: HTMLCanvasElement) => void) | null} */
+let shotRequest = null;
 /** road lanes and lane sizes where a debug minimap click puts the bus (#180) */
 let pickLanes = /** @type {import('./guidance.js').GuidanceLane[]} */ ([]),
   pickSizes = { laneWidth: 0, bodyWidth: 0, kerbMargin: 0 };
@@ -1352,6 +1355,11 @@ function render(dt) {
   post.mat.uniforms.blur.value = inside ? 0 : m.blur;
   renderer.info.reset(); // counted over the whole frame (post-processing and mirrors draw several passes)
   post.render(scene, camera, inside ? bus.interior : null);
+  // a screenshot must be read right after the frame is drawn, before the browser clears it (#193)
+  if (shotRequest) {
+    shotRequest(canvas);
+    shotRequest = null;
+  }
   if (inside === 'cabin') {
     mirrors.render(scene, bus.body, bus.interior, innerWidth, innerHeight);
     const rects = mirrors.rects(innerWidth, innerHeight);
@@ -1682,6 +1690,106 @@ function pickPlace(x, y) {
   else toast(t('debug.noRoad', { reach }), 'bad');
 }
 
+// ------------------------------------------------------------------ defect reports (#193)
+/** The defect being reported: place, view and screenshot, filled when the window opens. */
+let reportDraft = /** @type {import('./reports.js').Report | null} */ (null);
+
+/** Open the report window for the current view, with a screenshot of it. */
+function openReport() {
+  const box = /** @type {HTMLDialogElement} */ ($('reportBox'));
+  if (box.open) return;
+  const dir = camera.getWorldDirection(new THREE.Vector3());
+  const x = camera.position.x,
+    y = -camera.position.z;
+  // the place: where the view meets the ground ahead, or under the camera when it looks up
+  const reach = dir.y < -0.05 ? Math.min(200, (camera.position.y - hf.h(x, y)) / -dir.y) : 0;
+  const px = x + dir.x * reach,
+    py = y - dir.z * reach;
+  reportDraft = {
+    kind: 'other',
+    text: '',
+    x: Math.round(px * 10) / 10,
+    y: Math.round(py * 10) / 10,
+    z: Math.round(hf.h(px, py) * 10) / 10,
+    eye: eyeOf(camera.position, dir, hf.h(x, y)),
+    line: line.id,
+    route: P.route,
+    vehicle: TRAM ? 'tram' : P.bus,
+  };
+  shotRequest = (source) => {
+    const width = Math.min(640, source.width);
+    const shot = document.createElement('canvas');
+    shot.width = width;
+    shot.height = Math.round((source.height * width) / source.width);
+    /** @type {CanvasRenderingContext2D} */ (shot.getContext('2d')).drawImage(
+      source,
+      0,
+      0,
+      shot.width,
+      shot.height,
+    );
+    if (reportDraft) reportDraft.shot = shot.toDataURL('image/jpeg', 0.7);
+  };
+  const kinds = /** @type {HTMLSelectElement} */ ($('reportKind'));
+  if (!kinds.options.length)
+    for (const kind of REPORT_KINDS) kinds.add(new Option(t('report.kinds.' + kind), kind));
+  kinds.value = 'other';
+  const text = /** @type {HTMLTextAreaElement} */ ($('reportText'));
+  text.value = '';
+  text.placeholder = t('report.text');
+  $('reportPlace').textContent = t('report.place', { x: Math.round(px), y: Math.round(py) });
+  for (const k of Object.keys(keys)) keys[/** @type {keyof typeof keys} */ (k)] = false;
+  box.showModal();
+  text.focus();
+}
+
+/** Send the report (or keep it in the browser) when the window closes with "send". */
+async function closeReport() {
+  const box = /** @type {HTMLDialogElement} */ ($('reportBox'));
+  const draft = reportDraft;
+  reportDraft = null;
+  if (box.returnValue !== 'send' || !draft) return;
+  draft.kind = /** @type {import('./reports.js').Report['kind']} */ (
+    /** @type {HTMLSelectElement} */ ($('reportKind')).value
+  );
+  draft.text = /** @type {HTMLTextAreaElement} */ ($('reportText')).value.trim();
+  if (await sendReport((url, init) => fetch(url, init), draft)) {
+    const stored = await reportsOnServer();
+    toast(t('report.sent', { id: stored.at(-1)?.id ?? '?' }), 'info');
+  } else toast(t('report.kept', { id: keepReport(storage(), draft, new Date()).id ?? '?' }), 'info');
+  void loadReportMarks();
+}
+
+/** The reports written by the local server, none on a static site. */
+async function reportsOnServer() {
+  try {
+    const reply = await fetch('reports/defects.json', { cache: 'no-store' });
+    return reply.ok ? /** @type {import('./reports.js').Report[]} */ (await reply.json()) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Show every report on the minimap in debug mode. */
+async function loadReportMarks() {
+  const all = [...(await reportsOnServer()), ...localReports(storage())];
+  if (debug) minimap.marks = all.map((r) => ({ x: r.x, y: r.y }));
+}
+
+/** Download the reports kept in the browser, to hand them over without a local server. */
+function exportReports() {
+  const list = localReports(storage());
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(list, null, 1)], { type: 'application/json' }));
+  link.download = 'defects.json';
+  link.click();
+  URL.revokeObjectURL(link.href);
+  toast(t('report.exported', { count: list.length }), 'info');
+}
+
+$('reportBox').addEventListener('close', () => void closeReport());
+$('reportExport').addEventListener('click', exportReports);
+
 /** @param {boolean} on */
 function setFlying(on) {
   flying = on;
@@ -1702,6 +1810,8 @@ function setFlying(on) {
 function showDebug(on) {
   $('debug').hidden = !on;
   minimap.onPick = on ? pickPlace : null;
+  if (on) void loadReportMarks();
+  else minimap.marks = [];
   toast(t(on ? 'debug.on' : 'debug.off'), 'info');
 }
 
@@ -1739,7 +1849,10 @@ function debugKey(e) {
     ghost = !ghost;
     toast(t(ghost ? 'debug.ghostOn' : 'debug.ghostOff'));
   } else if (is('fly')) setFlying(!flying);
-  else if (is('flyUp')) flyKeys.up = true;
+  else if (is('report') && !e.repeat) {
+    e.preventDefault();
+    openReport();
+  } else if (is('flyUp')) flyKeys.up = true;
   else if (is('flyDown')) flyKeys.down = true;
   else if (is('land') && flying) {
     // the bus lands below the camera, facing where the camera looks
@@ -1809,6 +1922,8 @@ function setPause(p) {
   $('pause').hidden = !p;
 }
 addEventListener('keydown', (e) => {
+  // typing a report drives nothing (#193)
+  if (/** @type {HTMLDialogElement} */ ($('reportBox')).open) return;
   const k = driveKey(e.code);
   if (k) {
     keys[k] = true;

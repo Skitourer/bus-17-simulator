@@ -10,6 +10,7 @@ from audit import (
     Finding,
     Grid,
     HeightLookup,
+    Place,
     buried_decks,
     coarse_above,
     deck_ends,
@@ -19,6 +20,7 @@ from audit import (
     low_clearances,
     places,
     rails_off_decks,
+    reports_found,
     seam_gaps,
     steep_roads,
     sunk_coarse,
@@ -232,3 +234,12 @@ def test_height_lookup() -> None:
     assert heights.at(20, 10) == 200.0
     assert heights.at(500, 500) is None
     assert heights.on_terrace(np.array([20.0, 20.0]), np.array([10.0, 50.0])).tolist() == [True, False]
+
+
+def test_player_reports_are_matched_with_the_audit_places() -> None:
+    found = [audit_place('seam', 0, 0), audit_place('deck_end', 20, 0), audit_place('seam', 500, 0)]
+    assert reports_found([(5.0, 0.0), (300.0, 0.0)], found) == [['deck_end', 'seam'], []]
+
+
+def audit_place(kind: str, x: float, y: float) -> Place:
+    return Place(kind, x, y, 1.0, 1)

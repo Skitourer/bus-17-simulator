@@ -26,3 +26,6 @@ coverage/
 .pytest_cache/
 .ruff_cache/
 .coverage
+
+# Defect reports of the debug mode (#193), local only
+reports/

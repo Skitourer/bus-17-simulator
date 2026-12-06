@@ -46,6 +46,8 @@ export class Minimap {
     this.follow = true;
     /** @type {((x: number, y: number) => void) | null} called with the world point of a click (debug mode) */
     this.onPick = null;
+    /** defects reported in debug mode (#193) @type {{x: number, y: number}[]} */
+    this.marks = [];
     /** @type {import('../world/track.js').Track | null} */
     this.track = null;
     /** @type {Record<string, Path2D>} */
@@ -290,6 +292,16 @@ export class Minimap {
     /** @param {number} x @param {number} y */
     const toS = (x, y) => [w / 2 + (x - this.cx) * z, h / 2 - (y - this.cy) * z];
     g.font = '8px "Press Start 2P", monospace';
+    // the reported defects: orange rings
+    g.strokeStyle = '#ff8a00';
+    g.lineWidth = 2.5;
+    for (const mark of this.marks) {
+      const [sx, sy] = toS(mark.x, mark.y);
+      if (sx < -10 || sy < -10 || sx > w + 10 || sy > h + 10) continue;
+      g.beginPath();
+      g.arc(sx, sy, 6, 0, Math.PI * 2);
+      g.stroke();
+    }
     // the stops of the other direction: smaller, without their name
     g.fillStyle = '#ffffff';
     g.strokeStyle = this.color;

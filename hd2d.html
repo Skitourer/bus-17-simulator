@@ -94,6 +94,22 @@
       <div class="badge">17</div>
       <p id="loadMsg"></p>
     </div>
+    <dialog id="reportBox">
+      <form method="dialog" id="reportForm">
+        <h2 data-i18n="report.title"></h2>
+        <p id="reportPlace"></p>
+        <label
+          ><span data-i18n="report.kind"></span>
+          <select id="reportKind"></select
+        ></label>
+        <textarea id="reportText" rows="4" maxlength="1000"></textarea>
+        <div class="buttons">
+          <button value="send" data-i18n="report.send"></button>
+          <button value="export" type="button" id="reportExport" data-i18n="report.export"></button>
+          <button value="cancel" data-i18n="report.cancel"></button>
+        </div>
+      </form>
+    </dialog>
     <div id="pause" hidden>
       <p data-i18n="game.pause"></p>
       <button id="resume" data-i18n="game.resume"></button><button id="quit" data-i18n="game.quit"></button>
