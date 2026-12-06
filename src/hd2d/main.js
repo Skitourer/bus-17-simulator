@@ -753,6 +753,13 @@ async function load() {
     crossingCentres(tiles, tileIndex, S.pedestrians.crossingGather),
     S.pedestrians.crossingReach,
   );
+  // nobody walks along the rails where a sidewalk of the street data falls on them (#191)
+  if (tracks)
+    walkways.keepOffTracks(
+      tracks.edges.filter((/** @type {number[]} */ e) => e[3] === 0),
+      S.pedestrians.sidewalkOffset,
+      S.pedestrians,
+    );
   walkers = new Pedestrians(walkways, S.pedestrians, S.passengers.looks, Math.random);
   walkerSprites = new BillboardPool(peopleAtlas(S.passengers.looks), S.passengers.looks, S.budget.capacity);
   scene.add(walkerSprites.mesh);

@@ -16,6 +16,7 @@ import { classSpeed, cumulative, polylinePoint } from './traffic.js';
  * @property {Float64Array} pts flat [x, y, ...] from a to b @property {Float64Array} cum distance at each point
  * @property {number} length @property {number} width width of the carriageway (m)
  * @property {number[]} crossings distances of its zebra crossings from a, sorted
+ * @property {[boolean, boolean]} onTrack whether its right and left sidewalks run along a tram track (#191)
  */
 
 /**
@@ -55,7 +56,16 @@ export class Walkways {
       const pts = Float64Array.from(edge.slice(6), (v) => v / 10);
       const cum = cumulative(pts);
       const id = this.edges.length;
-      this.edges.push({ a, b, pts, cum, length: cum[cum.length - 1], width: widthDm / 10, crossings: [] });
+      this.edges.push({
+        a,
+        b,
+        pts,
+        cum,
+        length: cum[cum.length - 1],
+        width: widthDm / 10,
+        crossings: [],
+        onTrack: [false, false],
+      });
       for (const node of [a, b]) push(this.atNode, node, id);
       const keys = new Set();
       for (let k = 0; k < pts.length; k += 2) keys.add(cellKey(pts[k], pts[k + 1]));
@@ -97,6 +107,40 @@ export class Walkways {
   }
 
   /**
+   * Mark the sidewalks that run along a tram track (#191): where the street data is narrower than the street
+   * with its tracks, a sidewalk drawn beside the carriageway falls on the rails. A sidewalk is on a track
+   * when `run` metres of it in a row lie within `clearance` of a track axis; a sidewalk crossing the tracks
+   * at a junction is not.
+   * @param {number[][]} trackEdges tracks.json edges [from, to, oneway, level, x, y, ...] in decimetres
+   * @param {number} offset distance of the sidewalks beyond the carriageway edge (m)
+   * @param {{trackClearance: number, trackRun: number, trackSample: number}} p
+   */
+  keepOffTracks(trackEdges, offset, p) {
+    // cells as long as a run: a few of them hold every track near a sidewalk point
+    const lines = trackEdges.map((e) => Float64Array.from(e.slice(4), (v) => v / 10));
+    const tracks = new SegmentCells(lines, p.trackRun);
+    for (let id = 0; id < this.edges.length; id++) {
+      const edge = this.edges[id];
+      for (const side of /** @type {const} */ ([1, -1])) {
+        let run = 0;
+        for (let s = 0; s <= edge.length && run < p.trackRun; s += p.trackSample) {
+          const at = this.pointAt(id, s, side * (edge.width / 2 + offset));
+          run = tracks.within(at.x, at.y, p.trackClearance) ? run + p.trackSample : 0;
+        }
+        edge.onTrack[side > 0 ? 0 : 1] = run >= p.trackRun;
+      }
+    }
+  }
+
+  /**
+   * Whether a sidewalk of a walkway is clear of the tram tracks.
+   * @param {number} id @param {1 | -1} side
+   */
+  free(id, side) {
+    return !this.edges[id].onTrack[side > 0 ? 0 : 1];
+  }
+
+  /**
    * Point of a sidewalk: `lateral` metres right of the street centre line at distance `s` from its start.
    * @param {number} id @param {number} s @param {number} lateral
    */
@@ -104,6 +148,58 @@ export class Walkways {
     const edge = this.edges[id];
     return polylinePoint(edge.pts, edge.cum, s, lateral);
   }
+}
+
+/** Segments of polylines bucketed in square cells, to find those near a point. */
+class SegmentCells {
+  /** @param {Float64Array[]} lines flat [x, y, ...] @param {number} cell side of the cells (m) */
+  constructor(lines, cell) {
+    this.lines = lines;
+    this.cell = cell;
+    /** @type {Map<string, number[]>} flat [line, point index, ...] of each segment by cell */
+    this.cells = new Map();
+    lines.forEach((pts, line) => {
+      for (let k = 0; k + 3 < pts.length; k += 2) {
+        const i0 = Math.floor(Math.min(pts[k], pts[k + 2]) / cell),
+          i1 = Math.floor(Math.max(pts[k], pts[k + 2]) / cell);
+        const j0 = Math.floor(Math.min(pts[k + 1], pts[k + 3]) / cell),
+          j1 = Math.floor(Math.max(pts[k + 1], pts[k + 3]) / cell);
+        for (let i = i0; i <= i1; i++)
+          for (let j = j0; j <= j1; j++) {
+            const list = this.cells.get(i + '_' + j);
+            if (list) list.push(line, k);
+            else this.cells.set(i + '_' + j, [line, k]);
+          }
+      }
+    });
+  }
+
+  /** Whether a segment passes within `reach` of (x, y). @param {number} x @param {number} y @param {number} reach */
+  within(x, y, reach) {
+    const c = this.cell;
+    for (let i = Math.floor((x - reach) / c); i <= Math.floor((x + reach) / c); i++)
+      for (let j = Math.floor((y - reach) / c); j <= Math.floor((y + reach) / c); j++) {
+        const list = this.cells.get(i + '_' + j) ?? [];
+        for (let n = 0; n < list.length; n += 2) {
+          const pts = this.lines[list[n]],
+            k = list[n + 1];
+          if (segmentDistance(pts[k], pts[k + 1], pts[k + 2], pts[k + 3], x, y) <= reach) return true;
+        }
+      }
+    return false;
+  }
+}
+
+/**
+ * Distance from (x, y) to the segment (ax, ay)-(bx, by).
+ * @param {number} ax @param {number} ay @param {number} bx @param {number} by @param {number} x @param {number} y
+ */
+function segmentDistance(ax, ay, bx, by, x, y) {
+  const ex = bx - ax,
+    ey = by - ay;
+  const len2 = ex * ex + ey * ey;
+  const f = len2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / len2)) : 0;
+  return Math.hypot(ax + ex * f - x, ay + ey * f - y);
 }
 
 /** @param {number} x @param {number} y */
@@ -258,7 +354,8 @@ export class Pedestrians {
     const crossing = this.crossingPassed(q, before);
     if (crossing !== null) {
       q.lastCrossing = crossing;
-      if (this.random() < this.p.crossChance) {
+      const across = /** @type {1 | -1} */ (-q.side);
+      if (this.random() < this.p.crossChance && this.walkways.free(q.edge, across)) {
         q.s = crossing;
         q.state = 'wait';
         q.waited = 0;
@@ -291,7 +388,8 @@ export class Pedestrians {
     const edge = this.walkways.edges[q.edge];
     const node = q.dir > 0 ? edge.b : edge.a;
     const all = this.walkways.atNode.get(node) ?? [q.edge];
-    const others = all.filter((id) => id !== q.edge);
+    const open = (/** @type {number} */ id) => this.walkways.free(id, 1) || this.walkways.free(id, -1);
+    const others = all.filter((id) => id !== q.edge && open(id));
     const choices = others.length ? others : all;
     const id = choices[Math.floor(this.random() * choices.length)];
     const next = this.walkways.edges[id];
@@ -304,7 +402,9 @@ export class Pedestrians {
       const p = this.walkways.pointAt(id, q.s, side * this.offset(id));
       return Math.hypot(p.x - here.x, p.y - here.y);
     };
-    q.side = gap(1) <= gap(-1) ? 1 : -1;
+    const right = this.walkways.free(id, 1),
+      left = this.walkways.free(id, -1);
+    q.side = right && (!left || gap(1) <= gap(-1)) ? 1 : left ? -1 : q.side;
   }
 
   /** Position of a person, on a sidewalk or on the crossing. @param {Pedestrian} q */
@@ -344,13 +444,17 @@ export class Pedestrians {
     for (let attempt = 0; attempt < this.p.spawnAttempts && this.people.length < wanted; attempt++) {
       const edge = near[Math.floor(this.random() * near.length)];
       const s = this.random() * this.walkways.edges[edge].length;
+      /** @type {1 | -1} */
+      let side = this.random() < 0.5 ? 1 : -1;
+      if (!this.walkways.free(edge, side)) side = /** @type {1 | -1} */ (-side);
+      if (!this.walkways.free(edge, side)) continue;
       /** @type {Pedestrian} */
       const q = {
         id: this.nextId++,
         edge,
         s,
         dir: this.random() < 0.5 ? 1 : -1,
-        side: this.random() < 0.5 ? 1 : -1,
+        side,
         speed: this.p.speed * (1 - this.p.speedSpread / 2 + this.random() * this.p.speedSpread),
         look: Math.floor(this.random() * this.looks),
         state: 'walk',

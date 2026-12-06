@@ -95,6 +95,45 @@ describe('Walkways', () => {
   });
 });
 
+describe('Walkways.keepOffTracks', () => {
+  // a tram track along the south sidewalk of the west street (3 m + 1.6 m south of its axis), crossing the
+  // north street near the junction
+  const along = [0, 0, 0, 0, 0, -46, 2000, -46];
+  const across = [1, 2, 0, 0, 1900, 100, 2100, 100];
+  const params = { trackClearance: 2, trackRun: 10, trackSample: 2.5 };
+
+  it('marks the sidewalks that run along a track, not those crossing one (#191)', () => {
+    const ways = new Walkways(streets(), SPEEDS);
+    ways.keepOffTracks([along, across], P.sidewalkOffset, params);
+    // west street, from (0, 0) eastwards: the right sidewalk is the south one
+    expect(ways.free(0, 1)).toBe(false);
+    expect(ways.free(0, -1)).toBe(true);
+    expect(ways.free(1, 1)).toBe(true);
+    expect(ways.free(1, -1)).toBe(true);
+  });
+
+  it('keeps people off those sidewalks: spawning, turning and crossing', () => {
+    const ways = new Walkways(streets(), SPEEDS);
+    ways.addCrossings([1000, 0], 10);
+    ways.keepOffTracks([along], P.sidewalkOffset, params);
+    const crowd = new Pedestrians(ways, { ...P, crossChance: 1 }, 4, seeded(3));
+    crowd.update(0.1, { x: 100, y: 0 }, free);
+    expect(crowd.people.length).toBeGreaterThan(0);
+    expect(crowd.people.filter((q) => q.edge === 0 && q.side === 1)).toEqual([]);
+    // on the north sidewalk, passing the crossing: no crossing towards the track
+    const q = walker(crowd, { edge: 0, s: 999, side: -1, dir: 1 });
+    crowd.step(q, 1, free);
+    expect(q.state).toBe('walk');
+    // coming down the north street to the junction, the east street fully on tracks: into the west street,
+    // on its north sidewalk although the south one is nearer
+    ways.edges[2].onTrack = [true, true];
+    const r = walker(crowd, { edge: 1, s: -0.1, side: -1, dir: -1 });
+    crowd.turn(r);
+    expect(r.edge).toBe(0);
+    expect(r.side).toBe(-1);
+  });
+});
+
 describe('crossingCentres', () => {
   it('groups the stripes of a crossing and moves them to the world frame', () => {
     /** @param {number} x @param {number} y */
