@@ -38,6 +38,8 @@ export const BINDINGS = Object.freeze({
   land: ['Enter'],
   earlierLight: ['KeyY'],
   laterLight: ['KeyU'],
+  // report the defect in view (#193)
+  report: ['KeyI'],
 });
 
 /** @typedef {keyof typeof BINDINGS} Action */

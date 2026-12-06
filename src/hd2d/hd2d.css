@@ -661,3 +661,51 @@ body.cabin #speed {
   background: #ffa41b;
   color: #1b1b1b;
 }
+
+/* defect report of the debug mode (#193) */
+#reportBox {
+  background: var(--panel);
+  color: var(--txt);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  width: min(460px, 90vw);
+}
+#reportBox::backdrop {
+  background: rgba(10, 12, 15, 0.5);
+}
+#reportForm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#reportForm h2,
+#reportForm p {
+  margin: 0;
+}
+#reportForm p {
+  font-size: 12px;
+  color: var(--muted);
+}
+#reportForm textarea,
+#reportForm select {
+  font: inherit;
+  background: #15181c;
+  color: var(--txt);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px;
+}
+#reportForm .buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+#reportForm button {
+  font: inherit;
+  background: #15181c;
+  color: var(--txt);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 12px;
+  cursor: pointer;
+}

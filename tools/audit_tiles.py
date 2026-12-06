@@ -9,6 +9,7 @@ the bridges are then checked across the whole world. Reads only `data/` (no netw
 import argparse
 import json
 import os
+import urllib.parse
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -240,6 +241,29 @@ def report(places: list[audit.Place], top: int) -> str:
     return '\n'.join(lines)
 
 
+def player_reports(path: str, places: list[audit.Place]) -> str:
+    """The defects reported in the game (#193, `reports/defects.json` of the local server), each with the
+    audit places found around it."""
+    if not os.path.exists(path):
+        return ''
+    reports = read_json(path)
+    kinds = audit.reports_found([(r['x'], r['y']) for r in reports], places)
+    lines = ['', f'reports: {len(reports)} defects reported in the game ({path})']
+    for r, found in zip(reports, kinds, strict=True):
+        seen = ', '.join(found) if found else 'not found by the audit'
+        lines.append(f'  #{r["id"]} ({r["x"]:8.0f}, {r["y"]:8.0f})  {r["kind"]}: {r["text"][:60]}  [{seen}]')
+        lines.append(f'      {report_view(r)}')
+    return '\n'.join(lines)
+
+
+def report_view(report: dict[str, Any]) -> str:
+    """Address of the game opening the view of a reported defect, in debug mode."""
+    query = urllib.parse.urlencode(
+        {'line': report['line'], 'route': report['route'], 'bus': report['vehicle']}
+    )
+    return f'http://localhost:8017/hd2d.html?{query}&debug&eye=' + ','.join(f'{v:g}' for v in report['eye'])
+
+
 def parse_keys(spec: str | None, index: dict[str, Any]) -> list[TileKey]:
     keys = [tuple(int(v) for v in k.split('_')) for k in index['tiles']]
     if spec:
@@ -266,6 +290,7 @@ def main() -> None:
             results.append(result)
     places = audit.places(world_checks(results, args.data, coarse))
     print(report(places, args.top))
+    print(player_reports(os.path.join(ROOT, 'reports', 'defects.json'), places))
     if args.json:
         with open(args.json, 'w', encoding='utf-8') as f:
             json.dump([asdict(p) for p in places], f, indent=1)

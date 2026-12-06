@@ -43,9 +43,11 @@ Mode debug, pour tester la carte : l'activer dans Réglages, ou appuyer sur F9 e
 `http://localhost:8017/hd2d.html?debug&stop=saint-laurent` (n'importe quel nom d'arrêt de
 la ligne ; `line=18&route=2` pour une autre ligne et un autre parcours, numérotés comme dans
 `data/grenoble/lines/<ligne>.json`). Maj : turbo · N / B : arrêt suivant / précédent ·
-clic sur la mini-carte : téléporter n'importe où · K : collisions oui/non · F : vol libre (flèches ou
+clic sur la mini-carte : poser le bus sur la route la plus proche · K : collisions oui/non · F : vol libre (flèches ou
 ZQSD, Espace / X pour monter et descendre, souris pour regarder, Entrée pose le bus sous la
-caméra).
+caméra) · I : signaler le défaut en vue (type, texte, capture). Avec `uv run poe serve`, les
+signalements vont dans `reports/defects.json` (ignoré par git) et `uv run poe audit` les liste avec la
+vue qui rouvre chacun ; ailleurs ils restent dans le navigateur (bouton Exporter).
 
 Les fichiers JSON de `data/grenoble/` sont produits par les scripts de `tools/` (accès
 réseau nécessaire ; les téléchargements sont mis en cache dans `tools/cache/`) :

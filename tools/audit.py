@@ -473,3 +473,11 @@ def places(findings: list[Finding], radius: float = PLACE_RADIUS) -> list[Place]
             merged.append([f.x, f.y, f.value, 1])
         out += [Place(kind, x, y, v, int(n)) for x, y, v, n in merged]
     return out
+
+
+def reports_found(
+    reports: Sequence[tuple[float, float]], found: Sequence[Place], reach: float = PLACE_RADIUS
+) -> list[list[str]]:
+    """For each defect reported in the game (#193), the kinds of the audit places within `reach` of it: an
+    empty list is a defect only a player saw."""
+    return [sorted({p.kind for p in found if math.hypot(p.x - x, p.y - y) <= reach}) for x, y in reports]
