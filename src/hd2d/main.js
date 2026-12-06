@@ -1442,12 +1442,13 @@ function interiorView() {
   return camMode >= CAMS.length ? INTERIOR[camMode - CAMS.length] : null;
 }
 
-/** Automatic yaw and pitch of the current view (start and end of a mouse drag). */
+/**
+ * Automatic yaw and pitch of the current view (start and end of a mouse drag). The views from inside turn
+ * in the frame of the vehicle (yaw 0 straight ahead), like the head of the driver (#174).
+ */
 function autoView() {
   const inside = interiorView();
-  return inside
-    ? { yaw: drive.h, pitch: insideView(inside).pitch }
-    : { yaw: camYaw, pitch: CAMS[camMode].pitch };
+  return inside ? { yaw: 0, pitch: insideView(inside).pitch } : { yaw: camYaw, pitch: CAMS[camMode].pitch };
 }
 
 /**
@@ -1459,8 +1460,9 @@ function insideCamera(dt, id) {
   const eye = eyePosition(insideView(id), B);
   bus.group.updateMatrixWorld();
   const p = bus.body.localToWorld(tmpV.set(eye.x, eye.y, eye.z));
-  const view = orbit.view(dt, drive.h, insideView(id).pitch);
-  const look = lookTarget({ x: p.x, y: -p.z, z: p.y }, view.yaw, view.pitch);
+  // the view turned with the mouse keeps its angle to the vehicle when it turns (#174)
+  const view = orbit.view(dt, 0, insideView(id).pitch);
+  const look = lookTarget({ x: p.x, y: -p.z, z: p.y }, drive.h + view.yaw, view.pitch);
   $('camReset').hidden = orbit.state === 'auto';
   camera.position.copy(p);
   camera.lookAt(look.x, look.z, -look.y);

@@ -23,6 +23,13 @@ describe('OrbitCamera', () => {
     expect(v.pitch).toBeCloseTo(0.3);
   });
 
+  it('in the frame of the vehicle, keeps its angle to the vehicle while it turns (#174)', () => {
+    const orbit = new OrbitCamera(SETTINGS.camera.orbit);
+    orbit.drag(-100, 0, 0, 0.1); // the driver looks to the left
+    // the automatic view stays straight ahead (0) whatever the heading: the angle to the vehicle holds
+    for (let frame = 0; frame < 3; frame++) expect(orbit.view(DT, 0, 0.1).yaw).toBeCloseTo(0.6);
+  });
+
   it('clamps the pitch above the horizon and below the zenith', () => {
     const orbit = new OrbitCamera(SETTINGS.camera.orbit);
     orbit.drag(0, -10000, 0, 0.3);

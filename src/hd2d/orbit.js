@@ -1,7 +1,8 @@
 // @ts-check
 /**
  * Free orbit of the exterior camera around the bus, driven by mouse drags.
- * While free, the camera keeps its own world yaw (it follows the bus position, not its heading);
+ * While free, the camera keeps its own yaw in the frame it is given: the world for the exterior cameras (it
+ * follows the bus position, not its heading), the vehicle for the views from inside (#174, automatic yaw 0);
  * reset() eases it back to the automatic yaw and pitch of the current camera mode.
  */
 
