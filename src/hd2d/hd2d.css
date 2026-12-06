@@ -555,6 +555,27 @@ body {
 #pause button:hover {
   border-color: var(--green);
 }
+#loadBar {
+  width: min(360px, 70vw);
+  height: 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow: hidden;
+}
+#loadFill {
+  width: 0;
+  height: 100%;
+  background: var(--green);
+  transition: width 0.2s;
+}
+#loadPercent,
+#loadMsg {
+  margin: 0;
+}
+#loadPercent {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 #loading[hidden],
 #pause[hidden] {
   display: none;

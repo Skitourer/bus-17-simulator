@@ -76,6 +76,7 @@ import {
   tramStops,
 } from './tram.js';
 import { OtherTrams } from './otherTrams.js';
+import { LoadProgress } from './loading.js';
 import { makeTram } from './tram3d.js';
 
 /** @param {string} id */
@@ -520,31 +521,41 @@ function streamTiles(x, y) {
 }
 
 // ------------------------------------------------------------------ chargement
+/** Draw the loading percentage (#201). @param {number} percent */
+function showLoadPercent(percent) {
+  $('loadFill').style.width = percent + '%';
+  $('loadBar').setAttribute('aria-valuenow', String(percent));
+  $('loadPercent').textContent = t('game.loadingPercent', { percent });
+}
+
 async function load() {
   document.title = t('game.pageTitle', { line: P.line });
   for (const badge of document.querySelectorAll('.badge'))
     showLineNumber(/** @type {HTMLElement} */ (badge), P.line);
   $('loadMsg').textContent = t('game.loadingCity');
+  const loadProgress = new LoadProgress(S.loading, showLoadPercent);
   /** @param {string} f */
   const get = (f) =>
     fetch('data/grenoble/' + f).then((r) => {
       if (!r.ok) throw new Error(f);
       return r.json();
     });
-  const [index, l, networkData, map, terrain, tileIndex, roads, landmarks, tracks] = await Promise.all([
-    get('lines/index.json'),
-    get(`lines/${encodeURIComponent(P.line)}.json`),
-    // every line on the minimap (#130); the game runs without it
-    get('lines/network.json').catch(() => null),
-    get('map.json').catch(() => null),
-    get('terrain.json'),
-    get('tiles/index.json'),
-    get('roads.json'),
-    // landmarks drawn by hand (#16); the world stands without them
-    get('landmarks.json').catch(() => null),
-    // the tracks of every tram: the player's, and the other trams in the world (#140)
-    get('tracks.json').catch(() => null),
-  ]);
+  const [index, l, networkData, map, terrain, tileIndex, roads, landmarks, tracks] = await Promise.all(
+    loadProgress.track('data', [
+      get('lines/index.json'),
+      get(`lines/${encodeURIComponent(P.line)}.json`),
+      // every line on the minimap (#130); the game runs without it
+      get('lines/network.json').catch(() => null),
+      get('map.json').catch(() => null),
+      get('terrain.json'),
+      get('tiles/index.json'),
+      get('roads.json'),
+      // landmarks drawn by hand (#16); the world stands without them
+      get('landmarks.json').catch(() => null),
+      // the tracks of every tram: the player's, and the other trams in the world (#140)
+      get('tracks.json').catch(() => null),
+    ]),
+  );
   lineIndex = index;
   line = l;
   // a tram line is driven with a tram, a bus line with a bus: fix an address typed by hand
@@ -560,11 +571,16 @@ async function load() {
   // only the part of the shared world around the line (ADR 0010)
   /** @type {Map<string, import('./ground.js').TileData>} */
   const tiles = new Map();
+  $('loadMsg').textContent = t('game.loadingTiles');
   await Promise.all(
-    tilesNear(tileIndex, routes, S.tiles.lineMargin).map((key) =>
-      get(`tiles/t_${key}.json`).then((tile) => void tiles.set(key, tile)),
+    loadProgress.track(
+      'tiles',
+      tilesNear(tileIndex, routes, S.tiles.lineMargin).map((key) =>
+        get(`tiles/t_${key}.json`).then((tile) => void tiles.set(key, tile)),
+      ),
     ),
   );
+  $('loadMsg').textContent = t('game.loadingLines');
   hf = new Ground(terrain, tileIndex, tiles, S.world.deckCatch, S.world.deckMargin);
   stream.index = tileIndex;
   stream.tiles = tiles;
@@ -650,6 +666,11 @@ async function load() {
         return { track: new Track(drivingRoute(route, g), step), lines: stopLinesOf(g) };
       },
       get,
+      // the trams take the last part of the stage; a task break draws the bar
+      async (done, count) => {
+        loadProgress.step('lines', done, count + 1);
+        await new Promise((r) => setTimeout(r, 0));
+      },
     );
   fleet = new Fleet(
     fleetDirections,
@@ -728,7 +749,9 @@ async function load() {
     s.served = false;
     s.missed = false;
   });
+  loadProgress.step('world', 0, 1);
   $('loadMsg').textContent = t('game.loadingStreets');
+  // one frame to draw the bar before the long build below
   await new Promise((r) => setTimeout(r, 30));
   // the date only sets the light and the season; the timetable stays the one of the chosen day (#70)
   gameDate = P.date ? alignDate(P.date, weekdaysOn(line.calendar, serviceDay)) : serviceDay;
@@ -872,6 +895,7 @@ async function load() {
     trafficWaitMax.toFixed(1) +
     ' / lat ' +
     nearest(drive.center.x, drive.center.y, progress, 60).d.toFixed(1);
+  loadProgress.step('world', 1, 1);
   $('loading').hidden = true;
   running = true;
   toast(t('toast.serviceStart', { time: P.dep, stop: track.stops[track.stops.length - 1].name }), 'info');
@@ -1387,20 +1411,23 @@ function render(dt) {
  * @param {import('./fleet.js').FleetDirection[]} directions completed in place
  * @param {(route: import('../common/types.js').Route, step: number) => {track: Track, lines: import('./signals.js').RouteStopLine[]}} drivable
  * @param {(file: string) => Promise<import('../common/types.js').LineData>} get
+ * @param {(done: number, count: number) => Promise<void>} lineDone after each line: the loading goes on (#201)
  */
-async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, drivable, get) {
+async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, drivable, get, lineDone) {
   const trams = new Set(network.lines.filter((l) => l.mode === 'tram').map((l) => l.id));
   const ids = linesThrough(network, tileLoaded(tileIndex, tiles)).filter(
     (id) => id !== line.id && !trams.has(id),
   );
   const others = await Promise.all(ids.map((id) => get(`lines/${encodeURIComponent(id)}.json`)));
-  for (const other of others)
+  for (const [k, other] of others.entries()) {
     other.routes.forEach((route, i) => {
       const departures = departuresOf(other, [i], serviceDay).map((d) => toSec(d.time));
       if (!departures.length) return;
       directions.push({ ...drivable(route, other.step), departures, lane: () => 0 });
       fleetLines.push(other.id);
     });
+    await lineDone(k + 1, others.length);
+  }
 }
 
 /**

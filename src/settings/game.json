@@ -2445,6 +2445,36 @@
       "doc": "Loudness of the bus horn."
     }
   },
+  "loading": {
+    "data": {
+      "value": 10,
+      "unit": "share",
+      "min": 0,
+      "max": 100,
+      "doc": "Share of the loading percentage taken by the data files (line, terrain, roads, tracks) (#201)."
+    },
+    "tiles": {
+      "value": 30,
+      "unit": "share",
+      "min": 0,
+      "max": 100,
+      "doc": "Share of the loading percentage taken by the tiles of the world around the line, counted one by one (they come from the network on the published site)."
+    },
+    "lines": {
+      "value": 40,
+      "unit": "share",
+      "min": 0,
+      "max": 100,
+      "doc": "Share of the loading percentage taken by the routes of the other buses and trams, counted line by line (about 10 s in a software-rendered browser, measured 2026-12-06)."
+    },
+    "world": {
+      "value": 20,
+      "unit": "share",
+      "min": 0,
+      "max": 100,
+      "doc": "Share of the loading percentage taken by building the streets, buildings and traffic (one block without steps, about 4 s in a software-rendered browser, measured 2026-12-06)."
+    }
+  },
   "debug": {
     "pickReach": {
       "value": 40,

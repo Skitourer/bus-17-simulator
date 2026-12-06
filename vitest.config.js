@@ -35,6 +35,7 @@ export default defineConfig({
         'src/hd2d/cablecar.js',
         'src/hd2d/guidance.js',
         'src/hd2d/reports.js',
+        'src/hd2d/loading.js',
         'src/hd2d/budget.js',
         'src/hd2d/fleet.js',
         'src/hd2d/lineNetwork.js',
