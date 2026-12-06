@@ -734,6 +734,8 @@ async function load() {
     S,
     season,
   );
+  // a tram cannot leave its rails: no guidance strip over them (#172)
+  world.route.visible = !TRAM;
   otherBuses = new OtherBuses(scene, busGeometry(S, 'std'), S.budget, S.lights);
   redLights = new RedLightWatch(signals, S.signals.redMinSpeed, S.signals.redLineMargin);
   traffic = new Traffic(network, S.traffic, Math.random, signals);
@@ -1798,7 +1800,7 @@ addEventListener('keydown', (e) => {
     toast(t('toast.camera', { name: t(id ? 'camera.' + id : CAMS[camMode].name) }));
   }
   if (is('resetView')) orbit.reset();
-  if (is('guidance')) {
+  if (is('guidance') && !TRAM) {
     world.route.visible = !world.route.visible;
     toast(t(world.route.visible ? 'toast.guidanceOn' : 'toast.guidanceOff'));
   }
