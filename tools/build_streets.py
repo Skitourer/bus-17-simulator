@@ -142,6 +142,7 @@ RAIL_PIECE = 50.0  # m: tram tracks are cut into pieces of this length, each sto
 # outside the track, clear of the 2.65 m wide trams
 POLE_SPACING = 30.0
 POLE_OFFSET = 2.0  # m from the track axis
+POLE_CLEARANCE = 1.6  # m from any other track axis: half a 2.65 m tram and half a 0.25 m pole (#179)
 TRACK_CLEARANCE = 2.0  # m from a track axis kept free of buildings and trees: half a 2.65 m tram and a margin
 TERRACE_JUNCTION_MARGIN = 2.0  # m around a junction surface kept free of terraces (#108)
 # --tiles: the tiles around the chosen ones whose tilted roads choose the terraces (a terrace is a road
@@ -196,6 +197,12 @@ def tram_details(
     rails: list[tuple[list[Point], bool]] = []
     bridge_rails: list[tuple[list[Point], bool]] = []
     poles: defaultdict[TileKey, list[list[float]]] = defaultdict(list)
+    axes = union_all(
+        [
+            LineString([(record[k] / 10, record[k + 1] / 10) for k in range(4, len(record), 2)])
+            for record in tracks['edges']
+        ]
+    )
     for record in tracks['edges']:
         coords = [(record[k] / 10, record[k + 1] / 10) for k in range(4, len(record), 2)]
         if record[3] == 2:
@@ -205,7 +212,7 @@ def tram_details(
             rails += pieces
         else:
             bridge_rails += pieces
-        for x, y, heading in pole_positions(coords, POLE_SPACING, POLE_OFFSET):
+        for x, y, heading in pole_positions(coords, POLE_SPACING, POLE_OFFSET, axes, POLE_CLEARANCE):
             poles[tile_of(x, y, bx0, by0)].append([x, y, heading, record[3]])
     outlines = [
         ([(flat[k] / 10, flat[k + 1] / 10) for k in range(0, len(flat), 2)], True)
