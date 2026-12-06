@@ -3,6 +3,7 @@
 import numpy as np
 from audit import (
     BUS_HEADROOM,
+    COARSE_MARGIN,
     COARSE_SINK,
     DECOR_CLEARANCE,
     Deck,
@@ -144,15 +145,27 @@ def test_wet_triangles_must_be_covered_by_water_or_dry_land() -> None:
     assert uncovered_water(g, [], MultiPolygon()) == []
 
 
-def test_the_coarse_terrain_is_sunk_near_the_tiles_and_may_still_show() -> None:
-    coarse = Grid(-600.0, -600.0, 300.0, np.full((5, 5), 250.0))
-    sunk = sunk_coarse(coarse, lambda x, y: 0 <= x < 100 and 0 <= y < 100)
-    assert sunk.heights[2, 2] == 250.0 - COARSE_SINK
-    assert sunk.heights[0, 0] == 250.0
-    tile = flat(200.0)
-    [found] = coarse_above(tile, sunk)
-    assert found.kind == 'coarse_above' and found.value > 0
-    assert coarse_above(flat(240.0), sunk) == []
+def test_the_coarse_terrain_is_sunk_under_the_tiles_and_may_still_show() -> None:
+    coarse = Grid(-600.0, -600.0, 300.0, np.full((5, 5), 220.0))
+    heights = lookup(flat(200.0))
+    sunk = sunk_coarse(coarse, heights.lowest)
+    assert sunk.heights[2, 2] == 220.0 - COARSE_SINK
+    assert sunk.heights[0, 0] == 220.0
+    assert coarse_above(flat(200.0), sunk) == []
+    high = sunk_coarse(Grid(-600.0, -600.0, 300.0, np.full((5, 5), 400.0)), heights.lowest)
+    assert high.heights[2, 2] == 200.0 - COARSE_MARGIN
+    [found] = coarse_above(flat(200.0), coarse)
+    assert found.kind == 'coarse_above' and found.value == 20.0
+
+
+def test_lowest_ground_of_the_tiles_in_a_rectangle() -> None:
+    ground = flat(200.0)
+    ground.heights[4, 6] = 150.0  # (30, 20)
+    heights = lookup(ground, flat(180.0, ox=100.0))
+    assert heights.lowest(0, 0, 50, 50) == 150.0
+    assert heights.lowest(31, 21, 34, 24) == 150.0
+    assert heights.lowest(50, 50, 150, 90) == 180.0
+    assert heights.lowest(500, 500, 600, 600) is None
 
 
 def test_deck_ends_meet_the_ground_another_deck_or_a_terrace() -> None:

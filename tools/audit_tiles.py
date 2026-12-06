@@ -42,15 +42,14 @@ class TileResult:
     bridge_rails: list[LineString] = field(default_factory=list[LineString])
 
 
-_coarse: Grid | None = None
 _index: dict[str, Any] = {}
 _data = DATA
 
 
-def _setup(index: dict[str, Any], coarse: Grid, data: str) -> None:
-    """Worker state: the tile index, the coarse terrain and the data folder."""
-    global _coarse, _index, _data
-    _index, _coarse, _data = index, coarse, data
+def _setup(index: dict[str, Any], data: str) -> None:
+    """Worker state: the tile index and the data folder."""
+    global _index, _data
+    _index, _data = index, data
 
 
 def _pairs(flat: list[int], ox: float, oy: float) -> list[tuple[float, float]]:
@@ -110,8 +109,6 @@ def audit_tile(key: TileKey) -> TileResult:
     rails = _lines(tile.get('rails', []), ox, oy)
     bridge_rails = _lines(tile.get('bridge_rails', []), ox, oy)
     cover = _union(_polygons(tile.get('water', []), ox, oy) + _polygons(tile.get('dry', []), ox, oy))
-    if _coarse is None:
-        raise RuntimeError('worker not set up')
     findings = [
         *audit.invalid_heights(grid),
         *audit.steep_roads(grid, road),
@@ -121,7 +118,6 @@ def audit_tile(key: TileKey) -> TileResult:
         ),
         *audit.decor_on_roads(road, buildings, trees),
         *audit.uncovered_water(grid, tile.get('wet', []), cover),
-        *audit.coarse_above(grid, _coarse),
     ]
     return TileResult(
         key,
@@ -171,7 +167,7 @@ def unique(decks: list[Deck]) -> list[Deck]:
     return out
 
 
-def world_checks(results: list[TileResult], data: str) -> list[Finding]:
+def world_checks(results: list[TileResult], data: str, coarse: Grid) -> list[Finding]:
     """Checks across the tiles: seams, bridges, the roads under them; drops the false alarms on decks."""
     grids = {r.key: r.grid for r in results}
     first = results[0].grid
@@ -191,6 +187,8 @@ def world_checks(results: list[TileResult], data: str) -> list[Finding]:
         lambda: audit.buried_decks(bridges, heights),
         lambda: audit.low_clearances(bridges, ground_lines(data), heights),
         lambda: audit.rails_off_decks([line for r in results for line in r.bridge_rails], bridges),
+        # every tile loaded: the coarse terrain as the game draws it around them
+        lambda: coarse_checks(grids, audit.sunk_coarse(coarse, heights.lowest)),
     ]
     found: list[Finding] = []
     for k, step in enumerate(steps):
@@ -198,6 +196,11 @@ def world_checks(results: list[TileResult], data: str) -> list[Finding]:
         progress('world', k + 1, len(steps))
     local = [f for r in results for f in r.findings]
     return found + drop_on_decks(local, bridges + tunnels, heights)
+
+
+def coarse_checks(grids: dict[TileKey, Grid], coarse: Grid) -> list[Finding]:
+    """The tiles under the drawn coarse terrain (#167)."""
+    return [f for grid in grids.values() for f in audit.coarse_above(grid, coarse)]
 
 
 def drop_on_decks(findings: list[Finding], decks: list[Deck], heights: HeightLookup) -> list[Finding]:
@@ -249,20 +252,12 @@ def main() -> None:
     index = read_json(os.path.join(args.data, 'tiles', 'index.json'))
     coarse = coarse_grid(read_json(os.path.join(args.data, 'terrain.json')))
     keys = parse_keys(args.tiles, index)
-    # every tile loaded: the coarse terrain as low as the game ever draws it
-    present = {tuple(int(v) for v in k.split('_')) for k in index['tiles']}
-    coarse = audit.sunk_coarse(
-        coarse,
-        lambda x, y: (
-            (int((x - index['x0']) // index['size']), int((y - index['y0']) // index['size'])) in present
-        ),
-    )
     results: list[TileResult] = []
-    with ProcessPoolExecutor(args.workers, initializer=_setup, initargs=(index, coarse, args.data)) as pool:
+    with ProcessPoolExecutor(args.workers, initializer=_setup, initargs=(index, args.data)) as pool:
         for k, result in enumerate(pool.map(audit_tile, keys, chunksize=8)):
             progress('tiles', k + 1, len(keys))
             results.append(result)
-    places = audit.places(world_checks(results, args.data))
+    places = audit.places(world_checks(results, args.data, coarse))
     print(report(places, args.top))
     if args.json:
         with open(args.json, 'w', encoding='utf-8') as f:
