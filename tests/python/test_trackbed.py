@@ -9,6 +9,7 @@ from trackbed import (
     BESIDE_GAP,
     BESIDE_STEP,
     TILT_MAX,
+    TRACK_GRADE_MAX,
     TRAM_NODE_OFFSET,
     bed_zone,
     bridge_edges,
@@ -199,3 +200,29 @@ def test_both_tracks_of_a_double_track_follow_the_road_when_only_one_is_near_it(
     roads = RoadHeights([street], [Profile(np.array([0.0, 400.0]), np.array([197.0, 197.0]))])
     profiles = track_profiles(track_edges(DOUBLE_TRACK), terrain, roads, zone, None, beside)
     assert [p.at(200) for p in profiles] == pytest.approx([197.0, 197.0])
+
+
+def test_a_terrace_vertex_on_the_bed_near_the_track_height_takes_it() -> None:
+    # #153: the edge of a terrace beside a track, a little off its height, tilted the bed across
+    terrain = side_slope(0.0)
+    edges = track_edges([record(0, 1, 0, [(-200, 0), (200, 0)])])
+    far = road([(-200, 300), (200, 300)])
+    roads = RoadHeights([far], road_profiles([far], terrain))
+    tracks = RoadHeights(edges, track_profiles(edges, terrain, roads, Polygon()))
+    xs, ys = tile_grid(-50.0, -50.0, 21, 5.0)
+    raised = terrain.heights(xs, ys) + np.where(xs < 0, 0.3, 2.0)  # 0.3 m up to the west, 2 m to the east
+    terrace = np.abs(ys) <= 5
+    ground = track_ground(xs, ys, raised, bed_zone(edges), tracks, terrace, terrace)
+    on_bed = np.abs(ys) < 1
+    assert np.allclose(ground[on_bed & (xs < 0)], 200.0)
+    assert np.allclose(ground[on_bed & (xs > 0)], 202.0)
+
+
+def test_a_track_tied_to_a_road_climbs_gently() -> None:
+    # #153: a tie to a road crossed 3 m higher made a step along the track
+    terrain = side_slope(0.0)
+    crossing = road([(0, -200), (0, 200)])
+    roads = RoadHeights([crossing], [Profile(np.array([0.0, 400.0]), np.array([203.0, 203.0]))])
+    edges = track_edges([record(0, 1, 0, [(-200, 0), (200, 0)])])
+    p = track_profiles(edges, terrain, roads, LineString(crossing.coords).buffer(3.0))[0]
+    assert np.max(np.abs(np.diff(p.z) / np.diff(p.s))) <= TRACK_GRADE_MAX + 1e-9
