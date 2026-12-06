@@ -38,6 +38,7 @@ export default defineConfig({
         'src/hd2d/fleet.js',
         'src/hd2d/lineNetwork.js',
         'src/hd2d/tiling.js',
+        'src/hd2d/coarse.js',
         'src/hd2d/daylight.js',
         'src/hd2d/lamps.js',
         'src/hd2d/season.js',

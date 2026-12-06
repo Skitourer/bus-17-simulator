@@ -18,6 +18,7 @@ import { BillboardPool } from './instances.js';
 import { TileSet } from './tileset.js';
 import { PlaceGrid, placesAlong } from './lamps.js';
 import { mountainColour } from './season.js';
+import { coarseHeight, verticesNearTile } from './coarse.js';
 import { buildLandmarks, skips } from './landmarks.js';
 
 /** @typedef {ReturnType<typeof import('./season.js').seasonLook>} SeasonLook */
@@ -235,35 +236,48 @@ function terrainTileLight(ground, key, material, every) {
 }
 
 /**
+ * The coarse far terrain, lowered under the loaded tiles (#167); `update` lowers or raises it again where a
+ * tile is loaded or forgotten on the way (#149).
  * @param {Ground} ground @param {SeasonLook} season
  * @param {import('../settings/settings.js').Settings['seasons']} seasons
+ * @param {import('./coarse.js').SinkParams} sink
  */
-function terrainCoarse(ground, season, seasons) {
+function terrainCoarse(ground, season, seasons, sink) {
   const g = ground.natural.coarse;
   const geo = new THREE.PlaneGeometry(1, 1, g.nx - 1, g.ny - 1);
   const pos = geo.attributes.position;
   const col = new Float32Array(pos.count * 3);
   const tmp = new THREE.Color();
-  for (let j = 0; j < g.ny; j++) {
-    for (let i = 0; i < g.nx; i++) {
-      const k = (g.ny - 1 - j) * g.nx + i;
-      const x = g.x0 + i * g.step,
-        y = g.y0 + j * g.step;
-      let z = g.dm[j * g.nx + i] / 10;
-      // sous la zone fine, on enfonce la grille large (elle ne doit pas traverser la ville)
-      if (ground.nearTile(x, y, 150)) z -= 40;
-      pos.setXYZ(k, x, z, -y);
-      // an irregular snow line: smooth waves over a few hundred metres, the same at every visit
-      const edge = 0.6 * Math.sin(x / 700) + 0.4 * Math.sin(y / 530 + x / 1300);
-      tmp.setRGB(...mountainColour(z, edge, season, seasons), THREE.SRGBColorSpace);
-      col[k * 3] = tmp.r;
-      col[k * 3 + 1] = tmp.g;
-      col[k * 3 + 2] = tmp.b;
-    }
+  /** the plane is built from the north row down; the grid from the south row up @param {number} k */
+  const vertexOf = (k) => (g.ny - 1 - Math.floor(k / g.nx)) * g.nx + (k % g.nx);
+  /** @param {number} k @param {string} [skip] */
+  const place = (k, skip) => {
+    const x = g.x0 + (k % g.nx) * g.step,
+      y = g.y0 + Math.floor(k / g.nx) * g.step;
+    pos.setXYZ(vertexOf(k), x, coarseHeight(g, ground.index, ground.grids, k, sink, skip), -y);
+  };
+  for (let k = 0; k < g.nx * g.ny; k++) {
+    place(k);
+    const x = g.x0 + (k % g.nx) * g.step,
+      y = g.y0 + Math.floor(k / g.nx) * g.step;
+    // an irregular snow line: smooth waves over a few hundred metres, the same at every visit; the colour of
+    // the natural height, so a lowered vertex keeps the colour of the slope around it
+    const edge = 0.6 * Math.sin(x / 700) + 0.4 * Math.sin(y / 530 + x / 1300);
+    tmp.setRGB(...mountainColour(g.dm[k] / 10, edge, season, seasons), THREE.SRGBColorSpace);
+    col.set([tmp.r, tmp.g, tmp.b], vertexOf(k) * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  return {
+    mesh,
+    /** @param {string} key a tile just loaded, or being forgotten (`gone`) @param {boolean} [gone] */
+    update(key, gone = false) {
+      for (const k of verticesNearTile(g, ground.index, key)) place(k, gone ? key : '');
+      pos.needsUpdate = true;
+      geo.computeBoundingSphere();
+    },
+  };
 }
 
 // ------------------------------------------------------------------ rues
@@ -1646,7 +1660,8 @@ function tileObjects(ground, tiles, landmarks = null) {
 export function buildWorld(scene, hf, data, track, settings, season) {
   const street = settings.world;
   const { lights } = settings;
-  scene.add(terrainCoarse(hf, season, settings.seasons));
+  const coarse = terrainCoarse(hf, season, settings.seasons, settings.tiles);
+  scene.add(coarse.mesh);
   const textured = hf.bounds;
   const groundMaterial = new THREE.MeshLambertMaterial({ map: groundTexture(data.map, textured, season) });
   // tiles loaded on the way beyond the map texture (#149): the land colour of the season, like the far terrain
@@ -1777,6 +1792,7 @@ export function buildWorld(scene, hf, data, track, settings, season) {
       scene.add(group);
       extras.set(key, group);
       index.add(footprintsOf(tileObjects(hf, one, data.landmarks).buildings), key);
+      coarse.update(key);
     },
     /** Forget a tile loaded on the way, once far (#149). @param {string} key */
     removeTile(key) {
@@ -1788,6 +1804,8 @@ export function buildWorld(scene, hf, data, track, settings, season) {
         if (mesh.geometry) mesh.geometry.dispose();
       });
       extras.delete(key);
+      // the ground still holds the tile here: it forgets it just after
+      coarse.update(key, true);
       tileSet.remove(key);
       index.remove(key);
       data.tiles.delete(key);

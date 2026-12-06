@@ -3337,6 +3337,20 @@
       "max": 16,
       "integer": true,
       "doc": "Tile files fetched at the same time while loading on the way: a few, so that the nearest tiles come first."
+    },
+    "coarseSink": {
+      "value": 40,
+      "unit": "m",
+      "min": 0,
+      "max": 200,
+      "doc": "The coarse far terrain (300 m grid) is lowered at least this much around the loaded tiles, so that it never crosses the city (#167)."
+    },
+    "coarseMargin": {
+      "value": 10,
+      "unit": "m",
+      "min": 1,
+      "max": 50,
+      "doc": "Around the loaded tiles, the coarse far terrain also stays this far below their lowest ground: deeper than the underpass floors and the light far tiles, so it never shows through them as a green veil (#167)."
     }
   },
   "budget": {

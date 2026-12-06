@@ -26,8 +26,8 @@ GRADE_HALF_SPAN = 5.0  # m each side of a sample where the grade is measured (tw
 TRACK_SAMPLE = 2.0  # m between samples along a track
 HOLE_AREA = 1.0  # m² of a ground triangle left out under water and covered by neither water nor dry land
 COARSE_ABOVE = 0.5  # m the coarse far terrain may rise above a tile ground before it shows through (#167)
-COARSE_SINK = 40.0  # m the coarse terrain is lowered near the tiles (terrainCoarse, world.js)
-COARSE_SINK_REACH = 150.0  # m around a tile where it is lowered (terrainCoarse, world.js)
+COARSE_SINK = 40.0  # m the coarse terrain is lowered around the tiles (tiles.coarseSink, game.json)
+COARSE_MARGIN = 10.0  # m it stays below their lowest ground (tiles.coarseMargin, game.json)
 DECK_JOIN = 0.5  # m between two decks, or a deck and the ground, that still meet without a visible step
 JOIN_REACH = 1.0  # m beside a deck end where a surface still meets it
 DECK_BURIED = 0.5  # m of ground over a deck before it shows as buried
@@ -289,16 +289,18 @@ def uncovered_water(grid: Grid, wet: list[int], cover: BaseGeometry) -> list[Fin
     return found
 
 
-def sunk_coarse(coarse: Grid, on_tile: Callable[[float, float], bool]) -> Grid:
-    """The coarse terrain as the game draws it: lowered where a tile lies within reach of a vertex."""
+def sunk_coarse(coarse: Grid, lowest: Callable[[float, float, float, float], float | None]) -> Grid:
+    """The coarse terrain as the game draws it (coarse.js): around the tiles, COARSE_SINK below its natural
+    height and COARSE_MARGIN below the lowest ground within one step of a vertex."""
     h = coarse.heights.copy()
-    reach = COARSE_SINK_REACH
+    s = coarse.step
     for j in range(h.shape[0]):
         for i in range(h.shape[1]):
-            x, y = coarse.ox + i * coarse.step, coarse.oy + j * coarse.step
-            if any(on_tile(x + dx, y + dy) for dx in (-reach, 0, reach) for dy in (-reach, 0, reach)):
-                h[j, i] -= COARSE_SINK
-    return Grid(coarse.ox, coarse.oy, coarse.step, h)
+            x, y = coarse.ox + i * s, coarse.oy + j * s
+            low = lowest(x - s, y - s, x + s, y + s)
+            if low is not None:
+                h[j, i] = min(h[j, i] - COARSE_SINK, low - COARSE_MARGIN)
+    return Grid(coarse.ox, coarse.oy, s, h)
 
 
 def coarse_above(grid: Grid, coarse: Grid, every: int = 2) -> list[Finding]:
@@ -334,6 +336,28 @@ class HeightLookup:
         if grid is None:
             return None
         return float(grid.at(np.array([x]), np.array([y]))[0])
+
+    def lowest(self, x0: float, y0: float, x1: float, y1: float) -> float | None:
+        """Lowest ground of the tiles inside a rectangle, widened to whole cells (None off the tiles)."""
+        low = math.inf
+        for i in range(math.floor((x0 - self.x0) / self.size), math.floor((x1 - self.x0) / self.size) + 1):
+            for j in range(
+                math.floor((y0 - self.y0) / self.size), math.floor((y1 - self.y0) / self.size) + 1
+            ):
+                grid = self.grids.get((i, j))
+                if grid is None:
+                    continue
+                n = grid.heights.shape[0]
+                c0, c1 = (
+                    max(0, math.floor((x0 - grid.ox) / grid.step)),
+                    min(n - 1, math.ceil((x1 - grid.ox) / grid.step)),
+                )
+                r0, r1 = (
+                    max(0, math.floor((y0 - grid.oy) / grid.step)),
+                    min(n - 1, math.ceil((y1 - grid.oy) / grid.step)),
+                )
+                low = min(low, float(grid.heights[r0 : r1 + 1, c0 : c1 + 1].min()))
+        return None if low == math.inf else low
 
     def on_terrace(self, xs: FloatArray, ys: FloatArray) -> BoolArray:
         """Whether each point lies on a terrace."""
