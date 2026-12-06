@@ -254,10 +254,37 @@ body {
 .limit.over {
   background: #ffd5d5;
 }
-#speed .limit {
+#speed > .limit {
   position: absolute;
   right: 10px;
   top: 8px;
+}
+/* next lower speed limit of the tram and the distance to it (#190), under the current limit */
+.nextLimit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.nextLimit[hidden] {
+  display: none;
+}
+.nextLimit .limit {
+  width: 30px;
+  height: 30px;
+  border-width: 4px;
+  font-size: 12px;
+}
+#speed .nextLimit {
+  position: absolute;
+  right: 58px;
+  top: 10px;
+}
+#cabin .nextLimit {
+  align-self: center;
+  color: #e8e8e8;
 }
 /* next tram signal (#139): a white bar on black, horizontal at stop, vertical to go (R17) */
 .tramSignal {

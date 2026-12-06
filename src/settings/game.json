@@ -3937,6 +3937,13 @@
     }
   },
   "tramSignals": {
+    "limitLookAhead": {
+      "value": 300,
+      "unit": "m",
+      "min": 50,
+      "max": 1000,
+      "doc": "The tram dashboards show the next lower speed limit within this distance ahead of the front, with the distance left (#190); about the braking distance from 70 km/h at the service deceleration, with time to react."
+    },
     "defaultSpeedLimit": {
       "value": 50,
       "unit": "km/h",

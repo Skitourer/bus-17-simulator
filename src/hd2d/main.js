@@ -46,7 +46,7 @@ import { RoadNetwork, Traffic } from './traffic.js';
 import { TrafficLook } from './traffic3d.js';
 import { RedLightWatch, SignalMap, approachSpeed, routeStopLines, stopLineAhead } from './signals.js';
 import { SignalLook } from './signals3d.js';
-import { calledGroups, limitAt, runAtStop, speedLimits, tramStopLines } from './tramSignals.js';
+import { calledGroups, limitAt, nextLimit, runAtStop, speedLimits, tramStopLines } from './tramSignals.js';
 import { TramSignalLook } from './tramSignals3d.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
@@ -1136,11 +1136,25 @@ function update(dt) {
  * @param {RailDrive} tram
  */
 function tramHud(tram) {
-  const limit = String(Math.round(currentLimit(tram) * 3.6));
+  const now = currentLimit(tram);
+  const limit = String(Math.round(now * 3.6));
   for (const id of ['limitSign', 'cabLimit']) {
     $(id).hidden = false;
     $(id).textContent = limit;
     $(id).classList.toggle('over', speeding);
+  }
+  // the next lower limit, so that the driver brakes before it (#190)
+  const ahead = nextLimit(tramLimits, driveTrack.step, tram.front, now, S.tramSignals.limitLookAhead);
+  for (const id of ['nextLimit', 'cabNextLimit']) {
+    const box = $(id);
+    box.hidden = !ahead;
+    if (!ahead) continue;
+    /** @type {HTMLElement} */ (box.querySelector('.limit')).textContent = String(
+      Math.round(ahead.limit * 3.6),
+    );
+    /** @type {HTMLElement} */ (box.querySelector('.distance')).textContent = t('game.nextLimitDistance', {
+      distance: Math.round(ahead.distance / 10) * 10,
+    });
   }
   const next = tramLines.find((l) => l.s >= tram.front - 1 && l.s - tram.front < S.tramSignals.callDistance);
   for (const id of ['tramSignal', 'cabSignal']) {
