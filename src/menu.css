@@ -31,6 +31,11 @@ body {
 button {
   font-family: inherit;
 }
+/* the flex display of the screens and steps would otherwise override [hidden]: every screen showed at once,
+   and the bus step of a tram line (#189) */
+[hidden] {
+  display: none !important;
+}
 .card {
   width: 100%;
   max-width: 940px;
@@ -336,4 +341,15 @@ button {
   padding: 6px 8px;
   font: inherit;
   color-scheme: dark;
+}
+
+/* steps numbered in order of the visible ones: a hidden step takes no number (#189) */
+#screen-play {
+  counter-reset: step;
+}
+#screen-play .group {
+  counter-increment: step;
+}
+#screen-play .group h2::before {
+  content: counter(step) ' · ';
 }
