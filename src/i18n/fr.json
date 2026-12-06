@@ -201,6 +201,7 @@
     "flyOn": "Vol libre",
     "flyOff": "Retour au bus",
     "moved": "Bus déplacé · prochain arrêt : {stop}",
+    "noRoad": "Aucune route à moins de {reach} m du clic : le bus reste où il est",
     "blocked": "Emplacement occupé (bâtiment ou eau) : coupe les collisions avec {keyGhost} pour y aller"
   },
   "keys": {

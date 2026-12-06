@@ -5,6 +5,7 @@ import {
   guidanceLanes,
   guidanceLine,
   laneCentre,
+  laneSpot,
   matchRoute,
   offRoadStretches,
 } from '../../src/hd2d/guidance.js';
@@ -227,5 +228,38 @@ describe('offRoadStretches', () => {
       [10, 10],
     ]);
     expect(offRoadStretches(Uint8Array.from([1, 1]), 2)).toEqual([]);
+  });
+});
+
+describe('laneSpot', () => {
+  // a two-way street along y = 0 and a one-way street going south along x = 200
+  const lanes = guidanceLanes(
+    roads([
+      [0, 1, 7, 0, 0, 0, 100, 0],
+      [2, 3, 7, REVERSE, 200, -50, 200, 50],
+    ]),
+  );
+  const right = laneCentre(7, false, params);
+
+  it('puts the vehicle on the right-hand lane of the side clicked, heading with the traffic (#180)', () => {
+    const east = laneSpot(lanes, 40, -6, 20, params);
+    expect(east?.x).toBeCloseTo(40);
+    expect(east?.y).toBeCloseTo(-right);
+    expect(east?.h).toBeCloseTo(0);
+    const west = laneSpot(lanes, 40, 6, 20, params);
+    expect(west?.y).toBeCloseTo(right);
+    expect(west?.h).toBeCloseTo(Math.PI);
+  });
+
+  it('follows the only direction of a one-way street, whatever the side clicked', () => {
+    const spot = laneSpot(lanes, 205, 10, 20, params);
+    expect(spot?.h).toBeCloseTo(-Math.PI / 2);
+    expect(spot?.x).toBeCloseTo(200 - laneCentre(7, true, params));
+    expect(spot?.y).toBeCloseTo(10);
+  });
+
+  it('finds nothing beyond the reach', () => {
+    expect(laneSpot(lanes, 40, 30, 20, params)).toBeNull();
+    expect(laneSpot([], 0, 0, 20, params)).toBeNull();
   });
 });
