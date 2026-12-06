@@ -27,6 +27,7 @@ from streets import (
     dual_carriageways,
     facing_samples,
     flat_vertices,
+    limit_grade,
     natural_profiles,
     node_heights,
     smoothstep,
@@ -48,12 +49,19 @@ TIE_CROSSING_STEP = 3.0
 # a track running along a road within BESIDE_GAP m of its carriageway lies at the road height, up to
 # BESIDE_STEP m above or below it: the terrain model catches the foot of a slope or a cliff beside the road
 # and raised the track over it on a wall (#166: line E along the N481, at the height of the expressway behind
-# a low barrier). Farther or higher, the track keeps its own profile, held by a wall.
-BESIDE_GAP = 6.0
+# a low barrier). Farther or higher, the track keeps its own profile, held by a wall. The gap reaches past the
+# sidewalk kept at the road height, one ground cell and half a bed (2.5 + 5 + 1.5 m, streets.SIDEWALK,
+# build_streets.STEP), or the bed edge met the sidewalk in a tilted triangle (#153).
+BESIDE_GAP = 10.0
 BESIDE_STEP = 5.0
+# m/m: steepest grade of a track (French tramways climb 6 to 8 % at most, adhesion of steel wheels); the road
+# a track is tied to may change from one sample to the next (the roads of a junction differ in height), which
+# made steps along the track and tilted the ground beside them (#153)
+TRACK_GRADE_MAX = 0.08
 TILT_HALF = 1.5  # m each side of the axis where the build check measures the tilt across a track
 TILT_MAX = 0.04  # m/m: tilt across a track reported by the build check (the bed of a tramway is level)
 TILT_STEP = 2.0  # m between the samples of the build check
+KEEP_STEP = 0.5  # m: a terrace vertex on a track bed nearer than this to the track height takes it
 
 
 def track_edges(records: Sequence[Sequence[int]]) -> list[RoadEdge]:
@@ -139,7 +147,7 @@ def track_profiles(
                 ~crossing & (step <= BESIDE_STEP),
             )
         out.append(tied_to_roads(tied, near, road))
-    return shared_ties(edges, before, out)
+    return [limit_grade(p, TRACK_GRADE_MAX) for p in shared_ties(edges, before, out)]
 
 
 def end_points(edges: Sequence[RoadEdge], nodes: set[int]) -> FloatArray:
@@ -194,10 +202,12 @@ def track_ground(
     bed: BaseGeometry,
     tracks: RoadHeights,
     keep: BoolArray,
+    terrace: BoolArray | None = None,
 ) -> FloatArray:
     """Ground of a tile (n x n vertices from its south-west corner) with the track beds: the track height on
     every triangle touching a bed, then a bank of BANK m back to `ground`. The `keep` vertices (roads,
-    terraces) keep their height: a track on a road lies on the road."""
+    terraces) keep their height: a track on a road lies on the road; but a `terrace` vertex on the bed, within
+    KEEP_STEP of the track height, takes it."""
     if bed.is_empty:
         return ground
     n = round(len(xs) ** 0.5)
@@ -205,6 +215,12 @@ def track_ground(
     flat = flat_vertices(bed, float(xs[0]), float(ys[0]), n, step)
     dist = np.where(flat, 0.0, distances(bed, points(xs, ys)))
     near = (dist < BANK) & ~keep
+    if terrace is not None and (flat & terrace).any():
+        # the edge of a terrace beside the track, a little lower or higher than the bed, tilted it (#153)
+        close = flat & terrace
+        z = tracks.heights(xs[close], ys[close])
+        close[close] = np.abs(ground[close] - z) <= KEEP_STEP
+        near |= close
     out = ground.copy()
     if near.any():
         z = tracks.heights(xs[near], ys[near])

@@ -558,14 +558,17 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
     near = near_tile(ox, oy)
     local = clip(w.surface, near)
     slopes: Slopes = []
+    on_ground: BaseGeometry | None = None
     if isinstance(local, Polygon | MultiPolygon) and not local.is_empty:
         ground, on_ground = terraces.ground(xs, ys, ground, natural, near)
         # every vertex of a triangle under the carriageway keeps the road height: the cover of a tunnel
         # beside the road tilted that triangle across the road (#150)
         on_roads = (distances(local, points(xs, ys)) <= SIDEWALK) | flat_vertices(local, ox, oy, n, STEP)
         ground = covered_ground(xs, ys, ground, [(edges[k], profiles[k]) for k in w.underpasses], on_roads)
-        slopes = road_cross_slopes(ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, w.junctions)
     ground, tilts = tram_beds(w, xs, ys, ground, local, near)
+    # measured on the final ground: the track beds may set a road vertex beside them (#153)
+    if on_ground is not None:
+        slopes = road_cross_slopes(ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, w.junctions)
     road = local if isinstance(local, Polygon | MultiPolygon) else Polygon()
     road = MultiPolygon(polygon_parts(road.difference(w.openings)))
     pieces = split_pieces(road, terraces.area, ox, oy, n)
@@ -647,13 +650,12 @@ def tram_beds(
     if w.track_heights is None or beds.is_empty:
         return ground, []
     pts = points(xs, ys)
-    keep = distances(local, pts) <= SIDEWALK if not local.is_empty else np.zeros(len(xs), dtype=bool)
-    raised = clip(w.terraces.area, near) if w.terraces is not None else Polygon()
-    if not raised.is_empty:
-        keep |= distances(raised, pts) <= 0
-    ground = track_ground(xs, ys, ground, beds, w.track_heights, keep)
     ox, oy = float(xs[0]), float(ys[0])
     n = round(math.sqrt(len(xs)))
+    keep = distances(local, pts) <= SIDEWALK if not local.is_empty else np.zeros(len(xs), dtype=bool)
+    raised = clip(w.terraces.area, near) if w.terraces is not None else Polygon()
+    on_terrace = distances(raised, pts) <= 0 if not raised.is_empty else np.zeros(len(xs), dtype=bool)
+    ground = track_ground(xs, ys, ground, beds, w.track_heights, keep | on_terrace, on_terrace)
     axes = clip(w.axes, box(ox, oy, ox + TILE, oy + TILE))
     lines = [g for g in getattr(axes, 'geoms', [axes]) if isinstance(g, LineString) and not g.is_empty]
     tilts = track_tilts(ground, ox, oy, n, STEP, lines)
