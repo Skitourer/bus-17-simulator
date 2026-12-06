@@ -2446,6 +2446,13 @@
     }
   },
   "debug": {
+    "pickReach": {
+      "value": 40,
+      "unit": "m",
+      "min": 5,
+      "max": 200,
+      "doc": "Debug mode: farthest road centre line from a minimap click; the bus goes on the right-hand lane of the nearest road within it (#180)."
+    },
     "stressSpacing": {
       "value": 15,
       "unit": "m",

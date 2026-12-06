@@ -52,7 +52,7 @@ import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
 import { BillboardPool } from './instances.js';
 import { SegmentGrid, kerbSegments, laneOffsets, offsetAt, placeStops } from './kerb.js';
-import { drivingRoute, guidanceLanes, guidanceLine, offRoadStretches } from './guidance.js';
+import { drivingRoute, guidanceLanes, guidanceLine, laneSpot, offRoadStretches } from './guidance.js';
 import { Mirrors } from './mirrors.js';
 import { INTERIOR_LAYER } from './interior.js';
 import { eyePosition, lookTarget, steeringWheelAngle } from './views.js';
@@ -358,6 +358,9 @@ let walkers;
 let walkerSprites;
 /** what stops the player's bus besides the water: buildings and the other buses @type {{hit: (x: number, y: number) => boolean}} */
 let solid;
+/** road lanes and lane sizes where a debug minimap click puts the bus (#180) */
+let pickLanes = /** @type {import('./guidance.js').GuidanceLane[]} */ ([]),
+  pickSizes = { laneWidth: 0, bodyWidth: 0, kerbMargin: 0 };
 // debug mode: free flight, collisions off (ghost), turbo
 const fly = new FreeFly(S.debug, S.camera.orbit);
 const turboParams = turboDrive(driveParams, S.debug);
@@ -578,6 +581,8 @@ async function load() {
   lane = laneOffsets(track, kerbs, laneParams);
   const roadLanes = guidanceLanes(roads);
   const guideParams = { ...S.guidance, bodyWidth: B.bodyWidth, kerbMargin: S.gameplay.kerbMargin };
+  pickLanes = roadLanes;
+  pickSizes = guideParams;
   const ownRail = TRAM && tracks ? railOf(tracks, line, P.route, []) : null;
   if (TRAM && !ownRail) throw new Error(`no track for tram ${line.id} route ${P.route}`);
   const rails = ownRail?.track ?? null;
@@ -1643,6 +1648,19 @@ function teleport(x, y, h = drive.h) {
   return true;
 }
 
+/**
+ * Minimap click in debug mode (#180): a tram goes to the nearest point of its rails, a bus onto the
+ * right-hand lane of the nearest road, heading with the traffic; with no road in reach it stays put.
+ * @param {number} x @param {number} y
+ */
+function pickPlace(x, y) {
+  if (rail) return void teleport(x, y);
+  const reach = S.debug.pickReach;
+  const spot = laneSpot(pickLanes, x, y, reach, pickSizes);
+  if (spot) teleport(spot.x, spot.y, spot.h);
+  else toast(t('debug.noRoad', { reach }), 'bad');
+}
+
 /** @param {boolean} on */
 function setFlying(on) {
   flying = on;
@@ -1662,7 +1680,7 @@ function setFlying(on) {
 /** Show or hide what the debug mode adds to the screen. @param {boolean} on */
 function showDebug(on) {
   $('debug').hidden = !on;
-  minimap.onPick = on ? (x, y) => void teleport(x, y) : null;
+  minimap.onPick = on ? pickPlace : null;
   toast(t(on ? 'debug.on' : 'debug.off'), 'info');
 }
 

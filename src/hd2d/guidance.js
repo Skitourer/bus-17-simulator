@@ -92,6 +92,56 @@ export function laneCentre(width, oneway, params) {
   return Math.max(0, Math.min(centre, fit));
 }
 
+/**
+ * Where a vehicle dropped at (x, y) should stand (#180): on the right-most lane (see `laneCentre`) of the
+ * nearest road within `reach` of its centre line, heading in that lane's direction of travel. On a two-way
+ * road the side of the click picks the direction. Null when no road is in reach.
+ * @param {GuidanceLane[]} lanes @param {number} x @param {number} y @param {number} reach (m)
+ * @param {{laneWidth: number, bodyWidth: number, kerbMargin: number}} params
+ * @returns {{x: number, y: number, h: number} | null}
+ */
+export function laneSpot(lanes, x, y, reach, params) {
+  /** @type {{x: number, y: number, h: number} | null} */
+  let best = null;
+  let bestDistance = Infinity;
+  for (const lane of lanes) {
+    const along = nearestAlong(lane, x, y, reach);
+    if (along === null) continue;
+    const spot = polylinePoint(lane.pts, lane.cum, along, laneCentre(lane.width, lane.oneway, params));
+    const distance = Math.hypot(spot.x - x, spot.y - y);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = { x: spot.x, y: spot.y, h: spot.h };
+    }
+  }
+  return best;
+}
+
+/**
+ * Distance along a lane of its centre-line point nearest (x, y), or null when farther than `reach`.
+ * @param {GuidanceLane} lane @param {number} x @param {number} y @param {number} reach
+ */
+function nearestAlong(lane, x, y, reach) {
+  const { pts, cum } = lane;
+  let best = reach,
+    along = null;
+  for (let k = 0; k + 3 < pts.length; k += 2) {
+    const ax = pts[k],
+      ay = pts[k + 1],
+      ex = pts[k + 2] - ax,
+      ey = pts[k + 3] - ay;
+    const len2 = ex * ex + ey * ey;
+    if (len2 < 1e-9) continue;
+    const f = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / len2));
+    const d = Math.hypot(ax + ex * f - x, ay + ey * f - y);
+    if (d <= best) {
+      best = d;
+      along = cum[k / 2] + f * Math.sqrt(len2);
+    }
+  }
+  return along;
+}
+
 /** Lane segments bucketed in square cells. */
 class SegmentIndex {
   /** @param {GuidanceLane[]} lanes */
