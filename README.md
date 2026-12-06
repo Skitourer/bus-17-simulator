@@ -66,6 +66,15 @@ uv run python tools/build_streets.py --tiles 20_30,21_30
 uv run python tools/build_streets.py --tiles 20_30:22_32
 ```
 
+After a build, the audit checks every tile for visible defects (holes between tiles, decor on the tracks
+or the roads, broken bridges, tilted tracks, steep ground under roads, far terrain above the ground) in
+about a minute, and lists them by kind, worst first, with their coordinates in the game frame (#176):
+
+```sh
+uv run poe audit                              # the 10 worst places of each kind
+uv run poe audit --top 30 --json audit.json   # more, and every place in a JSON file
+```
+
 ## Documentation
 
 - Requirements (French): [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md)

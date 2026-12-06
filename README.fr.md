@@ -70,6 +70,16 @@ uv run python tools/build_streets.py --tiles 20_30,21_30
 uv run python tools/build_streets.py --tiles 20_30:22_32
 ```
 
+Après une génération, l'audit vérifie toutes les tuiles à la recherche de défauts visibles (trous entre
+tuiles, décor sur les voies ou les routes, ponts cassés, voies penchées, sol trop raide sous les routes,
+relief lointain au-dessus du sol) en une minute environ, et les liste par type, du pire au moindre, avec
+leurs coordonnées dans le repère du jeu (#176) :
+
+```sh
+uv run poe audit                              # les 10 pires endroits de chaque type
+uv run poe audit --top 30 --json audit.json   # davantage, et tous les endroits dans un fichier JSON
+```
+
 ## Documentation
 
 - Cahier des charges : [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md)
