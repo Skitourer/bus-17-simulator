@@ -5,16 +5,19 @@ import pytest
 from overpasses import (
     CLEARANCE,
     CUT_GRADE,
+    DECK_GAP,
     HUMP_GRADE,
     approach_edges,
     bridge_groups,
     covered_ground,
     crossings,
     dig_underpasses,
+    join_bridge_ends,
     opened_triangles,
     plateau,
     separate_levels,
     tunnel_openings,
+    under_decks,
     underpass_crossings,
 )
 from shapely import Polygon
@@ -192,3 +195,42 @@ def test_the_streets_joined_to_the_road_below_dip_with_it_and_a_street_only_near
     assert np.max(np.abs(np.diff(side.z) / np.diff(side.s))) <= CUT_GRADE + 1e-9
     assert side.z[-1] == pytest.approx(100.0)
     assert quay is profiles[6]
+
+
+def test_a_road_below_that_leads_to_another_bridge_dips_away_from_that_bridge_end() -> None:
+    # #182: the road below is the approach of another bridge, 60 m from the crossing
+    edges, profiles = overpass(40.0)
+    edges = [
+        *edges[:3],
+        RoadEdge(5, 6, 8.0, frozenset(), [(0.0, -150.0), (0.0, 60.0)]),
+        RoadEdge(6, 9, 8.0, frozenset({'bridge'}), [(0.0, 60.0), (0.0, 110.0)]),
+    ]
+    profiles = [*profiles[:3], flat(edges[3], 100.0), flat(edges[4], 100.0)]
+    deck, _, _, below, other = separate_levels(edges, profiles)
+    assert deck.at(20.0) - below.at(150.0) == pytest.approx(CLEARANCE)
+    assert below.z[-1] == pytest.approx(100.0)
+    assert np.max(np.abs(np.diff(below.z) / np.diff(below.s))) <= CUT_GRADE + 1e-9
+    assert other is profiles[4]
+
+
+def test_the_deck_ends_move_to_the_height_of_their_ramps() -> None:
+    edges, profiles = overpass(40.0)
+    profiles[1] = Profile(profiles[1].s, profiles[1].z - 1.0)  # the west ramp ends 1 m lower
+    deck, west, east, below = join_bridge_ends(edges, profiles)
+    assert deck.z[0] == pytest.approx(100.0)
+    assert deck.z[-1] == pytest.approx(101.0)
+    assert deck.at(20.0) == pytest.approx(100.5)
+    assert (west, east, below) == (profiles[1], profiles[2], profiles[3])
+
+
+def test_the_ground_stays_under_the_decks() -> None:
+    edges, profiles = overpass(40.0)
+    xs = np.array([0.0, 0.0, 0.0, -30.0])
+    ys = np.array([0.0, 3.0, 10.0, 0.0])
+    ground = np.array([102.0, 100.0, 105.0, 105.0])
+    out = under_decks(xs, ys, ground, [(edges[0], profiles[0])])
+    assert out.tolist() == [101.0 - DECK_GAP, 100.0, 105.0, 105.0]
+    assert (
+        under_decks(xs, ys, ground, [(edges[0], Profile(profiles[0].s, profiles[0].z + 50))]).tolist()
+        == ground.tolist()
+    )

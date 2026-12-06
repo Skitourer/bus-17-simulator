@@ -367,16 +367,22 @@ class HeightLookup:
         return out
 
 
-def deck_ends(decks: list[Deck], heights: HeightLookup) -> list[Finding]:
+def deck_ends(
+    decks: list[Deck], heights: HeightLookup, tunnel_mouths: Sequence[tuple[float, float]] = ()
+) -> list[Finding]:
     """Deck ends that meet no other deck, no terrace and not the ground: a step, a gap or a wall at the end.
 
     A surface within JOIN_REACH beside the end counts: decks and terraces are only centrelines and widths,
-    and the ground a 5 m grid."""
+    and the ground a 5 m grid. An end that goes on into a tunnel (`tunnel_mouths`, its end points) is not
+    drawn beyond: it is left out."""
     surfaces = decks + heights.terraces
+    mouths = STRtree([Point(x, y) for x, y in tunnel_mouths])
     tree = STRtree([d.line.buffer(d.half_width + JOIN_REACH) for d in surfaces])
     found: list[Finding] = []
     for k, deck in enumerate(decks):
         for x, y, z in deck.xyz[[0, -1]].tolist():
+            if len(mouths.query(Point(x, y).buffer(JOIN_REACH))):
+                continue
             near = [surfaces[int(m)] for m in tree.query(Point(x, y), predicate='intersects') if m != k]
             ground = heights.at(x, y)
             gaps = [abs(d.z_at(x, y) - z) for d in near] + ([abs(ground - z)] if ground is not None else [])

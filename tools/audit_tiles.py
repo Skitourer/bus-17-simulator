@@ -155,6 +155,13 @@ def ground_lines(data: str) -> list[LineString]:
     return out
 
 
+def tunnel_mouths(data: str) -> list[tuple[float, float]]:
+    """End points of the road tunnels: a deck that goes on into one ends out of sight."""
+    roads = read_json(os.path.join(data, 'roads.json'))
+    flag = 1 << roads['flags'].index(TUNNEL_FLAG)
+    return [(e[k] / 10, e[k + 1] / 10) for e in roads['edges'] if e[5] & flag for k in (6, len(e) - 2)]
+
+
 def unique(decks: list[Deck]) -> list[Deck]:
     """Decks listed once (terraces are repeated in every tile they touch)."""
     seen: set[bytes] = set()
@@ -183,7 +190,7 @@ def world_checks(results: list[TileResult], data: str, coarse: Grid) -> list[Fin
             for (i, j), grid in grids.items()
             for f in audit.seam_gaps(grid, grids.get((i + 1, j)), grid, grids.get((i, j + 1)))
         ],
-        lambda: audit.deck_ends(bridges + tunnels, heights),
+        lambda: audit.deck_ends(bridges + tunnels, heights, tunnel_mouths(data)),
         lambda: audit.buried_decks(bridges, heights),
         lambda: audit.low_clearances(bridges, ground_lines(data), heights),
         lambda: audit.rails_off_decks([line for r in results for line in r.bridge_rails], bridges),

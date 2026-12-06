@@ -28,6 +28,7 @@ HUMP_GRADE = 0.06  # m/m: the deck rises at most this steeply towards the crossi
 CUT_GRADE = 0.08  # m/m: the road below dips at most this steeply (French urban underpasses: 6 to 8 %)
 MARGIN = 1.0  # m beyond the edges of the crossing roads kept at full height or depth
 COVER_MARGIN = 2.0  # m of ground kept over an underpass beyond the sides of its road (the tunnel walls)
+DECK_GAP = 0.1  # m of the 0.8 m deck slab (world.js) kept above the ground under it, hiding the ground
 
 
 @dataclass(frozen=True)
@@ -135,28 +136,33 @@ def cut_depths(
 ) -> dict[int, FloatArray]:
     """How deep each ground-level road dips: the road below a bridge by its cut around the crossing, and the
     streets joined to it, from junction to junction, rising back at CUT_GRADE. A street that only lies near
-    the crossing keeps its height: the quays along a river beside a bridge end are not under it (#164). The
-    approaches of the bridges never dip, so they keep meeting the deck."""
-    approaches = approach_edges(edges)
-    open_roads = [k for k, e in enumerate(edges) if e.level == 'ground' and k not in approaches]
+    the crossing keeps its height: the quays along a river beside a bridge end are not under it (#164).
+
+    The ends of the bridges never dip, so the ramps keep meeting the decks: a road rises back at CUT_GRADE
+    towards a bridge end. A road below that also leads to another bridge still dips away from it (#182)."""
+    pinned = {n for e in edges if e.level == 'bridge' for n in (e.a, e.b)}
+    ground = [k for k, e in enumerate(edges) if e.level == 'ground']
     depth: dict[int, FloatArray] = {}
     for c, cut in cuts:
-        if c.road not in approaches:
-            along = np.abs(profiles[c.road].s - c.s_road)
-            dip = plateau(along, edges[c.bridge].width / 2 + MARGIN, cut, CUT_GRADE)
-            depth[c.road] = np.maximum(depth.get(c.road, 0.0), dip)
+        along = np.abs(profiles[c.road].s - c.s_road)
+        dip = plateau(along, edges[c.bridge].width / 2 + MARGIN, cut, CUT_GRADE)
+        depth[c.road] = np.maximum(depth.get(c.road, 0.0), dip)
     by_node: dict[int, list[int]] = {}
-    for k in open_roads:
+    for k in ground:
         for node in (edges[k].a, edges[k].b):
             by_node.setdefault(node, []).append(k)
     # deepest first: a junction takes the deepest dip that reaches it
     node_depth: dict[int, float] = {}
     queue: list[tuple[float, int]] = []
+
+    def reach(node: int, z: float) -> None:
+        if node not in pinned and z > node_depth.get(node, 0.0):
+            node_depth[node] = z
+            heapq.heappush(queue, (-z, node))
+
     for k, dip in depth.items():
-        for node, z in ((edges[k].a, float(dip[0])), (edges[k].b, float(dip[-1]))):
-            if z > node_depth.get(node, 0.0):
-                node_depth[node] = z
-                heapq.heappush(queue, (-z, node))
+        reach(edges[k].a, float(dip[0]))
+        reach(edges[k].b, float(dip[-1]))
     while queue:
         z, node = -queue[0][0], queue[0][1]
         heapq.heappop(queue)
@@ -164,18 +170,42 @@ def cut_depths(
             continue
         for k in by_node.get(node, []):
             other = edges[k].b if edges[k].a == node else edges[k].a
-            reach = z - CUT_GRADE * float(profiles[k].s[-1])
-            if reach > node_depth.get(other, 0.0):
-                node_depth[other] = reach
-                heapq.heappush(queue, (-reach, other))
-    for k in open_roads:
+            reach(other, z - CUT_GRADE * float(profiles[k].s[-1]))
+    for k in ground:
         s = profiles[k].s
         a, b = node_depth.get(edges[k].a, 0.0), node_depth.get(edges[k].b, 0.0)
-        if a <= 0 and b <= 0:
+        d = depth.get(k, np.zeros_like(s))
+        if a > 0 or b > 0:
+            d = np.maximum(d, np.maximum(a - CUT_GRADE * s, b - CUT_GRADE * (s[-1] - s)))
+        if edges[k].a in pinned:
+            d = np.minimum(d, CUT_GRADE * s)
+        if edges[k].b in pinned:
+            d = np.minimum(d, CUT_GRADE * (s[-1] - s))
+        if d.any():
+            depth[k] = np.clip(d, 0.0, None)
+    return depth
+
+
+def join_bridge_ends(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) -> list[Profile]:
+    """Profiles whose bridge decks meet their ramps: the road profiles may leave a node a little off the
+    deck end (grade limits, junction approaches), so each deck end moves to the mean height of the ground
+    roads that end at its node, the change fading linearly along the deck (#182)."""
+    ends: dict[int, list[float]] = {}
+    for e, p in zip(edges, profiles, strict=True):
+        if e.level == 'ground':
+            ends.setdefault(e.a, []).append(float(p.z[0]))
+            ends.setdefault(e.b, []).append(float(p.z[-1]))
+    out = list(profiles)
+    for k, e in enumerate(edges):
+        if e.level != 'bridge':
             continue
-        from_ends = np.maximum(a - CUT_GRADE * s, b - CUT_GRADE * (s[-1] - s))
-        depth[k] = np.maximum(depth.get(k, 0.0), np.clip(from_ends, 0.0, None))
-    return {k: d for k, d in depth.items() if d.any()}
+        p = profiles[k]
+        shift_a = float(np.mean(ends[e.a])) - float(p.z[0]) if e.a in ends else 0.0
+        shift_b = float(np.mean(ends[e.b])) - float(p.z[-1]) if e.b in ends else 0.0
+        if shift_a or shift_b:
+            t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
+            out[k] = Profile(p.s, p.z + shift_a * (1 - t) + shift_b * t)
+    return out
 
 
 def underpass_crossings(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) -> list[Crossing]:
@@ -263,6 +293,25 @@ def covered_ground(
         inside = (s > 0) & (s < line.length)
         k, along = near[inside], s[inside]
         out[k] = np.maximum(out[k], np.interp(along, p.s, p.z) + CLEARANCE)
+    return out
+
+
+def under_decks(
+    xs: FloatArray, ys: FloatArray, ground: FloatArray, decks: Sequence[tuple[RoadEdge, Profile]]
+) -> FloatArray:
+    """Ground heights kept DECK_GAP below every bridge deck over them: a deck along a hillside, or lower than
+    the road beside its end, sank into the ground (#182)."""
+    out = ground.copy()
+    pts = points(xs, ys)
+    for e, p in decks:
+        line = LineString(e.coords)
+        near = np.flatnonzero(distances(line, pts) <= e.width / 2)
+        if not len(near):
+            continue
+        s = locate(np.full(len(near), line, dtype=object), pts[near])
+        inside = (s > 0) & (s < line.length)
+        k, along = near[inside], s[inside]
+        out[k] = np.minimum(out[k], np.interp(along, p.s, p.z) - DECK_GAP)
     return out
 
 

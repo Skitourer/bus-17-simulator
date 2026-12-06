@@ -59,9 +59,11 @@ from lines import TILE, corridor, tiles_in, world_routes
 from overpasses import (
     covered_ground,
     dig_underpasses,
+    join_bridge_ends,
     opened_triangles,
     separate_levels,
     tunnel_openings,
+    under_decks,
     underpass_crossings,
 )
 from overpasses import crossings as bridge_crossings
@@ -437,7 +439,8 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     found = bridge_crossings(edges, profiles)
     profiles = separate_levels(edges, profiles)
     under = underpass_crossings(edges, profiles)
-    profiles = dig_underpasses(edges, profiles)
+    # the decks meet their ramps again after the grade limits and the cuts (#182)
+    profiles = join_bridge_ends(edges, dig_underpasses(edges, profiles))
     deck_heights = deck_ends(tram_bridges, profiles[roads_count:])
     bridges = [(e, p) for e, p in zip(edges, profiles, strict=True) if e.level == 'bridge']
     edges, profiles = edges[:roads_count], profiles[:roads_count]
@@ -573,6 +576,9 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
         on_roads = (distances(local, points(xs, ys)) <= SIDEWALK) | flat_vertices(local, ox, oy, n, STEP)
         ground = covered_ground(xs, ys, ground, [(edges[k], profiles[k]) for k in w.underpasses], on_roads)
     ground, tilts = tram_beds(w, xs, ys, ground, local, near)
+    ground = under_decks(
+        xs, ys, ground, [(e, p) for e, p in w.bridges if LineString(e.coords).intersects(near)]
+    )
     # measured on the final ground: the track beds may set a road vertex beside them (#153)
     if on_ground is not None:
         slopes = road_cross_slopes(ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, w.junctions)
