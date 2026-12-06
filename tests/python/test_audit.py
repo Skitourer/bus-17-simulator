@@ -176,6 +176,8 @@ def test_deck_ends_meet_the_ground_another_deck_or_a_terrace() -> None:
     assert deck_ends([ramp, span], lookup(ground, terraces=[terrace])) == []
     [hanging] = deck_ends([ramp, span], lookup(ground))
     assert (hanging.x, hanging.y, hanging.value) == (90.0, 50.0, 6.0)
+    # going on into a tunnel, out of sight
+    assert deck_ends([ramp, span], lookup(ground), [(90.0, 50.5)]) == []
 
 
 def test_decks_under_the_ground() -> None:
