@@ -78,7 +78,7 @@ import {
 } from './tram.js';
 import { OtherTrams } from './otherTrams.js';
 import { LoadProgress } from './loading.js';
-import { showLoadingBus } from './loadingBus.js';
+import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { makeTram } from './tram3d.js';
 
 /** @param {string} id */
@@ -538,10 +538,11 @@ async function load() {
   for (const badge of document.querySelectorAll('.badge'))
     showLineNumber(/** @type {HTMLElement} */ (badge), P.line);
   $('loadMsg').textContent = t('game.loadingCity');
-  // the bus of the line, from three-quarters front, while the city loads (trams: the badge only)
+  // the vehicle of the line, from three-quarters front, while the city loads: the bus at once, the tram
+  // once its line (colour) is read
   const loadBus = /** @type {HTMLCanvasElement} */ ($('loadBus'));
   loadBus.hidden = TRAM;
-  const releaseLoadBus = TRAM ? () => {} : showLoadingBus(loadBus, B, S, P.line);
+  let releaseLoadBus = TRAM ? () => {} : showLoadingBus(loadBus, B, S, P.line);
   const loadProgress = new LoadProgress(S.loading, showLoadPercent);
   /** @param {string} f */
   const get = (f) =>
@@ -573,6 +574,10 @@ async function load() {
     q.set('bus', line.mode === 'tram' ? 'tram' : 'std');
     location.replace('hd2d.html?' + q);
     return;
+  }
+  if (tramShape) {
+    releaseLoadBus = showLoadingTram(loadBus, tramShape, S, line);
+    loadBus.hidden = false;
   }
   if (!line.routes[P.route]) throw new Error(`route ${P.route} of line ${line.id}`);
   const routes = line.routes.map((route) => new Track(route, line.step));
