@@ -2211,7 +2211,7 @@
       "unit": "ratio",
       "min": 0,
       "max": 1,
-      "doc": "Gain of the menu music (assets/audio/menu-music.mp3) under the master volume, so that it stays in the background."
+      "doc": "Gain of the menu music (assets/audio/menu-music.ogg) under the master volume, so that it stays in the background."
     },
     "engineLoopStart": {
       "value": 13,

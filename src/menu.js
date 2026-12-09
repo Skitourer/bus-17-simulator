@@ -373,7 +373,7 @@ let preferences = loadPreferences(storage(), LANGUAGES);
 let listening = null;
 
 // ------------------------------------------------------------------ music
-const music = new Audio('assets/audio/menu-music.mp3');
+const music = new Audio('assets/audio/menu-music.ogg');
 music.loop = true;
 /** @type {import('./settings/settings.js').Settings['audio'] | null} */
 let audioSettings = null;
