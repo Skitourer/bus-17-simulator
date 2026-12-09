@@ -63,7 +63,8 @@ import { isAction } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { SoundPlayer } from './audio.js';
-import { doorSound, masterGain, stopBell } from './sounds.js';
+import { doorSound, masterGain, menuMusicGain, stopBell } from './sounds.js';
+import { createMusic, fadeOutMusic, playMusic } from '../common/music.js';
 import { IndicatorSwitch, blinkOn } from './indicators.js';
 import {
   RailDrive,
@@ -77,6 +78,7 @@ import {
 } from './tram.js';
 import { OtherTrams } from './otherTrams.js';
 import { LoadProgress } from './loading.js';
+import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { makeTram } from './tram3d.js';
 
 /** @param {string} id */
@@ -88,6 +90,9 @@ const bindings = bindingsWith(preferences.keys);
 /** debug mode: forced by `?debug`, or chosen in the settings and switched in game (#67) */
 let debug = P.debug || preferences.debug;
 const S = await boot();
+// the menu music goes on while the game loads, and fades out when the service starts
+const music = createMusic();
+playMusic(music, menuMusicGain(preferences.volume, S.audio));
 /** the player drives a tram (#139): the menu passes `bus=tram` for a tram line */
 const TRAM = P.bus === 'tram';
 const tramShape = TRAM ? tramGeometry(S.tramCar, S.bus) : null;
@@ -533,6 +538,11 @@ async function load() {
   for (const badge of document.querySelectorAll('.badge'))
     showLineNumber(/** @type {HTMLElement} */ (badge), P.line);
   $('loadMsg').textContent = t('game.loadingCity');
+  // the vehicle of the line, from three-quarters front, while the city loads: the bus at once, the tram
+  // once its line (colour) is read
+  const loadBus = /** @type {HTMLCanvasElement} */ ($('loadBus'));
+  loadBus.hidden = TRAM;
+  let releaseLoadBus = TRAM ? () => {} : showLoadingBus(loadBus, B, S, P.line);
   const loadProgress = new LoadProgress(S.loading, showLoadPercent);
   /** @param {string} f */
   const get = (f) =>
@@ -564,6 +574,10 @@ async function load() {
     q.set('bus', line.mode === 'tram' ? 'tram' : 'std');
     location.replace('hd2d.html?' + q);
     return;
+  }
+  if (tramShape) {
+    releaseLoadBus = showLoadingTram(loadBus, tramShape, S, line);
+    loadBus.hidden = false;
   }
   if (!line.routes[P.route]) throw new Error(`route ${P.route} of line ${line.id}`);
   const routes = line.routes.map((route) => new Track(route, line.step));
@@ -897,6 +911,8 @@ async function load() {
     nearest(drive.center.x, drive.center.y, progress, 60).d.toFixed(1);
   loadProgress.step('world', 1, 1);
   $('loading').hidden = true;
+  releaseLoadBus();
+  fadeOutMusic(music, S.audio.menuMusicFade);
   running = true;
   toast(t('toast.serviceStart', { time: P.dep, stop: track.stops[track.stops.length - 1].name }), 'info');
 }

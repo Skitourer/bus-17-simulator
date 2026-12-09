@@ -555,6 +555,14 @@ body {
 #pause button:hover {
   border-color: var(--green);
 }
+#loadBus {
+  width: min(640px, 80vw);
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+}
+#loadBus[hidden] {
+  display: none;
+}
 #loadBar {
   width: min(360px, 70vw);
   height: 10px;
