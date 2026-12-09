@@ -2459,6 +2459,43 @@
       "doc": "Loudness of the bus horn."
     }
   },
+  "loadingBus": {
+    "azimuth": {
+      "value": 35,
+      "unit": "deg",
+      "min": 0,
+      "max": 90,
+      "doc": "Angle of the view of the bus on the loading screen, from straight ahead towards its door side: a three-quarter front view."
+    },
+    "elevation": {
+      "value": 12,
+      "unit": "deg",
+      "min": 0,
+      "max": 60,
+      "doc": "Height of that view above the horizon."
+    },
+    "fieldOfView": {
+      "value": 30,
+      "unit": "deg",
+      "min": 10,
+      "max": 60,
+      "doc": "Vertical field of view of the camera."
+    },
+    "margin": {
+      "value": 0.7,
+      "unit": "ratio",
+      "min": 0.3,
+      "max": 2,
+      "doc": "Distance of the camera over the distance where the bounding sphere of the bus fits the height of the picture; the sphere is much larger than the bus seen from three-quarters, hence below 1."
+    },
+    "pixelWidth": {
+      "value": 320,
+      "unit": "px",
+      "min": 160,
+      "max": 1280,
+      "doc": "Width of the picture before it is scaled up without smoothing, for the HD-2D pixel look; its height follows the 16:9 frame."
+    }
+  },
   "loading": {
     "data": {
       "value": 10,

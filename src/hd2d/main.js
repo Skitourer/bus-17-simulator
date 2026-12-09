@@ -78,6 +78,7 @@ import {
 } from './tram.js';
 import { OtherTrams } from './otherTrams.js';
 import { LoadProgress } from './loading.js';
+import { showLoadingBus } from './loadingBus.js';
 import { makeTram } from './tram3d.js';
 
 /** @param {string} id */
@@ -537,6 +538,10 @@ async function load() {
   for (const badge of document.querySelectorAll('.badge'))
     showLineNumber(/** @type {HTMLElement} */ (badge), P.line);
   $('loadMsg').textContent = t('game.loadingCity');
+  // the bus of the line, from three-quarters front, while the city loads (trams: the badge only)
+  const loadBus = /** @type {HTMLCanvasElement} */ ($('loadBus'));
+  loadBus.hidden = TRAM;
+  const releaseLoadBus = TRAM ? () => {} : showLoadingBus(loadBus, B, S, P.line);
   const loadProgress = new LoadProgress(S.loading, showLoadPercent);
   /** @param {string} f */
   const get = (f) =>
@@ -901,6 +906,7 @@ async function load() {
     nearest(drive.center.x, drive.center.y, progress, 60).d.toFixed(1);
   loadProgress.step('world', 1, 1);
   $('loading').hidden = true;
+  releaseLoadBus();
   fadeOutMusic(music, S.audio.menuMusicFade);
   running = true;
   toast(t('toast.serviceStart', { time: P.dep, stop: track.stops[track.stops.length - 1].name }), 'info');

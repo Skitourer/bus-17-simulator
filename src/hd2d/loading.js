@@ -48,3 +48,29 @@ export class LoadProgress {
     return promises.map((promise) => promise.finally(count));
   }
 }
+
+/**
+ * Camera that shows the whole bus on the loading screen, seen from `azimuth` degrees off its front towards
+ * its door side and `elevation` degrees above the horizon, at `margin` times the distance where its bounding sphere fits the picture height.
+ * Bus frame of src/hd2d/bus3d.js: +X forward, +Y up, +Z door side.
+ * @param {{front: number, back: number, width: number, height: number}} bus ends along X (m), size (m)
+ * @param {{azimuth: number, elevation: number, fieldOfView: number, margin: number}} p degrees, ratio
+ * @returns {{position: [number, number, number], target: [number, number, number]}}
+ */
+export function loadingBusView(bus, p) {
+  const length = bus.front - bus.back;
+  const radius = Math.hypot(length, bus.width, bus.height) / 2;
+  const distance = (p.margin * radius) / Math.sin(((p.fieldOfView / 2) * Math.PI) / 180);
+  const azimuth = (p.azimuth * Math.PI) / 180;
+  const elevation = (p.elevation * Math.PI) / 180;
+  /** @type {[number, number, number]} */
+  const target = [(bus.front + bus.back) / 2, bus.height / 2, 0];
+  return {
+    position: [
+      target[0] + distance * Math.cos(elevation) * Math.cos(azimuth),
+      target[1] + distance * Math.sin(elevation),
+      target[2] + distance * Math.cos(elevation) * Math.sin(azimuth),
+    ],
+    target,
+  };
+}
