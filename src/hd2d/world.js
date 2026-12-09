@@ -8,7 +8,8 @@
  * Conversion de repere : local (x est, y nord, z altitude) -> Three (X = x, Y = z, Z = -y).
  */
 import * as THREE from 'three';
-import { tramway } from './tramway.js';
+import { tramway, worldPoints } from './tramway.js';
+import { platformShelters } from './platformShelters.js';
 import { gabledRoof, hippedRoof, isGable } from './roofs.js';
 import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
@@ -1599,6 +1600,54 @@ function stops(hf, places, blocked, line) {
   return grp;
 }
 
+/** Look of the tram shelters, shared by every tile: the back wall of the bus shelters and their roof. */
+let tramShelterLook = /** @type {{wall: THREE.Material, roof: THREE.Material} | null} */ (null);
+
+/**
+ * The shelters of the tram platforms of one tile (#187), in two draw calls: back walls and roofs.
+ * @param {Ground} hf @param {{platforms?: number[][], rails?: number[][], bridge_rails?: number[][], poles?: number[][]}} tile
+ * @param {number[]} origin tile origin (m) @param {import('../settings/settings.js').Settings['trams']} p
+ * @returns {THREE.Group | null} null when the tile has no shelter
+ */
+function tramShelters(hf, tile, origin, p) {
+  const [ox, oy] = origin;
+  const rails = [...(tile.rails ?? []), ...(tile.bridge_rails ?? [])].map((r) => worldPoints(r, ox, oy));
+  const poles = (tile.poles ?? []).map(([x, y]) => [ox + x / 10, oy + y / 10]);
+  const places = (tile.platforms ?? []).flatMap((ring) =>
+    platformShelters(worldPoints(ring, ox, oy), rails, poles, p),
+  );
+  if (!places.length) return null;
+  tramShelterLook ??= {
+    wall: new THREE.MeshLambertMaterial({
+      map: NEAREST(new THREE.CanvasTexture(shelter())),
+      transparent: true,
+      alphaTest: 0.1,
+      side: THREE.DoubleSide,
+    }),
+    roof: new THREE.MeshLambertMaterial({ color: '#2c3038' }),
+  };
+  const wallGeometry = new THREE.PlaneGeometry(p.shelterLength - 0.2, p.shelterHeight);
+  wallGeometry.translate(0, p.shelterHeight / 2, p.shelterDepth / 2);
+  const roofGeometry = new THREE.BoxGeometry(p.shelterLength, 0.15, p.shelterDepth);
+  roofGeometry.translate(0, p.shelterHeight, 0);
+  const walls = new THREE.InstancedMesh(wallGeometry, tramShelterLook.wall, places.length);
+  const roofs = new THREE.InstancedMesh(roofGeometry, tramShelterLook.roof, places.length);
+  roofs.castShadow = true;
+  const matrix = new THREE.Matrix4();
+  places.forEach(({ x, y, heading }, k) => {
+    // local frame of the bus shelters: +X along, +Z right (back wall), on top of the platform
+    matrix.makeRotationY(heading).setPosition(x, hf.h(x, y) + p.platformHeight, -y);
+    walls.setMatrixAt(k, matrix);
+    roofs.setMatrixAt(k, matrix);
+  });
+  // culled as a whole: the sphere around every instance, not around the model at the origin
+  walls.computeBoundingSphere();
+  roofs.computeBoundingSphere();
+  const group = new THREE.Group();
+  group.add(walls, roofs);
+  return group;
+}
+
 /**
  * Mean of the corners of a building ring of a tile (dm, relative to the tile origin `ox`, `oy` in dm), in m.
  * @param {number[]} ring @param {number} ox @param {number} oy @returns {[number, number]}
@@ -1712,6 +1761,8 @@ export function buildWorld(scene, hf, data, track, settings, season) {
         ),
         streetLamps(hf, data.streets.keep(placesAlong(kerbLines(hf, one), lights.lampSpacing)), lights),
       );
+      const shelters = tramShelters(hf, tile, tileOrigin(hf, key), settings.trams);
+      if (shelters) streets.add(shelters);
       const houses = buildings(hf, objects.buildings, seedOf(key), walls(lights), street);
       const block = new THREE.Group();
       block.add(houses.walls, houses.roofs);

@@ -3828,6 +3828,62 @@
       "doc": "Height of the contact wire above the rails.",
       "source": "Usual height of tram contact wires in France, 5.5 to 6.5 m"
     },
+    "shelterLength": {
+      "value": 4.8,
+      "unit": "m",
+      "min": 2,
+      "max": 12,
+      "doc": "Length of a shelter on a tram platform (#187), along the platform; the bus shelters are 4.8 m long."
+    },
+    "shelterDepth": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 1,
+      "max": 3,
+      "doc": "Depth of a tram shelter across the platform, back wall to the front of its roof."
+    },
+    "shelterHeight": {
+      "value": 2.8,
+      "unit": "m",
+      "min": 2.2,
+      "max": 4,
+      "doc": "Height of the roof of a tram shelter above the platform."
+    },
+    "shelterMinWidth": {
+      "value": 2,
+      "unit": "m",
+      "min": 1,
+      "max": 5,
+      "doc": "Narrower tram platforms get no shelter (#187)."
+    },
+    "shelterLongPlatform": {
+      "value": 30,
+      "unit": "m",
+      "min": 10,
+      "max": 100,
+      "doc": "Longer tram platforms, and those between two tracks, get two shelters (#187)."
+    },
+    "shelterBackSetback": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Gap between the back wall of a tram shelter and the edge of the platform away from the track."
+    },
+    "shelterPoleClearance": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0,
+      "max": 3,
+      "doc": "Overhead-line poles are kept this far from a tram shelter; it moves along the platform to keep clear."
+    },
+    "shelterTrackSearch": {
+      "value": 6,
+      "unit": "m",
+      "min": 1,
+      "max": 20,
+      "doc": "A track farther than this from a platform edge is not the track of that platform (side of the shelter)."
+    },
     "wireColor": {
       "value": "#2b2d30",
       "unit": "colour",
