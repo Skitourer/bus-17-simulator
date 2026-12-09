@@ -16,6 +16,7 @@ import {
 import { loadSettings } from './settings/settings.js';
 import { dateOfDay } from './hd2d/season.js';
 import { menuMusicGain } from './hd2d/sounds.js';
+import { createMusic, playMusic } from './common/music.js';
 import { LANGUAGES, initI18n, keyLabelParams, t } from './i18n/i18n.js';
 import {
   CHOICES,
@@ -373,25 +374,13 @@ let preferences = loadPreferences(storage(), LANGUAGES);
 let listening = null;
 
 // ------------------------------------------------------------------ music
-const music = new Audio('assets/audio/menu-music.ogg');
-music.loop = true;
+const music = createMusic();
 /** @type {import('./settings/settings.js').Settings['audio'] | null} */
 let audioSettings = null;
 
 /** Play the menu music at the chosen volume, or pause it when the sound is off. */
-function playMusic() {
-  if (!audioSettings) return;
-  const gain = menuMusicGain(preferences.volume, audioSettings);
-  music.volume = gain;
-  if (gain === 0) {
-    music.pause();
-    return;
-  }
-  // browsers refuse to play before the first click or key press: try again then
-  music.play().catch(() => {
-    addEventListener('pointerdown', playMusic, { once: true });
-    addEventListener('keydown', playMusic, { once: true });
-  });
+function playMenuMusic() {
+  if (audioSettings) playMusic(music, menuMusicGain(preferences.volume, audioSettings));
 }
 
 /** Store the preferences and redraw the settings. */
@@ -401,7 +390,7 @@ async function changePreferences(/** @type {Partial<typeof preferences>} */ chan
   const saved = savePreferences(storage(), preferences);
   if (languageChanged || 'keys' in change) await translate();
   renderSettings();
-  if ('volume' in change) playMusic();
+  if ('volume' in change) playMenuMusic();
   $('saveMessage').textContent = t(saved ? 'settings.saved' : 'settings.notSaved');
 }
 
@@ -566,7 +555,7 @@ async function start() {
     const settings = await loadSettings();
     seasons = settings.seasons;
     audioSettings = settings.audio;
-    playMusic();
+    playMenuMusic();
     const res = await fetch('data/grenoble/lines/index.json');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const index = /** @type {import('./common/types.js').LineIndex} */ (await res.json());

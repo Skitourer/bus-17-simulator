@@ -63,7 +63,8 @@ import { isAction } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { SoundPlayer } from './audio.js';
-import { doorSound, masterGain, stopBell } from './sounds.js';
+import { doorSound, masterGain, menuMusicGain, stopBell } from './sounds.js';
+import { createMusic, fadeOutMusic, playMusic } from '../common/music.js';
 import { IndicatorSwitch, blinkOn } from './indicators.js';
 import {
   RailDrive,
@@ -88,6 +89,9 @@ const bindings = bindingsWith(preferences.keys);
 /** debug mode: forced by `?debug`, or chosen in the settings and switched in game (#67) */
 let debug = P.debug || preferences.debug;
 const S = await boot();
+// the menu music goes on while the game loads, and fades out when the service starts
+const music = createMusic();
+playMusic(music, menuMusicGain(preferences.volume, S.audio));
 /** the player drives a tram (#139): the menu passes `bus=tram` for a tram line */
 const TRAM = P.bus === 'tram';
 const tramShape = TRAM ? tramGeometry(S.tramCar, S.bus) : null;
@@ -897,6 +901,7 @@ async function load() {
     nearest(drive.center.x, drive.center.y, progress, 60).d.toFixed(1);
   loadProgress.step('world', 1, 1);
   $('loading').hidden = true;
+  fadeOutMusic(music, S.audio.menuMusicFade);
   running = true;
   toast(t('toast.serviceStart', { time: P.dep, stop: track.stops[track.stops.length - 1].name }), 'info');
 }

@@ -2211,7 +2211,14 @@
       "unit": "ratio",
       "min": 0,
       "max": 1,
-      "doc": "Gain of the menu music (assets/audio/menu-music.ogg) under the master volume, so that it stays in the background."
+      "doc": "Gain of the menu music (assets/audio/menu-music.ogg) under the master volume, so that it stays in the background; it also plays while the game loads."
+    },
+    "menuMusicFade": {
+      "value": 2,
+      "unit": "s",
+      "min": 0,
+      "max": 10,
+      "doc": "Fade-out of the music when the game starts, after the loading screen."
     },
     "engineLoopStart": {
       "value": 13,
