@@ -2206,6 +2206,13 @@
       "max": 1,
       "doc": "Master gain of the high volume."
     },
+    "menuMusicGain": {
+      "value": 0.5,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Gain of the menu music (assets/audio/menu-music.mp3) under the master volume, so that it stays in the background."
+    },
     "engineLoopStart": {
       "value": 13,
       "unit": "s",

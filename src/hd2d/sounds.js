@@ -33,6 +33,14 @@ export function masterGain(volume, p) {
 }
 
 /**
+ * Gain of the menu music: the master volume of the settings, lowered to stay in the background.
+ * @param {'off' | 'low' | 'medium' | 'high'} volume @param {AudioSettings} p
+ */
+export function menuMusicGain(volume, p) {
+  return masterGain(volume, p) * p.menuMusicGain;
+}
+
+/**
  * Sound of the doors on a change of their state: the hiss of the air when they start to open, the warning
  * beeps when they start to close; null otherwise.
  * @param {string} before state at the last frame @param {string} now

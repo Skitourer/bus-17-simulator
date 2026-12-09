@@ -1,6 +1,13 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { doorSound, engineTone, masterGain, stopBell, tramTone } from '../../src/hd2d/sounds.js';
+import {
+  doorSound,
+  engineTone,
+  masterGain,
+  menuMusicGain,
+  stopBell,
+  tramTone,
+} from '../../src/hd2d/sounds.js';
 import { SETTINGS } from './fixtures.js';
 
 const A = SETTINGS.audio;
@@ -28,6 +35,14 @@ describe('masterGain', () => {
     expect(masterGain('low', A)).toBe(A.volumeLow);
     expect(masterGain('medium', A)).toBe(A.volumeMedium);
     expect(masterGain('high', A)).toBe(A.volumeHigh);
+  });
+});
+
+describe('menuMusicGain', () => {
+  it('is silent when the sound is off, and quieter than the game sounds otherwise', () => {
+    expect(menuMusicGain('off', A)).toBe(0);
+    expect(menuMusicGain('high', A)).toBeCloseTo(A.volumeHigh * A.menuMusicGain);
+    expect(menuMusicGain('medium', A)).toBeLessThan(masterGain('medium', A));
   });
 });
 
