@@ -95,3 +95,17 @@ export function tramTone(speed, throttle, braking, p) {
         : 0,
   };
 }
+
+/**
+ * Reversing alarm of the bus: a beep at once when it starts moving backwards, then one every period while it
+ * goes on; quiet otherwise.
+ * @param {number} timer s left before the next beep (0 when the bus does not reverse)
+ * @param {number} dt s @param {number} speed m/s, negative backwards
+ * @param {{reverseSpeed: number, reverseBeepPeriod: number}} p
+ * @returns {{timer: number, beep: boolean}}
+ */
+export function reverseAlarm(timer, dt, speed, p) {
+  if (speed > -p.reverseSpeed) return { timer: 0, beep: false };
+  if (timer > 0) return { timer: Math.max(0, timer - dt), beep: false };
+  return { timer: p.reverseBeepPeriod, beep: true };
+}

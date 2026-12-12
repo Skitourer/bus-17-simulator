@@ -146,12 +146,28 @@ export function nearestAlong(track, x, y, from, to) {
 }
 
 /**
+ * Distance from the front of the tram to the middle of each of its doors, front to back: one double door
+ * behind the cab of each end module, one in the middle of each middle module (as drawn by tram3d.js).
+ * @param {TramGeometry} tram @param {number} setback front of the tram to its first door (m)
+ */
+export function doorOffsets(tram, setback) {
+  const last = tram.modules.length - 1;
+  let start = 0;
+  return tram.modules.map((length, k) => {
+    const offset = start + (k === 0 ? setback : k === last ? length - setback : length / 2);
+    start += length + tram.gap;
+    return offset;
+  });
+}
+
+/**
  * @typedef {object} TramStop
  * @property {number} front where the front of the tram stops, along the rail track (m)
  * @property {number} side 1 when the platform is on the right, -1 on the left
  * @property {{x: number, y: number}} door where the first door must stand (m)
  * @property {{x: number, y: number, h: number}} wait where the people wait on the platform, h turned so that
  * the platform lies on the right of it (the frame of the crowd at a bus stop)
+ * @property {{x: number, y: number, h: number}[]} waits the same place in front of every door
  */
 
 /**
@@ -161,7 +177,8 @@ export function nearestAlong(track, x, y, from, to) {
  * @param {Track} rail the rail track @param {{x: number, y: number}[]} stops GTFS stop positions, in order
  * @param {[number, string][]} matched platform and side of each stop (tracks.json)
  * @param {number[][]} platforms flat decimetre outlines
- * @param {{length: number, halfWidth: number, frontDoorSetback: number, stopMargin: number, waitOffset: number}} p
+ * @param {{length: number, halfWidth: number, frontDoorSetback: number, stopMargin: number, waitOffset: number, doors?: number[]}} p
+ * `doors`: distance from the front of the tram to each door (m), the first door only when not given
  * @returns {TramStop[]}
  */
 export function tramStops(rail, stops, matched, platforms, p) {
@@ -185,12 +202,17 @@ export function tramStops(rail, stops, matched, platforms, p) {
     from = at;
     const doorAt = front - p.frontDoorSetback;
     const door = rail.pos(doorAt, side * p.halfWidth);
-    const wait = rail.pos(doorAt, side * p.waitOffset);
+    /** @param {number} at m along the track */
+    const waitAt = (at) => {
+      const wait = rail.pos(at, side * p.waitOffset);
+      return { x: wait.x, y: wait.y, h: side > 0 ? wait.h : wait.h + Math.PI };
+    };
     return {
       front,
       side,
       door: { x: door.x, y: door.y },
-      wait: { x: wait.x, y: wait.y, h: side > 0 ? wait.h : wait.h + Math.PI },
+      wait: waitAt(doorAt),
+      waits: (p.doors ?? [p.frontDoorSetback]).map((offset) => waitAt(Math.max(0, front - offset))),
     };
   });
 }

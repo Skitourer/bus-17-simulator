@@ -48,19 +48,35 @@ export function serviceSeed(departure, direction) {
  * on board gets off there; nobody gets off who is not on board.
  * @param {number} count number of stops @param {number} seed @param {Settings['gameplay']} gameplay
  * @param {Settings['passengers']} passengers
+ * @param {boolean} [tram] a tram service: more people, who get off and on at most stops
  * @returns {ServicePlan}
  */
-export function drawService(count, seed, gameplay, passengers) {
+export function drawService(count, seed, gameplay, passengers, tram = false) {
   const next = random(seed);
   /** @param {number} max */
   const between1And = (max) => 1 + Math.floor(next() * max);
-  const onBoard = Math.floor(next() * (passengers.initialMax + 1));
+  const odds = tram
+    ? {
+        initial: passengers.tramInitialMax,
+        alight: passengers.tramAlightProbability,
+        board: passengers.tramBoardProbability,
+        alightMax: passengers.tramAlightMax,
+        boardMax: passengers.tramBoardMax,
+      }
+    : {
+        initial: passengers.initialMax,
+        alight: gameplay.alightProbability,
+        board: gameplay.boardProbability,
+        alightMax: passengers.alightMax,
+        boardMax: passengers.boardMax,
+      };
+  const onBoard = Math.floor(next() * (odds.initial + 1));
   let aboard = onBoard;
   const stops = Array.from({ length: count }, (_, i) => {
-    const wantsOff = next() < gameplay.alightProbability,
-      waits = next() < gameplay.boardProbability;
-    const offCount = between1And(passengers.alightMax),
-      waitCount = between1And(passengers.boardMax);
+    const wantsOff = next() < odds.alight,
+      waits = next() < odds.board;
+    const offCount = between1And(odds.alightMax),
+      waitCount = between1And(odds.boardMax);
     const alight = i === count - 1 ? aboard : i > 0 && wantsOff ? Math.min(offCount, aboard) : 0;
     const board = i < count - 1 && waits ? waitCount : 0;
     aboard += board - alight;
@@ -70,7 +86,51 @@ export function drawService(count, seed, gameplay, passengers) {
 }
 
 /**
- * People getting off then on through the front door, one every `interval` seconds.
+ * @typedef {object} WaitAnchor where people wait at a stop: a point, the heading of the route there (rad),
+ * people standing in its frame (+along the heading, +across on its right); `front` and `back` replace those
+ * of the room there (a stop without shelter, people between the kerb and the buildings)
+ * @property {number} x @property {number} y @property {number} h
+ * @property {number} [front] @property {number} [back]
+ */
+
+/**
+ * Where the people waiting at a stop stand: spread among the anchors (one per door of a tram, the shelter of
+ * a bus), scattered at random within `along` on each side and between `-front` and `back` across, kept
+ * `gap` apart when the room allows it. Deterministic for a given `next`.
+ * @param {WaitAnchor[]} anchors @param {number} count people
+ * @param {{along: number, front: number, back: number, gap: number}} room m
+ * @param {() => number} next random generator
+ * @returns {{x: number, y: number}[]}
+ */
+export function waitingPlaces(anchors, count, room, next) {
+  /** @type {{x: number, y: number}[]} */
+  const placed = [];
+  if (anchors.length === 0) return placed;
+  const first = Math.floor(next() * anchors.length);
+  for (let k = 0; k < count; k++) {
+    const anchor = anchors[(first + k) % anchors.length];
+    let best = { x: anchor.x, y: anchor.y },
+      bestGap = -1;
+    // a few tries for a free place; the most isolated one wins when the stop is crowded
+    for (let attempt = 0; attempt < 8 && bestGap < room.gap; attempt++) {
+      const along = (next() * 2 - 1) * room.along,
+        front = anchor.front ?? room.front,
+        across = -front + next() * (front + (anchor.back ?? room.back));
+      const x = anchor.x + Math.cos(anchor.h) * along + Math.sin(anchor.h) * across,
+        y = anchor.y + Math.sin(anchor.h) * along - Math.cos(anchor.h) * across;
+      const gap = Math.min(Infinity, ...placed.map((q) => Math.hypot(q.x - x, q.y - y)));
+      if (gap > bestGap) {
+        best = { x, y };
+        bestGap = gap;
+      }
+    }
+    placed.push(best);
+  }
+  return placed;
+}
+
+/**
+ * People getting off then on through the doors, one every `interval` seconds.
  * @typedef {'alight' | 'board'} PassengerMove
  */
 export class Exchange {
@@ -189,14 +249,15 @@ export class StopService {
    * @param {ServicePlan} plan @param {Settings['gameplay']} gameplay @param {Settings['passengers']} passengers
    * @param {boolean} [everyStop] the vehicle serves every stop, without stop requests: the trams of Grenoble
    * stop at every stop (#160)
+   * @param {number} [doorCount] doors used at once: people get off and on through every door of a tram
    */
-  constructor(stops, plan, gameplay, passengers, everyStop = false) {
+  constructor(stops, plan, gameplay, passengers, everyStop = false, doorCount = 1) {
     this.stops = stops;
     this.everyStop = everyStop;
     this.requests = plan.stops;
     this.g = gameplay;
     this.onBoard = plan.onBoard;
-    this.exchange = new Exchange(passengers.interval);
+    this.exchange = new Exchange(passengers.interval / Math.max(1, doorCount));
     /** whether the exchange of the next stop has started */
     this.started = false;
     this.next = 0;

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   RailDrive,
+  doorOffsets,
   modulePoses,
   nearestAlong,
   railChain,
@@ -147,6 +148,13 @@ describe('nearestAlong', () => {
   });
 });
 
+describe('doorOffsets', () => {
+  it('puts a door behind each cab and one in the middle of each middle module', () => {
+    const tram = { modules: [9, 8, 9], gap: 0.5, length: 27 };
+    expect(doorOffsets(tram, 3)).toEqual([3, 13.5, 24]);
+  });
+});
+
 describe('tramStops', () => {
   const p = { length: 40, halfWidth: 1.2, frontDoorSetback: 3, stopMargin: 2, waitOffset: 2.5 };
 
@@ -160,6 +168,18 @@ describe('tramStops', () => {
     expect(stop.wait.y).toBeCloseTo(-2.5);
     // the crowd frame puts the platform on its right: heading east
     expect(stop.wait.h).toBeCloseTo(0);
+    // without the doors, people wait at the first one only
+    expect(stop.waits).toEqual([stop.wait]);
+  });
+
+  it('gives a waiting place in front of every door', () => {
+    const rail = railOf(150);
+    const [stop] = tramStops(rail, [{ x: 60, y: -3 }], [[0, 'right']], TRACKS.platforms, {
+      ...p,
+      doors: [3, 20, 37],
+    });
+    expect(stop.waits.map((w) => w.x)).toEqual([expect.closeTo(75), expect.closeTo(58), expect.closeTo(41)]);
+    expect(stop.waits.every((w) => Math.abs(w.y + 2.5) < 1e-9)).toBe(true);
   });
 
   it('turns the frame of the people round for a platform on the left', () => {

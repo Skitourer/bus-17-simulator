@@ -182,6 +182,7 @@
     "doorsTooFast": "Arrête le bus avant d’ouvrir les portes"
   },
   "speech": {
+    "direction": "Ligne {line}, direction {terminus}.",
     "nextStop": "Prochain arrêt : {stop}.",
     "terminus": "Terminus. Tout le monde descend."
   },

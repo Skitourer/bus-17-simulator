@@ -2346,6 +2346,42 @@
       "max": 1,
       "doc": "Loudness of the stop request bell."
     },
+    "reverseBeepHz": {
+      "value": 1100,
+      "unit": "Hz",
+      "min": 200,
+      "max": 5000,
+      "doc": "Pitch of the reversing alarm of the bus.",
+      "source": "Reversing alarms of vehicles beep around 1 kHz"
+    },
+    "reverseBeepGain": {
+      "value": 0.12,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Loudness of the reversing alarm of the bus."
+    },
+    "reverseBeepPeriod": {
+      "value": 0.9,
+      "unit": "s",
+      "min": 0.3,
+      "max": 3,
+      "doc": "Time between two beeps of the reversing alarm."
+    },
+    "reverseBeepLength": {
+      "value": 0.45,
+      "unit": "s",
+      "min": 0.05,
+      "max": 2,
+      "doc": "Length of each beep of the reversing alarm."
+    },
+    "reverseSpeed": {
+      "value": 0.05,
+      "unit": "m/s",
+      "min": 0,
+      "max": 1,
+      "doc": "The reversing alarm sounds while the bus moves backwards faster than this."
+    },
     "announceRate": {
       "value": 1,
       "unit": "ratio",
@@ -2616,6 +2652,44 @@
       "integer": true,
       "doc": "Most people waiting at a stop."
     },
+    "tramInitialMax": {
+      "value": 20,
+      "unit": "people",
+      "min": 0,
+      "max": 120,
+      "integer": true,
+      "doc": "Most people on board a tram at the start of a service."
+    },
+    "tramAlightMax": {
+      "value": 8,
+      "unit": "people",
+      "min": 1,
+      "max": 60,
+      "integer": true,
+      "doc": "Most people getting off a tram at a stop."
+    },
+    "tramBoardMax": {
+      "value": 12,
+      "unit": "people",
+      "min": 1,
+      "max": 60,
+      "integer": true,
+      "doc": "Most people waiting at a tram stop: trams carry more people than buses."
+    },
+    "tramAlightProbability": {
+      "value": 0.85,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Chance that people get off a tram at a stop."
+    },
+    "tramBoardProbability": {
+      "value": 0.95,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Chance that people wait at a tram stop."
+    },
     "interval": {
       "value": 1.0,
       "unit": "s",
@@ -2637,6 +2711,48 @@
       "min": 1,
       "max": 15,
       "doc": "How far people walk away from the bus after getting off."
+    },
+    "waitSpread": {
+      "value": 2.6,
+      "unit": "m",
+      "min": 0,
+      "max": 10,
+      "doc": "People waiting at a bus stop stand up to this far on each side of the middle of the shelter, along the route."
+    },
+    "waitBack": {
+      "value": 0.7,
+      "unit": "m",
+      "min": 0,
+      "max": 3,
+      "doc": "People waiting at a bus stop stand up to this far behind the middle of the shelter."
+    },
+    "waitFront": {
+      "value": 0.7,
+      "unit": "m",
+      "min": 0,
+      "max": 3,
+      "doc": "People waiting at a bus stop stand up to this far in front of the middle of the shelter, towards the kerb."
+    },
+    "tramWaitSpread": {
+      "value": 2.5,
+      "unit": "m",
+      "min": 0,
+      "max": 6,
+      "doc": "People waiting on a tram platform stand up to this far on each side of a door, along the track."
+    },
+    "tramWaitDepth": {
+      "value": 1.2,
+      "unit": "m",
+      "min": 0,
+      "max": 4,
+      "doc": "People waiting on a tram platform stand up to this far behind their place near the edge (tramCar.waitOffset)."
+    },
+    "waitGap": {
+      "value": 0.55,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Smallest distance between two people waiting at a stop."
     },
     "looks": {
       "value": 12,

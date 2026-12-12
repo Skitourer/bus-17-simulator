@@ -63,11 +63,12 @@ import { isAction } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { SoundPlayer } from './audio.js';
-import { doorSound, masterGain, menuMusicGain, stopBell } from './sounds.js';
+import { doorSound, masterGain, menuMusicGain, reverseAlarm, stopBell } from './sounds.js';
 import { createMusic, fadeOutMusic, playMusic } from '../common/music.js';
 import { IndicatorSwitch, blinkOn } from './indicators.js';
 import {
   RailDrive,
+  doorOffsets,
   modulePoses,
   railChain,
   railGuide,
@@ -111,6 +112,8 @@ for (const id of ['saeAlight', 'cabStop']) $(id).hidden = TRAM;
 /** turn signals of the bus (#119), and whether their lamps were lit at the last frame (relay tick) */
 const indicators = new IndicatorSwitch(S.indicators);
 let blinkWasOn = false;
+/** time before the next beep of the reversing alarm of the bus (s) */
+let reverseTimer = 0;
 /** state of the doors and people asking for the next stop at the last step, for their sounds */
 let soundDoors = 'closed',
   soundAlight = 0,
@@ -344,6 +347,8 @@ let tramDirections = [];
 let otherTrams;
 /** the shape of a tram, whatever the player drives */
 const TRAM_SHAPE = tramShape ?? tramGeometry(S.tramCar, S.bus);
+/** distance from the front of the player's tram to each of its doors (m); the front door of a bus */
+const TRAM_DOORS = doorOffsets(TRAM_SHAPE.tram, TRAM_SHAPE.frontDoorSetback);
 /** the routes of every line on the service day, for the minimap (#130) @type {import('./lineNetwork.js').RouteSchedule[]} */
 let networkRoutes = [];
 let networkStep = 0;
@@ -734,6 +739,7 @@ async function load() {
         frontDoorSetback: B.frontDoorSetback,
         stopMargin: S.tramCar.stopMargin,
         waitOffset: S.tramCar.waitOffset,
+        doors: TRAM_DOORS,
       },
     );
   // the tram stops at its platforms: no bus stop drawn, the people wait on the platform
@@ -854,16 +860,22 @@ async function load() {
   if (TRAM && P.s === null) placeTram(tramStopList[0].front);
   else placeOnRoute(P.s !== null ? P.s : Math.max(0, track.stops[0].s - 4));
   // arrets deja derriere le point de depart (mode test)
-  const plan = drawService(track.stops.length, serviceSeed(P.dep, P.route), S.gameplay, S.passengers);
-  service = new StopService(track.stops, plan, S.gameplay, S.passengers, TRAM);
+  const seed = serviceSeed(P.dep, P.route);
+  const plan = drawService(track.stops.length, seed, S.gameplay, S.passengers, TRAM);
+  // people get off and on through every door of a tram, through the front door of a bus
+  service = new StopService(track.stops, plan, S.gameplay, S.passengers, TRAM, TRAM ? TRAM_DOORS.length : 1);
+  const PX = S.passengers;
   crowd = new Crowd(
     scene,
     hf,
-    // under the shelter, or at the kerb where a building leaves no room for one
-    places.map((p, i) =>
-      TRAM || world.shelters[i] ? { x: p.shelterX, y: p.shelterY, h: p.h } : { x: p.x, y: p.y, h: p.h },
-    ),
+    TRAM
+      ? tramStopList.map((stop) => stop.waits)
+      : places.map((p, i) => busWaitAnchors(p, world.shelters[i])),
     plan.stops.map((r) => r.board),
+    TRAM
+      ? { along: PX.tramWaitSpread, front: 0, back: PX.tramWaitDepth, gap: PX.waitGap }
+      : { along: PX.waitSpread, front: PX.waitFront, back: PX.waitBack, gap: PX.waitGap },
+    seed,
     S.passengers,
     S.budget,
     bus.interior,
@@ -1097,6 +1109,11 @@ function update(dt) {
   const alight = service.request.alight;
   if (!TRAM && stopBell(soundAlight, alight)) sound.bell();
   soundAlight = alight;
+  if (!TRAM) {
+    const alarm = reverseAlarm(reverseTimer, dt, drive.v, S.audio);
+    reverseTimer = alarm.timer;
+    if (alarm.beep) sound.reverseBeep();
+  }
   const walls = obstacles(solid, hf, () => busZ, ghost);
   // the bus stands still until the doors are closed again (brake on, even on a slope)
   /** @type {'bump' | null} */
@@ -1158,6 +1175,9 @@ function update(dt) {
   const st = track.stops[service.next];
   const side = doorSide();
   const door = drive.point(doorAhead(), (side * B.bodyWidth) / 2);
+  const allDoors = rail?.rail
+    ? TRAM_DOORS.map((offset) => rail.rail?.pos(rail.front - offset, (side * B.bodyWidth) / 2) ?? door)
+    : [door];
   const at = service.next;
   const slack = TRAM ? S.tramCar.stopSlack : 0;
   const { event, moves } = service.update(dt, {
@@ -1167,9 +1187,9 @@ function update(dt) {
     onRoute: n.d < 25,
   });
   for (const move of moves) {
-    if (move === 'board') crowd.board(at, door);
+    if (move === 'board') crowd.board(at, allDoors);
     // people step off away from the vehicle, on the platform side
-    else crowd.alight(door, side > 0 ? drive.h : drive.h + Math.PI);
+    else crowd.alight(allDoors, side > 0 ? drive.h : drive.h + Math.PI);
   }
   if (event) stopToast(event);
 }
@@ -1286,7 +1306,21 @@ function announceNextStop() {
   const st = track.stops[service.next];
   if (st) toast(t('toast.nextStop', { stop: st.name }), 'info');
   else toast(t('toast.endOfService'), 'good');
-  sound.say(st ? t('speech.nextStop', { stop: st.name }) : t('speech.terminus'));
+  // like the on-board announcements, the line and its direction (its last stop) at every stop
+  const terminus = track.stops[track.stops.length - 1]?.name ?? '';
+  const direction = t('speech.direction', { line: line.id, terminus });
+  sound.say(st ? `${direction} ${t('speech.nextStop', { stop: st.name })}` : t('speech.terminus'));
+}
+
+/**
+ * Where people wait at a bus stop: under the shelter, or on the sidewalk behind the kerb where a building
+ * leaves no room for one, never on the carriageway.
+ * @param {import('./kerb.js').StopPlace} place @param {boolean} shelter
+ * @returns {import('./stops.js').WaitAnchor[]}
+ */
+function busWaitAnchors(place, shelter) {
+  if (shelter) return [{ x: place.shelterX, y: place.shelterY, h: place.h }];
+  return [{ x: place.x, y: place.y, h: place.h, front: -0.3, back: 0.8 }];
 }
 
 // ------------------------------------------------------------------ rendu
