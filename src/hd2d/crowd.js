@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * People of the service (#40), drawn as pixel-art sprites: waiting at the stops, walking to the front door to
+ * People of the service (#40), drawn as pixel-art sprites: waiting at the stops, walking to a door to
  * board, walking away after getting off, and seated in the bus (seen from the inside views). The counts come
  * from StopService (stops.js); this module only shows them. The people in the street are drawn in one
  * instanced call, the nearest ones only (#47).
@@ -10,10 +10,12 @@ import { person } from './sprites.js';
 import { BillboardPool } from './instances.js';
 import { nearestWithin } from './budget.js';
 import { INTERIOR_LAYER } from './interior.js';
+import { random, waitingPlaces } from './stops.js';
 
 /** @typedef {import('../settings/settings.js').Settings['passengers']} PassengerSettings */
 /** @typedef {import('../settings/settings.js').Settings['budget']} BudgetSettings */
 /** @typedef {import('./ground.js').Ground} Ground */
+/** @typedef {import('./stops.js').WaitAnchor} WaitAnchor */
 
 /** @typedef {{x: number, y: number, z: number, look: number}} Person a person standing in the street (m) */
 /** @typedef {{who: Person, from: Person, to: {x: number, y: number}, t: number, duration: number, then: 'hide' | 'stay'}} Walker */
@@ -37,28 +39,27 @@ export function peopleAtlas(looks) {
 export class Crowd {
   /**
    * @param {THREE.Scene} scene @param {Ground} ground
-   * @param {{x: number, y: number, h: number}[]} stops stop positions (m) and route heading there (rad)
+   * @param {WaitAnchor[][]} stops where people wait at each stop: the shelter of a bus stop, the doors of a
+   * tram (positions in m, route heading there in rad)
    * @param {number[]} waiting people waiting at each stop
+   * @param {{along: number, front: number, back: number, gap: number}} room how the people spread (m)
+   * @param {number} seed same people at the same places for a service
    * @param {PassengerSettings} params @param {BudgetSettings} budget
    * @param {THREE.Group} interior bus interior, with `userData.seats`
    */
-  constructor(scene, ground, stops, waiting, params, budget, interior) {
+  constructor(scene, ground, stops, waiting, room, seed, params, budget, interior) {
     this.ground = ground;
     this.p = params;
     this.budget = budget;
     this.pool = new BillboardPool(peopleAtlas(params.looks), params.looks, budget.capacity);
     scene.add(this.pool.mesh);
     this.count = 0;
+    /** people who walked to a door so far: each next one takes the next door */
+    this.moves = 0;
+    const next = random(seed);
     /** @type {Person[][]} people waiting, by stop */
-    this.waiting = stops.map((st, i) =>
-      Array.from({ length: waiting[i] }, (_, k) => {
-        // under the shelter, between its middle and its back wall (stop frame: +x along the route, +z right)
-        const along = (k - (waiting[i] - 1) / 2) * 0.9,
-          across = 0.3 + (k % 2) * 0.35;
-        const x = st.x + Math.cos(st.h) * along + Math.sin(st.h) * across,
-          y = st.y + Math.sin(st.h) * along - Math.cos(st.h) * across;
-        return this.add(x, y);
-      }),
+    this.waiting = stops.map((anchors, i) =>
+      waitingPlaces(anchors, waiting[i], room, next).map(({ x, y }) => this.add(x, y)),
     );
     /** @type {Person[]} people who got off, standing where they stopped */
     this.standing = [];
@@ -87,20 +88,34 @@ export class Crowd {
   }
 
   /**
-   * Someone waiting at stop `index` walks to the front door and gets in.
-   * @param {number} index @param {{x: number, y: number}} door world position (m)
+   * Someone waiting at stop `index` walks to one of the doors and gets in: the doors are used in turn, each
+   * by the waiting person nearest to it.
+   * @param {number} index @param {{x: number, y: number}[]} doors world positions (m)
    */
-  board(index, door) {
-    const who = this.waiting[index]?.shift();
-    if (!who) return;
+  board(index, doors) {
+    const queue = this.waiting[index];
+    if (!queue?.length || doors.length === 0) return;
+    const door = doors[this.moves++ % doors.length];
+    let nearest = 0;
+    queue.forEach((q, k) => {
+      if (
+        Math.hypot(q.x - door.x, q.y - door.y) <
+        Math.hypot(queue[nearest].x - door.x, queue[nearest].y - door.y)
+      )
+        nearest = k;
+    });
+    const [who] = queue.splice(nearest, 1);
     this.walk(who, door, 'hide');
   }
 
   /**
-   * Someone gets off through the front door and walks away from the bus.
-   * @param {{x: number, y: number}} door world position (m) @param {number} heading bus heading (rad)
+   * Someone gets off through one of the doors, in turn, and walks away from the vehicle.
+   * @param {{x: number, y: number}[]} doors world positions (m)
+   * @param {number} heading heading with the getting-off side on its right (rad)
    */
-  alight(door, heading) {
+  alight(doors, heading) {
+    if (doors.length === 0) return;
+    const door = doors[this.moves++ % doors.length];
     const who = this.add(door.x, door.y);
     const away = this.p.walkAway,
       along = ((this.count % 5) - 2) * 0.8;

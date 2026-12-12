@@ -6,6 +6,7 @@ import {
   masterGain,
   menuMusicGain,
   musicResumeTime,
+  reverseAlarm,
   stopBell,
   tramTone,
 } from '../../src/hd2d/sounds.js';
@@ -98,5 +99,28 @@ describe('tramTone', () => {
     expect(tramTone(2, 0, true, p).squealGain).toBeGreaterThan(0);
     expect(tramTone(2, 0, false, p).squealGain).toBe(0);
     expect(tramTone(p.tramSquealSpeed + 1, 0, true, p).squealGain).toBe(0);
+  });
+});
+
+describe('reverseAlarm', () => {
+  const A = SETTINGS.audio;
+
+  it('beeps at once when the bus starts reversing, then once a period', () => {
+    let state = reverseAlarm(0, 0.1, -1, A);
+    expect(state.beep).toBe(true);
+    let beeps = 1;
+    // 10 s backwards: one beep a period
+    for (let k = 0; k < 100; k++) {
+      state = reverseAlarm(state.timer, 0.1, -1, A);
+      if (state.beep) beeps++;
+    }
+    expect(beeps).toBeGreaterThanOrEqual(Math.floor(10 / (A.reverseBeepPeriod + 0.1)));
+    expect(beeps).toBeLessThanOrEqual(Math.ceil(10 / A.reverseBeepPeriod) + 1);
+  });
+
+  it('stays quiet forwards and at a standstill, and starts again from the first beep', () => {
+    expect(reverseAlarm(0.5, 0.1, 5, A)).toEqual({ timer: 0, beep: false });
+    expect(reverseAlarm(0.5, 0.1, 0, A)).toEqual({ timer: 0, beep: false });
+    expect(reverseAlarm(0, 0.1, -1, A).beep).toBe(true);
   });
 });

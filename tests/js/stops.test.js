@@ -1,6 +1,14 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { Doors, Exchange, StopService, drawService, random, serviceSeed } from '../../src/hd2d/stops.js';
+import {
+  Doors,
+  Exchange,
+  StopService,
+  drawService,
+  random,
+  serviceSeed,
+  waitingPlaces,
+} from '../../src/hd2d/stops.js';
 import { SETTINGS } from './fixtures.js';
 
 const G = SETTINGS.gameplay,
@@ -38,6 +46,53 @@ describe('service draw', () => {
     const plan = drawService(30, 3, { ...G, alightProbability: 0, boardProbability: 0 }, PX);
     expect(plan.stops.slice(0, -1).every((r) => r.alight === 0 && r.board === 0)).toBe(true);
     expect(plan.stops[29].alight).toBe(plan.onBoard);
+  });
+});
+
+describe('tram service draw', () => {
+  it('has more people waiting, at most stops', () => {
+    const tram = drawService(2000, 3, G, PX, true);
+    const bus = drawService(2000, 3, G, PX);
+    const waiting = (/** @type {StopRequest[]} */ stops) => stops.reduce((sum, r) => sum + r.board, 0);
+    expect(waiting(tram.stops)).toBeGreaterThan(waiting(bus.stops));
+    const share = tram.stops.filter((r) => r.board > 0).length / tram.stops.length;
+    expect(share).toBeCloseTo(PX.tramBoardProbability, 1);
+    expect(tram.stops.every((r) => r.board <= PX.tramBoardMax)).toBe(true);
+  });
+});
+
+describe('waitingPlaces', () => {
+  const room = { along: 2.5, front: 0.5, back: 1, gap: 0.55 };
+
+  it('spreads the people among the anchors, inside the room around each, apart from each other', () => {
+    const anchors = [
+      { x: 0, y: 0, h: 0 },
+      { x: 20, y: 0, h: 0 },
+    ];
+    const places = waitingPlaces(anchors, 10, room, random(5));
+    expect(places).toHaveLength(10);
+    const near = places.map((q) => (q.x < 10 ? 0 : 1));
+    expect(near.filter((k) => k === 0)).toHaveLength(5);
+    // heading east: +across on the right is towards -y
+    for (const q of places) {
+      const ax = q.x < 10 ? 0 : 20;
+      expect(Math.abs(q.x - ax)).toBeLessThanOrEqual(room.along);
+      expect(q.y).toBeGreaterThanOrEqual(-room.back);
+      expect(q.y).toBeLessThanOrEqual(room.front);
+    }
+    for (const [i, a] of places.entries())
+      for (const b of places.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.3);
+  });
+
+  it('is the same for the same seed, and lets an anchor narrow the room', () => {
+    const anchors = [{ x: 0, y: 0, h: Math.PI / 2, front: -0.3, back: 0.8 }];
+    expect(waitingPlaces(anchors, 4, room, random(9))).toEqual(waitingPlaces(anchors, 4, room, random(9)));
+    // heading north: +across on the right is towards +x, between 0.3 and 0.8 m from the kerb
+    for (const q of waitingPlaces(anchors, 4, room, random(9))) {
+      expect(q.x).toBeGreaterThanOrEqual(0.3 - 1e-9);
+      expect(q.x).toBeLessThanOrEqual(0.8 + 1e-9);
+    }
+    expect(waitingPlaces([], 3, room, random(1))).toEqual([]);
   });
 });
 
@@ -121,6 +176,11 @@ describe('StopService', () => {
     expect(service.next).toBe(1);
     moves = service.update(1, at(10)).moves;
     expect(moves).toEqual([]);
+  });
+
+  it('lets people through every door of a tram at once', () => {
+    const service = new StopService(stops(), plan(), G, PX, true, 4);
+    expect(service.exchange.interval).toBeCloseTo(PX.interval / 4);
   });
 
   it('counts every stop passed by a tram as missed, even an empty one (#160)', () => {

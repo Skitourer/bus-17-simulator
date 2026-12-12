@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <!-- Front of a city bus in pixel art, the HD-2D style of the game: icon of the pages -->
+  <rect x="0" y="0" width="32" height="32" rx="6" fill="#1b2433" shape-rendering="geometricPrecision" />
+  <rect x="2" y="28" width="28" height="2" fill="#0f141d" />
+  <rect x="5" y="3" width="22" height="24" fill="#e8ebef" />
+  <rect x="4" y="5" width="1" height="21" fill="#e8ebef" />
+  <rect x="27" y="5" width="1" height="21" fill="#e8ebef" />
+  <rect x="7" y="4" width="18" height="4" fill="#0d0f14" />
+  <rect x="8" y="5" width="9" height="2" fill="#ffb020" />
+  <rect x="19" y="5" width="5" height="2" fill="#3fe08a" />
+  <rect x="6" y="9" width="20" height="9" fill="#1c2a42" />
+  <rect x="7" y="10" width="6" height="2" fill="#3a5a86" />
+  <rect x="4" y="9" width="1" height="3" fill="#2e3238" />
+  <rect x="27" y="9" width="1" height="3" fill="#2e3238" />
+  <rect x="5" y="19" width="22" height="3" fill="#2f7fd8" />
+  <rect x="7" y="23" width="4" height="2" fill="#fff3b0" />
+  <rect x="21" y="23" width="4" height="2" fill="#fff3b0" />
+  <rect x="13" y="23" width="6" height="2" fill="#2e3238" />
+  <rect x="6" y="27" width="5" height="2" fill="#0d0f14" />
+  <rect x="21" y="27" width="5" height="2" fill="#0d0f14" />
+</svg>

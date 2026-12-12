@@ -2,7 +2,7 @@
 /**
  * Sounds of the game with the Web Audio API: the engine and the doors from recordings of a MAN SG 220 city
  * bus (Work With Sounds, Wikimedia Commons, CC BY 4.0, see assets/audio/CREDITS.md), the warning beeps and
- * the stop request bell synthesised, and the spoken announcement of the next stop (Web Speech API, the voice
+ * the stop request bell and the reversing alarm synthesised, and the spoken announcement of the next stop (Web Speech API, the voice
  * of the browser). The tram (#139) is synthesised: whine of the traction motors, rolling on the rails, brake
  * squeal, door beeps and the warning gong; the bus horn too. Browsers start audio only after a key press or
  * a click on the page: `wake()` is called on each of them.
@@ -198,6 +198,26 @@ export class SoundPlayer {
   tick(frequency, gain) {
     if (!this.context) return;
     this.tone(frequency, this.context.currentTime, 0.03, gain);
+  }
+
+  /** One beep of the reversing alarm of the bus: a square wave, harsher than the door beeps. */
+  reverseBeep() {
+    if (!this.context || !this.master) return;
+    const ctx = this.context,
+      at = ctx.currentTime,
+      length = this.p.reverseBeepLength;
+    const o = ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.value = this.p.reverseBeepHz;
+    const level = ctx.createGain();
+    // flat beep with short ramps, so that it does not click
+    level.gain.setValueAtTime(0, at);
+    level.gain.linearRampToValueAtTime(this.p.reverseBeepGain, at + 0.01);
+    level.gain.setValueAtTime(this.p.reverseBeepGain, at + length - 0.02);
+    level.gain.linearRampToValueAtTime(0, at + length);
+    o.connect(level).connect(this.master);
+    o.start(at);
+    o.stop(at + length);
   }
 
   /** The stop request bell: two notes, the second a fifth higher. */
