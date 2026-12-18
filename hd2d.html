@@ -55,18 +55,7 @@
     <div id="toasts"></div>
     <button id="camReset" hidden data-i18n="game.resetView"></button>
 
-    <div id="map" class="small">
-      <canvas id="mapc"></canvas>
-      <div class="mapbtns">
-        <button data-act="in" data-i18n-title="game.zoomIn">+</button>
-        <button data-act="out" data-i18n-title="game.zoomOut">−</button>
-        <button data-act="follow" data-i18n-title="game.follow">⌖</button>
-        <button data-act="size" data-i18n-title="game.mapSize">⤢</button>
-        <button data-act="buses"></button>
-      </div>
-      <div class="attrib">© OpenStreetMap</div>
-    </div>
-
+    <!-- before the map: the enlarged map covers the mirror frames and the dashboard -->
     <section id="cabin">
       <div class="mirror" id="mirrorL"></div>
       <div class="mirror" id="mirrorR"></div>
@@ -84,6 +73,19 @@
         <div class="lamp" id="cabDoors" data-i18n="game.doorsLamp"></div>
       </div>
     </section>
+
+    <div id="map" class="small">
+      <canvas id="mapc"></canvas>
+      <div class="mapbtns">
+        <button data-act="in" data-i18n-title="game.zoomIn">+</button>
+        <button data-act="out" data-i18n-title="game.zoomOut">−</button>
+        <button data-act="follow" data-i18n-title="game.follow">⌖</button>
+        <button data-act="size" data-i18n-title="game.mapSize">⤢</button>
+        <button data-act="buses"></button>
+      </div>
+      <div class="attrib">© OpenStreetMap</div>
+    </div>
+
     <div id="keys" data-i18n-html="game.keys"></div>
 
     <section id="debug" hidden>
