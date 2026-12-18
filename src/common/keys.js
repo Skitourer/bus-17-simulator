@@ -76,7 +76,8 @@ export const SEAT_ACTIONS = Object.freeze(
 
 /**
  * Keys of the second player of a shared keyboard (#51): the arrows, and around them the keys a laptop also
- * has, clear of the first player's keys and of the debug keys. The numeric keypad only adds keys.
+ * has, clear of the first player's keys and of the debug keys. The numeric keypad only adds keys. No
+ * modifier key: with the other player's key it would make a browser shortcut (Ctrl+W closes the tab).
  */
 export const SECOND_SEAT = /** @type {SeatBindings} */ (
   Object.freeze({
@@ -84,7 +85,7 @@ export const SECOND_SEAT = /** @type {SeatBindings} */ (
     brake: ['ArrowDown'],
     left: ['ArrowLeft'],
     right: ['ArrowRight'],
-    doors: ['Slash', 'ControlRight', 'Numpad0'],
+    doors: ['Slash', 'Numpad0'],
     indicatorLeft: ['Comma'],
     indicatorRight: ['Period'],
     horn: ['Quote'],

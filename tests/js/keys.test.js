@@ -124,7 +124,7 @@ describe('seatBindings (#51)', () => {
 
   it('has for every action of the second player a key that laptops have', () => {
     for (const codes of Object.values(SECOND_SEAT))
-      expect(codes.some((c) => !c.startsWith('Numpad') && c !== 'ControlRight')).toBe(true);
+      expect(codes.some((c) => !c.startsWith('Numpad'))).toBe(true);
   });
 });
 
