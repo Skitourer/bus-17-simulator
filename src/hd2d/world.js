@@ -747,6 +747,71 @@ function routeStrip(hf, track, guide) {
 }
 
 /**
+ * Crash barriers of the expressways (ADR 0019): a concrete wall along the central reserve (kind 0) and a
+ * steel rail on posts beyond the hard shoulder (kind 1), standing on the ground.
+ * @param {Ground} ground @param {string} key "i_j" @param {number[][]} records [kind, x, y, ...] (dm, relative)
+ * @param {WorldSettings} street
+ */
+function crashBarriers(ground, key, records, street) {
+  const [ox, oy] = tileOrigin(ground, key);
+  /** @type {number[]} */
+  const P = [];
+  /** @type {number[]} */
+  const C = [];
+  const concrete = new THREE.Color('#bdb9ae'),
+    steel = new THREE.Color('#a3abb0');
+  /** @param {number[][]} q @param {THREE.Color} col */
+  const quad = (q, col) => {
+    P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
+    for (let k = 0; k < 6; k++) C.push(col.r, col.g, col.b);
+  };
+  for (const [kind, ...flat] of records) {
+    const points = [];
+    for (let k = 0; k + 1 < flat.length; k += 2) points.push([ox + flat[k] / 10, oy + flat[k + 1] / 10]);
+    const [low, high, colour] =
+      kind === 0 ? [0, street.concreteBarrierHeight, concrete] : [street.railBottom, street.railTop, steel];
+    for (let k = 0; k + 1 < points.length; k++) {
+      const [x0, y0] = points[k],
+        [x1, y1] = points[k + 1];
+      const z0 = ground.h(x0, y0),
+        z1 = ground.h(x1, y1);
+      quad(
+        [
+          [x0, z0 + low, -y0],
+          [x1, z1 + low, -y1],
+          [x1, z1 + high, -y1],
+          [x0, z0 + high, -y0],
+        ],
+        colour,
+      );
+    }
+    if (kind === 1)
+      for (const [x0, y0, x1, y1] of dashSegments(points, 0.15, street.railPostSpacing - 0.15)) {
+        const z = ground.h(x0, y0);
+        quad(
+          [
+            [x0, z, -y0],
+            [x1, z, -y1],
+            [x1, z + street.railTop, -y1],
+            [x0, z + street.railTop, -y0],
+          ],
+          steel,
+        );
+      }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+  );
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
  * Tunnel mouths (#14): a concrete box over the first metres of each tunnel, open towards the road, dark
  * inside, except at the underpasses (#86), whose floor goes on inside.
  * @param {Ground} hf @param {string} key tile @param {number[][]} portals [x, y, heading (mrad), width] (dm)
@@ -1779,6 +1844,7 @@ export function buildWorld(scene, hf, data, track, settings, season) {
       if (tile.portals?.length) streets.add(tunnelMouths(hf, key, tile.portals, settings.tunnels.clearance));
       if (tile.tunnels?.length) streets.add(tunnelInteriors(hf, key, tile.tunnels, settings.tunnels));
       if (tile.terraces?.length) streets.add(retainingWalls(hf, key, tile.terraces, street));
+      if (tile.barriers?.length) streets.add(crashBarriers(hf, key, tile.barriers, street));
       return {
         fineGround: terrainTile(hf, key, tile, materialOf(key)),
         streets,

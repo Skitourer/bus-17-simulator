@@ -30,8 +30,11 @@ les sens uniques n'avaient aucun marquage ; les tunnels non plus.
 ## Conséquences
 
 - Les anciennes tuiles sans les nouvelles clés se chargent toujours (les deux sont facultatives).
-- L'aspect des voies rapides (ni passage piéton, ni trottoir, ni piéton ; accotements, glissières)
-  utilise le même indicateur dans une seconde étape.
+- Les voies rapides n'ont ni passage piéton, ni trottoir, ni bordure, ni piéton. Chaque chaussée
+  à sens unique (hors bretelle) a une bande d'arrêt d'urgence de 2,5 m à sa droite, dans la
+  surface de la route. Les tuiles reçoivent `barriers` (`[kind, x, y, ...]`) : un mur en béton
+  sur le terre-plein central et une glissière métallique au-delà de la bande d'arrêt d'urgence, ou
+  des deux côtés d'une bretelle ou d'une voie rapide à double sens.
 
 ## Alternatives rejetées
 

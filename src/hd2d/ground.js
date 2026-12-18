@@ -33,6 +33,7 @@ import { Heightfield } from './heightfield.js';
  * @property {number[][]} centre_lines dashed centre lines: [x, y, ...] (dm, relative)
  * @property {number[][]} [lane_lines] lines between the lanes, centre lines in the country and the
  *   tunnels: [kind, level, x, y, ...] (kind 0 T'1 in town, 1 T1; level 0 ground, 2 tunnel; dm, relative)
+ * @property {number[][]} [barriers] expressway crash barriers: [kind, x, y, ...] (kind 0 concrete, 1 steel)
  * @property {number[][]} [edge_lines] expressway edge lines: [kind, level, x, y, ...] (kind 0 continuous, 1
  *   along the hard shoulder, 2 on a link)
  * @property {number[][]} crossings zebra stripes: [x, y, x, y, x, y, x, y] (dm, relative)

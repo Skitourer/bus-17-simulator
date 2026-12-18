@@ -9,15 +9,18 @@ from streets import (
     BUILDING_CLEARANCE,
     CROSSING_DEPTH,
     PASSAGE_CLEARANCE,
+    SHOULDER,
     SIDEWALK,
     STRIPE,
     TREE_CLEARANCE,
     TREE_DENSITY,
+    BarrierKind,
     LineKind,
     Profile,
     RoadEdge,
     RoadHeights,
     TerrainGrid,
+    barriers,
     carriageway,
     centre_lines,
     clear_trees,
@@ -527,4 +530,29 @@ def test_expressway_edge_lines_dash_along_the_shoulder_and_run_on_by_the_reserve
         (LineKind.CONTINUOUS, 17.05),
         (LineKind.LINK_DASH, 58.55),
         (LineKind.CONTINUOUS, 61.45),
+    }
+
+
+def test_expressways_have_hard_shoulders_and_no_sidewalk_or_crossing() -> None:
+    carriageway_east = RoadEdge(
+        1, 2, 7.0, frozenset({'oneway', 'expressway'}), [(-100.0, 0.0), (100.0, 0.0)], 'primary'
+    )
+    surface = carriageway([carriageway_east])
+    # the shoulder on the right of the traffic going east (south of the line), none on the left
+    assert surface.contains(Point(0.0, -(3.5 + SHOULDER - 0.1)))
+    assert not surface.contains(Point(0.0, 3.6))
+    assert sidewalk_zone([carriageway_east], surface).is_empty
+    assert crossings([carriageway_east], {1: 5.0, 2: 5.0}) == []
+
+
+def test_expressway_barriers_stand_in_the_reserve_and_beyond_the_shoulder() -> None:
+    east = RoadEdge(1, 2, 7.0, frozenset({'oneway', 'expressway'}), [(0.0, 0.0), (100.0, 0.0)], 'primary')
+    link = RoadEdge(3, 4, 4.0, frozenset({'oneway', 'expressway', 'link'}), [(0.0, 50.0), (100.0, 50.0)])
+    street = RoadEdge(5, 6, 7.0, frozenset({'oneway'}), [(0.0, 90.0), (100.0, 90.0)])
+    found = {(kind, round(pts[0][1], 2)) for kind, pts in barriers([east, link, street], {})}
+    assert found == {
+        (BarrierKind.STEEL, -(3.5 + SHOULDER + 0.5)),
+        (BarrierKind.CONCRETE, 4.1),
+        (BarrierKind.STEEL, 47.5),
+        (BarrierKind.STEEL, 52.5),
     }
