@@ -4,8 +4,8 @@ _[Français](0018-tunnel-floors.fr.md)_ · Status: accepted · Date: 2026-12-18
 
 ## Context
 
-Only the underpasses under a street (#86) had a floor in the tiles; the other road tunnels (61
-edges, 6.4 km, the longest about 550 m) ended in a dark 10 m mouth and no vehicle drove through them
+Only the underpasses under a street (#86) had a floor in the tiles; the other road tunnels (40
+edges, 3.8 km, the longest about 560 m) ended in a dark 10 m mouth and no vehicle drove through them
 (#175). Their profile followed the natural ground, so it climbed over the hill above them.
 
 ## Decision
@@ -22,7 +22,7 @@ edges, 6.4 km, the longest about 550 m) ended in a dark 10 m mouth and no vehicl
 
 ## Consequences
 
-- More floor records (61 tunnel edges instead of the underpasses only); measured in the PR.
+- More floor records (40 tunnel edges instead of the underpasses only); measured in the PR.
 - The existing underpasses get a straight floor instead of the natural profile before the cut: a
   data change, not a format change.
 - The tunnel interiors (walls, roof, lights) and the cameras inside them are drawn by the game

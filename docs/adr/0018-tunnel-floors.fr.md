@@ -5,7 +5,7 @@ _[English](0018-tunnel-floors.md)_ · Statut : acceptée · Date : 2026-12-18
 ## Contexte
 
 Seuls les passages souterrains sous une rue (#86) avaient un sol dans les tuiles ; les autres
-tunnels routiers (61 tronçons, 6,4 km, le plus long d'environ 550 m) finissaient par une entrée
+tunnels routiers (40 tronçons, 3,8 km, le plus long d'environ 560 m) finissaient par une entrée
 sombre de 10 m et aucun véhicule ne les traversait (#175). Leur profil suivait le terrain naturel,
 donc passait par-dessus la colline.
 
@@ -25,7 +25,7 @@ donc passait par-dessus la colline.
 
 ## Conséquences
 
-- Plus d'enregistrements de sol (61 tronçons au lieu des seuls passages souterrains) ; mesuré dans
+- Plus d'enregistrements de sol (40 tronçons au lieu des seuls passages souterrains) ; mesuré dans
   la PR.
 - Les passages souterrains existants ont un sol droit au lieu du profil naturel avant le creusement :
   un changement de données, pas de format.
