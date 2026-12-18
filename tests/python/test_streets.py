@@ -559,6 +559,25 @@ def test_expressway_barriers_stand_in_the_reserve_and_beyond_the_shoulder() -> N
     }
 
 
+def test_expressway_barriers_stop_where_a_slip_road_leaves() -> None:
+    east = RoadEdge(1, 2, 7.0, frozenset({'oneway', 'expressway'}), [(0.0, 0.0), (200.0, 0.0)], 'primary')
+    # an exit leaving on the right of the traffic going east, through the rail beyond the hard shoulder
+    exit_ = RoadEdge(
+        3, 4, 4.0, frozenset({'oneway', 'expressway', 'link'}), [(100.0, -3.0), (160.0, -30.0)], 'primary'
+    )
+    rails = [pts for kind, pts in barriers([east, exit_], {}) if kind == BarrierKind.STEEL]
+    outer = [pts for pts in rails if abs(pts[0][1] + (3.5 + SHOULDER + 0.5)) < 0.01]
+    # the outer rail of the expressway is cut where the exit crosses it, in two parts
+    assert len(outer) == 2
+    assert max(x for x, _ in outer[0]) < 104
+    assert min(x for x, _ in outer[1]) > 105
+    # the rails of the exit start once clear of the expressway
+    exit_rails = [pts for pts in rails if pts not in outer]
+    assert exit_rails
+    for pts in exit_rails:
+        assert all(y < -3.5 - SHOULDER + 0.01 or x > 100 for x, y in pts)
+
+
 def test_expressway_decks_carry_the_hard_shoulder() -> None:
     east = RoadEdge(1, 2, 7.0, frozenset({'oneway', 'expressway', 'bridge'}), [(0.0, 0.0), (100.0, 0.0)])
     street = RoadEdge(3, 4, 7.0, frozenset({'bridge'}), [(0.0, 50.0), (100.0, 50.0)])

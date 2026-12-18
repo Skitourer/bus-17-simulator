@@ -958,6 +958,9 @@ SHOULDER = 2.5  # m
 # a steel rail on posts this far beyond the hard shoulder or the edge of a link
 RESERVE_BARRIER_GAP = 0.6  # m
 RAIL_GAP = 0.5  # m
+# a barrier stops where it would cross another carriageway (the gore of an exit or an entry slip road);
+# what is left shorter than this is dropped
+SHORTEST_BARRIER = 4.0  # m
 
 
 class BarrierKind:
@@ -996,12 +999,44 @@ def deck_line(e: RoadEdge) -> tuple[LineString, float]:
     return shifted, (e.width + SHOULDER) / 2
 
 
+def road_shape(e: RoadEdge) -> BaseGeometry:
+    """Ground taken by the carriageway of an edge, with its hard shoulder."""
+    shape = LineString(e.coords).buffer(e.width / 2, quad_segs=4)
+    return shape.union(hard_shoulder(e)) if has_shoulder(e) else shape
+
+
+def off_other_roads(
+    points: list[Point], own: int, shapes: list[BaseGeometry], tree: STRtree
+) -> list[list[Point]]:
+    """The parts of a barrier line that cross no carriageway of another edge than `own`, at least
+    SHORTEST_BARRIER long."""
+    line = LineString(points)
+    near: list[int] = [int(k) for k in tree.query(line)]
+    others: list[BaseGeometry] = [
+        shapes[k] for k in near if k != own and bool(shapely.intersects(shapes[k], line))
+    ]
+    if not others:
+        return [points]
+    rest = line.difference(shapely.union_all(others))
+    parts = list(getattr(rest, 'geoms', [rest]))
+    return [
+        [(float(x), float(y)) for x, y in part.coords]
+        for part in parts
+        if isinstance(part, LineString) and part.length >= SHORTEST_BARRIER
+    ]
+
+
 def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[tuple[int, list[Point]]]:
     """Crash barriers of the expressways on the ground, stopped before junctions: a concrete wall on the
     left of each one-way carriageway (the central reserve) and a steel rail on its right beyond the hard
-    shoulder; a steel rail on both sides of the links and of the two-way expressways."""
+    shoulder; a steel rail on both sides of the links and of the two-way expressways. A barrier stops where
+    it would cross another carriageway, where a slip road leaves or joins the expressway."""
     out: list[tuple[int, list[Point]]] = []
-    for e in edges:
+    ground = [k for k, e in enumerate(edges) if e.level == 'ground']
+    shapes = [road_shape(edges[k]) for k in ground]
+    tree = STRtree(shapes)
+    own_shape = {k: n for n, k in enumerate(ground)}
+    for index, e in enumerate(edges):
         if e.level != 'ground' or 'expressway' not in e.flags:
             continue
         line = trimmed(e, radii)
@@ -1017,7 +1052,7 @@ def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[tuple[i
         for offset, kind in sides:
             points = offset_line(line, offset)
             if points is not None:
-                out.append((kind, points))
+                out.extend((kind, part) for part in off_other_roads(points, own_shape[index], shapes, tree))
     return out
 
 
