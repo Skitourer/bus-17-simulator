@@ -53,14 +53,119 @@ export function isAction(action, code, bindings = BINDINGS) {
   return bindings[action].includes(code);
 }
 
+/** Actions of one player of a split-screen game (#51); the others (map, pause, menu, debug) are shared. */
+export const SEAT_ACTIONS = Object.freeze(
+  /** @type {const} */ ([
+    'accelerate',
+    'brake',
+    'left',
+    'right',
+    'doors',
+    'indicatorLeft',
+    'indicatorRight',
+    'horn',
+    'camera',
+    'resetView',
+    'guidance',
+    'replace',
+  ]),
+);
+
+/** @typedef {typeof SEAT_ACTIONS[number]} SeatAction */
+/** @typedef {Readonly<Record<SeatAction, readonly string[]>>} SeatBindings */
+
+/**
+ * Keys of the second player of a shared keyboard (#51): the arrows, and around them the keys a laptop also
+ * has, clear of the first player's keys and of the debug keys. The numeric keypad only adds keys.
+ */
+export const SECOND_SEAT = /** @type {SeatBindings} */ (
+  Object.freeze({
+    accelerate: ['ArrowUp'],
+    brake: ['ArrowDown'],
+    left: ['ArrowLeft'],
+    right: ['ArrowRight'],
+    doors: ['Slash', 'ControlRight', 'Numpad0'],
+    indicatorLeft: ['Comma'],
+    indicatorRight: ['Period'],
+    horn: ['Quote'],
+    camera: ['Semicolon'],
+    resetView: ['KeyL'],
+    guidance: ['KeyO'],
+    replace: ['BracketLeft'],
+  })
+);
+
+/**
+ * Keys of each player on the keyboard: one player has every key of its actions; with two players or more,
+ * the first one keeps the main keys and the second one takes SECOND_SEAT. A main key the player moved onto
+ * a key of the second player goes back to its default, so that both players keep a full set. The other
+ * players drive with a gamepad.
+ * @param {Bindings} bindings @param {number} playerCount @returns {SeatBindings[]}
+ */
+export function seatBindings(bindings, playerCount) {
+  /** @param {(action: SeatAction) => readonly string[]} keysOf @returns {SeatBindings} */
+  const seat = (keysOf) =>
+    /** @type {SeatBindings} */ (Object.fromEntries(SEAT_ACTIONS.map((action) => [action, keysOf(action)])));
+  if (playerCount <= 1) return [seat((action) => bindings[action])];
+  const taken = new Set(Object.values(SECOND_SEAT).flat());
+  const first = seat((action) => {
+    const main = bindings[action][0];
+    return [taken.has(main) ? BINDINGS[action][0] : main];
+  });
+  return [first, SECOND_SEAT];
+}
+
+/**
+ * Player whose key `code` triggers `action`, or -1; the first player wins a key two players share.
+ * @param {readonly SeatBindings[]} seats @param {SeatAction} action @param {string} code
+ */
+export function seatOfKey(seats, action, code) {
+  return seats.findIndex((seat) => seat[action].includes(code));
+}
+
+/**
+ * Characters printed on the punctuation keys of a QWERTY keyboard, when the browser cannot tell them.
+ * Source: Windows keyboard layout "US".
+ */
+const QWERTY_PUNCTUATION = Object.freeze({
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  Semicolon: ';',
+  Quote: "'",
+  BracketLeft: '[',
+  BracketRight: ']',
+});
+
 /**
  * Characters printed on the keys that differ from QWERTY, by layout (code → label).
  * Sources: Windows keyboard layouts "French" (AZERTY) and "German" (QWERTZ).
  */
 const LAYOUT_DIFFERENCES = Object.freeze({
   qwerty: {},
-  azerty: { KeyQ: 'A', KeyW: 'Z', KeyA: 'Q', KeyZ: 'W', KeyM: ',', Semicolon: 'M' },
-  qwertz: { KeyY: 'Z', KeyZ: 'Y' },
+  azerty: {
+    KeyQ: 'A',
+    KeyW: 'Z',
+    KeyA: 'Q',
+    KeyZ: 'W',
+    KeyM: ',',
+    Semicolon: 'M',
+    Comma: ';',
+    Period: ':',
+    Slash: '!',
+    Quote: 'Ù',
+    BracketLeft: '^',
+    BracketRight: '$',
+  },
+  qwertz: {
+    KeyY: 'Z',
+    KeyZ: 'Y',
+    Slash: '-',
+    Semicolon: 'Ö',
+    Quote: 'Ä',
+    BracketLeft: 'Ü',
+    BracketRight: '+',
+  },
 });
 
 /** @typedef {keyof typeof LAYOUT_DIFFERENCES} Layout */
@@ -98,6 +203,8 @@ export function keyLabel(code, layoutMap, fallback, named) {
   /** @type {Record<string, string>} */
   const differences = LAYOUT_DIFFERENCES[fallback];
   if (code in differences) return differences[code];
+  if (code in QWERTY_PUNCTUATION)
+    return QWERTY_PUNCTUATION[/** @type {keyof typeof QWERTY_PUNCTUATION} */ (code)];
   if (code.startsWith('Key') || code.startsWith('Digit')) return code.replace(/^(Key|Digit)/, '');
   return code;
 }
@@ -122,5 +229,25 @@ export function keyPlaceholders(label, bindings = BINDINGS) {
   /** @param {number} k */
   const four = (k) => [accelerate[k], left[k], brake[k], right[k]].map(label).join('');
   out.keyMove = four(0) + ' / ' + four(1);
+  return out;
+}
+
+/**
+ * Placeholders for the help text of a split-screen game (#51), the main key of each action of each
+ * keyboard player: `{p1Doors}` → "Espace", `{p2Move}` → "↑←↓→".
+ * @param {(code: string) => string} label @param {readonly SeatBindings[]} seats
+ * @returns {Record<string, string>}
+ */
+export function seatPlaceholders(label, seats) {
+  /** @type {Record<string, string>} */
+  const out = {};
+  seats.forEach((seat, k) => {
+    const prefix = 'p' + (k + 1);
+    for (const action of SEAT_ACTIONS)
+      out[prefix + action[0].toUpperCase() + action.slice(1)] = label(seat[action][0]);
+    out[prefix + 'Move'] = [seat.accelerate, seat.left, seat.brake, seat.right]
+      .map((c) => label(c[0]))
+      .join('');
+  });
   return out;
 }

@@ -34,7 +34,7 @@ import { makeBus, setBusLights } from './bus3d.js';
 import { busGeometry } from './trailer.js';
 import { obstacles } from './drive.js';
 import { Post } from './post.js';
-import { splitScreen } from './split.js';
+import { splitScreen, viewAt } from './split.js';
 import { FreeFly, findStop, stepStop, turboDrive } from './debug.js';
 import { StopService, drawService, serviceSeed } from './stops.js';
 import { Crowd } from './crowd.js';
@@ -60,10 +60,18 @@ import { eyePosition, lookTarget, steeringWheelAngle } from './views.js';
 import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
-import { isAction } from '../common/keys.js';
+import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
 import { bodyTilt, slopeAlong } from './tilt.js';
-import { combineInput, padBindingsWith, padChanges, padDrive, padLook, padState } from '../common/gamepad.js';
+import {
+  assignPads,
+  combineInput,
+  padBindingsWith,
+  padChanges,
+  padDrive,
+  padLook,
+  padState,
+} from '../common/gamepad.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { SoundPlayer } from './audio.js';
 import { doorSound, masterGain, menuMusicGain, reverseAlarm, stopBell } from './sounds.js';
@@ -93,6 +101,8 @@ if (!location.search) location.replace('index.html');
 const preferences = loadPreferences(storage(), LANGUAGES);
 const bindings = bindingsWith(preferences.keys);
 const padBindings = padBindingsWith(preferences.pad);
+/** keys of each player on the keyboard: all of them for one player, two halves for more (#51) */
+const seats = seatBindings(bindings, P.players.length);
 /** debug mode: forced by `?debug`, or chosen in the settings and switched in game (#67) */
 let debug = P.debug || preferences.debug;
 const S = await boot();
@@ -112,12 +122,18 @@ let player = players[0];
  * @param {(one: Player, index: number) => void} fn
  */
 function forEachPlayer(fn) {
+  players.forEach((one, k) => withPlayer(k, () => fn(one, k)));
+}
+
+/**
+ * Run `fn` with the k-th player as the current one, such as an action of its keys or gamepad.
+ * @template T @param {number} k @param {() => T} fn @returns {T}
+ */
+function withPlayer(k, fn) {
   const before = player;
+  player = players[k];
   try {
-    players.forEach((one, k) => {
-      player = one;
-      fn(one, k);
-    });
+    return fn();
   } finally {
     player = before;
   }
@@ -243,19 +259,32 @@ addEventListener('resize', resize);
 resize();
 
 // ------------------------------------------------------------------ etat de jeu
-/** driving keys held down @type {Record<keyof import('../common/types.js').DriveInput, boolean>} */
-const keys = { up: false, down: false, left: false, right: false };
-/** @type {Record<string, keyof import('../common/types.js').DriveInput>} */
+/** driving input held by each driving action */
+const DRIVE_KEYS = /** @type {const} */ ([
+  ['accelerate', 'up'],
+  ['brake', 'down'],
+  ['left', 'left'],
+  ['right', 'right'],
+]);
+
 /**
- * Driving input held by a physical key, if any.
- * @param {string} code @returns {keyof import('../common/types.js').DriveInput | null}
+ * Set the driving input of the physical key on the player whose key it is; whether it was a driving key.
+ * @param {string} code @param {boolean} down
  */
-function driveKey(code) {
-  if (isAction('accelerate', code, bindings)) return 'up';
-  if (isAction('brake', code, bindings)) return 'down';
-  if (isAction('left', code, bindings)) return 'left';
-  if (isAction('right', code, bindings)) return 'right';
-  return null;
+function holdDriveKey(code, down) {
+  let used = false;
+  for (const [action, input] of DRIVE_KEYS) {
+    const k = seatOfKey(seats, action, code);
+    if (k < 0) continue;
+    players[k].keys[input] = down;
+    used = true;
+  }
+  return used;
+}
+
+/** Release every driving key of every player (lost focus, report box). */
+function releaseKeys() {
+  for (const one of players) one.keys.up = one.keys.down = one.keys.left = one.keys.right = false;
 }
 // assigned once by load(), before the first frame
 /** @type {Ground} */
@@ -1322,14 +1351,13 @@ function update(dt) {
 }
 
 /**
- * What a player asks of its vehicle: the keyboard and the gamepad drive the first player, the test pilot
- * (?auto) every player; the controls of the other players come with #51.
+ * What a player asks of its vehicle: its keys and its gamepad (#51), or the test pilot (?auto).
  * @param {number} k index of the player @returns {import('../common/types.js').DriveInput}
  */
 function playerInput(k) {
   if (P.auto) return autopilot();
-  if (flying || k > 0) return { up: false, down: false, left: false, right: false };
-  return combineInput(keys, padInput);
+  if (flying) return { up: false, down: false, left: false, right: false };
+  return combineInput(players[k].keys, players[k].padInput);
 }
 
 /**
@@ -1919,12 +1947,14 @@ function followCamera(dt, m, sh) {
 
 /** Debug free flight: arrows / ZQSD move, Space / X rise and sink, Shift goes faster. @param {number} dt */
 function flyCamera(dt) {
+  // any player's driving keys fly the camera
+  const held = (/** @type {keyof Player['keys']} */ input) => players.some((one) => one.keys[input]);
   fly.update(
     {
-      forward: keys.up,
-      back: keys.down,
-      left: keys.left,
-      right: keys.right,
+      forward: held('up'),
+      back: held('down'),
+      left: held('left'),
+      right: held('right'),
       up: flyKeys.up,
       down: flyKeys.down,
       fast: flyKeys.fast,
@@ -2159,7 +2189,7 @@ function openReport() {
   text.value = '';
   text.placeholder = t('report.text');
   $('reportPlace').textContent = t('report.place', { x: Math.round(px), y: Math.round(py) });
-  for (const k of Object.keys(keys)) keys[/** @type {keyof typeof keys} */ (k)] = false;
+  releaseKeys();
   box.showModal();
   text.focus();
 }
@@ -2320,35 +2350,54 @@ function debugPanel() {
   });
 }
 
-// ------------------------------------------------------------------ manette (#51)
-/** state of the gamepad at the last frame, null without one @type {import('../common/gamepad.js').PadState | null} */
-let padBefore = null;
-/** pedals and wheel from the gamepad, null without one @type {import('../common/types.js').DriveInput | null} */
-let padInput = null;
+// ------------------------------------------------------------------ manettes (#51)
+/** state of each gamepad at the last frame, by browser index @type {Map<number, import('../common/gamepad.js').PadState>} */
+const padsBefore = new Map();
+/** player of each gamepad, by browser index @type {Map<number, number>} */
+let padOwners = new Map();
 
-/** First gamepad in the standard layout, if any. */
-function connectedPad() {
+/** Gamepads in the standard layout connected now, by browser index. */
+function connectedPads() {
+  /** @type {Map<number, import('../common/gamepad.js').PadState>} */
+  const pads = new Map();
   for (const gamepad of navigator.getGamepads?.() ?? []) {
     const state = padState(gamepad);
-    if (state) return state;
+    if (gamepad && state) pads.set(gamepad.index, state);
   }
-  return null;
+  return pads;
 }
 
-/** Read the gamepad: actions on the buttons that went down, pedals and wheel, view on the right stick. */
-function pollPad(/** @type {number} */ dt) {
-  const pad = connectedPad();
-  if (Boolean(pad) !== Boolean(padBefore)) showControls(pad !== null);
-  if (!pad || reportOpen()) {
-    padBefore = pad;
-    padInput = null;
-    return;
+/** Read every gamepad and hand it to its player: actions, pedals and wheel, view on the right stick. */
+function pollPads(/** @type {number} */ dt) {
+  const pads = connectedPads();
+  const owners = assignPads(padOwners, [...pads.keys()], players.length, seats.length);
+  players.forEach((one, k) => {
+    const had = [...padOwners.values()].includes(k),
+      has = [...owners.values()].includes(k);
+    if (had !== has) withPlayer(k, () => showControls(has));
+    one.padInput = null;
+  });
+  padOwners = owners;
+  for (const [index, pad] of pads) {
+    const before = padsBefore.get(index) ?? null;
+    padsBefore.set(index, pad);
+    const k = owners.get(index);
+    if (k === undefined || reportOpen()) continue;
+    withPlayer(k, () => usePad(before, pad, dt));
   }
-  const { pressed, released } = padChanges(padBefore, pad, padBindings);
-  padBefore = pad;
+  for (const index of [...padsBefore.keys()]) if (!pads.has(index)) padsBefore.delete(index);
+}
+
+/**
+ * The current player's gamepad: actions on the buttons that went down, pedals and wheel, view.
+ * @param {import('../common/gamepad.js').PadState | null} before @param {import('../common/gamepad.js').PadState} pad
+ * @param {number} dt
+ */
+function usePad(before, pad, dt) {
+  const { pressed, released } = padChanges(before, pad, padBindings);
   for (const action of pressed) runAction(action, false);
   if (released.includes('horn')) sound.hornStop();
-  padInput = paused ? null : padDrive(pad, padBindings, S.gamepad);
+  player.padInput = paused ? null : padDrive(pad, padBindings, S.gamepad);
   const look = padLook(pad, S.gamepad);
   if ((look.x || look.y) && !flying) {
     const auto = autoView();
@@ -2368,11 +2417,21 @@ function reportOpen() {
 
 /** Help bar of the keyboard, or of the gamepad while one is connected. */
 function showControls(/** @type {boolean} */ pad) {
-  const help = $('keys');
-  help.dataset.i18nHtml = pad ? 'game.padKeys' : 'game.keys';
-  help.innerHTML = t(help.dataset.i18nHtml);
+  showHelp(pad);
   if (pad) toast(t('toast.gamepad'));
 }
+
+/**
+ * Help bar of the keys: of the keyboard or, while one is connected, of the gamepad for one player; of both
+ * keyboard players with more (#51).
+ * @param {boolean} pad
+ */
+function showHelp(pad) {
+  const help = $('keys');
+  help.dataset.i18nHtml = players.length > 1 ? 'game.seatKeys' : pad ? 'game.padKeys' : 'game.keys';
+  help.innerHTML = t(help.dataset.i18nHtml);
+}
+showHelp(false);
 
 // ------------------------------------------------------------------ boucle
 let last = performance.now(),
@@ -2385,7 +2444,7 @@ function frame(t) {
   if (el > 0) fps += (1 / el - fps) * 0.05;
   last = t;
   if (!running) return;
-  pollPad(el);
+  pollPads(el);
   if (!paused) {
     acc += el;
     while (acc >= STEP) {
@@ -2441,65 +2500,55 @@ function runAction(action, repeat) {
   return true;
 }
 
-/** Actions of the game keys, in the order they are checked. */
-const GAME_ACTIONS = /** @type {const} */ ([
-  'doors',
-  'horn',
-  'indicatorLeft',
-  'indicatorRight',
-  'map',
-  'pause',
-  'menu',
-  'camera',
-  'resetView',
-  'guidance',
-  'replace',
-]);
+/** Actions of the game keys shared by every player (#51). */
+const SHARED_ACTIONS = /** @type {const} */ (['map', 'pause', 'menu']);
 
 addEventListener('keydown', (e) => {
   // typing a report drives nothing (#193)
   if (/** @type {HTMLDialogElement} */ ($('reportBox')).open) return;
-  const k = driveKey(e.code);
-  if (k) {
-    keys[k] = true;
-    e.preventDefault();
-  }
+  if (holdDriveKey(e.code, true)) e.preventDefault();
   if (!running) return;
-  for (const action of GAME_ACTIONS)
-    if (isAction(action, e.code, bindings) && runAction(action, e.repeat) && action === 'doors')
-      e.preventDefault();
+  for (const action of SEAT_ACTIONS) {
+    const k = seatOfKey(seats, action, e.code);
+    // the driving actions are held by holdDriveKey; others fire on the player whose key it is
+    if (k >= 0 && withPlayer(k, () => runAction(action, e.repeat))) e.preventDefault();
+  }
+  for (const action of SHARED_ACTIONS) if (isAction(action, e.code, bindings)) runAction(action, e.repeat);
   if (isAction('debug', e.code, bindings)) {
     setDebug(!debug);
     e.preventDefault();
   } else if (debug && debugKey(e)) e.preventDefault();
 });
 addEventListener('keyup', (e) => {
-  const k = driveKey(e.code);
-  if (k) keys[k] = false;
-  if (isAction('horn', e.code, bindings)) sound.hornStop();
+  holdDriveKey(e.code, false);
+  if (seatOfKey(seats, 'horn', e.code) >= 0) sound.hornStop();
   if (debug) debugKeyUp(e);
 });
 addEventListener('blur', () => {
-  keys.up = keys.down = keys.left = keys.right = false;
+  releaseKeys();
   sound.hornStop();
 });
 // camera libre : glisser avec le bouton gauche sur la vue 3D
-/** @type {{x: number, y: number} | null} */
+/** where the drag is and the player whose view it turns (#51) @type {{x: number, y: number, seat: number} | null} */
 let orbitDrag = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !running) return;
-  orbitDrag = { x: e.clientX, y: e.clientY };
+  const seat = viewAt(layout, e.clientX, e.clientY);
+  if (seat < 0) return;
+  orbitDrag = { x: e.clientX, y: e.clientY, seat };
   canvas.setPointerCapture(e.pointerId);
   canvas.classList.add('drag');
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!orbitDrag) return;
-  if (flying) fly.turn(e.clientX - orbitDrag.x, e.clientY - orbitDrag.y);
-  else {
-    const auto = autoView();
-    player.orbit.drag(e.clientX - orbitDrag.x, e.clientY - orbitDrag.y, auto.yaw, auto.pitch);
-  }
-  orbitDrag = { x: e.clientX, y: e.clientY };
+  const { x, y, seat } = orbitDrag;
+  if (flying) fly.turn(e.clientX - x, e.clientY - y);
+  else
+    withPlayer(seat, () => {
+      const auto = autoView();
+      player.orbit.drag(e.clientX - x, e.clientY - y, auto.yaw, auto.pitch);
+    });
+  orbitDrag = { x: e.clientX, y: e.clientY, seat };
 });
 const endOrbitDrag = () => {
   orbitDrag = null;
@@ -2512,10 +2561,9 @@ canvas.addEventListener(
   (e) => {
     e.preventDefault();
     const C = S.camera;
-    player.zoom = Math.max(
-      C.zoomMin,
-      Math.min(C.zoomMax, player.zoom * Math.exp(e.deltaY * C.zoomPerWheelUnit)),
-    );
+    const one = players[viewAt(layout, e.clientX, e.clientY)];
+    if (one)
+      one.zoom = Math.max(C.zoomMin, Math.min(C.zoomMax, one.zoom * Math.exp(e.deltaY * C.zoomPerWheelUnit)));
   },
   { passive: false },
 );
@@ -2541,7 +2589,7 @@ function storage() {
 
 async function boot() {
   try {
-    await initI18n({ language: preferences.language, bindings, pad: padBindings });
+    await initI18n({ language: preferences.language, bindings, seats, pad: padBindings });
     return applyPreferences(await loadSettings(), preferences);
   } catch (e) {
     showLoadError(e);

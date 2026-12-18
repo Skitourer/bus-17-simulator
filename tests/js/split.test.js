@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitScreen } from '../../src/hd2d/split.js';
+import { splitScreen, viewAt } from '../../src/hd2d/split.js';
 
 /** Area of the views and the map, to check that they cover the screen. @param {ReturnType<typeof splitScreen>} s */
 const area = (s) => [...s.views, ...(s.map ? [s.map] : [])].reduce((sum, r) => sum + r.w * r.h, 0);
@@ -33,5 +33,16 @@ describe('splitScreen (#51)', () => {
     expect(four.map).toBeNull();
     expect(area(four)).toBe(1281 * 721);
     expect(area(three)).toBe(1280 * 720);
+  });
+});
+
+describe('viewAt (#51)', () => {
+  it('finds the view under the pointer, none on the map cell', () => {
+    const three = splitScreen(3, 1280, 720, false);
+    expect(viewAt(three, 10, 10)).toBe(0);
+    expect(viewAt(three, 640, 10)).toBe(1);
+    expect(viewAt(three, 10, 700)).toBe(2);
+    expect(viewAt(three, 1000, 700)).toBe(-1);
+    expect(viewAt(splitScreen(1, 1280, 720, false), 1279, 719)).toBe(0);
   });
 });

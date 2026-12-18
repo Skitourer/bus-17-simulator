@@ -42,3 +42,11 @@ export function splitScreen(count, width, height, sideBySide) {
   ];
   return { views: cells.slice(0, count), map: count === 3 ? cells[3] : null };
 }
+
+/**
+ * Player whose view holds the point (x, y) of the screen, or -1 (the map cell).
+ * @param {{views: readonly Rect[]}} layout @param {number} x @param {number} y
+ */
+export function viewAt(layout, x, y) {
+  return layout.views.findIndex((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+}

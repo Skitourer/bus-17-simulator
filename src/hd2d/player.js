@@ -72,6 +72,10 @@ export class Player {
     this.doors = new Doors(S.gameplay);
     /** whether the test pilot is stopping at a traffic light */
     this.autopilotHolds = false;
+    /** driving keys of this player held down @type {Record<keyof import('../common/types.js').DriveInput, boolean>} */
+    this.keys = { up: false, down: false, left: false, right: false };
+    /** pedals and wheel from this player's gamepad, null without one @type {import('../common/types.js').DriveInput | null} */
+    this.padInput = null;
 
     // route and service, set by load()
     /** every route of the line, the player's one included @type {Track[]} */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PAD_BINDINGS,
+  assignPads,
   combineInput,
   deadZone,
   firstPressed,
@@ -143,5 +144,39 @@ describe('combineInput', () => {
       left: 0,
       right: 0.7,
     });
+  });
+});
+
+describe('assignPads (#51)', () => {
+  it('gives the gamepad of a single player to that player', () => {
+    expect([...assignPads(new Map(), [2], 1, 1)]).toEqual([[2, 0]]);
+    expect([...assignPads(new Map(), [0, 1], 1, 1)]).toEqual([[0, 0]]);
+  });
+
+  it('serves the players without keys first, then the others in order', () => {
+    expect([...assignPads(new Map(), [0, 1, 2], 3, 2)]).toEqual([
+      [0, 2],
+      [1, 0],
+      [2, 1],
+    ]);
+    expect([...assignPads(new Map(), [0], 2, 2)]).toEqual([[0, 0]]);
+  });
+
+  it('keeps the player of a gamepad while it stays connected', () => {
+    const before = new Map([
+      [0, 2],
+      [1, 0],
+    ]);
+    // gamepad 0 unplugged, then a new one: it takes the player left without a gamepad
+    const after = assignPads(before, [1], 3, 2);
+    expect([...after]).toEqual([[1, 0]]);
+    expect([...assignPads(after, [1, 3], 3, 2)]).toEqual([
+      [1, 0],
+      [3, 2],
+    ]);
+  });
+
+  it('drops the players who left the game', () => {
+    expect([...assignPads(new Map([[0, 3]]), [0], 2, 2)]).toEqual([[0, 0]]);
   });
 });

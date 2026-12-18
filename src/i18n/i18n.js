@@ -1,6 +1,6 @@
 // @ts-check
 import { PAD_BINDINGS, padPlaceholders } from '../common/gamepad.js';
-import { BINDINGS, guessLayout, keyLabel, keyPlaceholders } from '../common/keys.js';
+import { BINDINGS, guessLayout, keyLabel, keyPlaceholders, seatPlaceholders } from '../common/keys.js';
 
 /**
  * Translations: every player-facing text lives in src/i18n/<lang>.json, looked up by a dotted key.
@@ -70,16 +70,20 @@ export function t(key, params = {}) {
  * Key labels of the player's keyboard layout (#44), as placeholders. The browser layout map
  * (`navigator.keyboard`, Chromium only) may be missing or refused (e.g. in a frame); the layout is then
  * guessed from the language.
- * @param {import('../common/keys.js').Bindings} [bindings] @returns {Promise<Record<string, string>>}
+ * @param {import('../common/keys.js').Bindings} [bindings]
+ * @param {readonly import('../common/keys.js').SeatBindings[]} [seats] keys of each keyboard player (#51)
+ * @returns {Promise<Record<string, string>>}
  */
-export async function keyLabelParams(bindings = BINDINGS) {
+export async function keyLabelParams(bindings = BINDINGS, seats = []) {
   /** @type {{getLayoutMap?: () => Promise<Map<string, string>>} | undefined} */
   const keyboard = /** @type {any} */ (navigator).keyboard;
   /** @type {Map<string, string> | null} */
   let layoutMap = null;
   if (keyboard?.getLayoutMap) layoutMap = await keyboard.getLayoutMap().catch(() => null);
   const layout = guessLayout(navigator.languages);
-  return keyPlaceholders((code) => keyLabel(code, layoutMap, layout, (c) => lookup('keys.' + c)), bindings);
+  /** @param {string} code */
+  const label = (code) => keyLabel(code, layoutMap, layout, (c) => lookup('keys.' + c));
+  return { ...keyPlaceholders(label, bindings), ...seatPlaceholders(label, seats) };
 }
 
 /**
@@ -98,9 +102,9 @@ export function translatePage(root) {
 
 /**
  * Load the player's language file and translate the page; resolves once texts are ready.
- * @param {{language?: string, bindings?: import('../common/keys.js').Bindings, pad?: import('../common/gamepad.js').PadBindings}} [options]
+ * @param {{language?: string, bindings?: import('../common/keys.js').Bindings, seats?: readonly import('../common/keys.js').SeatBindings[], pad?: import('../common/gamepad.js').PadBindings}} [options]
  * language chosen in the settings ('' or none: the browser's), and the player's key and gamepad bindings
- * for the key and button labels
+ * for the key and button labels, with the keys of each player of a split-screen game
  */
 export async function initI18n(options = {}) {
   const preferred = options.language ? [options.language, ...navigator.languages] : navigator.languages;
@@ -110,7 +114,7 @@ export async function initI18n(options = {}) {
   const dev = ['localhost', '127.0.0.1'].includes(location.hostname);
   setMessages(await res.json(), { strict: dev });
   setGlobalParams({
-    ...(await keyLabelParams(options.bindings)),
+    ...(await keyLabelParams(options.bindings, options.seats)),
     ...padPlaceholders(options.pad ?? PAD_BINDINGS),
   });
   document.documentElement.lang = lang;
