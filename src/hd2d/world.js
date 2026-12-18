@@ -15,6 +15,7 @@ import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
 import { quayWalls, waterSurface } from './water.js';
 import { deckFromRecord } from './ground.js';
+import { tunnelTriangles } from './tunnel.js';
 import { BillboardPool } from './instances.js';
 import { TileSet } from './tileset.js';
 import { PlaceGrid, placesAlong } from './lamps.js';
@@ -735,8 +736,9 @@ function routeStrip(hf, track, guide) {
  * Tunnel mouths (#14): a concrete box over the first metres of each tunnel, open towards the road, dark
  * inside, except at the underpasses (#86), whose floor goes on inside.
  * @param {Ground} hf @param {string} key tile @param {number[][]} portals [x, y, heading (mrad), width] (dm)
+ * @param {number} clearance height of the tunnel vault above the road (m)
  */
-function tunnelMouths(hf, key, portals) {
+function tunnelMouths(hf, key, portals, clearance) {
   const [ox, oy] = tileOrigin(hf, key);
   /** @type {number[]} */
   const P = [];
@@ -745,9 +747,8 @@ function tunnelMouths(hf, key, portals) {
   const concrete = new THREE.Color('#9d998f'),
     dark = new THREE.Color('#0b0b0c');
   const m = new THREE.Matrix4();
-  // a cut-and-cover mouth: the clearance of the building passages, 1 m walls and roof, 10 m deep
-  const clearance = 4.5,
-    wall = 1,
+  // a cut-and-cover mouth: 1 m walls and roof, 10 m deep
+  const wall = 1,
     depth = 10;
   /** @param {THREE.BufferGeometry} g @param {THREE.Color} col */
   const add = (g, col) => {
@@ -792,63 +793,54 @@ function tunnelMouths(hf, key, portals) {
 }
 
 /**
- * Underpasses (#86): the road floor, the walls and the ceiling of the covered part, under the ground of the
- * roads above; seen through the mouths and from inside.
- * @param {Ground} hf @param {string} key tile @param {number[][]} records [edge, width, x, y, z, ...] (dm)
+ * Tunnel interiors (#86, #175): the road floor, the walls with their darker skirt, the vault and the ceiling
+ * lights of every tunnel, under the ground of the hill or of the streets above. The inside is lit by its
+ * own lights, the same by day and by night: its colours ignore the sun. The top of the roof slab, seen
+ * where the ground is open over the mouths, takes the daylight.
+ * @param {string} key tile @param {number[][]} records [edge, width, x, y, z, ...] (dm)
+ * @param {Ground} hf @param {import('./tunnel.js').TunnelSettings} p
  */
-function underpasses(hf, key, records) {
+function tunnelInteriors(hf, key, records, p) {
   const [ox, oy] = tileOrigin(hf, key);
-  /** @type {number[]} */
-  const P = [];
-  /** @type {number[]} */
-  const C = [];
-  const road = new THREE.Color('#4b4c51'),
-    concrete = new THREE.Color('#8d897f');
-  // the clearance of the tunnel mouths
-  const clearance = 4.5;
-  /** @param {number[][]} q quad corners @param {THREE.Color} col */
-  const quad = (q, col) => {
-    P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
-    for (let k = 0; k < 6; k++) C.push(col.r, col.g, col.b);
+  /** @type {Record<import('./tunnel.js').TunnelPart, string>} */
+  const colours = {
+    floor: '#3a3b3f',
+    skirt: '#5d5a54',
+    wall: '#a7a395',
+    vault: '#7d796f',
+    lamp: '#fff4d2',
+    top: '#8d897f',
   };
+  /** @type {number[]} */
+  const inside = [];
+  /** @type {number[]} */
+  const insideColours = [];
+  /** @type {number[]} */
+  const top = [];
   for (const [, ...rec] of records) {
-    const t = deckFromRecord(rec, ox, oy),
-      w = t.halfWidth + 0.5;
-    for (let i = 0; i + 1 < t.x.length; i++) {
-      const dx = t.x[i + 1] - t.x[i],
-        dy = t.y[i + 1] - t.y[i];
-      const L = Math.hypot(dx, dy) || 1;
-      /** @param {number} k @param {number} side @param {number} dz */
-      const p = (k, side, dz) => [t.x[k] + (dy / L) * w * side, t.z[k] + dz, -(t.y[k] - (dx / L) * w * side)];
-      quad([p(i, -1, 0.05), p(i, 1, 0.05), p(i + 1, 1, 0.05), p(i + 1, -1, 0.05)], road);
-      quad(
-        [p(i, -1, clearance), p(i + 1, -1, clearance), p(i + 1, 1, clearance), p(i, 1, clearance)],
-        concrete,
-      );
-      // the top of the slab, seen where the ground is open over the mouths (#86)
-      quad(
-        [
-          p(i, -1, clearance + 1),
-          p(i + 1, -1, clearance + 1),
-          p(i + 1, 1, clearance + 1),
-          p(i, 1, clearance + 1),
-        ],
-        concrete,
-      );
-      for (const side of [-1, 1])
-        quad([p(i, side, 0), p(i + 1, side, 0), p(i + 1, side, clearance), p(i, side, clearance)], concrete);
+    const parts = tunnelTriangles(deckFromRecord(rec, ox, oy), p);
+    top.push(...parts.top);
+    for (const part of /** @type {const} */ (['floor', 'skirt', 'wall', 'vault', 'lamp'])) {
+      const colour = new THREE.Color(colours[part]);
+      inside.push(...parts[part]);
+      for (let k = 0; k < parts[part].length / 3; k++) insideColours.push(colour.r, colour.g, colour.b);
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(
-    geo,
-    new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+  const group = new THREE.Group();
+  const lit = new THREE.BufferGeometry();
+  lit.setAttribute('position', new THREE.Float32BufferAttribute(inside, 3));
+  lit.setAttribute('color', new THREE.Float32BufferAttribute(insideColours, 3));
+  group.add(new THREE.Mesh(lit, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  const slab = new THREE.BufferGeometry();
+  slab.setAttribute('position', new THREE.Float32BufferAttribute(top, 3));
+  slab.computeVertexNormals();
+  const roof = new THREE.Mesh(
+    slab,
+    new THREE.MeshLambertMaterial({ color: colours.top, side: THREE.DoubleSide }),
   );
-  mesh.receiveShadow = true;
-  return mesh;
+  roof.receiveShadow = true;
+  group.add(roof);
+  return group;
 }
 
 // ------------------------------------------------------------------ batiments
@@ -1770,8 +1762,8 @@ export function buildWorld(scene, hf, data, track, settings, season) {
         const above = buildings(hf, objects.over, seedOf(key), walls(lights), street, objects.lifts);
         block.add(above.walls, above.roofs);
       }
-      if (tile.portals?.length) streets.add(tunnelMouths(hf, key, tile.portals));
-      if (tile.tunnels?.length) streets.add(underpasses(hf, key, tile.tunnels));
+      if (tile.portals?.length) streets.add(tunnelMouths(hf, key, tile.portals, settings.tunnels.clearance));
+      if (tile.tunnels?.length) streets.add(tunnelInteriors(hf, key, tile.tunnels, settings.tunnels));
       if (tile.terraces?.length) streets.add(retainingWalls(hf, key, tile.terraces, street));
       return {
         fineGround: terrainTile(hf, key, tile, materialOf(key)),

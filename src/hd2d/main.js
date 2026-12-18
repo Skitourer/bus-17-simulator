@@ -81,6 +81,7 @@ import { OtherTrams } from './otherTrams.js';
 import { LoadProgress } from './loading.js';
 import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { makeTram } from './tram3d.js';
+import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
 
 /** @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -224,6 +225,8 @@ function driveKey(code) {
 let hf;
 /** height of the bus on the drivable surface (decides between a bridge deck and the ground below) */
 let busZ = 0;
+/** darkness of the tunnel the vehicle is in (#175): 0 in the open, 1 deep inside */
+let tunnelDark = 0;
 /** @type {Track} */
 let track;
 /** offset of the bus lane at each route point (m to the right of the centre line), set by load() @type {Float64Array} */
@@ -1373,6 +1376,8 @@ function render(dt) {
     tramLook.setCab(keys.up ? 1 : keys.down ? -1 : 0, dt, Math.abs(drive.v) * 3.6, !doors.closed);
   }
 
+  tunnelDark = tunnelShade(tunnelDark, !flying && inTunnel(c.x, c.y, z) !== null, dt, S.tunnels);
+
   // camera
   const inside = flying ? null : interiorView();
   const m = CAMS[Math.min(camMode, CAMS.length - 1)];
@@ -1598,9 +1603,21 @@ function followCamera(dt, m, sh) {
   const tz = sh(tx, ty) + S.camera.targetHeight;
   const cx = tx - Math.cos(view.yaw) * Math.cos(view.pitch) * D,
     cy = ty - Math.sin(view.yaw) * Math.cos(view.pitch) * D;
-  const cz = Math.max(tz + Math.sin(view.pitch) * D, hf.h(cx, cy) + S.camera.groundClearance);
+  const high = tz + Math.sin(view.pitch) * D;
+  const floor = inTunnel(c.x, c.y, busZ);
+  // in a tunnel the camera stays under the vault and out of the rock (#175)
+  const place =
+    floor === null
+      ? { x: cx, y: cy, z: Math.max(high, hf.h(cx, cy) + S.camera.groundClearance) }
+      : cameraInTunnel(
+          { x: tx, y: ty, floor },
+          { x: cx, y: cy, z: high },
+          (x, y) => ({ floor: hf.tunnelAt(x, y), ground: hf.h(x, y) }),
+          S.tunnels,
+          S.camera.groundClearance,
+        );
   $('camReset').hidden = orbit.state === 'auto';
-  camera.position.set(cx, cz, -cy);
+  camera.position.set(place.x, place.z, -place.y);
   camera.lookAt(tx, tz, -ty);
 }
 
@@ -1625,6 +1642,15 @@ function flyCamera(dt) {
   camera.lookAt(look.x, look.z, -look.y);
 }
 
+/**
+ * Floor height of the tunnel a vehicle at height z is driving in at (x, y), null in the open.
+ * @param {number} x @param {number} y @param {number} z
+ */
+function inTunnel(x, y, z) {
+  const floor = hf.tunnelAt(x, y);
+  return floor !== null && Math.abs(floor - z) < S.world.deckCatch ? floor : null;
+}
+
 /** Sky, fog and lights for the sun and the moon over Grenoble at the time of the game (#55). */
 function updateDaylight() {
   const [latitude, longitude] = lineIndex.origin;
@@ -1640,9 +1666,10 @@ function updateDaylight() {
   world.water.uniforms.skyMid.value.setRGB(...look.skyMiddle, srgb);
   hemi.color.setRGB(...look.ambientSky, srgb);
   hemi.groundColor.setRGB(...look.ambientGround, srgb);
-  hemi.intensity = look.ambientIntensity;
+  // the tunnel lights the vehicle, not the sky (#175)
+  hemi.intensity = look.ambientIntensity * daylightShare(tunnelDark, S.tunnels);
   sun.color.setRGB(...look.light.colour, srgb);
-  sun.intensity = look.light.intensity;
+  sun.intensity = look.light.intensity * (1 - tunnelDark);
   sunDir.set(...towards(look.light));
   world.setNight(look.night);
   setBillboardLight(look.billboard);
