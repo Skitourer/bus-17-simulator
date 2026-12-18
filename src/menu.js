@@ -4,7 +4,16 @@
  * departure), the settings (preferences kept in the browser) and the credits. Choices are remembered
  * locally.
  */
-import { alignDate, dateLabel, dayLabel, dayTypeDates, toSec, weekdaysOn } from './common/service.js';
+import {
+  MAX_PLAYERS,
+  alignDate,
+  dateLabel,
+  dayLabel,
+  dayTypeDates,
+  toSec,
+  weekdaysOn,
+} from './common/service.js';
+import { departuresNear, gameQuery, keptDeparture, parseMenuState } from './common/seats.js';
 import {
   FAMILIES,
   departuresOf,
@@ -39,39 +48,48 @@ import {
 /** @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const KEY = 'bus17.menu';
-/** @type {{line?: string, direction?: number, bus?: string, season?: string, customDate?: string}} */
-let saved = {};
+const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
+/** @type {unknown} */
+let stored = null;
 try {
-  saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+  stored = JSON.parse(localStorage.getItem(KEY) || 'null');
 } catch (e) {
-  saved = {};
+  stored = null;
 }
+const menuState = parseMenuState(stored);
+/** what each player drives (#51); only the first `playerCount` ones play */
+const seats = menuState.seats;
+let playerCount = menuState.count;
+/** the player whose choices the screen shows */
+let current = 0;
+/** the seat on screen: the line, direction, bus and departure of the current player */
+let sel = seats[0];
 const save = () => {
   try {
-    const { line, direction, bus, season, customDate } = sel;
-    localStorage.setItem(KEY, JSON.stringify({ line, direction, bus, season, customDate }));
+    const kept = seats.map(({ line, direction, bus }) => ({ line, direction, bus }));
+    const { season, customDate } = shared;
+    // the first player's choice also at the top level, as a solo menu kept it
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ ...kept[0], season, customDate, count: playerCount, seats: kept }),
+    );
   } catch (e) {
     /* stockage indisponible */
   }
 };
 
-const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
-const sel = {
-  line: saved.line ?? '17',
-  // GTFS direction id
-  direction: saved.direction ?? 1,
-  bus: saved.bus === 'art' ? 'art' : 'std',
+/** choices of the whole game: the timetable of the day and the date, shared by every player */
+const shared = {
   // day type and its service date "YYYYMMDD"
   dayType: '',
   day: '',
-  // departure "HH:MM" and its route (index in the line file)
-  dep: '',
-  route: -1,
   date: '',
   // '' the service date, a season, or 'custom' for the date field (#70)
-  season: SEASONS.includes(saved.season ?? '') || saved.season === 'custom' ? (saved.season ?? '') : '',
-  customDate: /^\d{8}$/.test(saved.customDate ?? '') ? (saved.customDate ?? '') : '',
+  season: SEASONS.includes(menuState.season) || menuState.season === 'custom' ? menuState.season : '',
+  customDate: menuState.customDate,
 };
+/** departures the other players may take around the first one's (s), from game.json */
+let departureWindow = 1800;
 /** @type {import('./settings/settings.js').Settings['seasons']} */
 let seasons;
 /** @type {import('./common/types.js').LineIndex | null} */
@@ -118,16 +136,117 @@ async function pickLine(id) {
   sel.line = id;
   sel.dep = '';
   render();
-  if (lineFiles.has(id)) return;
+  if (await readLine(id)) render();
+}
+
+/**
+ * Read the file of a line once; whether it was read now. @param {string} id
+ */
+async function readLine(id) {
+  if (lineFiles.has(id)) return false;
   try {
     const res = await fetch(`data/grenoble/lines/${encodeURIComponent(id)}.json`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     lineFiles.set(id, await res.json());
   } catch (e) {
     $('dirChips').replaceChildren(emptyNote(t('menu.loadError', { error: String(e) })));
-    return;
+    return false;
   }
-  if (sel.line === id) render();
+  return true;
+}
+
+/**
+ * Routes of the chosen direction of a seat, the direction moved to the first one the line has.
+ * @param {import('./common/seats.js').MenuSeat} seat @param {import('./common/types.js').LineData} line
+ */
+function seatRoutes(seat, line) {
+  const directions = directionsOf(line);
+  if (!directions.some((d) => d.direction === seat.direction)) seat.direction = directions[0].direction;
+  return directions.find((d) => d.direction === seat.direction)?.routes ?? [];
+}
+
+/**
+ * Departures the k-th player may take on the service date: all of them for the first player, those near
+ * the first player's departure and not taken by a player before it for the others (#51).
+ * @param {number} k @param {import('./common/types.js').LineData} line @param {number[]} routes
+ */
+function offeredDepartures(k, line, routes) {
+  const all = shared.day ? departuresOf(line, routes, shared.day) : [];
+  if (!k) return all;
+  const taken = seats
+    .slice(0, k)
+    .filter((other) => other.line === seats[k].line)
+    .map((other) => ({ time: other.dep, route: other.route }));
+  return departuresNear(all, seats[0].dep, departureWindow, taken);
+}
+
+/**
+ * Keep the departure of every other player valid once the first player's or another one's changed: its
+ * own if still offered, else the nearest one; their line files are read on the way.
+ */
+function fixSeats() {
+  for (let k = 1; k < playerCount; k++) {
+    if (k === current) continue;
+    const seat = seats[k];
+    const line = lineFiles.get(seat.line);
+    if (!line) {
+      seat.dep = '';
+      void readLine(seat.line).then((read) => read && render());
+      continue;
+    }
+    const kept = keptDeparture(
+      offeredDepartures(k, line, seatRoutes(seat, line)),
+      { time: seat.dep, route: seat.route },
+      seats[0].dep,
+    );
+    seat.dep = kept?.time ?? '';
+    seat.route = kept?.route ?? -1;
+  }
+}
+
+/** Number of players, then a tab per player when there are several (#51). */
+function renderPlayers() {
+  chips(
+    $('playerChips'),
+    Array.from({ length: MAX_PLAYERS }, (_, k) => ({ value: k + 1, label: String(k + 1) })),
+    playerCount,
+    (count) => {
+      playerCount = count;
+      if (current >= count) showSeat(0);
+      render();
+    },
+  );
+  const tabs = $('seatChips');
+  tabs.hidden = playerCount === 1;
+  chips(
+    tabs,
+    seats.slice(0, playerCount).map((seat, k) => {
+      const summary = lineIndex?.lines.find((l) => l.id === seat.line);
+      return {
+        value: k,
+        label: t('menu.player', { n: k + 1 }),
+        detail: seat.dep,
+        ...(summary ? { badge: summary } : {}),
+      };
+    }),
+    current,
+    (k) => {
+      showSeat(k);
+      render();
+    },
+  );
+  $('seatNote').hidden = current === 0;
+  $('seatNote').textContent = t('menu.otherPlayer', {
+    minutes: Math.round(departureWindow / 60),
+    dep: seats[0].dep || '—',
+  });
+}
+
+/** Show the choices of the k-th player. @param {number} k */
+function showSeat(k) {
+  current = k;
+  sel = seats[k];
+  if (!lineFiles.has(sel.line)) void readLine(sel.line).then((read) => read && render());
 }
 
 /**
@@ -176,6 +295,7 @@ function render() {
     el.style.color = summary.text_color;
   }
   lineChips(lineIndex.lines, summary);
+  renderPlayers();
   const goButton = /** @type {HTMLButtonElement} */ ($('goBtn'));
   goButton.disabled = true;
   const line = lineFiles.get(sel.line);
@@ -183,8 +303,8 @@ function render() {
     $('dirChips').replaceChildren(emptyNote(t('menu.loading')));
     return;
   }
+  const routes = seatRoutes(sel, line);
   const directions = directionsOf(line);
-  if (!directions.some((d) => d.direction === sel.direction)) sel.direction = directions[0].direction;
   chips(
     $('dirChips'),
     directions.map(({ direction, routes }) => {
@@ -210,25 +330,13 @@ function render() {
     },
   );
 
-  const routes = directions.find((d) => d.direction === sel.direction)?.routes ?? [];
-  const days = dayTypeDates(line.calendar, new Date()).filter(
-    (d) => departuresOf(line, routes, d.date).length,
-  );
-  const chosen = days.find((d) => d.type === sel.dayType) ?? days[0];
-  sel.dayType = chosen?.type ?? '';
-  sel.day = chosen?.date ?? '';
-  chips(
-    $('dayChips'),
-    days.map((d) => ({ value: d.type, label: dayLabel(d.type) })),
-    sel.dayType,
-    (v) => {
-      sel.dayType = v;
-      sel.dep = '';
-      render();
-    },
-  );
-  renderSeason(line);
+  // the day and the date are the first player's, for every player: one timetable, one clock
+  for (const id of ['dayChips', 'seasonChips'])
+    /** @type {HTMLElement} */ ($(id).closest('.group')).hidden = current > 0;
+  if (current === 0) renderDay(line, routes);
   renderDepartures(line, routes);
+  fixSeats();
+  renderPlayers();
 
   // a tram line is driven with its tram (#139): no bus to choose
   const tram = line.mode === 'tram';
@@ -242,8 +350,32 @@ function render() {
     };
   }
 
-  goButton.disabled = !sel.dep;
+  goButton.disabled = seats.slice(0, playerCount).some((seat) => !seat.dep);
   save();
+}
+
+/**
+ * Day types of the first player's line, and the date of the game.
+ * @param {import('./common/types.js').LineData} line @param {number[]} routes
+ */
+function renderDay(line, routes) {
+  const days = dayTypeDates(line.calendar, new Date()).filter(
+    (d) => departuresOf(line, routes, d.date).length,
+  );
+  const chosen = days.find((d) => d.type === shared.dayType) ?? days[0];
+  shared.dayType = chosen?.type ?? '';
+  shared.day = chosen?.date ?? '';
+  chips(
+    $('dayChips'),
+    days.map((d) => ({ value: d.type, label: dayLabel(d.type) })),
+    shared.dayType,
+    (v) => {
+      shared.dayType = v;
+      sel.dep = '';
+      render();
+    },
+  );
+  renderSeason(line);
 }
 
 /**
@@ -251,10 +383,13 @@ function render() {
  * @param {import('./common/types.js').LineData} line @param {number[]} routes
  */
 function renderDepartures(line, routes) {
-  const deps = sel.day ? departuresOf(line, routes, sel.day) : [];
+  const deps = offeredDepartures(current, line, routes);
   const now = new Date(),
     nowS = now.getHours() * 3600 + now.getMinutes() * 60;
-  const next = deps.find((d) => toSec(d.time) >= nowS) || deps[0];
+  // the next departure of the day, or for another player the nearest to the first player's
+  const next = current
+    ? keptDeparture(deps, { time: '', route: -1 }, seats[0].dep)
+    : deps.find((d) => toSec(d.time) >= nowS) || deps[0];
   if (!deps.some((d) => d.time === sel.dep && d.route === sel.route)) {
     sel.dep = next?.time ?? '';
     sel.route = next?.route ?? -1;
@@ -284,14 +419,7 @@ function renderDepartures(line, routes) {
 }
 
 $('goBtn').onclick = () => {
-  const q = new URLSearchParams({
-    line: sel.line,
-    route: String(sel.route),
-    day: sel.day,
-    date: sel.date,
-    dep: sel.dep,
-    bus: lineFiles.get(sel.line)?.mode === 'tram' ? 'tram' : sel.bus,
-  });
+  const q = gameQuery(shared, seats.slice(0, playerCount), (id) => lineFiles.get(id)?.mode === 'tram');
   location.href = 'hd2d.html?' + q;
 };
 
@@ -301,37 +429,37 @@ $('goBtn').onclick = () => {
  * @param {import('./common/types.js').LineData} line
  */
 function renderSeason(line) {
-  const serviceDay = sel.day;
+  const serviceDay = shared.day;
   if (!serviceDay) return;
   const year = +serviceDay.slice(0, 4);
   /** @type {string} */
   let wanted = serviceDay;
-  if (sel.season === 'custom' && sel.customDate) wanted = sel.customDate;
-  else if (SEASONS.includes(sel.season))
-    wanted = dateOfDay(year, seasons.keys[/** @type {keyof typeof seasons.keys} */ (sel.season)].day);
-  sel.date = alignDate(wanted, weekdaysOn(line.calendar, serviceDay));
+  if (shared.season === 'custom' && shared.customDate) wanted = shared.customDate;
+  else if (SEASONS.includes(shared.season))
+    wanted = dateOfDay(year, seasons.keys[/** @type {keyof typeof seasons.keys} */ (shared.season)].day);
+  shared.date = alignDate(wanted, weekdaysOn(line.calendar, serviceDay));
   chips(
     $('seasonChips'),
     [
       { value: '', label: t('menu.seasonService') },
       ...SEASONS.map((value) => ({ value, label: t('menu.' + value) })),
     ],
-    sel.season,
+    shared.season,
     (season) => {
-      sel.season = season;
+      shared.season = season;
       render();
     },
   );
   const input = /** @type {HTMLInputElement} */ ($('dateInput'));
-  input.value = `${sel.date.slice(0, 4)}-${sel.date.slice(4, 6)}-${sel.date.slice(6, 8)}`;
+  input.value = `${shared.date.slice(0, 4)}-${shared.date.slice(4, 6)}-${shared.date.slice(6, 8)}`;
   input.onchange = () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.value)) return;
-    sel.season = 'custom';
-    sel.customDate = input.value.replaceAll('-', '');
+    shared.season = 'custom';
+    shared.customDate = input.value.replaceAll('-', '');
     render();
   };
   $('dateNote').textContent = t('menu.gameDate', {
-    date: dateLabel(sel.date, document.documentElement.lang),
+    date: dateLabel(shared.date, document.documentElement.lang),
   });
 }
 
@@ -648,6 +776,7 @@ async function start() {
   try {
     const settings = await loadSettings();
     seasons = settings.seasons;
+    departureWindow = settings.gameplay.seatDepartureWindow;
     audioSettings = settings.audio;
     playMenuMusic();
     const res = await fetch('data/grenoble/lines/index.json');
@@ -659,7 +788,7 @@ async function start() {
     return;
   }
   const lines = lineIndex.lines;
-  if (!lines.some((l) => l.id === sel.line)) sel.line = lines[0].id;
+  for (const seat of seats) if (!lines.some((l) => l.id === seat.line)) seat.line = lines[0].id;
   $('titleBadges').replaceChildren(...lines.map((l) => lineBadge(l, true)));
   await pickLine(sel.line);
 }

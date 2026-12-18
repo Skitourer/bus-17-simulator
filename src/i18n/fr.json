@@ -1,5 +1,8 @@
 {
   "menu": {
+    "players": "Joueurs",
+    "player": "Joueur {n}",
+    "otherPlayer": "Départs à {minutes} min au plus de celui du joueur 1 ({dep}) : l'horloge est la même pour tous. Le jour et la date sont ceux du joueur 1.",
     "pageTitle": "Bus Grenoble · Simulateur",
     "title": "Simulateur de bus · Grenoble",
     "subtitle": "Tracés, arrêts et horaires réels du réseau M réso",

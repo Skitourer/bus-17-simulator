@@ -17,6 +17,7 @@ export default defineConfig({
         'src/common/lines.js',
         'src/common/astro.js',
         'src/common/keys.js',
+        'src/common/seats.js',
         'src/i18n/i18n.js',
         'src/world/track.js',
         'src/hd2d/heightfield.js',

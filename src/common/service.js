@@ -221,7 +221,7 @@ export const MAX_PLAYERS = 4;
  * player (#51); a missing one is the first player's departure, route 0 and a standard bus.
  * @param {URLSearchParams} q @returns {Seat[]}
  */
-function seatsParam(q) {
+export function seatsParam(q) {
   const lines = q.getAll('line').filter(Boolean),
     routes = q.getAll('route'),
     deps = q.getAll('dep'),

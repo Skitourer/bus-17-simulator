@@ -349,6 +349,13 @@
       "max": 10,
       "doc": "Time off route before the warning shows."
     },
+    "seatDepartureWindow": {
+      "value": 1800,
+      "unit": "s",
+      "min": 300,
+      "max": 7200,
+      "doc": "Split-screen game (#51): the other players pick a departure within this time of the first player's one, as the game clock is shared and a later player waits at its terminus until it leaves."
+    },
     "onTimeTolerance": {
       "value": 60,
       "unit": "s",
