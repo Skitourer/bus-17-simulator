@@ -89,15 +89,24 @@ export class Mirrors {
   }
 
   /**
-   * Render the three mirrors over the screen, after the main view.
+   * Render the mirrors over the view of the player, after it (#51): the two exterior ones, and the interior
+   * one unless `withInside` is false.
    * @param {THREE.Scene} scene @param {THREE.Object3D} body bus body (mirrors move with it)
    * @param {THREE.Object3D} interior inside of the bus, seen in the interior mirror
-   * @param {number} width @param {number} height screen size (CSS pixels)
+   * @param {{x: number, y: number, w: number, h: number}} view part of the screen of the view (CSS pixels)
+   * @param {number} height screen height (CSS pixels) @param {boolean} [withInside]
    */
-  render(scene, body, interior, width, height) {
+  render(scene, body, interior, view, height, withInside = true) {
     const r = this.r,
       b = this.bus;
-    const rects = this.rects(width, height);
+    const local = this.rects(view.w, view.h);
+    /** @param {{x: number, y: number, w: number, h: number}} rect */
+    const onScreen = (rect) => ({ ...rect, x: rect.x + view.x, y: rect.y + view.y });
+    const rects = {
+      left: onScreen(local.left),
+      right: onScreen(local.right),
+      inside: onScreen(local.inside),
+    };
     // the shadow map of the main view is still valid: do not redraw it for each mirror
     r.shadowMap.autoUpdate = false;
     body.updateMatrixWorld();
@@ -111,13 +120,16 @@ export class Mirrors {
       );
       this.draw(scene, camera, target, side < 0 ? rects.left : rects.right, height);
     }
+    if (!withInside) {
+      r.shadowMap.autoUpdate = true;
+      return;
+    }
     // interior mirror above the middle of the windscreen, looking down the aisle towards the rear
     const x = b.bodyLength - b.rearOverhang - 0.25;
     const { camera, target } = this.inside;
     camera.position.copy(body.localToWorld(this.local.set(x, this.p.insideHeight, 0)));
     camera.lookAt(body.localToWorld(this.ahead.set(x - 10, this.p.insideHeight - this.p.insideDrop, 0)));
     this.draw(scene, camera, target, rects.inside, height, interior);
-    r.setViewport(0, 0, width, height);
     r.shadowMap.autoUpdate = true;
   }
 }

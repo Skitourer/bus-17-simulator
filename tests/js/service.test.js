@@ -135,6 +135,7 @@ describe('readParams', () => {
       dep: '09:15',
       day: '20261223',
       bus: 'art',
+      players: [{ line: 'N62', route: 3, dep: '09:15', bus: 'art' }],
       s: 150,
       auto: true,
       nodecor: false,
@@ -145,6 +146,21 @@ describe('readParams', () => {
       at: { x: -2990, y: -1332.5, h: Math.PI / 2 },
       eye: null,
     });
+  });
+
+  it('reads one seat per player, at most four (#51)', () => {
+    vi.stubGlobal('location', {
+      search: '?line=17&route=0&dep=07:32&line=A&route=1&dep=07:40&bus=std&bus=tram&line=18',
+    });
+    expect(readParams().players).toEqual([
+      { line: '17', route: 0, dep: '07:32', bus: 'std' },
+      { line: 'A', route: 1, dep: '07:40', bus: 'tram' },
+      { line: '18', route: 0, dep: '07:32', bus: 'std' },
+    ]);
+    vi.stubGlobal('location', { search: '?' + 'line=17&'.repeat(6) });
+    expect(readParams().players).toHaveLength(4);
+    vi.stubGlobal('location', { search: '' });
+    expect(readParams().players).toEqual([{ line: '17', route: 0, dep: '07:32', bus: 'std' }]);
   });
 
   it('reads a camera place and ignores a malformed one', () => {

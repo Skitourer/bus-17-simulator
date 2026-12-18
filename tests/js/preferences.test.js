@@ -34,10 +34,16 @@ describe('parsePreferences', () => {
       pedestrians: 'medium',
       volume: 'medium',
       announcements: true,
+      split: 'sideBySide',
       keys: { accelerate: 'KeyI' },
       pad: {},
       debug: false,
     });
+  });
+
+  it('keeps a valid split-screen layout (#51)', () => {
+    expect(parsePreferences({ split: 'stacked' }, ['fr']).split).toBe('stacked');
+    expect(parsePreferences({ split: 'diagonal' }, ['fr']).split).toBe('sideBySide');
   });
 
   it('keeps a valid volume and turns the announcements off only for a stored false', () => {

@@ -119,6 +119,7 @@ def audit_tile(key: TileKey) -> TileResult:
         ),
         *audit.decor_on_roads(road, buildings, trees),
         *audit.uncovered_water(grid, tile.get('wet', []), cover),
+        *audit.narrow_decks(_decks(tile.get('bridges', []), ox, oy), road),
     ]
     return TileResult(
         key,

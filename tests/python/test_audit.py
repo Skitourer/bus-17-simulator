@@ -18,6 +18,7 @@ from audit import (
     decor_on_tracks,
     invalid_heights,
     low_clearances,
+    narrow_decks,
     places,
     rails_off_decks,
     reports_found,
@@ -243,3 +244,17 @@ def test_player_reports_are_matched_with_the_audit_places() -> None:
 
 def audit_place(kind: str, x: float, y: float) -> Place:
     return Place(kind, x, y, 1.0, 1)
+
+
+def test_decks_narrower_than_their_road() -> None:
+    bridge = deck(210.0, 210.0)  # half width 3.5, from x 0 to 100 at y 50
+    same = box(-20.0, 46.5, 120.0, 53.5)
+    wider = box(-20.0, 45.0, 120.0, 55.0)
+    junction = box(-20.0, 20.0, 120.0, 80.0)
+    assert narrow_decks([bridge], same) == []
+    found = narrow_decks([bridge], wider)
+    assert [(f.kind, round(f.x), round(f.value, 1)) for f in found] == [
+        ('deck_narrow', 0, 3.0),
+        ('deck_narrow', 100, 3.0),
+    ]
+    assert narrow_decks([bridge], junction) == []

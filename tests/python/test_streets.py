@@ -26,6 +26,7 @@ from streets import (
     clear_trees,
     clip_building,
     crossings,
+    deck_line,
     edge_lines,
     flat_vertices,
     junction_radii,
@@ -556,3 +557,13 @@ def test_expressway_barriers_stand_in_the_reserve_and_beyond_the_shoulder() -> N
         (BarrierKind.STEEL, 47.5),
         (BarrierKind.STEEL, 52.5),
     }
+
+
+def test_expressway_decks_carry_the_hard_shoulder() -> None:
+    east = RoadEdge(1, 2, 7.0, frozenset({'oneway', 'expressway', 'bridge'}), [(0.0, 0.0), (100.0, 0.0)])
+    street = RoadEdge(3, 4, 7.0, frozenset({'bridge'}), [(0.0, 50.0), (100.0, 50.0)])
+    line, half = deck_line(east)
+    # the shoulder lies on the right of the traffic going east: the deck centre moves south
+    assert half == (7.0 + SHOULDER) / 2
+    assert line.coords[0][1] == -SHOULDER / 2
+    assert deck_line(street)[1] == 3.5

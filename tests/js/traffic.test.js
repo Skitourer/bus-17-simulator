@@ -77,7 +77,7 @@ function run(
   seconds,
   obstacles = /** @type {import('../../src/hd2d/traffic.js').Obstacle[]} */ ([]),
 ) {
-  for (let k = 0; k < seconds * 20; k++) traffic.update(0.05, { x: 200, y: 0 }, obstacles);
+  for (let k = 0; k < seconds * 20; k++) traffic.update(0.05, [{ x: 200, y: 0 }], obstacles);
 }
 
 describe('classSpeed', () => {
@@ -278,12 +278,32 @@ describe('Traffic', () => {
       { ...P, vehicles: 6, density: 100, spawnRadius: 300, despawnRadius: 350 },
       seeded(9),
     );
-    traffic.update(0.05, { x: 200, y: 0 }, []);
+    traffic.update(0.05, [{ x: 200, y: 0 }], []);
     expect(traffic.vehicles.length).toBe(6);
     for (const v of traffic.vehicles) expect(Math.hypot(v.x - 200, v.y)).toBeLessThan(310);
-    traffic.update(0.05, { x: 5000, y: 5000 }, []);
+    traffic.update(0.05, [{ x: 5000, y: 5000 }], []);
     expect(traffic.vehicles).toEqual([]);
     expect(traffic.reservations.size).toBe(0);
+  });
+
+  it('keeps the streets filled while one of the players is near them (#51)', () => {
+    const n = new RoadNetwork(crossroads(), P.speeds);
+    const traffic = new Traffic(
+      n,
+      { ...P, vehicles: 6, density: 100, spawnRadius: 300, despawnRadius: 350 },
+      seeded(9),
+    );
+    const here = { x: 200, y: 0 },
+      away = { x: 5000, y: 5000 };
+    traffic.update(0.05, [away, here], []);
+    expect(traffic.vehicles.length).toBe(6);
+    const ids = traffic.vehicles.map((v) => v.id);
+    // the first player drives off: the cars stay for the second one
+    traffic.update(0.05, [away, here], []);
+    expect(traffic.vehicles.map((v) => v.id)).toEqual(ids);
+    // two players at the same place share one budget, the streets are not filled twice
+    expect(traffic.wanted([here, here])).toBe(traffic.wanted([here]));
+    expect(traffic.wanted([])).toBe(0);
   });
 });
 
@@ -498,9 +518,9 @@ describe('Traffic in built-up areas and in the countryside (#94)', () => {
     const n = village();
     const traffic = new Traffic(n, { ...P, density: 10, ruralShare: 0.25, vehicles: 100 }, seeded(4));
     // 0.4 km of lanes in the village and 1.2 km in the countryside, the tunnel included
-    expect(traffic.wanted({ x: 200, y: 0 })).toBe(Math.round(10 * (0.4 + 0.25 * 1.2)));
+    expect(traffic.wanted([{ x: 200, y: 0 }])).toBe(Math.round(10 * (0.4 + 0.25 * 1.2)));
     const capped = new Traffic(n, { ...P, density: 10, ruralShare: 0.25, vehicles: 3 }, seeded(4));
-    expect(capped.wanted({ x: 200, y: 0 })).toBe(3);
+    expect(capped.wanted([{ x: 200, y: 0 }])).toBe(3);
   });
 
   it('puts the bikes in built-up areas only, and turns them back at their edge', () => {
@@ -510,7 +530,7 @@ describe('Traffic in built-up areas and in the countryside (#94)', () => {
       { ...P, vehicles: 40, density: 100, bikeShare: 1, ruralShare: 1, spawnRadius: 300 },
       seeded(5),
     );
-    traffic.update(0.05, { x: 200, y: 0 }, []);
+    traffic.update(0.05, [{ x: 200, y: 0 }], []);
     const bikes = traffic.vehicles.filter((v) => v.bike);
     expect(bikes.length).toBeGreaterThan(0);
     for (const bike of bikes) expect(n.lanes[bike.lane].builtUp).toBe(true);

@@ -1403,19 +1403,21 @@ function inside(p, x, y) {
  *  - un batiment ne bloque le bus que s'il y penetre de plus de 1 m.
  */
 export class FootprintIndex {
-  /** @param {Footprint[]} fps @param {import('../world/track.js').Track} track */
-  constructor(fps, track) {
+  /** @param {Footprint[]} fps @param {import('../world/track.js').Track[]} tracks the routes of the players (#51) */
+  constructor(fps, tracks) {
     this.C = 50;
     /** @type {Map<number, Footprint[]>} */
     this.cells = new Map();
-    /** @type {Map<number, number[]>} */
-    const tp = new Map(); // points du parcours par cellule
-    for (let i = 0; i < track.n; i++) {
-      const k = Math.floor(track.x[i] / this.C) * 100000 + Math.floor(track.y[i] / this.C);
-      const cell = tp.get(k);
-      if (cell) cell.push(i);
-      else tp.set(k, [i]);
-    }
+    /** @type {Map<number, {x: number, y: number}[]>} points of the routes in each cell */
+    const tp = new Map();
+    for (const track of tracks)
+      for (let i = 0; i < track.n; i++) {
+        const point = { x: track.x[i], y: track.y[i] };
+        const k = Math.floor(point.x / this.C) * 100000 + Math.floor(point.y / this.C);
+        const cell = tp.get(k);
+        if (cell) cell.push(point);
+        else tp.set(k, [point]);
+      }
     let skipped = 0;
     /** @type {Footprint[]} */
     const kept = [];
@@ -1423,9 +1425,7 @@ export class FootprintIndex {
       let near = false;
       for (let cx = Math.floor((f.x0 - 3) / this.C); cx <= Math.floor((f.x1 + 3) / this.C) && !near; cx++)
         for (let cy = Math.floor((f.y0 - 3) / this.C); cy <= Math.floor((f.y1 + 3) / this.C) && !near; cy++)
-          for (const i of tp.get(cx * 100000 + cy) || []) {
-            const x = track.x[i],
-              y = track.y[i];
+          for (const { x, y } of tp.get(cx * 100000 + cy) || []) {
             if (x < f.x0 - 3 || x > f.x1 + 3 || y < f.y0 - 3 || y > f.y1 + 3) continue;
             if (inside(f.ring, x, y) || edgeDist(f.ring, x, y) < 3) {
               near = true;
@@ -1805,12 +1805,12 @@ function tileObjects(ground, tiles, landmarks = null) {
 // ------------------------------------------------------------------ assemblage
 /**
  * @param {THREE.Scene} scene @param {Ground} hf
- * @param {{map: import('../common/types.js').MapData | null, tiles: Map<string, TileData>, stops: import('./kerb.js').StopPlace[], guide: import('./guidance.js').GuidanceLine, line: import('../common/types.js').LineData, streets: import('./lamps.js').BuiltUpStreets, landmarks: import('./landmarks.js').LandmarksData | null}} data
- * @param {import('../world/track.js').Track} track
+ * @param {{map: import('../common/types.js').MapData | null, tiles: Map<string, TileData>, stops: import('./kerb.js').StopPlace[], guides: import('./guidance.js').GuidanceLine[], line: import('../common/types.js').LineData, streets: import('./lamps.js').BuiltUpStreets, landmarks: import('./landmarks.js').LandmarksData | null}} data
+ * @param {import('../world/track.js').Track[]} tracks the route of each player, with its guidance line in `data.guides` (#51)
  * @param {import('../settings/settings.js').Settings} settings
  * @param {SeasonLook} season landscape of the date of the game (#70)
  */
-export function buildWorld(scene, hf, data, track, settings, season) {
+export function buildWorld(scene, hf, data, tracks, settings, season) {
   const street = settings.world;
   const { lights } = settings;
   const coarse = terrainCoarse(hf, season, settings.seasons, settings.tiles);
@@ -1890,11 +1890,11 @@ export function buildWorld(scene, hf, data, track, settings, season) {
   scene.add(bridges(hf, hf.decks));
   const water = waterSurface(hf, data.tiles, settings.water);
   scene.add(water, quayWalls(hf, data.tiles, settings.water));
-  const route = routeStrip(hf, track, data.guide);
-  scene.add(route);
+  const routes = tracks.map((track, k) => routeStrip(hf, track, data.guides[k]));
+  for (const route of routes) scene.add(route);
   // collisions need every building from the start, drawn or not: their outlines are light
   const footprints = footprintsOf(tileObjects(hf, data.tiles, data.landmarks).buildings);
-  const index = new FootprintIndex(footprints, track);
+  const index = new FootprintIndex(footprints, tracks);
   /** @type {Map<string, THREE.Group>} bridges and water of the tiles loaded on the way */
   const extras = new Map();
   const landmarks = data.landmarks
@@ -1906,7 +1906,8 @@ export function buildWorld(scene, hf, data, track, settings, season) {
   const lampPlaces = data.streets.keep(placesAlong(kerbLines(hf, data.tiles), lights.lampSpacing));
   const lamps = new PlaceGrid(lampPlaces, 100);
   return {
-    route,
+    /** the guidance strip of each player's route */
+    routes,
     lamps,
     landmarks,
     /**

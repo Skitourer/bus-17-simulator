@@ -66,7 +66,7 @@ function walker(crowd, more) {
  * @param {import('../../src/hd2d/pedestrians.js').Surroundings} [around]
  */
 function run(crowd, seconds, around = free) {
-  for (let k = 0; k < seconds * 10; k++) crowd.update(0.1, { x: 200, y: 0 }, around);
+  for (let k = 0; k < seconds * 10; k++) crowd.update(0.1, [{ x: 200, y: 0 }], around);
 }
 
 describe('Walkways', () => {
@@ -125,7 +125,7 @@ describe('Walkways.keepOffTracks', () => {
     ways.addCrossings([1000, 0], 10);
     ways.keepOffTracks([along], P.sidewalkOffset, params);
     const crowd = new Pedestrians(ways, { ...P, crossChance: 1 }, 4, seeded(3));
-    crowd.update(0.1, { x: 100, y: 0 }, free);
+    crowd.update(0.1, [{ x: 100, y: 0 }], free);
     expect(crowd.people.length).toBeGreaterThan(0);
     expect(crowd.people.filter((q) => q.edge === 0 && q.side === 1)).toEqual([]);
     // on the north sidewalk, passing the crossing: no crossing towards the track
@@ -256,24 +256,38 @@ describe('Pedestrians', () => {
   it('fills the sidewalks around the bus and empties them when it leaves', () => {
     const w = new Walkways(streets(), SPEEDS);
     const crowd = new Pedestrians(w, { ...P, count: 8, density: 100 }, 4, seeded(5));
-    for (let k = 0; k < 5; k++) crowd.update(0.1, { x: 200, y: 0 }, free);
+    for (let k = 0; k < 5; k++) crowd.update(0.1, [{ x: 200, y: 0 }], free);
     expect(crowd.people.length).toBe(8);
     for (const q of crowd.people) expect(Math.hypot(q.x - 200, q.y)).toBeLessThanOrEqual(P.despawnRadius);
-    crowd.update(0.1, { x: 9000, y: 9000 }, free);
+    crowd.update(0.1, [{ x: 9000, y: 9000 }], free);
     expect(crowd.people).toEqual([]);
+  });
+
+  it('keeps the people near any of the players, and counts each street once (#51)', () => {
+    const w = new Walkways(streets(), SPEEDS);
+    const crowd = new Pedestrians(w, { ...P, count: 8, density: 100 }, 4, seeded(5));
+    const here = { x: 200, y: 0 },
+      away = { x: 9000, y: 9000 };
+    for (let k = 0; k < 5; k++) crowd.update(0.1, [away, here], free);
+    expect(crowd.people.length).toBe(8);
+    const ids = crowd.people.map((q) => q.id);
+    crowd.update(0.1, [here, away], free);
+    expect(crowd.people.map((q) => q.id)).toEqual(ids);
+    const counter = new Pedestrians(w, { ...P, count: 100, density: 10 }, 4, seeded(5));
+    expect(counter.wanted([here, here, away])).toBe(counter.wanted([here]));
   });
 
   it('wants density people per km of street with sidewalks near the bus, at most count (#94)', () => {
     const w = new Walkways(streets(), SPEEDS);
     // the three streets with sidewalks: 0.6 km
-    expect(new Pedestrians(w, { ...P, count: 100, density: 10 }, 4, seeded(5)).wanted({ x: 200, y: 0 })).toBe(
-      6,
-    );
-    expect(new Pedestrians(w, { ...P, count: 4, density: 10 }, 4, seeded(5)).wanted({ x: 200, y: 0 })).toBe(
+    expect(
+      new Pedestrians(w, { ...P, count: 100, density: 10 }, 4, seeded(5)).wanted([{ x: 200, y: 0 }]),
+    ).toBe(6);
+    expect(new Pedestrians(w, { ...P, count: 4, density: 10 }, 4, seeded(5)).wanted([{ x: 200, y: 0 }])).toBe(
       4,
     );
     expect(
-      new Pedestrians(w, { ...P, count: 100, density: 10 }, 4, seeded(5)).wanted({ x: 9000, y: 0 }),
+      new Pedestrians(w, { ...P, count: 100, density: 10 }, 4, seeded(5)).wanted([{ x: 9000, y: 0 }]),
     ).toBe(0);
   });
 });

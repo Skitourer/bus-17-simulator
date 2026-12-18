@@ -207,19 +207,49 @@ function eyeParam(value) {
   return { x, y, height, yaw: (yaw * Math.PI) / 180, pitch: (pitch * Math.PI) / 180 };
 }
 
+/** Players of a game at most, on a split screen (#51). */
+export const MAX_PLAYERS = 4;
+
+/**
+ * @typedef {object} Seat what a player drives (#51)
+ * @property {string} line @property {number} route index of the route in the line file (ADR 0010)
+ * @property {string} dep departure "HH:MM" @property {string} bus bus model of game.json, or 'tram'
+ */
+
+/**
+ * The seat of each player: the n-th `line`, `route`, `dep` and `bus` of the address are those of the n-th
+ * player (#51); a missing one is the first player's departure, route 0 and a standard bus.
+ * @param {URLSearchParams} q @returns {Seat[]}
+ */
+export function seatsParam(q) {
+  const lines = q.getAll('line').filter(Boolean),
+    routes = q.getAll('route'),
+    deps = q.getAll('dep'),
+    buses = q.getAll('bus');
+  const count = Math.min(MAX_PLAYERS, Math.max(1, lines.length));
+  return Array.from({ length: count }, (_, k) => ({
+    line: lines[k] || '17',
+    route: Math.max(0, Math.floor(+(routes[k] || 0)) || 0),
+    dep: deps[k] || deps[0] || '07:32',
+    bus: buses[k] || 'std',
+  }));
+}
+
 /** Parametres de partie passes dans l'URL par la page d'accueil. */
 export function readParams() {
   const q = new URLSearchParams(location.search);
+  const players = seatsParam(q);
   return {
-    line: q.get('line') || '17',
-    // index of the route in the line file (one route per trip pattern, ADR 0010)
-    route: Math.max(0, Math.floor(+(q.get('route') || 0)) || 0),
+    // the first player's seat, the only one of a solo game
+    line: players[0].line,
+    route: players[0].route,
     // game date "YYYYMMDD" (#55); empty: the service date
     date: ymdParam(q.get('date')),
-    dep: q.get('dep') || '07:32',
+    dep: players[0].dep,
     // service date "YYYYMMDD": its timetable is the one of the game
     day: ymdParam(q.get('day')),
-    bus: q.get('bus') || 'std',
+    bus: players[0].bus,
+    players,
     s: q.has('s') ? +(q.get('s') || 0) : null,
     auto: q.has('auto'),
     nodecor: q.has('nodecor'),

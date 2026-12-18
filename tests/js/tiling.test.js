@@ -59,8 +59,23 @@ describe('buildOrder', () => {
 
   it('builds the wanted tiles that are not built yet, nearest first', () => {
     // the bus in tile 2: tiles 1 and 3 touch it, 0 and 4 are 500 m away, all within 1000 m
-    expect(buildOrder(tiles, new Set(['2_0']), 1250, 250, p)).toEqual(['1_0', '3_0', '0_0', '4_0']);
-    expect(buildOrder(tiles, new Set(), -1600, 250, p)).toEqual([]);
+    expect(buildOrder(tiles, new Set(['2_0']), [{ x: 1250, y: 250 }], p)).toEqual([
+      '1_0',
+      '3_0',
+      '0_0',
+      '4_0',
+    ]);
+    expect(buildOrder(tiles, new Set(), [{ x: -1600, y: 250 }], p)).toEqual([]);
+  });
+
+  it('builds around every player, by the distance to the nearest one (#51)', () => {
+    // one bus far to the west wants nothing; the other in tile 4 wants the tiles within 1000 m of it
+    const points = [
+      { x: -1600, y: 250 },
+      { x: 2250, y: 250 },
+    ];
+    expect(buildOrder(tiles, new Set(['4_0']), points, p)).toEqual(['3_0', '2_0']);
+    expect(buildOrder(tiles, new Set(), [], p)).toEqual([]);
   });
 });
 
@@ -87,14 +102,39 @@ describe('tiles loaded on the way (#149)', () => {
 
   it('loads the tiles of the index near the viewer, nearest first, not those loaded', () => {
     const loaded = new Set(['0_0']);
-    expect(tilesToStream(index, loaded, 1200, 250, 600)).toEqual(['2_0', '1_0']);
-    expect(tilesToStream(index, loaded, 1200, 250, 100)).toEqual(['2_0']);
+    expect(tilesToStream(index, loaded, [{ x: 1200, y: 250 }], 600)).toEqual(['2_0', '1_0']);
+    expect(tilesToStream(index, loaded, [{ x: 1200, y: 250 }], 100)).toEqual(['2_0']);
     // not in the index: no data, the natural terrain stays
-    expect(tilesToStream(index, new Set(), 1200, 1200, 200)).toEqual([]);
+    expect(tilesToStream(index, new Set(), [{ x: 1200, y: 1200 }], 200)).toEqual([]);
+  });
+
+  it('loads around every viewer, each tile once, by the nearest viewer (#51)', () => {
+    const points = [
+      { x: 1200, y: 250 },
+      { x: 2800, y: 2800 },
+    ];
+    expect(tilesToStream(index, new Set(['0_0']), points, 100)).toEqual(['2_0', '5_5']);
+    expect(tilesToStream(index, new Set(['0_0']), [...points, { x: 1300, y: 250 }], 300)).toEqual([
+      '2_0',
+      '5_5',
+      '1_0',
+    ]);
   });
 
   it('drops the tiles loaded on the way once far', () => {
-    expect(tilesToDrop(index, ['1_0', '5_5'], 0, 0, 1000)).toEqual(['5_5']);
+    expect(tilesToDrop(index, ['1_0', '5_5'], [{ x: 0, y: 0 }], 1000)).toEqual(['5_5']);
+    // a tile stays while one of the players is near it (#51)
+    expect(
+      tilesToDrop(
+        index,
+        ['1_0', '5_5'],
+        [
+          { x: 0, y: 0 },
+          { x: 2700, y: 2700 },
+        ],
+        1000,
+      ),
+    ).toEqual([]);
     expect(tileRect(index, '1_0')).toEqual({ x0: 500, y0: 0, x1: 1000, y1: 500 });
   });
 });

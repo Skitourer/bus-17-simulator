@@ -16,6 +16,7 @@ import { mustStop } from './signals.js';
 
 /** @typedef {import('../settings/settings.js').Settings['traffic']} TrafficSettings */
 /** @typedef {import('../common/types.js').RoadsData} RoadsData */
+/** @typedef {{x: number, y: number}} Point a bus of a player */
 
 /**
  * @typedef {object} Lane one direction of a road edge
@@ -328,16 +329,17 @@ export class Traffic {
   }
 
   /**
-   * Move every vehicle by `dt` seconds, then remove those far from the bus and add new ones out of sight.
-   * @param {number} dt @param {{x: number, y: number}} centre the player's bus @param {Obstacle[]} obstacles
+   * Move every vehicle by `dt` seconds, then remove those far from every bus of the players and add new ones
+   * out of their sight (#51).
+   * @param {number} dt @param {readonly Point[]} centres the players' buses @param {Obstacle[]} obstacles
    */
-  update(dt, centre, obstacles) {
+  update(dt, centres, obstacles) {
     this.time += dt;
     this.lastObstacles = obstacles;
     const byLane = this.sortByLane();
     for (const v of this.vehicles) this.drive(v, dt, byLane, obstacles);
-    this.despawn(centre);
-    this.spawn(centre, this.started ? this.p.spawnMinDistance : this.p.startMinDistance);
+    this.despawn(centres);
+    this.spawn(centres, this.started ? this.p.spawnMinDistance : this.p.startMinDistance);
     this.started = true;
   }
 
@@ -714,26 +716,26 @@ export class Traffic {
       : lane.speed * (1 - this.p.speedSpread / 2 + this.random() * this.p.speedSpread);
   }
 
-  /** Remove the vehicles too far from the bus or gone off the map. @param {{x: number, y: number}} centre */
-  despawn(centre) {
+  /** Remove the vehicles too far from every bus or gone off the map. @param {readonly Point[]} centres */
+  despawn(centres) {
     const keep = [];
     for (const v of this.vehicles) {
-      if (!v.gone && Math.hypot(v.x - centre.x, v.y - centre.y) <= this.p.despawnRadius) keep.push(v);
+      if (!v.gone && nearestTo(centres, v.x, v.y) <= this.p.despawnRadius) keep.push(v);
       else this.release(v);
     }
     this.vehicles = keep;
   }
 
   /**
-   * Add vehicles up to the wanted count, on lanes between `minDistance` and spawnRadius from the bus, on a free
-   * stretch of road.
-   * @param {{x: number, y: number}} centre @param {number} minDistance
+   * Add vehicles up to the wanted count, on lanes between `minDistance` from every bus and spawnRadius from
+   * the nearest one, on a free stretch of road.
+   * @param {readonly Point[]} centres @param {number} minDistance
    */
-  spawn(centre, minDistance) {
-    if (this.vehicles.length >= this.wanted(centre)) return;
-    const near = this.network.lanesNear(centre.x, centre.y, this.p.spawnRadius);
+  spawn(centres, minDistance) {
+    const wanted = this.wanted(centres);
+    if (this.vehicles.length >= wanted) return;
+    const near = this.lanesAround(centres);
     if (!near.length) return;
-    const wanted = this.wanted(centre);
     for (let attempt = 0; attempt < this.p.spawnAttempts && this.vehicles.length < wanted; attempt++) {
       const id = near[Math.floor(this.random() * near.length)];
       const lane = this.network.lanes[id];
@@ -741,7 +743,7 @@ export class Traffic {
       if (!lane.builtUp && this.random() > this.p.ruralShare) continue;
       const s = this.random() * lane.length;
       const at = this.network.pointAt(id, s, 0);
-      const d = Math.hypot(at.x - centre.x, at.y - centre.y);
+      const d = nearestTo(centres, at.x, at.y);
       if (d < minDistance || d > this.p.spawnRadius) continue;
       if (this.vehicles.some((v) => v.lane === id && Math.abs(v.s - s) < this.p.spawnClearance)) continue;
       const bike = lane.builtUp && this.random() < this.p.bikeShare;
@@ -770,15 +772,24 @@ export class Traffic {
   }
 
   /**
-   * Vehicles wanted around the bus: `density` per km of the lanes near it, `ruralShare` of it outside built-up
-   * areas, at most `vehicles`; computed again when the bus enters another cell.
-   * @param {{x: number, y: number}} centre
+   * Lanes within spawnRadius of any of the buses, each once (#51).
+   * @param {readonly Point[]} centres
    */
-  wanted(centre) {
-    const key = this.network.cellKey(centre.x, centre.y);
+  lanesAround(centres) {
+    return [...new Set(centres.flatMap((c) => this.network.lanesNear(c.x, c.y, this.p.spawnRadius)))];
+  }
+
+  /**
+   * Vehicles wanted around the buses: `density` per km of the lanes near any of them, `ruralShare` of it
+   * outside built-up areas, at most `vehicles` in all (a budget the players share, #51); computed again when
+   * a bus enters another cell.
+   * @param {readonly Point[]} centres
+   */
+  wanted(centres) {
+    const key = centres.map((c) => this.network.cellKey(c.x, c.y)).join(' ');
     if (this.wantedCache?.key !== key) {
       let km = 0;
-      for (const id of this.network.lanesNear(centre.x, centre.y, this.p.spawnRadius)) {
+      for (const id of this.lanesAround(centres)) {
         const lane = this.network.lanes[id];
         km += (lane.length / 1000) * (lane.builtUp ? 1 : this.p.ruralShare);
       }
@@ -832,4 +843,14 @@ export class Traffic {
       across = -dx * Math.sin(v.h) + dy * Math.cos(v.h);
     return Math.abs(along) <= v.length / 2 + margin && Math.abs(across) <= v.width / 2 + margin;
   }
+}
+
+/**
+ * Distance from (x, y) to the nearest of `centres` (Infinity without any): the bus of the nearest player.
+ * @param {readonly Point[]} centres @param {number} x @param {number} y
+ */
+export function nearestTo(centres, x, y) {
+  let best = Infinity;
+  for (const c of centres) best = Math.min(best, Math.hypot(x - c.x, y - c.y));
+  return best;
 }

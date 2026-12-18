@@ -238,6 +238,20 @@
       "min": 0,
       "max": 5,
       "doc": "Shortest time between two reported collisions."
+    },
+    "tiltStep": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.1,
+      "max": 3,
+      "doc": "Body tilt (#220): height difference always accepted between the bus and a surface sample around it (kerb, joint of two surfaces); a sample farther above or below, beyond tiltGrade, lies on another surface (the ground under a deck edge, the hill over a tunnel) and is ignored."
+    },
+    "tiltGrade": {
+      "value": 0.35,
+      "unit": "m/m",
+      "min": 0.05,
+      "max": 1,
+      "doc": "Body tilt (#220): steepest slope accepted between the bus and a surface sample, beyond tiltStep (the steepest streets of the routes are about 25 %)."
     }
   },
   "simulation": {
@@ -335,6 +349,13 @@
       "max": 10,
       "doc": "Time off route before the warning shows."
     },
+    "seatDepartureWindow": {
+      "value": 1800,
+      "unit": "s",
+      "min": 60,
+      "max": 7200,
+      "doc": "Split-screen game (#51): the other players pick a departure within this time of the first player's one. Every player leaves at once on its own timetable, but the world (daylight, the other buses and trams) follows the first departure: a wider window would put the players in a world out of step with their clock."
+    },
     "onTimeTolerance": {
       "value": 60,
       "unit": "s",
@@ -348,6 +369,57 @@
       "min": 0,
       "max": 600,
       "doc": "The SAE shows the delay or advance once it exceeds this value, else 'on time'."
+    }
+  },
+  "score": {
+    "servedStop": {
+      "value": 100,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Split-screen game (#51): points for each stop served. First proposal, to be tuned by playing."
+    },
+    "onTimeBonus": {
+      "value": 50,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Extra points for a stop served within gameplay.onTimeTolerance of its timetable."
+    },
+    "perMinuteOff": {
+      "value": 10,
+      "unit": "points/min",
+      "min": 0,
+      "max": 200,
+      "doc": "Points taken for each minute away from the timetable at a stop served off time, early or late (running early is a fault on a real network too)."
+    },
+    "maxMinutesOff": {
+      "value": 10,
+      "unit": "min",
+      "min": 1,
+      "max": 60,
+      "doc": "Most of the time off the timetable that counts at one stop, so that a single bad stop does not wipe out a whole service."
+    },
+    "missedStop": {
+      "value": 100,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Points taken for a stop passed without serving it."
+    },
+    "redLight": {
+      "value": 150,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Points taken for a red light run."
+    },
+    "bump": {
+      "value": 25,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Points taken for a bump into a vehicle, a person or a wall."
     }
   },
   "camera": {
