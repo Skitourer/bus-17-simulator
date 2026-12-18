@@ -5,10 +5,11 @@
  * comes. They appear and disappear out of sight around the bus. While on a crossing they are obstacles for
  * the traffic (ADR 0007). Pure logic, world metres (x east, y north).
  */
-import { classSpeed, cumulative, polylinePoint } from './traffic.js';
+import { classSpeed, cumulative, nearestTo, polylinePoint } from './traffic.js';
 
 /** @typedef {import('../settings/settings.js').Settings['pedestrians']} PedestrianSettings */
 /** @typedef {import('../common/types.js').RoadsData} RoadsData */
+/** @typedef {import('./traffic.js').Point} Point */
 
 /**
  * @typedef {object} Walkway a street with its two sidewalks
@@ -306,16 +307,15 @@ export class Pedestrians {
   }
 
   /**
-   * Move everybody by `dt` seconds, then remove those far from the bus and add new ones out of sight.
-   * @param {number} dt @param {{x: number, y: number}} centre @param {Surroundings} around
+   * Move everybody by `dt` seconds, then remove those far from every bus of the players and add new ones
+   * out of their sight (#51).
+   * @param {number} dt @param {readonly Point[]} centres @param {Surroundings} around
    */
-  update(dt, centre, around) {
+  update(dt, centres, around) {
     this.time += dt;
     for (const person of this.people) this.step(person, dt, around);
-    this.people = this.people.filter(
-      (q) => Math.hypot(q.x - centre.x, q.y - centre.y) <= this.p.despawnRadius,
-    );
-    this.spawn(centre, this.started ? this.p.spawnMinDistance : this.p.startMinDistance);
+    this.people = this.people.filter((q) => nearestTo(centres, q.x, q.y) <= this.p.despawnRadius);
+    this.spawn(centres, this.started ? this.p.spawnMinDistance : this.p.startMinDistance);
     this.started = true;
   }
 
@@ -420,29 +420,38 @@ export class Pedestrians {
   }
 
   /**
-   * People wanted around the bus: `density` per km of the streets with sidewalks near it (none in the
-   * countryside, #94), at most `count`; computed again when the bus enters another cell.
-   * @param {{x: number, y: number}} centre
+   * Streets within spawnRadius of any of the buses, each once (#51).
+   * @param {readonly Point[]} centres
    */
-  wanted(centre) {
-    const key = cellKey(centre.x, centre.y);
+  streetsAround(centres) {
+    return [...new Set(centres.flatMap((c) => this.walkways.near(c.x, c.y, this.p.spawnRadius)))];
+  }
+
+  /**
+   * People wanted around the buses: `density` per km of the streets with sidewalks near any of them (none in
+   * the countryside, #94), at most `count` in all (shared by the players, #51); computed again when a bus
+   * enters another cell.
+   * @param {readonly Point[]} centres
+   */
+  wanted(centres) {
+    const key = centres.map((c) => cellKey(c.x, c.y)).join(' ');
     if (this.wantedCache?.key !== key) {
       let km = 0;
-      for (const id of this.walkways.near(centre.x, centre.y, this.p.spawnRadius))
-        km += this.walkways.edges[id].length / 1000;
+      for (const id of this.streetsAround(centres)) km += this.walkways.edges[id].length / 1000;
       this.wantedCache = { key, count: Math.min(this.p.count, Math.round(this.p.density * km)) };
     }
     return this.wantedCache.count;
   }
 
   /**
-   * Add people up to the wanted count on sidewalks between `minDistance` and spawnRadius from the bus.
-   * @param {{x: number, y: number}} centre @param {number} minDistance
+   * Add people up to the wanted count on sidewalks between `minDistance` from every bus and spawnRadius from
+   * the nearest one.
+   * @param {readonly Point[]} centres @param {number} minDistance
    */
-  spawn(centre, minDistance) {
-    const wanted = this.wanted(centre);
+  spawn(centres, minDistance) {
+    const wanted = this.wanted(centres);
     if (this.people.length >= wanted) return;
-    const near = this.walkways.near(centre.x, centre.y, this.p.spawnRadius);
+    const near = this.streetsAround(centres);
     if (!near.length) return;
     for (let attempt = 0; attempt < this.p.spawnAttempts && this.people.length < wanted; attempt++) {
       const edge = near[Math.floor(this.random() * near.length)];
@@ -468,7 +477,7 @@ export class Pedestrians {
         y: 0,
       };
       this.place(q);
-      const d = Math.hypot(q.x - centre.x, q.y - centre.y);
+      const d = nearestTo(centres, q.x, q.y);
       if (d >= minDistance && d <= this.p.spawnRadius) this.people.push(q);
     }
   }

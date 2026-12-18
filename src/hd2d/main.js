@@ -41,7 +41,7 @@ import { StressTest } from './stress.js';
 import { Fleet, projectOnTrack } from './fleet.js';
 import { daySchedule, linesThrough, mapColours, networkBuses } from './lineNetwork.js';
 import { OtherBuses } from './otherBuses.js';
-import { RoadNetwork, Traffic } from './traffic.js';
+import { RoadNetwork, Traffic, nearestTo } from './traffic.js';
 import { TrafficLook } from './traffic3d.js';
 import { RedLightWatch, SignalMap, approachSpeed, routeStopLines, stopLineAhead } from './signals.js';
 import { SignalLook } from './signals3d.js';
@@ -100,6 +100,8 @@ const music = createMusic();
 playMusic(music, menuMusicGain(preferences.volume, S.audio));
 /** the player: vehicle, route, service, score and view (#51) */
 const player = new Player(S, P.bus);
+/** every player of the game, the world lives around all of them (#51) */
+const players = [player];
 // sounds start at the first key press or click on the page (browser rule)
 const sound = new SoundPlayer(
   S.audio,
@@ -422,18 +424,27 @@ function doorSide() {
 }
 
 /**
- * Load the tiles of the world near the viewer that are off the corridor of the line, a few at a time, and
- * forget them once far (#149). Without a tile the ground is the natural terrain.
- * @param {number} x @param {number} y viewer (m)
+ * Where the world is seen from: the free-flight camera while flying (#124), the vehicle of each player
+ * otherwise (#51).
+ * @returns {{x: number, y: number}[]}
  */
-function streamTiles(x, y) {
+function viewers() {
+  return flying ? [{ x: fly.x, y: fly.y }] : players.map((one) => one.drive.center);
+}
+
+/**
+ * Load the tiles of the world near the viewers that are off the corridor of the line, a few at a time, and
+ * forget them once far from all of them (#149). Without a tile the ground is the natural terrain.
+ * @param {{x: number, y: number}[]} points viewers (m)
+ */
+function streamTiles(points) {
   const index = stream.index;
   if (!index) return;
   const busy = {
     has: (/** @type {string} */ key) =>
       stream.tiles.has(key) || stream.pending.has(key) || stream.failed.has(key),
   };
-  for (const key of tilesToStream(index, busy, x, y, S.tiles.streamRadius)) {
+  for (const key of tilesToStream(index, busy, points, S.tiles.streamRadius)) {
     if (stream.pending.size >= S.tiles.streamFetches) break;
     stream.pending.add(key);
     stream
@@ -450,7 +461,7 @@ function streamTiles(x, y) {
       })
       .finally(() => stream.pending.delete(key));
   }
-  for (const key of tilesToDrop(index, stream.streamed, x, y, S.tiles.streamUnloadRadius)) {
+  for (const key of tilesToDrop(index, stream.streamed, points, S.tiles.streamUnloadRadius)) {
     world.removeTile(key);
     hf.removeTile(key);
     stream.streamed.delete(key);
@@ -632,7 +643,7 @@ async function load() {
     fleetDirections,
     S.fleet,
     S.bus,
-    { dir: fleetRoutes.findIndex((r) => r.i === P.route), dep: toSec(P.dep) },
+    [{ dir: fleetRoutes.findIndex((r) => r.i === P.route), dep: toSec(P.dep) }],
     { light: (group, phase) => signals.light(group, phase), ...lightRule },
   );
   tramDirections =
@@ -642,12 +653,14 @@ async function load() {
     tramDirections,
     S.fleet,
     { bodyLength: TRAM_SHAPE.tram.length, bodyWidth: TRAM_SHAPE.bodyWidth, frontDoorSetback: 0 },
-    {
-      dir: player.isTram
-        ? tramDirections.findIndex((d) => d.line === player.line.id && d.route === P.route)
-        : -1,
-      dep: toSec(P.dep),
-    },
+    [
+      {
+        dir: player.isTram
+          ? tramDirections.findIndex((d) => d.line === player.line.id && d.route === P.route)
+          : -1,
+        dep: toSec(P.dep),
+      },
+    ],
     { light: (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red'), ...lightRule },
   );
   const busPlaces = placeStops(player.track, kerbs, {
@@ -854,14 +867,14 @@ async function load() {
   if (debug && P.eye) {
     setFlying(true);
     fly.start(P.eye.x, P.eye.y, hf.h(P.eye.x, P.eye.y) + P.eye.height, P.eye.yaw, P.eye.pitch);
-    world.tiles.update(fly.x, fly.y, Infinity);
+    world.tiles.update(viewers(), Infinity);
   }
   if (debug) showDebug(true);
   // mode test : ?auto&ff=40 -> simule 40 s d'un coup (pilote automatique)
   const ff = +(new URLSearchParams(location.search).get('ff') || 0);
   for (let i = 0; i < ff * S.simulation.stepsPerSecond; i++) update(STEP);
   // the tiles around the start (or the test position), before the first frame
-  world.tiles.update(player.drive.x, player.drive.y, Infinity);
+  world.tiles.update(viewers(), Infinity);
   document.body.dataset.progress =
     player.progress.toFixed(1) +
     ' / off ' +
@@ -945,69 +958,87 @@ function currentLimit(tram) {
 }
 
 /**
- * What the cars and bikes stop before: the player's bus and the other buses near it, as discs along each bus.
- * @param {{x: number, y: number}} centre @returns {import('./traffic.js').Obstacle[]}
+ * What the cars and bikes stop before: the players' vehicles and the other buses and trams near them, as
+ * discs along each vehicle (#51).
+ * @returns {import('./traffic.js').Obstacle[]}
  */
-function trafficObstacles(centre) {
-  const r = player.shape.bodyWidth / 2 + 0.3;
+function trafficObstacles() {
   /** @type {import('./traffic.js').Obstacle[]} */
   const out = [];
   /**
-   * @param {number} x @param {number} y @param {number} h @param {number} length @param {number} v centre
-   * @param {boolean} priority the player's bus (#95) @param {number} [z] height, to tell the levels apart (#75)
+   * @param {number} width of the vehicle @param {number} x @param {number} y @param {number} h
+   * @param {number} length @param {number} v centre @param {boolean} priority a player's vehicle (#95)
+   * @param {number} [z] height, to tell the levels apart (#75)
    */
-  const discs = (x, y, h, length, v, priority, z = undefined) => {
+  const discs = (width, x, y, h, length, v, priority, z = undefined) => {
+    const r = width / 2 + 0.3;
     const count = Math.max(2, Math.ceil(length / r));
     for (let k = 0; k < count; k++) {
       const along = -length / 2 + r / 2 + ((length - r) * k) / (count - 1);
       out.push({ x: x + Math.cos(h) * along, y: y + Math.sin(h) * along, r, v, h, priority, z });
     }
   };
+  for (const one of players) playerDiscs(one, discs, out);
+  const centres = players.map((one) => one.drive.center);
+  const near = (/** @type {{x: number, y: number}} */ b) =>
+    nearestTo(centres, b.x, b.y) < S.traffic.despawnRadius;
+  for (const b of fleet.buses) if (near(b)) discs(S.bus.bodyWidth, b.x, b.y, b.h, S.bus.bodyLength, 0, false);
+  // the other trams, module by module; the traffic gives way to them (#140)
+  for (const b of trams.buses)
+    if (near(b))
+      modulePoses(tramDirections[b.dir].track, b.s, TRAM_SHAPE.tram).forEach((pose, k) => {
+        const length = TRAM_SHAPE.tram.modules[k];
+        const x = pose.x + (Math.cos(pose.h) * length) / 2,
+          y = pose.y + (Math.sin(pose.h) * length) / 2;
+        discs(TRAM_SHAPE.bodyWidth, x, y, pose.h, length, b.v, true, b.z);
+      });
+  return out;
+}
+
+/**
+ * The discs of a player's vehicle for the traffic, and the room just before its nose (#95).
+ * @param {Player} one
+ * @param {(width: number, x: number, y: number, h: number, length: number, v: number, priority: boolean, z?: number) => void} discs
+ * @param {import('./traffic.js').Obstacle[]} out
+ */
+function playerDiscs(one, discs, out) {
+  const width = one.shape.bodyWidth;
+  const r = width / 2 + 0.3;
+  const centre = one.drive.center;
+  const v = Math.max(0, one.drive.v);
   // the tram: each module along its own heading (#139)
-  const rail = player.rail;
+  const rail = one.rail;
   if (rail)
     rail.modules().forEach((pose, k) => {
       const length = rail.tram.modules[k];
       const x = pose.x + (Math.cos(pose.h) * length) / 2,
         y = pose.y + (Math.sin(pose.h) * length) / 2;
-      discs(x, y, pose.h, length, Math.max(0, player.drive.v), true, player.busZ);
+      discs(width, x, y, pose.h, length, v, true, one.busZ);
     });
-  // the player's bus: from its front back over its whole length, rear body included (taken straight)
-  const middle = player.shape.bodyLength / 2 - player.length / 2;
-  if (!player.rail)
+  // a bus: from its front back over its whole length, rear body included (taken straight)
+  const middle = one.shape.bodyLength / 2 - one.length / 2;
+  if (!rail)
     discs(
-      centre.x + Math.cos(player.drive.h) * middle,
-      centre.y + Math.sin(player.drive.h) * middle,
-      player.drive.h,
-      player.length,
-      Math.max(0, player.drive.v),
+      width,
+      centre.x + Math.cos(one.drive.h) * middle,
+      centre.y + Math.sin(one.drive.h) * middle,
+      one.drive.h,
+      one.length,
+      v,
       true,
-      player.busZ,
+      one.busZ,
     );
   // and the room just before its nose, where a crossing car would stop it (#95)
-  const claim = player.shape.bodyLength / 2 + r;
+  const claim = one.shape.bodyLength / 2 + r;
   out.push({
-    x: centre.x + Math.cos(player.drive.h) * claim,
-    y: centre.y + Math.sin(player.drive.h) * claim,
+    x: centre.x + Math.cos(one.drive.h) * claim,
+    y: centre.y + Math.sin(one.drive.h) * claim,
     r,
-    v: Math.max(0, player.drive.v),
-    h: player.drive.h,
+    v,
+    h: one.drive.h,
     priority: true,
-    z: player.busZ,
+    z: one.busZ,
   });
-  for (const b of fleet.buses)
-    if (Math.hypot(b.x - centre.x, b.y - centre.y) < S.traffic.despawnRadius)
-      discs(b.x, b.y, b.h, S.bus.bodyLength, 0, false);
-  // the other trams, module by module; the traffic gives way to them (#140)
-  for (const b of trams.buses)
-    if (Math.hypot(b.x - centre.x, b.y - centre.y) < S.traffic.despawnRadius)
-      modulePoses(tramDirections[b.dir].track, b.s, TRAM_SHAPE.tram).forEach((pose, k) => {
-        const length = TRAM_SHAPE.tram.modules[k];
-        const x = pose.x + (Math.cos(pose.h) * length) / 2,
-          y = pose.y + (Math.sin(pose.h) * length) / 2;
-        discs(x, y, pose.h, length, b.v, true, b.z);
-      });
-  return out;
 }
 
 /** Whether (x, y) is inside one of the other trams (#140). @param {number} x @param {number} y */
@@ -1022,21 +1053,36 @@ function tramAt(x, y) {
 }
 
 /**
- * Whether the player's bus is about to drive over a point, by the rule of Traffic.approaching.
+ * Whether a player's vehicle is about to drive over a point, by the rule of Traffic.approaching (#51).
  * @param {number} x @param {number} y @param {boolean} impatient only when very close
  */
 function busComing(x, y, impatient) {
-  const c = player.drive.center;
-  const dx = x - c.x,
-    dy = y - c.y;
-  const d = Math.hypot(dx, dy);
-  if (player.drive.v <= 0.5) return false;
-  if (d < S.pedestrians.clearNear + player.shape.bodyLength / 2) return true;
-  return (
-    !impatient &&
-    d < S.pedestrians.clearRadius &&
-    dx * Math.cos(player.drive.h) + dy * Math.sin(player.drive.h) > 0
-  );
+  return players.some((one) => {
+    const c = one.drive.center;
+    const dx = x - c.x,
+      dy = y - c.y;
+    const d = Math.hypot(dx, dy);
+    if (one.drive.v <= 0.5) return false;
+    if (d < S.pedestrians.clearNear + one.shape.bodyLength / 2) return true;
+    return (
+      !impatient &&
+      d < S.pedestrians.clearRadius &&
+      dx * Math.cos(one.drive.h) + dy * Math.sin(one.drive.h) > 0
+    );
+  });
+}
+
+/**
+ * Whether a player's vehicle stands near a point, letting people cross before it (#51).
+ * @param {number} x @param {number} y
+ */
+function busWaiting(x, y) {
+  return players.some((one) => {
+    const c = one.drive.center;
+    return (
+      one.drive.v <= 0.5 && Math.hypot(x - c.x, y - c.y) < S.pedestrians.clearNear + one.shape.bodyLength / 2
+    );
+  });
 }
 
 /**
@@ -1094,15 +1140,15 @@ function update(dt) {
   // a tram keeps the height of its rail track, even after a jump (debug): the deck on a bridge (#164)
   player.busZ = hf.surface(player.drive.x, player.drive.y, player.rail ? tramZ() : player.busZ);
   if (player.drive.bump === 0) player.bumps++;
-  const centre = player.drive.center;
-  const ownPlace = { x: centre.x, y: centre.y, h: player.drive.h, length: player.length };
-  fleet.update(clock.t, dt, ownPlace);
-  trams.update(clock.t, dt, ownPlace);
-  const busDiscs = trafficObstacles(centre);
+  const centres = players.map((one) => one.drive.center);
+  const places = players.map((one, k) => ({ ...centres[k], h: one.drive.h, length: one.length }));
+  fleet.update(clock.t, dt, places);
+  trams.update(clock.t, dt, places);
+  const busDiscs = trafficObstacles();
   signals.advance(dt);
   callJunctions();
   if (player.rail) tramRules(player.rail);
-  traffic.update(dt, centre, [...busDiscs, ...walkers.obstacles()]);
+  traffic.update(dt, centres, [...busDiscs, ...walkers.obstacles()]);
   // a car the driver keeps pushing against, or standing just before the bus held by it, gives way (#95)
   if (player.doors.closed && !ghost && (inp.up || inp.down || player.trafficWait > 0)) {
     const nose = player.shape.bodyLength - player.shape.rearOverhang + S.traffic.busGap / 2;
@@ -1119,14 +1165,11 @@ function update(dt) {
       for (const side of [-1, 0, 1]) body.push(player.drive.point(f, (side * player.shape.bodyWidth) / 2));
     traffic.pushedBy([...player.drive.probes(), ...ahead, ...body], player.drive.h, dt, player.busZ);
   }
-  walkers.update(dt, centre, {
+  walkers.update(dt, centres, {
     vehicleComing: (x, y, impatient) =>
       traffic.approaching(x, y, impatient ? 0 : S.pedestrians.clearRadius, S.pedestrians.clearNear) ||
       busComing(x, y, impatient),
-    vehicleWaiting: (x, y) =>
-      traffic.waiting(x, y, S.pedestrians.clearNear) ||
-      (player.drive.v <= 0.5 &&
-        Math.hypot(x - centre.x, y - centre.y) < S.pedestrians.clearNear + player.shape.bodyLength / 2),
+    vehicleWaiting: (x, y) => traffic.waiting(x, y, S.pedestrians.clearNear) || busWaiting(x, y),
     blocked: (x, y) => busDiscs.some((o) => Math.hypot(o.x - x, o.y - y) < o.r),
   });
   if (ev) toast(t('toast.' + ev), 'bad');
@@ -1409,11 +1452,8 @@ function render(dt) {
   world.landmarks?.update(clock.t);
   player.crowd.update(dt, player.service.onBoard);
   player.crowd.draw(camera.position.x, -camera.position.z);
-  // the detailed tiles follow the free-flight camera while flying (#124), the bus otherwise
-  if (flying) streamTiles(fly.x, fly.y);
-  else streamTiles(c.x, c.y);
-  if (flying) world.tiles.update(fly.x, fly.y, S.tiles.buildBudget);
-  else world.tiles.update(c.x, c.y, S.tiles.buildBudget);
+  streamTiles(viewers());
+  world.tiles.update(viewers(), S.tiles.buildBudget);
   otherTrams.draw(trams.buses, tramDirections, camera.position.x, -camera.position.z, (x, y, zRef) =>
     hf.surface(x, y, zRef),
   );

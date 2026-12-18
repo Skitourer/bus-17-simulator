@@ -5,7 +5,7 @@
  * milliseconds per frame, shown by distance and freed once the bus is far (tiling.js).
  */
 import * as THREE from 'three';
-import { buildOrder, rectDistance, tileLevels } from './tiling.js';
+import { buildOrder, nearestDistance, tileLevels } from './tiling.js';
 
 /**
  * @typedef {object} TileLayers
@@ -45,20 +45,20 @@ export class TileSet {
   }
 
   /**
-   * Build the tiles near the bus within `budget` ms (at least one), free the far ones, and show each layer
-   * by distance.
-   * @param {number} x @param {number} y bus position (m) @param {number} budget milliseconds
+   * Build the tiles near the vehicles within `budget` ms (at least one), free the far ones, and show each
+   * layer by the distance to the nearest vehicle (#51).
+   * @param {readonly import('./tiling.js').Point[]} points positions of the vehicles (m) @param {number} budget milliseconds
    */
-  update(x, y, budget) {
+  update(points, budget) {
     const start = performance.now();
-    for (const key of buildOrder(this.tiles, new Set(this.built.keys()), x, y, this.p)) {
+    for (const key of buildOrder(this.tiles, new Set(this.built.keys()), points, this.p)) {
       const layers = this.build(key);
       for (const layer of Object.values(layers)) this.scene.add(layer);
       this.built.set(key, layers);
       if (performance.now() - start > budget) break;
     }
     for (const { key, rect } of this.tiles) {
-      const levels = tileLevels(rectDistance(rect, x, y), this.p);
+      const levels = tileLevels(nearestDistance(rect, points), this.p);
       const layers = this.built.get(key);
       if (layers && !levels.keep) {
         for (const layer of Object.values(layers)) {
