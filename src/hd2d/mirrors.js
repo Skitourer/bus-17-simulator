@@ -89,13 +89,14 @@ export class Mirrors {
   }
 
   /**
-   * Render the three mirrors over the view of the player, after it (#51).
+   * Render the mirrors over the view of the player, after it (#51): the two exterior ones, and the interior
+   * one unless `withInside` is false.
    * @param {THREE.Scene} scene @param {THREE.Object3D} body bus body (mirrors move with it)
    * @param {THREE.Object3D} interior inside of the bus, seen in the interior mirror
    * @param {{x: number, y: number, w: number, h: number}} view part of the screen of the view (CSS pixels)
-   * @param {number} height screen height (CSS pixels)
+   * @param {number} height screen height (CSS pixels) @param {boolean} [withInside]
    */
-  render(scene, body, interior, view, height) {
+  render(scene, body, interior, view, height, withInside = true) {
     const r = this.r,
       b = this.bus;
     const local = this.rects(view.w, view.h);
@@ -118,6 +119,10 @@ export class Mirrors {
         body.localToWorld(this.ahead.set(x - 10, this.p.height - 0.6, z + side * this.p.outward)),
       );
       this.draw(scene, camera, target, side < 0 ? rects.left : rects.right, height);
+    }
+    if (!withInside) {
+      r.shadowMap.autoUpdate = true;
+      return;
     }
     // interior mirror above the middle of the windscreen, looking down the aisle towards the rear
     const x = b.bodyLength - b.rearOverhang - 0.25;

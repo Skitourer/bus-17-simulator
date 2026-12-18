@@ -670,6 +670,9 @@ body {
   border-width: 6px;
   border-radius: 14px;
 }
+.cab .mirror[hidden] {
+  display: none;
+}
 .cab .gauge {
   min-width: 110px;
   padding: 6px 12px;
