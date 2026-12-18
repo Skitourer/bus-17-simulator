@@ -91,6 +91,10 @@
     "keysHelp": "Clique sur une action puis appuie sur sa nouvelle touche. Les flèches restent toujours actives ; Échap ouvre toujours le menu.",
     "pressKey": "Appuie sur une touche… (Échap : annuler)",
     "keyTaken": "Cette touche sert déjà à : {action}",
+    "pad": "Manette",
+    "padHelp": "Manette Xbox ou compatible : gâchettes pour accélérer et freiner, stick gauche pour tourner, stick droit pour la vue. Clique sur une action puis appuie sur son nouveau bouton (Échap : annuler).",
+    "pressButton": "Appuie sur un bouton…",
+    "buttonTaken": "Ce bouton sert déjà à : {action}",
     "reset": "Rétablir les réglages par défaut",
     "saved": "Réglages enregistrés.",
     "notSaved": "Le navigateur refuse d'enregistrer les réglages : le jeu gardera ceux par défaut.",
@@ -132,6 +136,7 @@
     "mapBuses_line": "Véhicules de notre ligne seulement (clic : aucun)",
     "mapBuses_none": "Aucun véhicule (clic : toutes les lignes)",
     "keys": "<b>{keyAccelerate}</b> accélérer · <b>{keyBrake}</b> freiner/reculer · <b>{keySteer}</b> tourner · <b>{keyDoors}</b> portes · <b>{keyIndicatorLeft} / {keyIndicatorRight}</b> clignotants · <b>{keyHorn}</b> klaxon · <b>{keyCamera}</b> caméra · <b>souris</b> tourner la vue · <b>{keyResetView}</b> revenir à la vue · <b>molette</b> zoom · <b>{keyGuidance}</b> guidage · <b>{keyMap}</b> carte · <b>{keyReplace}</b> replacer · <b>{keyPause}</b> pause · <b>{keyMenu}</b> menu",
+    "padKeys": "<b>{padAccelerate} / {padBrake}</b> accélérer / freiner · <b>{padSteer}</b> tourner · <b>{padDoors}</b> portes · <b>{padIndicatorLeft} / {padIndicatorRight}</b> clignotants · <b>{padHorn}</b> klaxon · <b>{padCamera}</b> caméra · <b>RS</b> tourner la vue · <b>{padResetView}</b> revenir à la vue · <b>{padGuidance}</b> guidage · <b>{padMap}</b> carte · <b>{padReplace}</b> replacer · <b>{padPause}</b> pause",
     "loadingCity": "Construction de Grenoble…",
     "loadingStreets": "Construction des rues et des immeubles…",
     "loadingTiles": "Chargement des quartiers…",
@@ -179,7 +184,8 @@
     "guidanceOff": "Guidage masqué",
     "busReplaced": "Bus replacé sur le parcours",
     "passedStop": "{stop} : personne à prendre ni à déposer",
-    "doorsTooFast": "Arrête le bus avant d’ouvrir les portes"
+    "doorsTooFast": "Arrête le bus avant d’ouvrir les portes",
+    "gamepad": "Manette détectée"
   },
   "speech": {
     "direction": "Ligne {line}, direction {terminus}.",

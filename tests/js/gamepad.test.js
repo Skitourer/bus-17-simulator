@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PAD_BINDINGS,
+  combineInput,
+  deadZone,
+  firstPressed,
+  padBindingsWith,
+  padChanges,
+  padConflict,
+  padDrive,
+  padLabel,
+  padLook,
+  padPlaceholders,
+  padState,
+} from '../../src/common/gamepad.js';
+import { NO_INPUT } from './fixtures.js';
+
+const P = { stickDeadZone: 0.2, triggerDeadZone: 0.1, steerCurve: 1 };
+
+/** A gamepad state with these button values and axes. @param {Record<number, number>} [buttons] @param {number[]} [axes] */
+function pad(buttons = {}, axes = [0, 0, 0, 0]) {
+  const values = Array.from({ length: 17 }, (_, i) => buttons[i] ?? 0);
+  return { buttons: values, axes };
+}
+
+describe('padState', () => {
+  const browserPad = (/** @type {string} */ mapping, connected = true) => ({
+    mapping,
+    connected,
+    buttons: [
+      { value: 0, pressed: true },
+      { value: 0.3, pressed: false },
+    ],
+    axes: [0.5, -1],
+  });
+
+  it('reads a standard gamepad, a pressed digital button counting as pressed', () => {
+    expect(padState(browserPad('standard'))).toEqual({ buttons: [0.5, 0.3], axes: [0.5, -1] });
+  });
+
+  it('ignores a missing, disconnected or non-standard gamepad', () => {
+    expect(padState(null)).toBeNull();
+    expect(padState(browserPad('standard', false))).toBeNull();
+    expect(padState(browserPad(''))).toBeNull();
+  });
+});
+
+describe('deadZone', () => {
+  it('ignores the centre and stretches the rest to the full range', () => {
+    expect(deadZone(0.1, 0.2)).toBe(0);
+    expect(deadZone(-0.2, 0.2)).toBe(0);
+    expect(deadZone(0.6, 0.2)).toBeCloseTo(0.5);
+    expect(deadZone(-1, 0.2)).toBeCloseTo(-1);
+  });
+});
+
+describe('padDrive', () => {
+  it('presses the pedals as far as the triggers', () => {
+    const input = padDrive(pad({ 7: 0.55, 6: 0.05 }), PAD_BINDINGS, P);
+    expect(input.up).toBeCloseTo(0.5);
+    expect(input.down).toBe(0);
+  });
+
+  it('turns the wheel with the left stick, finer near the centre with a curve', () => {
+    expect(padDrive(pad({}, [-0.6, 0]), PAD_BINDINGS, P)).toMatchObject({ right: 0 });
+    expect(Number(padDrive(pad({}, [-0.6, 0]), PAD_BINDINGS, P).left)).toBeCloseTo(0.5);
+    const curved = padDrive(pad({}, [0.6, 0]), PAD_BINDINGS, { ...P, steerCurve: 2 });
+    expect(Number(curved.right)).toBeCloseTo(0.25);
+  });
+
+  it('turns fully with the D-pad', () => {
+    expect(padDrive(pad({ 14: 1 }), PAD_BINDINGS, P)).toMatchObject({ left: 1, right: 0 });
+  });
+
+  it('follows the changed buttons', () => {
+    const bindings = padBindingsWith({ accelerate: 0 });
+    expect(padDrive(pad({ 0: 1 }), bindings, P).up).toBe(1);
+  });
+});
+
+describe('padLook', () => {
+  it('reads the right stick', () => {
+    const look = padLook(pad({}, [0, 0, 0.6, -0.1]), P);
+    expect(look.x).toBeCloseTo(0.5);
+    expect(look.y).toBe(0);
+  });
+});
+
+describe('padChanges', () => {
+  it('fires an action once when its button goes down, and tells when it goes up', () => {
+    const doorsDown = pad({ [PAD_BINDINGS.doors]: 1 });
+    expect(padChanges(null, doorsDown, PAD_BINDINGS)).toEqual({ pressed: ['doors'], released: [] });
+    expect(padChanges(doorsDown, doorsDown, PAD_BINDINGS)).toEqual({ pressed: [], released: [] });
+    expect(padChanges(doorsDown, pad(), PAD_BINDINGS)).toEqual({ pressed: [], released: ['doors'] });
+  });
+
+  it('leaves the pedals and the wheel to padDrive', () => {
+    expect(padChanges(null, pad({ 7: 1, 14: 1 }), PAD_BINDINGS).pressed).toEqual([]);
+  });
+});
+
+describe('firstPressed', () => {
+  it('finds the button that just went down', () => {
+    expect(firstPressed(pad({ 2: 1 }), pad({ 2: 1, 5: 1 }))).toBe(5);
+    expect(firstPressed(null, pad({ 3: 0.8 }))).toBe(3);
+    expect(firstPressed(pad({ 2: 1 }), pad({ 2: 1 }))).toBeNull();
+  });
+});
+
+describe('bindings', () => {
+  it('replaces the changed buttons only', () => {
+    const bindings = padBindingsWith({ horn: 11 });
+    expect(bindings.horn).toBe(11);
+    expect(bindings.doors).toBe(PAD_BINDINGS.doors);
+  });
+
+  it('finds the action already on a button', () => {
+    expect(padConflict(PAD_BINDINGS, 'horn', PAD_BINDINGS.doors)).toBe('doors');
+    expect(padConflict(PAD_BINDINGS, 'doors', PAD_BINDINGS.doors)).toBeNull();
+    expect(padConflict(PAD_BINDINGS, 'horn', 11)).toBeNull();
+  });
+
+  it('names the buttons as printed on an Xbox gamepad', () => {
+    expect(padLabel(0)).toBe('A');
+    expect(padLabel(7)).toBe('RT');
+    expect(padLabel(20)).toBe('20');
+    const labels = padPlaceholders(PAD_BINDINGS);
+    expect(labels.padDoors).toBe('A');
+    expect(labels.padAccelerate).toBe('RT');
+    expect(labels.padSteer).toBe('LS / ✚← ✚→');
+    expect(labels.padGuidance).toBe('✚↑');
+  });
+});
+
+describe('combineInput', () => {
+  it('keeps the stronger of the keyboard and the gamepad', () => {
+    const keys = { ...NO_INPUT, up: true };
+    expect(combineInput(keys, null)).toBe(keys);
+    expect(combineInput(keys, { up: 0.2, down: 0.4, left: 0, right: 0.7 })).toEqual({
+      up: 1,
+      down: 0.4,
+      left: 0,
+      right: 0.7,
+    });
+  });
+});

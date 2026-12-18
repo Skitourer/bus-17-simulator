@@ -61,6 +61,7 @@ import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './rep
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { isAction } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
+import { combineInput, padBindingsWith, padChanges, padDrive, padLook, padState } from '../common/gamepad.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { SoundPlayer } from './audio.js';
 import { doorSound, masterGain, menuMusicGain, reverseAlarm, stopBell } from './sounds.js';
@@ -89,6 +90,7 @@ const P = readParams();
 if (!location.search) location.replace('index.html');
 const preferences = loadPreferences(storage(), LANGUAGES);
 const bindings = bindingsWith(preferences.keys);
+const padBindings = padBindingsWith(preferences.pad);
 /** debug mode: forced by `?debug`, or chosen in the settings and switched in game (#67) */
 let debug = P.debug || preferences.debug;
 const S = await boot();
@@ -206,7 +208,7 @@ addEventListener('resize', resize);
 resize();
 
 // ------------------------------------------------------------------ etat de jeu
-/** @type {import('../common/types.js').DriveInput} */
+/** driving keys held down @type {Record<keyof import('../common/types.js').DriveInput, boolean>} */
 const keys = { up: false, down: false, left: false, right: false };
 /** @type {Record<string, keyof import('../common/types.js').DriveInput>} */
 /**
@@ -1099,7 +1101,7 @@ function update(dt) {
   const G = S.gameplay;
   clock.tick(dt);
   /** @type {import('../common/types.js').DriveInput} */
-  let inp = flying ? { up: false, down: false, left: false, right: false } : keys;
+  let inp = flying ? { up: false, down: false, left: false, right: false } : combineInput(keys, padInput);
   if (P.auto) inp = autopilot();
   const wasClosed = doors.closed;
   doors.update(dt);
@@ -1108,7 +1110,7 @@ function update(dt) {
   if (doorNoise) sound.doors(doorNoise);
   soundDoors = doors.state;
   indicators.update(drive.delta);
-  throttle = doors.closed && inp.up ? 1 : 0;
+  throttle = doors.closed ? Number(inp.up) : 0;
   const alight = service.request.alight;
   if (!TRAM && stopBell(soundAlight, alight)) sound.bell();
   soundAlight = alight;
@@ -1997,6 +1999,55 @@ function debugPanel() {
   });
 }
 
+// ------------------------------------------------------------------ manette (#51)
+/** state of the gamepad at the last frame, null without one @type {import('../common/gamepad.js').PadState | null} */
+let padBefore = null;
+/** pedals and wheel from the gamepad, null without one @type {import('../common/types.js').DriveInput | null} */
+let padInput = null;
+
+/** First gamepad in the standard layout, if any. */
+function connectedPad() {
+  for (const gamepad of navigator.getGamepads?.() ?? []) {
+    const state = padState(gamepad);
+    if (state) return state;
+  }
+  return null;
+}
+
+/** Read the gamepad: actions on the buttons that went down, pedals and wheel, view on the right stick. */
+function pollPad(/** @type {number} */ dt) {
+  const pad = connectedPad();
+  if (Boolean(pad) !== Boolean(padBefore)) showControls(pad !== null);
+  if (!pad || reportOpen()) {
+    padBefore = pad;
+    padInput = null;
+    return;
+  }
+  const { pressed, released } = padChanges(padBefore, pad, padBindings);
+  padBefore = pad;
+  for (const action of pressed) runAction(action, false);
+  if (released.includes('horn')) sound.hornStop();
+  padInput = paused ? null : padDrive(pad, padBindings, S.gamepad);
+  const look = padLook(pad, S.gamepad);
+  if ((look.x || look.y) && !flying) {
+    const auto = autoView();
+    orbit.drag(look.x * S.gamepad.lookSpeed * dt, look.y * S.gamepad.lookSpeed * dt, auto.yaw, auto.pitch);
+  }
+}
+
+/** Whether the defect report box is open: it takes the controls (#193). */
+function reportOpen() {
+  return /** @type {HTMLDialogElement} */ ($('reportBox')).open;
+}
+
+/** Help bar of the keyboard, or of the gamepad while one is connected. */
+function showControls(/** @type {boolean} */ pad) {
+  const help = $('keys');
+  help.dataset.i18nHtml = pad ? 'game.padKeys' : 'game.keys';
+  help.innerHTML = t(help.dataset.i18nHtml);
+  if (pad) toast(t('toast.gamepad'));
+}
+
 // ------------------------------------------------------------------ boucle
 let last = performance.now(),
   acc = 0;
@@ -2008,6 +2059,7 @@ function frame(t) {
   if (el > 0) fps += (1 / el - fps) * 0.05;
   last = t;
   if (!running) return;
+  pollPad(el);
   if (!paused) {
     acc += el;
     while (acc >= STEP) {
@@ -2025,6 +2077,58 @@ function setPause(p) {
   paused = p;
   $('pause').hidden = !p;
 }
+/**
+ * Run a game action pressed on the keyboard or the gamepad.
+ * @param {import('../common/keys.js').Action} action @param {boolean} repeat the key is held (auto-repeat)
+ * @returns {boolean} whether the action was used
+ */
+function runAction(action, repeat) {
+  if (action === 'doors' && !flying) {
+    if (doors.toggle(drive.v)) toast(t('toast.doorsTooFast'), 'bad');
+  } else if (action === 'horn' && !flying) {
+    // horn of the bus, gong of the tram (#139)
+    if (repeat) return true;
+    if (TRAM) sound.gong();
+    else sound.hornStart();
+  } else if (action === 'indicatorLeft') indicators.press('left');
+  else if (action === 'indicatorRight') indicators.press('right');
+  else if (action === 'map') minimap.cycleSize();
+  else if (action === 'pause') setPause(!paused);
+  else if (action === 'menu') {
+    if (paused) location.href = 'index.html';
+    else setPause(true);
+  } else if (action === 'camera') {
+    camMode = (camMode + 1) % VIEW_COUNT;
+    zoom = TRAM ? S.tramCar.cameraZoom : 1;
+    orbit.snap();
+    const id = interiorView();
+    toast(t('toast.camera', { name: t(id ? 'camera.' + id : CAMS[camMode].name) }));
+  } else if (action === 'resetView') orbit.reset();
+  else if (action === 'guidance' && !TRAM) {
+    world.route.visible = !world.route.visible;
+    toast(t(world.route.visible ? 'toast.guidanceOn' : 'toast.guidanceOff'));
+  } else if (action === 'replace') {
+    placeOnRoute(progress - B.rearOverhang);
+    toast(t('toast.busReplaced'));
+  } else return false;
+  return true;
+}
+
+/** Actions of the game keys, in the order they are checked. */
+const GAME_ACTIONS = /** @type {const} */ ([
+  'doors',
+  'horn',
+  'indicatorLeft',
+  'indicatorRight',
+  'map',
+  'pause',
+  'menu',
+  'camera',
+  'resetView',
+  'guidance',
+  'replace',
+]);
+
 addEventListener('keydown', (e) => {
   // typing a report drives nothing (#193)
   if (/** @type {HTMLDialogElement} */ ($('reportBox')).open) return;
@@ -2034,41 +2138,10 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
   }
   if (!running) return;
-  const is = (/** @type {import('../common/keys.js').Action} */ action) => isAction(action, e.code, bindings);
-  if (is('doors') && !flying) {
-    if (doors.toggle(drive.v)) toast(t('toast.doorsTooFast'), 'bad');
-    e.preventDefault();
-  }
-  // horn of the bus, gong of the tram (#139)
-  if (is('horn') && !e.repeat && !flying) {
-    if (TRAM) sound.gong();
-    else sound.hornStart();
-  }
-  if (is('indicatorLeft')) indicators.press('left');
-  if (is('indicatorRight')) indicators.press('right');
-  if (is('map')) minimap.cycleSize();
-  if (is('pause')) setPause(!paused);
-  if (is('menu')) {
-    if (paused) location.href = 'index.html';
-    else setPause(true);
-  }
-  if (is('camera')) {
-    camMode = (camMode + 1) % VIEW_COUNT;
-    zoom = TRAM ? S.tramCar.cameraZoom : 1;
-    orbit.snap();
-    const id = interiorView();
-    toast(t('toast.camera', { name: t(id ? 'camera.' + id : CAMS[camMode].name) }));
-  }
-  if (is('resetView')) orbit.reset();
-  if (is('guidance') && !TRAM) {
-    world.route.visible = !world.route.visible;
-    toast(t(world.route.visible ? 'toast.guidanceOn' : 'toast.guidanceOff'));
-  }
-  if (is('replace')) {
-    placeOnRoute(progress - B.rearOverhang);
-    toast(t('toast.busReplaced'));
-  }
-  if (is('debug')) {
+  for (const action of GAME_ACTIONS)
+    if (isAction(action, e.code, bindings) && runAction(action, e.repeat) && action === 'doors')
+      e.preventDefault();
+  if (isAction('debug', e.code, bindings)) {
     setDebug(!debug);
     e.preventDefault();
   } else if (debug && debugKey(e)) e.preventDefault();
@@ -2139,7 +2212,7 @@ function storage() {
 
 async function boot() {
   try {
-    await initI18n({ language: preferences.language, bindings });
+    await initI18n({ language: preferences.language, bindings, pad: padBindings });
     return applyPreferences(await loadSettings(), preferences);
   } catch (e) {
     showLoadError(e);
