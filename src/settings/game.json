@@ -352,9 +352,9 @@
     "seatDepartureWindow": {
       "value": 1800,
       "unit": "s",
-      "min": 300,
+      "min": 60,
       "max": 7200,
-      "doc": "Split-screen game (#51): the other players pick a departure within this time of the first player's one, as the game clock is shared and a later player waits at its terminus until it leaves."
+      "doc": "Split-screen game (#51): the other players pick a departure within this time of the first player's one. Every player leaves at once on its own timetable, but the world (daylight, the other buses and trams) follows the first departure: a wider window would put the players in a world out of step with their clock."
     },
     "onTimeTolerance": {
       "value": 60,
@@ -392,6 +392,13 @@
       "min": 0,
       "max": 200,
       "doc": "Points taken for each minute away from the timetable at a stop served off time, early or late (running early is a fault on a real network too)."
+    },
+    "maxMinutesOff": {
+      "value": 10,
+      "unit": "min",
+      "min": 1,
+      "max": 60,
+      "doc": "Most of the time off the timetable that counts at one stop, so that a single bad stop does not wipe out a whole service."
     },
     "missedStop": {
       "value": 100,

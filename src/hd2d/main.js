@@ -298,6 +298,8 @@ let minimap;
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
 // the game starts at the first departure of the players: the others wait for theirs (#51)
 const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0]);
+// every player leaves at once, its own clock showing its departure (#51): nobody waits at a terminus
+for (const one of players) one.clockOffset = one.departure - clock.t0;
 /** date of the game "YYYYMMDD" (#55), from the URL or the service @type {string} */
 let gameDate = P.date;
 /** debug mode: shift of the light from the clock (s) */
@@ -1477,7 +1479,8 @@ function followService(dt) {
   if (event) {
     stopToast(event);
     const st = player.track.stops[event.index];
-    recordStop(player.record, event.type, clock.t - player.sched(st), S.gameplay.onTimeTolerance);
+    const gap = player.time(clock.t) - player.sched(st);
+    recordStop(player.record, event.type, gap, S.gameplay.onTimeTolerance, S.score.maxMinutesOff * 60);
   }
 }
 
@@ -1575,7 +1578,7 @@ function autopilot() {
 function stopToast(event) {
   const st = player.track.stops[event.index];
   if (event.type === 'served') {
-    const late = clock.t - player.sched(st);
+    const late = player.time(clock.t) - player.sched(st);
     toast(
       Math.abs(late) < S.gameplay.onTimeTolerance
         ? t('toast.servedOnTime', { stop: st.name })
@@ -2054,7 +2057,7 @@ function hud() {
 
 /** The HUD of the current player: clock, speed, SAE, dashboard and synoptic. */
 function playerHud() {
-  player.hud.clk.textContent = hms(clock.t);
+  player.hud.clk.textContent = hms(player.time(clock.t));
   player.hud.spd.textContent = String(Math.round(Math.abs(player.drive.v) * 3.6));
   if (player.rail) tramHud(player.rail);
   const c = player.drive.center;
@@ -2079,7 +2082,7 @@ function playerHud() {
     player.hud.saeDist.textContent =
       d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m';
     player.hud.saeSched.textContent = t('game.scheduled', { time: hm(player.sched(st)) });
-    const late = clock.t - player.sched(st);
+    const late = player.time(clock.t) - player.sched(st);
     const e = player.hud.saeDelta;
     const shown = S.gameplay.saeDeltaThreshold,
       coloured = S.gameplay.onTimeTolerance;
@@ -2485,8 +2488,9 @@ function setPause(p) {
   if (p) showRanking();
 }
 
-/** Points of the current player. */
+/** Points of the current player, kept as they were at its terminus. */
 function playerPoints() {
+  if (player.finalPoints !== null) return player.finalPoints;
   return points(player.record, { redLights: player.redLightsRun, bumps: player.collisions }, S.score);
 }
 
@@ -2497,8 +2501,9 @@ function playerPoints() {
 function finishService() {
   if (player.finished || players.length === 1) return;
   player.finished = true;
+  player.finalPoints = playerPoints();
   const result = player.hud.result;
-  result.textContent = t('game.result', { points: playerPoints() });
+  result.textContent = t('game.result', { points: player.finalPoints });
   result.hidden = false;
   if (!players.every((one) => one.finished)) return;
   gameOver = true;

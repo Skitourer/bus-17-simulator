@@ -2,18 +2,32 @@
 import { describe, expect, it } from 'vitest';
 import { newRecord, points, ranking, recordStop } from '../../src/hd2d/score.js';
 
-const P = { servedStop: 100, onTimeBonus: 50, perMinuteOff: 10, missedStop: 100, redLight: 150, bump: 25 };
+const P = {
+  servedStop: 100,
+  onTimeBonus: 50,
+  perMinuteOff: 10,
+  maxMinutesOff: 10,
+  missedStop: 100,
+  redLight: 150,
+  bump: 25,
+};
 const clean = { redLights: 0, bumps: 0 };
 
 describe('recordStop (#51)', () => {
   it('counts the stops served, on time or off time early or late, and the missed ones', () => {
     const r = newRecord();
-    recordStop(r, 'served', 30, 60);
-    recordStop(r, 'served', 120, 60);
-    recordStop(r, 'served', -90, 60);
-    recordStop(r, 'missed', 0, 60);
-    recordStop(r, 'passed', 0, 60);
+    recordStop(r, 'served', 30, 60, 600);
+    recordStop(r, 'served', 120, 60, 600);
+    recordStop(r, 'served', -90, 60, 600);
+    recordStop(r, 'missed', 0, 60, 600);
+    recordStop(r, 'passed', 0, 60, 600);
     expect(r).toEqual({ served: 3, onTime: 1, late: 210, missed: 1 });
+  });
+
+  it('counts at most the cap of a stop far off its timetable', () => {
+    const r = newRecord();
+    recordStop(r, 'served', -1500, 60, 600);
+    expect(r.late).toBe(600);
   });
 });
 

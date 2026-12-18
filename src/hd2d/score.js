@@ -10,7 +10,8 @@
  * What a player did on its service; the red lights and bumps are counted by the player itself.
  * @typedef {object} ServiceRecord
  * @property {number} served stops served @property {number} onTime stops served on time
- * @property {number} late time away from the timetable at the stops served off time, early or late (s)
+ * @property {number} late time away from the timetable at the stops served off time, early or late, each
+ *   stop counting at most its cap (s)
  * @property {number} missed stops passed without serving them
  */
 
@@ -23,13 +24,14 @@ export function newRecord() {
  * Count a stop in the record: served with its gap to the timetable (s, negative when early), or missed.
  * @param {ServiceRecord} record changed in place @param {'served' | 'missed' | 'passed'} type
  * @param {number} gap s @param {number} tolerance a gap under this is on time (s)
+ * @param {number} cap most of a gap that counts, so that one bad stop does not wipe out a service (s)
  */
-export function recordStop(record, type, gap, tolerance) {
+export function recordStop(record, type, gap, tolerance, cap) {
   if (type === 'missed') record.missed++;
   if (type !== 'served') return;
   record.served++;
   if (Math.abs(gap) < tolerance) record.onTime++;
-  else record.late += Math.abs(gap);
+  else record.late += Math.min(Math.abs(gap), cap);
 }
 
 /**

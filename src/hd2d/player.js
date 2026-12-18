@@ -39,6 +39,8 @@ export class Player {
     const vehicle = seat.bus;
     /** departure of the service (s since midnight): the timetable of its stops counts from it */
     this.departure = toSec(seat.dep);
+    /** its departure after the game clock's start, the earliest departure of the players (s): set by main.js */
+    this.clockOffset = 0;
     /** drives a tram (#139): the menu passes `bus=tram` for a tram line */
     this.isTram = vehicle === 'tram';
     this.tramShape = this.isTram ? tramGeometry(S.tramCar, S.bus) : null;
@@ -142,8 +144,9 @@ export class Player {
     this.collisions = 0;
     /** stops served, on time or not, and missed, for the score of a split-screen game (#51) */
     this.record = newRecord();
-    /** the service reached its terminus and its doors closed */
+    /** the service reached its terminus and its doors closed, and the points it had then */
     this.finished = false;
+    this.finalPoints = /** @type {number | null} */ (null);
 
     // view
     /** its part of the screen, with its HUD (#51): set by main.js @type {HTMLElement} */
@@ -161,6 +164,15 @@ export class Player {
     this.zoom = this.isTram ? S.tramCar.cameraZoom : 1;
     this.camYaw = 0;
     this.orbit = new OrbitCamera(S.camera.orbit);
+  }
+
+  /**
+   * The player's own time (s since midnight) at the game time `t`: the game clock starts at the earliest
+   * departure of the players, and each player leaves at once on its own timetable (#51).
+   * @param {number} t
+   */
+  time(t) {
+    return t + this.clockOffset;
   }
 
   /** Time the timetable gives for a stop (s since midnight). @param {{t?: number}} stop */
