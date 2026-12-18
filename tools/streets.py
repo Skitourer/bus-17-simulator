@@ -872,7 +872,9 @@ class LineKind:
     LINK_DASH = 2  # edge lines: T'3 on the links
 
 
-type Marking = tuple[int, int, list[Point]]  # kind, level (0 ground, 2 tunnel), points
+type Marking = tuple[int, int, list[Point]]  # kind, level (0 ground, 1 bridge deck, 2 tunnel), points
+
+LEVELS = {'ground': 0, 'bridge': 1, 'tunnel': 2}  # level codes of the markings and barriers in the tiles
 
 
 def one_way(e: RoadEdge) -> bool:
@@ -898,22 +900,24 @@ def rural(e: RoadEdge) -> bool:
 
 
 def marked(e: RoadEdge) -> bool:
-    """Whether an edge carries painted lines: streets on the ground and in tunnels, no yard or bus way."""
-    return e.level != 'bridge' and e.cls not in NO_SIDEWALK
+    """Whether an edge carries painted lines: streets on the ground, on bridges and in tunnels, no yard or
+    bus way."""
+    return e.cls not in NO_SIDEWALK
 
 
 def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking]:
     """Dashed lines between the lanes going the same way, stopped before junctions; also the centre lines of
     the two-way roads in the tunnels and in the country, which centre_lines leaves to the built-up areas."""
     out: list[Marking] = []
-    for e in edges:
+    roads = Carriageways(edges, flat_ends=True)
+    for index, e in enumerate(edges):
         if not marked(e):
             continue
         line = trimmed(e, radii)
         if line is None:
             continue
         kind = LineKind.RURAL_DASH if rural(e) else LineKind.TOWN_DASH
-        level = 2 if e.level == 'tunnel' else 0
+        level = LEVELS[e.level]
         lanes = lane_count(e)
         if one_way(e):
             offsets = [-e.width / 2 + k * e.width / lanes for k in range(1, lanes)]
@@ -925,7 +929,7 @@ def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marki
         for offset in offsets:
             points = offset_line(line, offset)
             if points is not None:
-                out.append((kind, level, points))
+                out.extend((kind, level, part) for part in roads.expressway_lines(points, index))
     return out
 
 
@@ -934,20 +938,21 @@ def edge_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marki
     carriageway (the hard shoulder; shorter ones on a link), continuous on its left (the central reserve);
     both sides of a two-way expressway are right sides."""
     out: list[Marking] = []
-    for e in edges:
+    roads = Carriageways(edges, flat_ends=True)
+    for index, e in enumerate(edges):
         if not marked(e) or 'expressway' not in e.flags:
             continue
         line = trimmed(e, radii)
         if line is None:
             continue
-        level = 2 if e.level == 'tunnel' else 0
+        level = LEVELS[e.level]
         right = right_sign(e)
         outer = LineKind.LINK_DASH if 'link' in e.flags else LineKind.SHOULDER_DASH
         sides = [(right, outer), (-right, LineKind.CONTINUOUS if one_way(e) else outer)]
         for sign, kind in sides:
             points = offset_line(line, sign * (e.width / 2 - EDGE_INSET))
             if points is not None:
-                out.append((kind, level, points))
+                out.extend((kind, level, part) for part in roads.expressway_lines(points, index))
     return out
 
 
@@ -958,9 +963,12 @@ SHOULDER = 2.5  # m
 # a steel rail on posts this far beyond the hard shoulder or the edge of a link
 RESERVE_BARRIER_GAP = 0.6  # m
 RAIL_GAP = 0.5  # m
-# a barrier stops where it would cross another carriageway (the gore of an exit or an entry slip road);
-# what is left shorter than this is dropped
-SHORTEST_BARRIER = 4.0  # m
+# a barrier, or a marking of an expressway, stops where it would cross another carriageway (the gore of an
+# exit or an entry slip road); what is left shorter than this is dropped
+SHORTEST_PIECE = 4.0  # m
+# room between the carriageway (and hard shoulder) and the parapet of an expressway deck: the crash barriers
+# go on across the bridge in front of the parapet (RAIL_GAP, RESERVE_BARRIER_GAP plus the foot of the wall)
+DECK_BARRIER_ROOM = 1.0  # m
 
 
 class BarrierKind:
@@ -991,53 +999,84 @@ def deck_line(e: RoadEdge) -> tuple[LineString, float]:
     shoulder on the right of the traffic on an expressway, as on the ground; a tunnel floor keeps the
     carriageway only, like the tunnel roads beside its mouths."""
     line = LineString(e.coords)
+    room = DECK_BARRIER_ROOM if e.level == 'bridge' and 'expressway' in e.flags else 0.0
     if e.level != 'bridge' or not has_shoulder(e):
-        return line, e.width / 2
+        return line, e.width / 2 + room
     shifted = line.offset_curve(right_sign(e) * SHOULDER / 2)
     if not isinstance(shifted, LineString) or shifted.is_empty:
-        return line, e.width / 2
-    return shifted, (e.width + SHOULDER) / 2
+        return line, e.width / 2 + room
+    return shifted, (e.width + SHOULDER) / 2 + room
 
 
-def road_shape(e: RoadEdge) -> BaseGeometry:
-    """Ground taken by the carriageway of an edge, with its hard shoulder."""
-    shape = LineString(e.coords).buffer(e.width / 2, quad_segs=4)
+def road_shape(e: RoadEdge, flat_ends: bool = False) -> BaseGeometry:
+    """Ground taken by the carriageway of an edge, with its hard shoulder; with `flat_ends`, cut square at
+    its ends, so that it does not reach over the next edge of the same road."""
+    shape = LineString(e.coords).buffer(e.width / 2, quad_segs=4, cap_style='flat' if flat_ends else 'round')
     return shape.union(hard_shoulder(e)) if has_shoulder(e) else shape
 
 
-def off_other_roads(
-    points: list[Point], own: int, shapes: list[BaseGeometry], tree: STRtree
-) -> list[list[Point]]:
-    """The parts of a barrier line that cross no carriageway of another edge than `own`, at least
-    SHORTEST_BARRIER long."""
-    line = LineString(points)
-    near: list[int] = [int(k) for k in tree.query(line)]
-    others: list[BaseGeometry] = [
-        shapes[k] for k in near if k != own and bool(shapely.intersects(shapes[k], line))
-    ]
-    if not others:
-        return [points]
-    rest = line.difference(shapely.union_all(others))
-    parts = list(getattr(rest, 'geoms', [rest]))
-    return [
-        [(float(x), float(y)) for x, y in part.coords]
-        for part in parts
-        if isinstance(part, LineString) and part.length >= SHORTEST_BARRIER
-    ]
+def outranks(a: RoadEdge, b: RoadEdge, ia: int, ib: int) -> bool:
+    """Whether the markings of edge `a` go on over edge `b` where they overlap: an expressway before its
+    links, then the wider, then the later edge."""
+    return ('link' not in a.flags, a.width, ia) > ('link' not in b.flags, b.width, ib)
 
 
-def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[tuple[int, list[Point]]]:
-    """Crash barriers of the expressways on the ground, stopped before junctions: a concrete wall on the
-    left of each one-way carriageway (the central reserve) and a steel rail on its right beyond the hard
-    shoulder; a steel rail on both sides of the links and of the two-way expressways. A barrier stops where
-    it would cross another carriageway, where a slip road leaves or joins the expressway."""
-    out: list[tuple[int, list[Point]]] = []
-    ground = [k for k, e in enumerate(edges) if e.level == 'ground']
-    shapes = [road_shape(edges[k]) for k in ground]
-    tree = STRtree(shapes)
-    own_shape = {k: n for n, k in enumerate(ground)}
+class Carriageways:
+    """The carriageways of the edges, level by level, to cut a barrier or a marking line where it crosses
+    another carriageway."""
+
+    def __init__(self, edges: Sequence[RoadEdge], flat_ends: bool = False) -> None:
+        self.edges = edges
+        self.shapes = [road_shape(e, flat_ends) for e in edges]
+        self.trees = {
+            level: STRtree([self.shapes[k] for k in members])
+            for level in LEVELS
+            if (members := [k for k, e in enumerate(edges) if e.level == level])
+        }
+        self.members = {level: [k for k, e in enumerate(edges) if e.level == level] for level in LEVELS}
+
+    def clear_parts(self, points: list[Point], own: int, outranked_only: bool = False) -> list[list[Point]]:
+        """The parts of a line of edge `own` that cross no carriageway of another edge at its level (with
+        `outranked_only`, of an edge that outranks it), at least SHORTEST_PIECE long."""
+        e = self.edges[own]
+        line = LineString(points)
+        members = self.members[e.level]
+        near: list[int] = [members[int(k)] for k in self.trees[e.level].query(line)]
+        others: list[BaseGeometry] = [
+            self.shapes[k]
+            for k in near
+            if k != own
+            and (not outranked_only or outranks(self.edges[k], e, k, own))
+            and bool(shapely.intersects(self.shapes[k], line))
+        ]
+        if not others:
+            return [points]
+        rest = line.difference(shapely.union_all(others))
+        parts = list(getattr(rest, 'geoms', [rest]))
+        return [
+            [(float(x), float(y)) for x, y in part.coords]
+            for part in parts
+            if isinstance(part, LineString) and part.length >= SHORTEST_PIECE
+        ]
+
+    def expressway_lines(self, points: list[Point], own: int) -> list[list[Point]]:
+        """A marking line of edge `own`; on an expressway, cut where it crosses a carriageway that
+        outranks it (a link's lines stop at the main carriageway, whose lines go on)."""
+        if 'expressway' not in self.edges[own].flags:
+            return [points]
+        return self.clear_parts(points, own, outranked_only=True)
+
+
+def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking]:
+    """Crash barriers of the expressways on the ground and across their bridges, stopped before junctions:
+    a concrete wall on the left of each one-way carriageway (the central reserve) and a steel rail on its
+    right beyond the hard shoulder; a steel rail on both sides of the links and of the two-way expressways.
+    A barrier stops where it would cross another carriageway at its level, where a slip road leaves or joins
+    the expressway."""
+    out: list[Marking] = []
+    roads = Carriageways(edges)
     for index, e in enumerate(edges):
-        if e.level != 'ground' or 'expressway' not in e.flags:
+        if e.level == 'tunnel' or 'expressway' not in e.flags:
             continue
         line = trimmed(e, radii)
         if line is None:
@@ -1052,7 +1091,7 @@ def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[tuple[i
         for offset, kind in sides:
             points = offset_line(line, offset)
             if points is not None:
-                out.extend((kind, part) for part in off_other_roads(points, own_shape[index], shapes, tree))
+                out.extend((kind, LEVELS[e.level], part) for part in roads.clear_parts(points, index))
     return out
 
 

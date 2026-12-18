@@ -30,8 +30,12 @@ at all; the tunnels had none either.
 - Older tiles without the new keys still load (both are optional).
 - The expressways have no crossing, sidewalk, kerb or pedestrian. Each one-way carriageway (not a
   link) has a 2.5 m hard shoulder on its right, inside the road surface. The tiles gain `barriers`
-  (`[kind, x, y, ...]`): a concrete wall in the central reserve and a steel rail beyond the
+  (`[kind, level, x, y, ...]`): a concrete wall in the central reserve and a steel rail beyond the
   shoulder, or on both sides of a link or a two-way expressway.
+- Update (interchanges): the bridge decks carry their markings and barriers too (level 1, at the
+  deck height); an expressway deck is 1 m wider on each side so that the barriers stand in front
+  of its parapet. Where carriageways overlap at a slip road, a barrier stops at the other
+  carriageway, and the lines of a link stop at the expressway, whose lines go on.
 
 ## Rejected alternatives
 
