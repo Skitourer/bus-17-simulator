@@ -13,6 +13,7 @@ from roads import (
     coverage_gaps,
     has_bus_lane,
     highway_base,
+    is_expressway,
     is_oneway,
     parse_float,
     road_width,
@@ -206,3 +207,12 @@ def test_built_up_edges_counts_the_large_blocks_of_a_town() -> None:
     avenue = Edge(1, 2, [(0.0, 0.0), (100.0, 0.0)], 1, {})
     assert built_up_edges([avenue], blocks, 50.0, 4, 0.1, 20.0, 0.5) == {0}
     assert built_up_edges([avenue], blocks, 50.0, 4, 0.5, 20.0, 0.5) == set()
+
+
+def test_expressways_are_motorways_and_dual_carriageway_or_motor_road_trunks() -> None:
+    assert is_expressway({'highway': 'motorway'})
+    assert is_expressway({'highway': 'motorway_link'})
+    assert is_expressway({'highway': 'trunk', 'oneway': 'yes'})
+    assert is_expressway({'highway': 'trunk', 'motorroad': 'yes'})
+    assert not is_expressway({'highway': 'trunk'})
+    assert not is_expressway({'highway': 'primary', 'oneway': 'yes'})

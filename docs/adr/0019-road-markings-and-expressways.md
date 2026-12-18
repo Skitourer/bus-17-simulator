@@ -1,0 +1,38 @@
+# ADR 0019: Lane markings and expressways
+
+_[Français](0019-road-markings-and-expressways.fr.md)_ · Status: accepted · Date: 2026-12-18
+
+## Context
+
+Motorways and trunk roads were folded into the `primary` class: the game could not tell the A480
+from a town boulevard. A dual carriageway is two one-way edges, and one-way edges had no marking
+at all; the tunnels had none either.
+
+## Decision
+
+- `roads.json` gains an `expressway` flag, appended to the flag table: motorways and their links,
+  and the trunk roads tagged `motorroad=yes` or one-way (dual carriageways). A single-carriageway
+  trunk road through a town stays a street.
+- The number of lanes is the carriageway width counted in `LANE_WIDTH` (the width came from
+  `lanes` in the first place).
+- The tiles gain `lane_lines` (dashes between the lanes going the same way, and the centre lines in
+  the tunnels) and `edge_lines` (expressway edge lines), as `[kind, level, x, y, ...]`; level 2
+  lines are drawn on the tunnel floor.
+- Dash patterns follow the IISR 7th part (VC20250404, art. 113 and 114): T1 (3 m dashes, 10 m
+  gaps) between expressway lanes, T4 (39 m, 13 m) along the hard shoulder, T'3 (20 m, 6 m) on the
+  edge of the links, a continuous line by the central reserve; in town the lane lines take the
+  dashes of the existing centre lines. The values live in `game.json` (`world`); the lines stay
+  wider than the real 2u-3u (u = 7.5 cm on expressways) to show at the HD-2D resolution.
+
+## Consequences
+
+- Older tiles without the new keys still load (both are optional).
+- The look of the expressways (no crossing, sidewalk or pedestrian, shoulders, barriers) uses the
+  same flag in a second step.
+
+## Rejected alternatives
+
+- A new `motorway` road class: every class table (speeds, widths, crossings) would need a new
+  entry for what is a flag on top of `primary`.
+- Drawing the lines from `roads.json` in the game: the tiles already carry the trimmed centre lines
+  and the junction areas are only known to the tile build.
