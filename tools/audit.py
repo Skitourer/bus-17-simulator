@@ -30,6 +30,9 @@ COARSE_SINK = 40.0  # m the coarse terrain is lowered around the tiles (tiles.co
 COARSE_MARGIN = 10.0  # m it stays below their lowest ground (tiles.coarseMargin, game.json)
 DECK_JOIN = 0.5  # m between two decks, or a deck and the ground, that still meet without a visible step
 JOIN_REACH = 1.0  # m beside a deck end where a surface still meets it
+DECK_PROBE = 4.0  # m beyond a deck end where the road it leads to is measured across (#222)
+DECK_WIDTH_GAP = 0.5  # m of road width beyond the deck before the deck shows narrower than its road
+DECK_WIDTH_REACH = 5.0  # m measured beyond each deck edge: a wider road there is a junction, not a road
 DECK_BURIED = 0.5  # m of ground over a deck before it shows as buried
 END_MARGIN = 10.0  # m from a deck end where a crossing road joins the ramp rather than passing under it
 BUS_HEADROOM = 3.9  # m from a road to the deck surface above it: a 3.1 m bus and the 0.8 m deck (world.js)
@@ -43,6 +46,7 @@ KINDS: dict[str, tuple[str, str]] = {
     'coarse_above': ('m', 'coarse far terrain above the tile ground (#167)'),
     'deck_end': ('m', 'bridge or underpass end that meets neither the ground nor another deck'),
     'deck_buried': ('m', 'bridge deck under the ground'),
+    'deck_narrow': ('m', 'bridge deck narrower than the road it leads to (#222)'),
     'low_clearance': ('m', 'road or track under a bridge without room for a bus (missing headroom)'),
     'rail_off_deck': ('m', 'tram track on a bridge beyond the edge of its deck'),
     'building_on_track': ('m', 'building inside the clearance of a tram track'),
@@ -389,6 +393,42 @@ def deck_ends(
             if gaps and min(gaps) > DECK_JOIN:
                 found.append(Finding('deck_end', x, y, min(gaps)))
     return found
+
+
+def narrow_decks(bridges: list[Deck], road: BaseGeometry) -> list[Finding]:
+    """Bridge ends whose deck is narrower than the road just beyond them (#222): the road is measured
+    across, DECK_PROBE beyond the end; a road wider than the deck by DECK_WIDTH_REACH on both sides is a
+    junction and is left out."""
+    found: list[Finding] = []
+    for deck in bridges:
+        xy = deck.xyz[:, :2]
+        if len(xy) < 2:
+            continue
+        for end, inner in ((xy[0], xy[1]), (xy[-1], xy[-2])):
+            out = end - inner
+            size = float(np.hypot(*out))
+            if size == 0:
+                continue
+            u = out / size
+            n = np.array([-u[1], u[0]])
+            q = end + u * DECK_PROBE
+            reach = deck.half_width + DECK_WIDTH_REACH
+            across = LineString([q - n * reach, q + n * reach]).intersection(road)
+            pieces = [g for g in _lines_of(across) if g.distance(Point(*q)) < 1e-6]
+            if not pieces:
+                continue
+            width = pieces[0].length
+            gap = width - 2 * deck.half_width
+            if gap > DECK_WIDTH_GAP and width < 2 * reach - 1e-6:
+                found.append(Finding('deck_narrow', float(end[0]), float(end[1]), gap))
+    return found
+
+
+def _lines_of(geometry: BaseGeometry) -> list[LineString]:
+    """The line pieces of an intersection result."""
+    if isinstance(geometry, LineString):
+        return [] if geometry.is_empty else [geometry]
+    return [g for g in getattr(geometry, 'geoms', []) if isinstance(g, LineString)]
 
 
 def buried_decks(bridges: list[Deck], heights: HeightLookup) -> list[Finding]:
