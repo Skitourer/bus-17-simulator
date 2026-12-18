@@ -1111,6 +1111,7 @@ function update(dt) {
   soundDoors = doors.state;
   indicators.update(drive.delta);
   throttle = doors.closed ? Number(inp.up) : 0;
+  lever = Number(inp.up) - Number(inp.down);
   const alight = service.request.alight;
   if (!TRAM && stopBell(soundAlight, alight)) sound.bell();
   soundAlight = alight;
@@ -1375,7 +1376,7 @@ function render(dt) {
   renderRearBody(dt, sh);
   if (rail && tramLook) {
     tramLook.placeModules(rail.modules(), sh);
-    tramLook.setCab(keys.up ? 1 : keys.down ? -1 : 0, dt, Math.abs(drive.v) * 3.6, !doors.closed);
+    tramLook.setCab(lever, dt, Math.abs(drive.v) * 3.6, !doors.closed);
   }
 
   tunnelDark = tunnelShade(tunnelDark, !flying && inTunnel(c.x, c.y, z) !== null, dt, S.tunnels);
@@ -2004,6 +2005,8 @@ function debugPanel() {
 let padBefore = null;
 /** pedals and wheel from the gamepad, null without one @type {import('../common/types.js').DriveInput | null} */
 let padInput = null;
+/** tram manipulator asked by the keys or the gamepad: 1 traction, 0 neutral, -1 brake (#139, #51) */
+let lever = 0;
 
 /** First gamepad in the standard layout, if any. */
 function connectedPad() {

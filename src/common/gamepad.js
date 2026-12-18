@@ -12,7 +12,6 @@ export const PAD_BINDINGS = Object.freeze({
   left: 14,
   right: 15,
   doors: 0,
-  resetView: 1,
   horn: 2,
   camera: 3,
   indicatorLeft: 4,
@@ -21,6 +20,7 @@ export const PAD_BINDINGS = Object.freeze({
   replace: 13,
   map: 8,
   pause: 9,
+  resetView: 11,
 });
 
 /** @typedef {keyof typeof PAD_BINDINGS} PadAction */

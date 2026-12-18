@@ -117,7 +117,8 @@ describe('bindings', () => {
   it('finds the action already on a button', () => {
     expect(padConflict(PAD_BINDINGS, 'horn', PAD_BINDINGS.doors)).toBe('doors');
     expect(padConflict(PAD_BINDINGS, 'doors', PAD_BINDINGS.doors)).toBeNull();
-    expect(padConflict(PAD_BINDINGS, 'horn', 11)).toBeNull();
+    expect(padConflict(PAD_BINDINGS, 'horn', 10)).toBeNull();
+    expect(padConflict(PAD_BINDINGS, 'horn', 11)).toBe('resetView');
   });
 
   it('names the buttons as printed on an Xbox gamepad', () => {
