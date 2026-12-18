@@ -74,8 +74,8 @@ import {
   padState,
 } from '../common/gamepad.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
-import { SoundPlayer } from './audio.js';
-import { doorSound, masterGain, menuMusicGain, reverseAlarm, stopBell } from './sounds.js';
+import { Mixer, SoundPlayer } from './audio.js';
+import { doorSound, masterGain, menuMusicGain, reverseAlarm, stopBell, viewPan } from './sounds.js';
 import { createMusic, fadeOutMusic, playMusic } from '../common/music.js';
 import { blinkOn } from './indicators.js';
 import {
@@ -139,14 +139,17 @@ function withPlayer(k, fn) {
     player = before;
   }
 }
-// sounds start at the first key press or click on the page (browser rule)
-const sound = new SoundPlayer(
-  S.audio,
-  masterGain(preferences.volume, S.audio),
-  { announce: preferences.announcements, language: document.documentElement.lang || 'fr' },
-  player.isTram ? 'tram' : 'bus',
-);
-for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.wake());
+// sounds start at the first key press or click on the page (browser rule); each player has its own (#51)
+const mixer = new Mixer(masterGain(preferences.volume, S.audio));
+const speech = {
+  announce: preferences.announcements,
+  language: document.documentElement.lang || 'fr',
+  queue: players.length > 1,
+};
+const sounds = players.map((one) => new SoundPlayer(S.audio, mixer, speech, one.isTram ? 'tram' : 'bus'));
+/** the sounds of the current player */
+const sound = () => sounds[players.indexOf(player)];
+for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => mixer.wake());
 
 // ------------------------------------------------------------------ rendu
 const canvas = /** @type {HTMLCanvasElement} */ ($('view'));
@@ -249,6 +252,7 @@ function resize() {
     const rect = layout.views[k];
     placeFrame(one.frame, rect);
     one.post.resize(rect.w, rect.h);
+    sounds[k].setPan(players.length > 1 ? viewPan(rect, w, S.audio.splitPan) : 0);
   });
   const mapCell = layout.map;
   const map = $('map');
@@ -1376,18 +1380,18 @@ function drivePlayer(dt) {
   player.doors.update(dt);
   if (!wasClosed && player.doors.closed) announceNextStop();
   const doorNoise = doorSound(player.soundDoors, player.doors.state);
-  if (doorNoise) sound.doors(doorNoise);
+  if (doorNoise) sound().doors(doorNoise);
   player.soundDoors = player.doors.state;
   player.indicators.update(player.drive.delta);
   player.throttle = player.doors.closed ? Number(inp.up) : 0;
   player.lever = Number(inp.up) - Number(inp.down);
   const alight = player.service.request.alight;
-  if (!player.isTram && stopBell(player.soundAlight, alight)) sound.bell();
+  if (!player.isTram && stopBell(player.soundAlight, alight)) sound().bell();
   player.soundAlight = alight;
   if (!player.isTram) {
     const alarm = reverseAlarm(player.reverseTimer, dt, player.drive.v, S.audio);
     player.reverseTimer = alarm.timer;
-    if (alarm.beep) sound.reverseBeep();
+    if (alarm.beep) sound().reverseBeep();
   }
   const walls = obstacles(solid, hf, () => player.busZ, ghost);
   /** @param {number} x @param {number} y */
@@ -1599,7 +1603,7 @@ function showIndicators() {
   for (const id of ['blinkL', 'cabBlinkL']) player.hud[id].classList.toggle('on', left);
   for (const id of ['blinkR', 'cabBlinkR']) player.hud[id].classList.toggle('on', right);
   if (on !== player.blinkWasOn && (on || player.indicators.side))
-    sound.tick(S.indicators.tickHz, S.indicators.tickGain);
+    sound().tick(S.indicators.tickHz, S.indicators.tickGain);
   player.blinkWasOn = on;
 }
 
@@ -1613,7 +1617,7 @@ function announceNextStop() {
   // like the on-board announcements, the line and its direction (its last stop) at every stop
   const terminus = player.track.stops[player.track.stops.length - 1]?.name ?? '';
   const direction = t('speech.direction', { line: player.line.id, terminus });
-  sound.say(st ? `${direction} ${t('speech.nextStop', { stop: st.name })}` : t('speech.terminus'));
+  sound().say(st ? `${direction} ${t('speech.nextStop', { stop: st.name })}` : t('speech.terminus'));
 }
 
 /**
@@ -1736,7 +1740,13 @@ function render(dt) {
   const scheduled = networkBuses(networkRoutes, networkStep, clock.t, S.fleet, skip);
   const first = players[0];
   const c = first.drive.center;
-  minimap.draw({ x: c.x, y: c.y, h: first.drive.h }, first.service.next, [...simulated, ...scheduled]);
+  const others = players.slice(1).map((one) => ({ ...one.drive.center, h: one.drive.h }));
+  minimap.draw(
+    { x: c.x, y: c.y, h: first.drive.h },
+    first.service.next,
+    [...simulated, ...scheduled],
+    others,
+  );
 }
 
 /**
@@ -2416,7 +2426,7 @@ function pollPads(/** @type {number} */ dt) {
 function usePad(before, pad, dt) {
   const { pressed, released } = padChanges(before, pad, padBindings);
   for (const action of pressed) runAction(action, false);
-  if (released.includes('horn')) sound.hornStop();
+  if (released.includes('horn')) sound().hornStop();
   player.padInput = paused ? null : padDrive(pad, padBindings, S.gamepad);
   const look = padLook(pad, S.gamepad);
   if ((look.x || look.y) && !flying) {
@@ -2472,7 +2482,7 @@ function frame(t) {
       acc -= STEP;
     }
   }
-  sound.setEngine(player.drive.v, player.throttle, paused, player.drive.braking);
+  players.forEach((one, k) => sounds[k].setEngine(one.drive.v, one.throttle, paused, one.drive.braking));
   render(el);
 }
 requestAnimationFrame(frame);
@@ -2568,8 +2578,8 @@ function runAction(action, repeat) {
   } else if (action === 'horn' && !flying) {
     // horn of the bus, gong of the tram (#139)
     if (repeat) return true;
-    if (player.isTram) sound.gong();
-    else sound.hornStart();
+    if (player.isTram) sound().gong();
+    else sound().hornStart();
   } else if (action === 'indicatorLeft') player.indicators.press('left');
   else if (action === 'indicatorRight') player.indicators.press('right');
   else if (action === 'map') minimap.cycleSize();
@@ -2616,12 +2626,13 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => {
   holdDriveKey(e.code, false);
-  if (seatOfKey(seats, 'horn', e.code) >= 0) sound.hornStop();
+  const k = seatOfKey(seats, 'horn', e.code);
+  if (k >= 0) sounds[k].hornStop();
   if (debug) debugKeyUp(e);
 });
 addEventListener('blur', () => {
   releaseKeys();
-  sound.hornStop();
+  for (const one of sounds) one.hornStop();
 });
 // camera libre : glisser avec le bouton gauche sur la vue 3D
 /** where the drag is and the player whose view it turns (#51) @type {{x: number, y: number, seat: number} | null} */

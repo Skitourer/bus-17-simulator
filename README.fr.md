@@ -27,7 +27,8 @@ python -m http.server 8017
 Puis ouvrir <http://localhost:8017/>, choisir une ligne, un sens, un jour et un départ, et conduire.
 Touches : Z/↑ accélérer · S/↓ freiner, rappuyer à l'arrêt pour reculer · Q D/← → tourner · M carte · P pause.
 Jusqu'à quatre joueurs en écran partagé : choisir leur nombre en haut du menu ; deux joueurs se
-partagent le clavier (le premier sur ZQSD, le second sur les flèches), les autres conduisent à la manette.
+partagent le clavier (le premier sur ZQSD, le second sur les flèches), les autres conduisent à la manette. Chacun entend son bus du côté de sa vue,
+et la carte montre tous les joueurs.
 
 ## Développement
 

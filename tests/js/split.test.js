@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitScreen, viewAt } from '../../src/hd2d/split.js';
+import { mapFrame, splitScreen, viewAt } from '../../src/hd2d/split.js';
 
 /** Area of the views and the map, to check that they cover the screen. @param {ReturnType<typeof splitScreen>} s */
 const area = (s) => [...s.views, ...(s.map ? [s.map] : [])].reduce((sum, r) => sum + r.w * r.h, 0);
@@ -44,5 +44,41 @@ describe('viewAt (#51)', () => {
     expect(viewAt(three, 10, 700)).toBe(2);
     expect(viewAt(three, 1000, 700)).toBe(-1);
     expect(viewAt(splitScreen(1, 1280, 720, false), 1279, 719)).toBe(0);
+  });
+});
+
+describe('mapFrame (#51)', () => {
+  it('centres the map between the players at the chosen zoom when they fit', () => {
+    expect(
+      mapFrame(
+        [
+          { x: 0, y: 0 },
+          { x: 100, y: 40 },
+        ],
+        300,
+        200,
+        0.6,
+        20,
+      ),
+    ).toEqual({ x: 50, y: 20, zoom: 0.6 });
+  });
+
+  it('zooms out until players far apart fit inside the margins', () => {
+    const frame = mapFrame(
+      [
+        { x: -1000, y: 0 },
+        { x: 1000, y: 100 },
+      ],
+      300,
+      200,
+      0.6,
+      20,
+    );
+    expect(frame.zoom).toBeCloseTo(260 / 2000);
+    expect(frame.x).toBe(0);
+  });
+
+  it('keeps the chosen zoom for one point', () => {
+    expect(mapFrame([{ x: 5, y: 7 }], 300, 200, 2, 20)).toEqual({ x: 5, y: 7, zoom: 2 });
   });
 });

@@ -50,3 +50,23 @@ export function splitScreen(count, width, height, sideBySide) {
 export function viewAt(layout, x, y) {
   return layout.views.findIndex((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
 }
+
+/**
+ * Centre and zoom of the shared map that keep every player in sight (#51): the middle of their positions, at
+ * the chosen zoom unless they stand too far apart, then zoomed out until they fit inside `margin` px of the
+ * edges of a `width` × `height` map.
+ * @param {readonly {x: number, y: number}[]} points @param {number} width px @param {number} height px
+ * @param {number} zoom chosen zoom (px per m) @param {number} margin px
+ */
+export function mapFrame(points, width, height, zoom, margin) {
+  const xs = points.map((p) => p.x),
+    ys = points.map((p) => p.y);
+  const x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    y0 = Math.min(...ys),
+    y1 = Math.max(...ys);
+  const roomX = Math.max(1, width - 2 * margin),
+    roomY = Math.max(1, height - 2 * margin);
+  const fit = Math.min(x1 > x0 ? roomX / (x1 - x0) : Infinity, y1 > y0 ? roomY / (y1 - y0) : Infinity);
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min(zoom, fit) };
+}

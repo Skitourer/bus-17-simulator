@@ -109,3 +109,13 @@ export function reverseAlarm(timer, dt, speed, p) {
   if (timer > 0) return { timer: Math.max(0, timer - dt), beep: false };
   return { timer: p.reverseBeepPeriod, beep: true };
 }
+
+/**
+ * Stereo pan of a player's sounds on a split screen (#51): towards the centre of its view, `spread` at the
+ * edge of the screen; views one above the other share the middle.
+ * @param {{x: number, w: number}} view @param {number} width of the screen @param {number} spread 0 to 1
+ */
+export function viewPan(view, width, spread) {
+  if (width <= 0) return 0;
+  return ((view.x + view.w / 2) / width) * 2 * spread - spread;
+}
