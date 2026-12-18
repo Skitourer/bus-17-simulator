@@ -24,7 +24,7 @@ import { Heightfield } from './heightfield.js';
  * @property {number[]} ground n x n heights (dm), row by row from the south
  * @property {number[][][]} road carriageway polygons: rings [x, y, ...] (dm, relative to the tile origin)
  * @property {number[][]} bridges [width, x, y, z, x, y, z, ...] (dm, x and y relative to the tile origin)
- * @property {number[][]} [tunnels] floors of the underpasses (#86): [edge, width, x, y, z, ...], the road edge
+ * @property {number[][]} [tunnels] floors of the tunnels (#86, #175): [edge, width, x, y, z, ...], the road edge
  * of roads.json then like `bridges`
  * @property {number[][]} [terraces] roads held up by a retaining wall above a lower road (#108), like `bridges`:
  * inside them the ground height is the terrace height
@@ -122,10 +122,8 @@ export class Ground {
     this.water = new Map();
     /** @type {Deck[]} */
     this.decks = [];
-    /** @type {Deck[]} floors of the underpasses (#86), driven like decks: by vehicles near their height */
+    /** @type {Deck[]} floors of the tunnels (#86, #175), driven like decks: by vehicles near their height */
     this.tunnels = [];
-    /** @type {Set<number>} road edges (roads.json) of the underpasses */
-    this.tunnelEdges = new Set();
     /** @type {Deck[]} terraces (#108): stretches of road held up by a retaining wall */
     this.terraces = [];
     /** @type {Map<string, Deck[]>} terraces by the tiles their box touches */
@@ -169,10 +167,7 @@ export class Ground {
       oy = index.y0 + j * index.size;
     const decks = tile.bridges.map((rec) => deckFromRecord(rec, ox, oy));
     const terraces = (tile.terraces ?? []).map((rec) => deckFromRecord(rec, ox, oy));
-    const tunnels = (tile.tunnels ?? []).map(([edge, ...rec]) => {
-      this.tunnelEdges.add(edge);
-      return deckFromRecord(rec, ox, oy);
-    });
+    const tunnels = (tile.tunnels ?? []).map(([, ...rec]) => deckFromRecord(rec, ox, oy));
     this.decks.push(...decks);
     this.tunnels.push(...tunnels);
     for (const terrace of terraces) this.addTerrace(terrace);

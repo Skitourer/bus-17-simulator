@@ -77,11 +77,10 @@ export function classSpeed(name, speeds) {
 /** Lanes of the road graph that cars and bikes drive on. */
 export class RoadNetwork {
   /**
+   * Every tunnel has a floor in the tiles (#86, #175): the cars drive through them.
    * @param {RoadsData} roads @param {TrafficSettings['speeds']} speeds
-   * @param {Set<number>} [openTunnels] tunnel edges driven through (underpasses with a floor, #86); the other
-   * tunnels are left out
    */
-  constructor(roads, speeds, openTunnels = new Set()) {
+  constructor(roads, speeds) {
     /** @param {string} name */
     const flag = (name) => {
       const bit = roads.flags.indexOf(name);
@@ -104,7 +103,7 @@ export class RoadNetwork {
     roads.edges.forEach((edge, index) => {
       const [a, b, cls, widthDm, , mask] = edge;
       const speed = classSpeed(roads.classes[cls], speeds);
-      if (!speed || (mask & tunnel && !openTunnels.has(index))) return;
+      if (!speed) return;
       const pts = edge.slice(6).map((v) => v / 10);
       const twoWay = !(mask & (oneway | reverse));
       const common = {
