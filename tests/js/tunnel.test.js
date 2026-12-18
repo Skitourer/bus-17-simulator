@@ -1,6 +1,12 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { cameraInTunnel, daylightShare, tunnelShade, tunnelTriangles } from '../../src/hd2d/tunnel.js';
+import {
+  cameraInTunnel,
+  daylightShare,
+  mitredSides,
+  tunnelShade,
+  tunnelTriangles,
+} from '../../src/hd2d/tunnel.js';
 import { SETTINGS } from './fixtures.js';
 
 const P = SETTINGS.tunnels;
@@ -62,5 +68,19 @@ describe('tunnel light', () => {
     expect(tunnelShade(1, false, 100, P)).toBeCloseTo(0);
     expect(daylightShare(0, P)).toBe(1);
     expect(daylightShare(1, P)).toBeCloseTo(P.insideLight);
+  });
+});
+
+describe('mitredSides', () => {
+  it('shares the wall corners of two segments at a bend, square to a straight floor', () => {
+    const bend = { halfWidth: 4, x: [0, 10, 10], y: [0, 0, 10], z: [0, 0, 0], box: [] };
+    const [start, corner, end] = mitredSides(bend);
+    expect(start[0]).toBeCloseTo(0);
+    expect(start[1]).toBeCloseTo(-1);
+    // at the corner the right side goes out diagonally by sqrt(2): 1 m from both segments
+    expect(corner[0]).toBeCloseTo(1);
+    expect(corner[1]).toBeCloseTo(-1);
+    expect(end[0]).toBeCloseTo(1);
+    expect(end[1]).toBeCloseTo(0);
   });
 });

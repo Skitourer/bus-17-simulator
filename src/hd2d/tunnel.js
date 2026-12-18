@@ -34,14 +34,14 @@ export function tunnelTriangles(floor, p) {
   const out = { floor: [], skirt: [], wall: [], vault: [], lamp: [], top: [] };
   const w = floor.halfWidth + p.wallMargin;
   const inner = Math.max(0.5, w - p.vaultInset);
+  const sides = mitredSides(floor);
   for (let i = 0; i + 1 < floor.x.length; i++) {
-    const dx = floor.x[i + 1] - floor.x[i],
-      dy = floor.y[i + 1] - floor.y[i];
-    const L = Math.hypot(dx, dy) || 1;
-    const nx = dy / L,
-      ny = -dx / L;
     /** @param {number} k @param {number} across @param {number} up */
-    const at = (k, across, up) => [floor.x[k] + nx * across, floor.z[k] + up, -(floor.y[k] + ny * across)];
+    const at = (k, across, up) => [
+      floor.x[k] + sides[k][0] * across,
+      floor.z[k] + up,
+      -(floor.y[k] + sides[k][1] * across),
+    ];
     /** @param {number[]} target @param {number} a0 @param {number} u0 @param {number} a1 @param {number} u1 */
     const band = (target, a0, u0, a1, u1) =>
       quad(target, at(i, a0, u0), at(i + 1, a0, u0), at(i + 1, a1, u1), at(i, a1, u1));
@@ -56,6 +56,32 @@ export function tunnelTriangles(floor, p) {
   }
   lamps(floor, p, out.lamp);
   return out;
+}
+
+/**
+ * Unit offset to the right of the floor at each of its points, mitred at the bends: the segments on both
+ * sides of a point share its wall corners, so no slit opens on the outside of a bend.
+ * @param {Deck} floor @returns {number[][]} [x, y] per point, 1 m across the segment directions
+ */
+export function mitredSides(floor) {
+  const n = floor.x.length;
+  /** @param {number} i first point of a segment @returns {number[]} its unit direction */
+  const direction = (i) => {
+    const dx = floor.x[i + 1] - floor.x[i],
+      dy = floor.y[i + 1] - floor.y[i];
+    const L = Math.hypot(dx, dy) || 1;
+    return [dx / L, dy / L];
+  };
+  return floor.x.map((_, k) => {
+    const [ax, ay] = direction(Math.max(0, k - 1));
+    const [bx, by] = direction(Math.min(n - 2, k));
+    const mx = ax + bx,
+      my = ay + by;
+    const m = Math.hypot(mx, my) || 1;
+    // 1 / cos of half the turn keeps the walls parallel to both segments; capped at sharp bends
+    const scale = 1 / Math.max(0.5, (mx * bx + my * by) / m);
+    return [(my / m) * scale, (-mx / m) * scale];
+  });
 }
 
 /**
