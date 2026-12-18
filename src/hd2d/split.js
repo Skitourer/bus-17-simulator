@@ -1,0 +1,44 @@
+// @ts-check
+/**
+ * Split screen of a game with several players (#51): the part of the screen of each player's view, and of
+ * the shared map when a cell is left over. Pure logic, no DOM.
+ */
+
+/** @typedef {{x: number, y: number, w: number, h: number}} Rect a part of the screen, from its top left (px) */
+
+/**
+ * The views of `count` players on a `width` × `height` screen: one player has the whole screen; two share it
+ * one above the other, or side by side when `sideBySide`; three and four share it in a 2×2 grid, the map
+ * taking the fourth cell of three players. Cells are whole pixels and cover the screen without gaps.
+ * @param {number} count 1 to 4 @param {number} width @param {number} height @param {boolean} sideBySide
+ * @returns {{views: Rect[], map: Rect | null}}
+ */
+export function splitScreen(count, width, height, sideBySide) {
+  const halfW = Math.round(width / 2),
+    halfH = Math.round(height / 2);
+  const left = { x: 0, w: halfW },
+    right = { x: halfW, w: width - halfW };
+  const top = { y: 0, h: halfH },
+    bottom = { y: halfH, h: height - halfH };
+  if (count <= 1) return { views: [{ x: 0, y: 0, w: width, h: height }], map: null };
+  if (count === 2)
+    return {
+      views: sideBySide
+        ? [
+            { ...left, y: 0, h: height },
+            { ...right, y: 0, h: height },
+          ]
+        : [
+            { x: 0, w: width, ...top },
+            { x: 0, w: width, ...bottom },
+          ],
+      map: null,
+    };
+  const cells = [
+    { ...left, ...top },
+    { ...right, ...top },
+    { ...left, ...bottom },
+    { ...right, ...bottom },
+  ];
+  return { views: cells.slice(0, count), map: count === 3 ? cells[3] : null };
+}

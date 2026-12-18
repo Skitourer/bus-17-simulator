@@ -38,6 +38,7 @@ export default defineConfig({
         'src/hd2d/loading.js',
         'src/hd2d/platformShelters.js',
         'src/hd2d/budget.js',
+        'src/hd2d/split.js',
         'src/hd2d/fleet.js',
         'src/hd2d/lineNetwork.js',
         'src/hd2d/tiling.js',

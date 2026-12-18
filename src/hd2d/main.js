@@ -34,6 +34,7 @@ import { makeBus, setBusLights } from './bus3d.js';
 import { busGeometry } from './trailer.js';
 import { obstacles } from './drive.js';
 import { Post } from './post.js';
+import { splitScreen } from './split.js';
 import { FreeFly, findStop, stepStop, turboDrive } from './debug.js';
 import { StopService, drawService, serviceSeed } from './stops.js';
 import { Crowd } from './crowd.js';
@@ -98,10 +99,29 @@ const S = await boot();
 // the menu music goes on while the game loads, and fades out when the service starts
 const music = createMusic();
 playMusic(music, menuMusicGain(preferences.volume, S.audio));
-/** the player: vehicle, route, service, score and view (#51) */
-const player = new Player(S, P.bus);
-/** every player of the game, the world lives around all of them (#51) */
-const players = [player];
+/** every player of the game, one per seat of the address; the world lives around all of them (#51) */
+const players = P.players.map((seat) => new Player(S, seat));
+/**
+ * The player the code at hand is about: its vehicle, route, service, score and view (#51). The first player
+ * by default; forEachPlayer() makes each player the current one in turn.
+ */
+let player = players[0];
+
+/**
+ * Run `fn` for each player in turn, that player being the current one meanwhile.
+ * @param {(one: Player, index: number) => void} fn
+ */
+function forEachPlayer(fn) {
+  const before = player;
+  try {
+    players.forEach((one, k) => {
+      player = one;
+      fn(one, k);
+    });
+  } finally {
+    player = before;
+  }
+}
 // sounds start at the first key press or click on the page (browser rule)
 const sound = new SoundPlayer(
   S.audio,
@@ -110,8 +130,6 @@ const sound = new SoundPlayer(
   player.isTram ? 'tram' : 'bus',
 );
 for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.wake());
-// a tram has no stop request: it serves every stop (#160)
-for (const id of ['saeAlight', 'cabStop']) $(id).hidden = player.isTram;
 
 // ------------------------------------------------------------------ rendu
 const canvas = /** @type {HTMLCanvasElement} */ ($('view'));
@@ -120,7 +138,6 @@ renderer.setPixelRatio(1);
 renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-const post = new Post(renderer, S.render.internalLines, S.render.tiltShiftBand);
 const scene = new THREE.Scene();
 // sky, fog and lights follow the sun and the moon (#55): set by updateDaylight()
 const fogColor = new THREE.Color();
@@ -166,10 +183,6 @@ const lampLights = Array.from({ length: S.lights.realLights }, () => {
   scene.add(light);
   return light;
 });
-// one beam per headlight, left and right
-const headlights = [-1, 1].map(
-  () => new THREE.SpotLight('#fff4dc', 0, S.lights.headlightDistance, S.lights.headlightAngle, 0.5),
-);
 // the interior mirror draws the inside of the bus in its own pass, lit by the same lights
 for (const light of [hemi, sun, ...lampLights]) light.layers.enable(INTERIOR_LAYER);
 sun.castShadow = true;
@@ -187,13 +200,44 @@ sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
 
+// the view of each player: the first one of the page, cloned for the others (#51)
+const firstFrame = /** @type {HTMLElement} */ (document.querySelector('.seat'));
+players.forEach((one, k) => {
+  const frame = k ? /** @type {HTMLElement} */ (firstFrame.cloneNode(true)) : firstFrame;
+  frame.dataset.seat = String(k);
+  if (k) players[k - 1].frame.after(frame);
+  one.frame = frame;
+  one.hud = Object.fromEntries(
+    [...frame.querySelectorAll('[data-hud]')].map((el) => [/** @type {HTMLElement} */ (el).dataset.hud, el]),
+  );
+});
+for (const one of players) {
+  one.post = new Post(renderer, S.render.internalLines, S.render.tiltShiftBand);
+  // a tram has no stop request: it serves every stop (#160)
+  for (const id of ['saeAlight', 'cabStop']) one.hud[id].hidden = one.isTram;
+  one.hud.camReset.onclick = () => one.orbit.reset();
+}
+
+/**
+ * The part of the screen of each player's view (#51), and of the map with three players; each player's HUD
+ * and HD-2D pass take the size of its view.
+ */
+let layout = splitScreen(1, innerWidth, innerHeight, false);
 function resize() {
   const w = innerWidth,
     h = innerHeight;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  post.resize(w, h);
+  layout = splitScreen(players.length, w, h, false);
+  players.forEach((one, k) => {
+    const rect = layout.views[k];
+    placeFrame(one.frame, rect);
+    one.post.resize(rect.w, rect.h);
+  });
+  const mapCell = layout.map;
+  const map = $('map');
+  map.classList.toggle('cell', mapCell !== null);
+  if (mapCell) placeFrame(map, mapCell);
+  else map.removeAttribute('style');
 }
 addEventListener('resize', resize);
 resize();
@@ -222,7 +266,8 @@ let world;
 let minimap;
 /** the traffic light rule of the buses: the decelerations of the traffic (#85) */
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
-const clock = new ServiceClock(P.dep);
+// the game starts at the first departure of the players: the others wait for theirs (#51)
+const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0]);
 /** date of the game "YYYYMMDD" (#55), from the URL or the service @type {string} */
 let gameDate = P.date;
 /** debug mode: shift of the light from the clock (s) */
@@ -238,8 +283,10 @@ const CAMS = /** @type {const} */ (['hd2d', 'chase', 'sky']).map((id) => ({
 /** Views from inside the bus, after the exterior cameras in the C cycle. */
 const INTERIOR = /** @type {const} */ (['cabin', 'passenger']);
 const VIEW_COUNT = CAMS.length + INTERIOR.length;
-player.mirrors = new Mirrors(renderer, S.camera.mirrors, player.shape);
-player.camMode = +(new URLSearchParams(location.search).get('cam') || 0) % VIEW_COUNT;
+for (const one of players) {
+  one.mirrors = new Mirrors(renderer, S.camera.mirrors, one.shape);
+  one.camMode = +(new URLSearchParams(location.search).get('cam') || 0) % VIEW_COUNT;
+}
 /**
  * Tiles of the world loaded on the way, off the corridor of the line (#149): the index, the loaded tiles,
  * a reader of the data files, and the tiles being fetched, loaded on the way or missing.
@@ -274,8 +321,8 @@ let trams;
 let tramDirections = [];
 /** @type {OtherTrams} */
 let otherTrams;
-/** the shape of a tram, whatever the player drives */
-const TRAM_SHAPE = player.tramShape ?? tramGeometry(S.tramCar, S.bus);
+/** the shape of a tram, whatever the players drive */
+const TRAM_SHAPE = players.find((one) => one.tramShape)?.tramShape ?? tramGeometry(S.tramCar, S.bus);
 /** distance from the front of the player's tram to each of its doors (m); the front door of a bus */
 const TRAM_DOORS = doorOffsets(TRAM_SHAPE.tram, TRAM_SHAPE.frontDoorSetback);
 /** the routes of every line on the service day, for the minimap (#130) @type {import('./lineNetwork.js').RouteSchedule[]} */
@@ -291,8 +338,10 @@ let trafficLook;
 let signals;
 /** @type {SignalLook} */
 let signalLook;
-/** @type {RedLightWatch} */
-let redLights;
+/** the tram signals of every tram route, the players' ones included @type {TramSignalLook | null} */
+let tramSignalLook = null;
+/** junctions the trams call for priority at the last step (#139) @type {Set<number>} */
+let tramCalls = new Set();
 /** people walking in the streets (#50) @type {Pedestrians} */
 let walkers;
 /** @type {BillboardPool} */
@@ -306,7 +355,6 @@ let pickLanes = /** @type {import('./guidance.js').GuidanceLane[]} */ ([]),
   pickSizes = { laneWidth: 0, bodyWidth: 0, kerbMargin: 0 };
 // debug mode: free flight, collisions off (ghost), turbo
 const fly = new FreeFly(S.debug, S.camera.orbit);
-const turboParams = turboDrive(player.driveParams, S.debug);
 const flyKeys = { up: false, down: false, fast: false };
 let flying = false,
   ghost = false,
@@ -317,7 +365,7 @@ function toast(text, kind = 'info') {
   const d = document.createElement('div');
   d.className = 'toast ' + kind;
   d.textContent = text;
-  $('toasts').appendChild(d);
+  player.hud.toasts.appendChild(d);
   setTimeout(() => d.remove(), 2800);
 }
 
@@ -477,6 +525,7 @@ function showLoadPercent(percent) {
 }
 
 async function load() {
+  const first = players[0];
   document.title = t('game.pageTitle', { line: P.line });
   for (const badge of document.querySelectorAll('.badge'))
     showLineNumber(/** @type {HTMLElement} */ (badge), P.line);
@@ -484,8 +533,8 @@ async function load() {
   // the vehicle of the line, from three-quarters front, while the city loads: the bus at once, the tram
   // once its line (colour) is read
   const loadBus = /** @type {HTMLCanvasElement} */ ($('loadBus'));
-  loadBus.hidden = player.isTram;
-  let releaseLoadBus = player.isTram ? () => {} : showLoadingBus(loadBus, player.shape, S, P.line);
+  loadBus.hidden = first.isTram;
+  let releaseLoadBus = first.isTram ? () => {} : showLoadingBus(loadBus, first.shape, S, P.line);
   const loadProgress = new LoadProgress(S.loading, showLoadPercent);
   /** @param {string} f */
   const get = (f) =>
@@ -493,48 +542,60 @@ async function load() {
       if (!r.ok) throw new Error(f);
       return r.json();
     });
-  const [index, l, networkData, map, terrain, tileIndex, roads, landmarks, tracks] = await Promise.all(
-    loadProgress.track('data', [
-      get('lines/index.json'),
-      get(`lines/${encodeURIComponent(P.line)}.json`),
-      // every line on the minimap (#130); the game runs without it
-      get('lines/network.json').catch(() => null),
-      get('map.json').catch(() => null),
-      get('terrain.json'),
-      get('tiles/index.json'),
-      get('roads.json'),
-      // landmarks drawn by hand (#16); the world stands without them
-      get('landmarks.json').catch(() => null),
-      // the tracks of every tram: the player's, and the other trams in the world (#140)
-      get('tracks.json').catch(() => null),
-    ]),
-  );
-  player.lineIndex = index;
-  player.line = l;
+  const [index, networkData, map, terrain, tileIndex, roads, landmarks, tracks, ...lineDatas] =
+    await Promise.all(
+      loadProgress.track('data', [
+        get('lines/index.json'),
+        // every line on the minimap (#130); the game runs without it
+        get('lines/network.json').catch(() => null),
+        get('map.json').catch(() => null),
+        get('terrain.json'),
+        get('tiles/index.json'),
+        get('roads.json'),
+        // landmarks drawn by hand (#16); the world stands without them
+        get('landmarks.json').catch(() => null),
+        // the tracks of every tram: the players', and the other trams in the world (#140)
+        get('tracks.json').catch(() => null),
+        // the line of each player (#51)
+        ...players.map((one) => get(`lines/${encodeURIComponent(one.seat.line)}.json`)),
+      ]),
+    );
   // a tram line is driven with a tram, a bus line with a bus: fix an address typed by hand
-  if ((player.line.mode === 'tram') !== player.isTram) {
+  const vehicles = players.map((one, k) =>
+    lineDatas[k].mode === 'tram' ? 'tram' : one.isTram ? 'std' : one.seat.bus,
+  );
+  if (players.some((one, k) => vehicles[k] !== one.seat.bus)) {
     const q = new URLSearchParams(location.search);
-    q.set('bus', player.line.mode === 'tram' ? 'tram' : 'std');
+    q.delete('bus');
+    for (const vehicle of vehicles) q.append('bus', vehicle);
     location.replace('hd2d.html?' + q);
     return;
   }
-  if (player.tramShape) {
-    releaseLoadBus = showLoadingTram(loadBus, player.tramShape, S, player.line);
+  players.forEach((one, k) => {
+    one.lineIndex = index;
+    one.line = lineDatas[k];
+  });
+  if (first.tramShape) {
+    releaseLoadBus = showLoadingTram(loadBus, first.tramShape, S, first.line);
     loadBus.hidden = false;
   }
-  if (!player.line.routes[P.route]) throw new Error(`route ${P.route} of line ${player.line.id}`);
-  const routes = player.line.routes.map((route) => new Track(route, player.line.step));
-  player.track = routes[P.route];
-  // only the part of the shared world around the line (ADR 0010)
+  for (const one of players) {
+    if (!one.line.routes[one.seat.route]) throw new Error(`route ${one.seat.route} of line ${one.line.id}`);
+    one.routes = one.line.routes.map((route) => new Track(route, one.line.step));
+    one.track = one.routes[one.seat.route];
+  }
+  // only the part of the shared world around the lines (ADR 0010)
   /** @type {Map<string, import('./ground.js').TileData>} */
   const tiles = new Map();
   $('loadMsg').textContent = t('game.loadingTiles');
   await Promise.all(
     loadProgress.track(
       'tiles',
-      tilesNear(tileIndex, routes, S.tiles.lineMargin).map((key) =>
-        get(`tiles/t_${key}.json`).then((tile) => void tiles.set(key, tile)),
-      ),
+      tilesNear(
+        tileIndex,
+        players.flatMap((one) => one.routes),
+        S.tiles.lineMargin,
+      ).map((key) => get(`tiles/t_${key}.json`).then((tile) => void tiles.set(key, tile))),
     ),
   );
   $('loadMsg').textContent = t('game.loadingLines');
@@ -543,78 +604,80 @@ async function load() {
   stream.tiles = tiles;
   stream.get = get;
   for (const badge of document.querySelectorAll('.badge')) {
-    /** @type {HTMLElement} */ (badge).style.background = player.line.color;
-    /** @type {HTMLElement} */ (badge).style.color = player.line.text_color;
+    // each player's line in its own view, the first player's while loading
+    const one = players.find((other) => other.hud.badge === badge) ?? first;
+    showLineNumber(/** @type {HTMLElement} */ (badge), one.line.id);
+    /** @type {HTMLElement} */ (badge).style.background = one.line.color;
+    /** @type {HTMLElement} */ (badge).style.color = one.line.text_color;
   }
   // 16 m cells: a ray is at most kerbSearch (12 m) long, so it looks at a few cells only
   const kerbs = new SegmentGrid(kerbSegments(tiles, tileIndex), 16);
-  const laneParams = {
+  /** @param {Player} one */
+  const laneParamsOf = (one) => ({
     kerbSearch: S.world.kerbSearch,
     laneOffset: S.gameplay.laneOffset,
-    bodyWidth: player.shape.bodyWidth,
+    bodyWidth: one.shape.bodyWidth,
     kerbMargin: S.gameplay.kerbMargin,
-  };
-  player.lane = laneOffsets(player.track, kerbs, laneParams);
+  });
+  /** @param {Player} one */
+  const guideParamsOf = (one) => ({
+    ...S.guidance,
+    bodyWidth: one.shape.bodyWidth,
+    kerbMargin: S.gameplay.kerbMargin,
+  });
   const roadLanes = guidanceLanes(roads);
-  const guideParams = { ...S.guidance, bodyWidth: player.shape.bodyWidth, kerbMargin: S.gameplay.kerbMargin };
   pickLanes = roadLanes;
-  pickSizes = guideParams;
-  const ownRail = player.isTram && tracks ? railOf(tracks, player.line, P.route, []) : null;
-  if (player.isTram && !ownRail) throw new Error(`no track for tram ${player.line.id} route ${P.route}`);
-  const rails = ownRail?.track ?? null;
-  if (ownRail) player.tramLimits = ownRail.limits;
-  const guide = rails
-    ? railGuide(player.track, rails)
-    : guidanceLine(player.track, roadLanes, player.lane, guideParams);
+  pickSizes = guideParamsOf(first);
   // the buses drive the guidance line and stop at the traffic lights on their way (#85)
   const network = new RoadNetwork(roads, S.traffic.speeds);
   signals = new SignalMap(roads, network, S.signals);
   /** @param {import('./guidance.js').GuidanceLine} g */
   const stopLinesOf = (g) =>
-    routeStopLines(g, roadLanes, (from, to) => signals.approachOf(from, to), player.line.step);
-  player.driveTrack = rails ?? new Track(drivingRoute(player.line.routes[P.route], guide), player.line.step);
-  player.rail?.setTrack(player.driveTrack);
-  // the tram stops at its own signals, not at the road lights (#139)
-  player.tramLines = rails ? tramStopLines(rails, signals.junctions, S.tramSignals.poleSetback) : [];
-  player.ownStopLines = rails
-    ? player.tramLines.map((l) => ({ s: l.s, group: l.group, phase: 0 }))
-    : stopLinesOf(guide);
+    routeStopLines(g, roadLanes, (from, to) => signals.approachOf(from, to), first.line.step);
+  for (const one of players) {
+    one.lane = laneOffsets(one.track, kerbs, laneParamsOf(one));
+    const ownRail = one.isTram && tracks ? railOf(tracks, one.line, one.seat.route, []) : null;
+    if (one.isTram && !ownRail) throw new Error(`no track for tram ${one.line.id} route ${one.seat.route}`);
+    const rails = ownRail?.track ?? null;
+    if (ownRail) one.tramLimits = ownRail.limits;
+    one.guide = rails
+      ? railGuide(one.track, rails)
+      : guidanceLine(one.track, roadLanes, one.lane, guideParamsOf(one));
+    one.driveTrack =
+      rails ?? new Track(drivingRoute(one.line.routes[one.seat.route], one.guide), one.line.step);
+    one.rail?.setTrack(one.driveTrack);
+    // the tram stops at its own signals, not at the road lights (#139)
+    one.tramLines = rails ? tramStopLines(rails, signals.junctions, S.tramSignals.poleSetback) : [];
+    one.ownStopLines = rails
+      ? one.tramLines.map((l) => ({ s: l.s, group: l.group, phase: /** @type {0} */ (0) }))
+      : stopLinesOf(one.guide);
+  }
   if (debug)
     console.info(
       'guidance off the roads (m along the route):',
-      offRoadStretches(guide.onRoad, player.track.step),
+      offRoadStretches(first.guide.onRoad, first.track.step),
     );
-  // the service date of the timetable; without one, the first day type of the line
-  const serviceDay = P.day || dayTypeDates(player.line.calendar, new Date())[0]?.date || '';
+  // the service date of the timetable; without one, the first day type of the first player's line
+  const serviceDay = P.day || dayTypeDates(first.line.calendar, new Date())[0]?.date || '';
   if (networkData) {
     networkRoutes = daySchedule(networkData, serviceDay, S.fleet);
     networkStep = networkData.step;
   }
-  // the other services of the day on every route of the line (the player's route shares its track and lane)
-  const fleetRoutes = routes
-    .map((route, i) => ({
+  // the other services of the day on every route of the players' lines (a player's route shares its track
+  // and lane)
+  const { directions: fleetDirections, own } = playerLineFleet(serviceDay, (owner, i) => {
+    const route = owner.routes[i];
+    const g = guidanceLine(
       route,
-      i,
-      departures: departuresOf(player.line, [i], serviceDay).map((d) => toSec(d.time)),
-    }))
-    // the other trams of the line come with #140: none of them for now
-    .filter((r) => !player.isTram && (r.i === P.route || r.departures.length));
-  const fleetDirections = fleetRoutes.map(({ route, i, departures }) => {
-    const g =
-      i === P.route
-        ? guide
-        : guidanceLine(route, roadLanes, laneOffsets(route, kerbs, laneParams), guideParams);
+      roadLanes,
+      laneOffsets(route, kerbs, laneParamsOf(owner)),
+      guideParamsOf(owner),
+    );
     return {
-      track:
-        i === P.route
-          ? player.driveTrack
-          : new Track(drivingRoute(player.line.routes[i], g), player.line.step),
-      departures,
-      lane: () => 0,
-      lines: i === P.route ? player.ownStopLines : stopLinesOf(g),
+      track: new Track(drivingRoute(owner.line.routes[i], g), owner.line.step),
+      lines: stopLinesOf(g),
     };
   });
-  fleetLines = fleetDirections.map(() => player.line.id);
   if (networkData)
     await addOtherLines(
       networkData,
@@ -627,8 +690,8 @@ async function load() {
         const g = guidanceLine(
           routeTrack,
           roadLanes,
-          laneOffsets(routeTrack, kerbs, laneParams),
-          guideParams,
+          laneOffsets(routeTrack, kerbs, laneParamsOf(first)),
+          guideParamsOf(first),
         );
         return { track: new Track(drivingRoute(route, g), step), lines: stopLinesOf(g) };
       },
@@ -639,13 +702,10 @@ async function load() {
         await new Promise((r) => setTimeout(r, 0));
       },
     );
-  fleet = new Fleet(
-    fleetDirections,
-    S.fleet,
-    S.bus,
-    [{ dir: fleetRoutes.findIndex((r) => r.i === P.route), dep: toSec(P.dep) }],
-    { light: (group, phase) => signals.light(group, phase), ...lightRule },
-  );
+  fleet = new Fleet(fleetDirections, S.fleet, S.bus, own, {
+    light: (group, phase) => signals.light(group, phase),
+    ...lightRule,
+  });
   tramDirections =
     networkData && tracks ? await tramRoutes(networkData, tracks, tileIndex, tiles, serviceDay, get) : [];
   // the trams stop at their own signals (#139), the front of the tram at its platforms
@@ -653,102 +713,50 @@ async function load() {
     tramDirections,
     S.fleet,
     { bodyLength: TRAM_SHAPE.tram.length, bodyWidth: TRAM_SHAPE.bodyWidth, frontDoorSetback: 0 },
-    [
-      {
-        dir: player.isTram
-          ? tramDirections.findIndex((d) => d.line === player.line.id && d.route === P.route)
-          : -1,
-        dep: toSec(P.dep),
-      },
-    ],
+    players
+      .filter((one) => one.isTram)
+      .map((one) => ({
+        dir: tramDirections.findIndex((d) => d.line === one.line.id && d.route === one.seat.route),
+        dep: one.departure,
+      })),
     { light: (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red'), ...lightRule },
   );
-  const busPlaces = placeStops(player.track, kerbs, {
-    kerbSearch: S.world.kerbSearch,
-    shelterSetback: S.world.shelterSetback,
-    laneOffset: S.gameplay.laneOffset,
-    bodyWidth: player.shape.bodyWidth,
-  });
-  // the stops of the other routes of the line too (the other direction): one more place per stop not
-  // already drawn
-  const stopParams = {
-    kerbSearch: S.world.kerbSearch,
-    shelterSetback: S.world.shelterSetback,
-    laneOffset: S.gameplay.laneOffset,
-    bodyWidth: player.shape.bodyWidth,
-  };
-  /** @type {import('./kerb.js').StopPlace[]} */
-  const otherPlaces = [];
-  if (tracks && rails)
-    player.tramStopList = tramStops(
-      rails,
-      player.track.stops,
-      tracks.routes[player.line.id]?.[P.route]?.stops ?? [],
-      tracks.platforms,
-      {
-        length: player.length,
-        halfWidth: player.shape.bodyWidth / 2,
-        frontDoorSetback: player.shape.frontDoorSetback,
-        stopMargin: S.tramCar.stopMargin,
-        waitOffset: S.tramCar.waitOffset,
-        doors: TRAM_DOORS,
-      },
-    );
-  // the tram stops at its platforms: no bus stop drawn, the people wait on the platform
-  /** @type {import('./kerb.js').StopPlace[]} */
-  const places = player.isTram
-    ? player.tramStopList.map((stop) => ({
-        x: stop.door.x,
-        y: stop.door.y,
-        shelterX: stop.wait.x,
-        shelterY: stop.wait.y,
-        h: stop.wait.h,
-        kerb: true,
-      }))
-    : busPlaces;
-  routes.forEach((route, i) => {
-    if (i === P.route || player.isTram) return;
-    for (const p of placeStops(route, kerbs, stopParams))
-      if (![...places, ...otherPlaces].some((q) => Math.hypot(q.x - p.x, q.y - p.y) < S.world.stopMerge))
-        otherPlaces.push(p);
-  });
-  player.track.stops.forEach((s, i) => {
-    // the front door must reach the kerb, not the GTFS point that may lie on the carriageway
-    s.x = places[i].x;
-    s.y = places[i].y;
-    // a tram stop is where its first door stands, along the platform
-    if (player.isTram) s.s = nearest(s.x, s.y, s.s, 80).s;
-    s.served = false;
-    s.missed = false;
-  });
+  const otherPlaces = placePlayerStops(kerbs, tracks);
   loadProgress.step('world', 0, 1);
   $('loadMsg').textContent = t('game.loadingStreets');
   // one frame to draw the bar before the long build below
   await new Promise((r) => setTimeout(r, 30));
   // the date only sets the light and the season; the timetable stays the one of the chosen day (#70)
-  gameDate = P.date ? alignDate(P.date, weekdaysOn(player.line.calendar, serviceDay)) : serviceDay;
+  gameDate = P.date ? alignDate(P.date, weekdaysOn(first.line.calendar, serviceDay)) : serviceDay;
   const season = seasonLook(dayOfYear(gameDate), S.seasons);
   const streets = new BuiltUpStreets(roads, S.lights.lampReach);
+  // the stops of the bus players, then those of the other routes of their lines
+  let drawn = 0;
+  for (const one of players) {
+    one.firstStop = drawn;
+    if (!one.isTram) drawn += one.places.length;
+  }
   world = buildWorld(
     scene,
     hf,
     {
       map,
       tiles,
-      stops: player.isTram ? [] : [...places, ...otherPlaces],
-      guide,
-      line: player.line,
+      stops: [...players.flatMap((one) => (one.isTram ? [] : one.places)), ...otherPlaces],
+      guides: players.map((one) => one.guide),
+      line: first.line,
       streets,
       landmarks,
     },
-    player.track,
+    players.map((one) => one.track),
     S,
     season,
   );
   // a tram cannot leave its rails: no guidance strip over them (#172)
-  world.route.visible = !player.isTram;
+  players.forEach((one, k) => (world.routes[k].visible = !one.isTram));
   otherBuses = new OtherBuses(scene, busGeometry(S, 'std'), S.budget, S.lights);
-  redLights = new RedLightWatch(signals, S.signals.redMinSpeed, S.signals.redLineMargin);
+  for (const one of players)
+    one.redLights = new RedLightWatch(signals, S.signals.redMinSpeed, S.signals.redLineMargin);
   traffic = new Traffic(network, S.traffic, Math.random, signals);
   // cars on a bridge drive on its deck, the others on the ground below it (#75)
   traffic.indicators = S.indicators;
@@ -773,94 +781,53 @@ async function load() {
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
   // the signals of every tram route, once each (the routes of a line share their tracks)
   const seen = new Set();
-  const signalHeads = [...player.tramLines, ...tramDirections.flatMap((d) => d.tramLines)].filter((l) => {
+  const signalHeads = [
+    ...players.flatMap((one) => one.tramLines),
+    ...tramDirections.flatMap((d) => d.tramLines),
+  ].filter((l) => {
     const key = Math.round(l.x) + '_' + Math.round(l.y);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
-  player.tramSignalLook = new TramSignalLook(scene, signalHeads, (x, y) => hf.h(x, y), {
+  tramSignalLook = new TramSignalLook(scene, signalHeads, (x, y) => hf.h(x, y), {
     poleHeight: S.signals.poleHeight,
     headSize: S.tramSignals.headSize,
   });
   solid = {
-    hit: (x, y) => world.index.hit(x, y) || fleet.hit(x, y) || tramAt(x, y) || traffic.hit(x, y, player.busZ),
+    hit: (x, y) =>
+      world.index.hit(x, y) ||
+      fleet.hit(x, y) ||
+      tramAt(x, y) ||
+      traffic.hit(x, y, player.busZ) ||
+      otherPlayerAt(x, y),
   };
   otherTrams = new OtherTrams(scene, TRAM_SHAPE, S, (id) => ({
     id,
     color: networkData?.lines.find((/** @type {{id: string}} */ l) => l.id === id)?.color ?? '#808080',
   }));
-  if (player.tramShape) {
-    player.tramLook = makeTram(player.tramShape, S, player.line);
-    player.bus = /** @type {ReturnType<typeof makeBus>} */ (/** @type {unknown} */ (player.tramLook));
-    scene.add(...player.tramLook.others);
-  } else player.bus = makeBus(player.shape, S.lights, S.camera, S.indicators, player.line.id);
-  scene.add(player.bus.group);
-  // headlights at the front corners of the bus, aimed at the road ahead
-  headlights.forEach((light, i) => {
-    const side = (i ? 1 : -1) * (player.shape.bodyWidth / 2 - 0.35);
-    light.position.set(player.shape.bodyLength - player.shape.rearOverhang, 0.9, side);
-    light.target.position.set(player.shape.bodyLength - player.shape.rearOverhang + 30, 0, side);
-    player.bus.group.add(light, light.target);
-  });
-  if (player.bus.trailer) scene.add(player.bus.trailer.group);
-  minimap = new Minimap($('map'), map, player.line);
-  minimap.setTrack(player.track);
+  for (const one of players) addVehicle(one);
+  minimap = new Minimap($('map'), map, first.line);
+  minimap.setTrack(first.track);
   minimap.setOtherStops(otherPlaces);
   const lineIds = networkData
     ? networkData.lines.map((/** @type {{id: string}} */ l) => l.id)
-    : [player.line.id];
+    : [first.line.id];
   minimap.setColours(mapColours(lineIds, S.minimap));
   if (P.map) minimap.zoomBy(P.map);
-  buildSynoptic();
-  $('svc').textContent = t('game.serviceInfo', {
-    date: dateLabel(gameDate, document.documentElement.lang),
-    day: dayLabel(dayTypeOn(player.line.calendar, serviceDay)),
-    time: P.dep,
+  forEachPlayer((one) => {
+    buildSynoptic();
+    one.hud.svc.textContent = t('game.serviceInfo', {
+      date: dateLabel(gameDate, document.documentElement.lang),
+      day: dayLabel(dayTypeOn(first.line.calendar, serviceDay)),
+      time: one.seat.dep,
+    });
   });
   updateDaylight();
-  if (player.isTram && P.s === null) placeTram(player.tramStopList[0].front);
-  else placeOnRoute(P.s !== null ? P.s : Math.max(0, player.track.stops[0].s - 4));
-  // arrets deja derriere le point de depart (mode test)
-  const seed = serviceSeed(P.dep, P.route);
-  const plan = drawService(player.track.stops.length, seed, S.gameplay, S.passengers, player.isTram);
-  // people get off and on through every door of a tram, through the front door of a bus
-  player.service = new StopService(
-    player.track.stops,
-    plan,
-    S.gameplay,
-    S.passengers,
-    player.isTram,
-    player.isTram ? TRAM_DOORS.length : 1,
-  );
-  const PX = S.passengers;
-  player.crowd = new Crowd(
-    scene,
-    hf,
-    player.isTram
-      ? player.tramStopList.map((stop) => stop.waits)
-      : places.map((p, i) => busWaitAnchors(p, world.shelters[i])),
-    plan.stops.map((r) => r.board),
-    player.isTram
-      ? { along: PX.tramWaitSpread, front: 0, back: PX.tramWaitDepth, gap: PX.waitGap }
-      : { along: PX.waitSpread, front: PX.waitFront, back: PX.waitBack, gap: PX.waitGap },
-    seed,
-    S.passengers,
-    S.budget,
-    player.bus.interior,
-  );
-  if (debug && P.stress > 0)
-    stress = new StressTest(scene, player.track, laneAt, (x, y) => hf.h(x, y), P.stress, S);
-  player.service.reset(player.progress);
-  if (P.stop) {
-    const i = findStop(player.track.stops, P.stop);
-    if (i >= 0) placeAtStop(i);
-    else
-      toast(
-        t('debug.unknownStop', { stop: P.stop, stops: player.track.stops.map((st) => st.name).join(', ') }),
-        'bad',
-      );
-  }
+  forEachPlayer((one, k) => startService(one, k));
+  // a tram has no room behind the end of its track: the players who start on each other pass through each
+  // other until they are clear
+  forEachPlayer((one) => (one.overlapping = onOtherPlayer()));
   // debug: start at a place of the map (?debug&at=x,y,heading)
   if (debug && P.at) teleport(P.at.x, P.at.y, P.at.h ?? player.drive.h);
   // debug: free flight from a camera place (?debug&eye=x,y,height,heading,pitch)
@@ -902,33 +869,256 @@ async function load() {
   );
 }
 
+/**
+ * The fleet of the bus lines of the players (#51): every route of each line with departures that day, the
+ * players' own routes always, with the services the players drive set apart. A player's route is driven along
+ * its own guidance line; `drivable` makes the line of another route of a player's line.
+ * @param {string} serviceDay
+ * @param {(owner: Player, route: number) => {track: Track, lines: import('./signals.js').RouteStopLine[]}} drivable
+ */
+function playerLineFleet(serviceDay, drivable) {
+  /** @type {import('./fleet.js').FleetDirection[]} */
+  const directions = [];
+  /** @type {{dir: number, dep: number}[]} */
+  const own = [];
+  fleetLines = [];
+  const busPlayers = players.filter((one) => !one.isTram);
+  for (const id of new Set(busPlayers.map((one) => one.line.id))) {
+    const owners = busPlayers.filter((one) => one.line.id === id);
+    const data = owners[0].line;
+    owners[0].routes.forEach((_, i) => {
+      const departures = departuresOf(data, [i], serviceDay).map((d) => toSec(d.time));
+      const driver = owners.find((one) => one.seat.route === i);
+      if (!driver && !departures.length) return;
+      const drive = driver
+        ? { track: driver.driveTrack, lines: driver.ownStopLines }
+        : drivable(owners[0], i);
+      directions.push({ ...drive, departures, lane: () => 0 });
+      fleetLines.push(id);
+      for (const one of owners)
+        if (one.seat.route === i) own.push({ dir: directions.length - 1, dep: one.departure });
+    });
+  }
+  return { directions, own };
+}
+
+/**
+ * Where each player serves its stops: at the kerb for a bus, along the platform for a tram (#139); and the
+ * stops of the other routes of the bus players' lines (the other direction), each place once.
+ * @param {SegmentGrid} kerbs @param {import('./tram.js').TracksData | null} tracks
+ * @returns {import('./kerb.js').StopPlace[]} the places of the other routes
+ */
+function placePlayerStops(kerbs, tracks) {
+  /** @param {Player} one */
+  const stopParams = (one) => ({
+    kerbSearch: S.world.kerbSearch,
+    shelterSetback: S.world.shelterSetback,
+    laneOffset: S.gameplay.laneOffset,
+    bodyWidth: one.shape.bodyWidth,
+  });
+  for (const one of players) {
+    if (one.isTram && tracks)
+      one.tramStopList = tramStops(
+        one.driveTrack,
+        one.track.stops,
+        tracks.routes[one.line.id]?.[one.seat.route]?.stops ?? [],
+        tracks.platforms,
+        {
+          length: one.length,
+          halfWidth: one.shape.bodyWidth / 2,
+          frontDoorSetback: one.shape.frontDoorSetback,
+          stopMargin: S.tramCar.stopMargin,
+          waitOffset: S.tramCar.waitOffset,
+          doors: TRAM_DOORS,
+        },
+      );
+    // the tram stops at its platforms: no bus stop drawn, the people wait on the platform
+    one.places = one.isTram
+      ? one.tramStopList.map((stop) => ({
+          x: stop.door.x,
+          y: stop.door.y,
+          shelterX: stop.wait.x,
+          shelterY: stop.wait.y,
+          h: stop.wait.h,
+          kerb: true,
+        }))
+      : placeStops(one.track, kerbs, stopParams(one));
+  }
+  /** @type {import('./kerb.js').StopPlace[]} */
+  const otherPlaces = [];
+  const taken = players.flatMap((one) => (one.isTram ? [] : one.places));
+  for (const one of players)
+    one.routes.forEach((route, i) => {
+      if (i === one.seat.route || one.isTram) return;
+      for (const p of placeStops(route, kerbs, stopParams(one)))
+        if (![...taken, ...otherPlaces].some((q) => Math.hypot(q.x - p.x, q.y - p.y) < S.world.stopMerge))
+          otherPlaces.push(p);
+    });
+  forEachPlayer((one) =>
+    one.track.stops.forEach((s, i) => {
+      // the front door must reach the kerb, not the GTFS point that may lie on the carriageway
+      s.x = one.places[i].x;
+      s.y = one.places[i].y;
+      // a tram stop is where its first door stands, along the platform
+      if (one.isTram) s.s = nearest(s.x, s.y, s.s, 80).s;
+      s.served = false;
+      s.missed = false;
+    }),
+  );
+  return otherPlaces;
+}
+
+/**
+ * The 3D vehicle of a player, with its headlights at the front corners aimed at the road ahead.
+ * @param {Player} one
+ */
+function addVehicle(one) {
+  if (one.tramShape) {
+    one.tramLook = makeTram(one.tramShape, S, one.line);
+    one.bus = /** @type {ReturnType<typeof makeBus>} */ (/** @type {unknown} */ (one.tramLook));
+    scene.add(...one.tramLook.others);
+  } else one.bus = makeBus(one.shape, S.lights, S.camera, S.indicators, one.line.id);
+  scene.add(one.bus.group);
+  one.headlights = [-1, 1].map((sign) => {
+    const light = new THREE.SpotLight('#fff4dc', 0, S.lights.headlightDistance, S.lights.headlightAngle, 0.5);
+    const side = sign * (one.shape.bodyWidth / 2 - 0.35);
+    light.position.set(one.shape.bodyLength - one.shape.rearOverhang, 0.9, side);
+    light.target.position.set(one.shape.bodyLength - one.shape.rearOverhang + 30, 0, side);
+    one.bus.group.add(light, light.target);
+    return light;
+  });
+  if (one.bus.trailer) scene.add(one.bus.trailer.group);
+}
+
+/**
+ * Put a player's vehicle at the start of its service, with its passengers waiting at the stops. The debug
+ * start options (?s, ?stop, ?stress) apply to the first player.
+ * @param {Player} one @param {number} k index of the player
+ */
+function startService(one, k) {
+  const debugStart = k === 0;
+  const s = debugStart ? P.s : null;
+  // the players on the same route who leave earlier stand ahead at the terminus: it waits behind them,
+  // before the start of the route if need be (the route goes on straight)
+  const queue = players
+    .filter(
+      (other, j) =>
+        other.line.id === one.line.id &&
+        other.seat.route === one.seat.route &&
+        (other.departure < one.departure || (other.departure === one.departure && j < k)),
+    )
+    .reduce((room, other) => room + other.length + S.fleet.gap, 0);
+  if (one.isTram && s === null) placeTram(one.tramStopList[0].front - queue);
+  else placeOnRoute(s !== null ? s : one.track.stops[0].s - 4 - queue);
+  const seed = serviceSeed(one.seat.dep, one.seat.route);
+  const plan = drawService(one.track.stops.length, seed, S.gameplay, S.passengers, one.isTram);
+  // people get off and on through every door of a tram, through the front door of a bus
+  one.service = new StopService(
+    one.track.stops,
+    plan,
+    S.gameplay,
+    S.passengers,
+    one.isTram,
+    one.isTram ? TRAM_DOORS.length : 1,
+  );
+  const PX = S.passengers;
+  one.crowd = new Crowd(
+    scene,
+    hf,
+    one.isTram
+      ? one.tramStopList.map((stop) => stop.waits)
+      : one.places.map((p, i) => busWaitAnchors(p, world.shelters[one.firstStop + i])),
+    plan.stops.map((r) => r.board),
+    one.isTram
+      ? { along: PX.tramWaitSpread, front: 0, back: PX.tramWaitDepth, gap: PX.waitGap }
+      : { along: PX.waitSpread, front: PX.waitFront, back: PX.waitBack, gap: PX.waitGap },
+    seed,
+    S.passengers,
+    S.budget,
+    one.bus.interior,
+  );
+  if (debugStart && debug && P.stress > 0)
+    stress = new StressTest(scene, one.track, laneAt, (x, y) => hf.h(x, y), P.stress, S);
+  one.service.reset(one.progress);
+  if (debugStart && P.stop) {
+    const i = findStop(one.track.stops, P.stop);
+    if (i >= 0) placeAtStop(i);
+    else
+      toast(
+        t('debug.unknownStop', { stop: P.stop, stops: one.track.stops.map((st) => st.name).join(', ') }),
+        'bad',
+      );
+  }
+}
+
+/**
+ * Whether (x, y) is inside the vehicle of another player than the current one (#51): the players do not
+ * drive through each other, unless one of them started on the other and is not clear of it yet.
+ * @param {number} x @param {number} y
+ */
+function otherPlayerAt(x, y) {
+  if (player.overlapping) return false;
+  return players.some((one) => one !== player && !one.overlapping && vehicleAt(one, x, y));
+}
+
+/**
+ * Whether (x, y) is inside a player's vehicle: the modules of a tram, the body of a bus from its front back
+ * over its whole length, taken straight.
+ * @param {Player} one @param {number} x @param {number} y
+ */
+function vehicleAt(one, x, y) {
+  const c = one.drive.center;
+  if (Math.abs(c.x - x) > one.length || Math.abs(c.y - y) > one.length) return false;
+  if (one.rail) return tramHit(one.rail.modules(), one.rail.tram.modules, one.shape.bodyWidth / 2, x, y);
+  const front = one.drive.point(one.shape.bodyLength - one.shape.rearOverhang, 0);
+  const dx = x - front.x,
+    dy = y - front.y;
+  const back = -(dx * Math.cos(one.drive.h) + dy * Math.sin(one.drive.h)),
+    across = -dx * Math.sin(one.drive.h) + dy * Math.cos(one.drive.h);
+  return back >= 0 && back <= one.length && Math.abs(across) <= one.shape.bodyWidth / 2;
+}
+
+/** Whether the current player's vehicle stands on another player's, along its centre line every metre. */
+function onOtherPlayer() {
+  const front = player.shape.bodyLength - player.shape.rearOverhang;
+  for (let d = 0; d <= player.length; d += 1) {
+    const p = player.drive.point(front - d, 0);
+    if (players.some((one) => one !== player && vehicleAt(one, p.x, p.y))) return true;
+  }
+  return false;
+}
+
 function buildSynoptic() {
-  const box = $('trStops');
+  const box = player.hud.trStops;
   box.innerHTML = '';
-  player.track.stops.forEach((st, i) => {
+  player.stopMarks = player.track.stops.map((st) => {
     const d = document.createElement('div');
     d.className = 'st';
-    d.id = 'st' + i;
     d.title = st.name;
     d.style.left = (st.s / player.track.length) * 100 + '%';
     box.appendChild(d);
+    return d;
   });
 }
 
 // ------------------------------------------------------------------ simulation
 /**
- * The trams call the junctions ahead for priority and release them once cleared (#139): the player's tram
+ * The trams call the junctions ahead for priority and release them once cleared (#139): the players' trams
  * and the other trams (#140).
  */
 function callJunctions() {
   const reach = S.tramSignals.callDistance,
     length = TRAM_SHAPE.tram.length;
-  const wanted = player.rail ? calledGroups(player.tramLines, player.rail.front, length, reach) : new Set();
+  /** @type {Set<number>} */
+  const wanted = new Set();
+  for (const one of players)
+    if (one.rail)
+      for (const group of calledGroups(one.tramLines, one.rail.front, length, reach)) wanted.add(group);
   for (const b of trams.buses)
     for (const group of calledGroups(tramDirections[b.dir].tramLines, b.s, length, reach)) wanted.add(group);
-  for (const group of player.tramCalls) if (!wanted.has(group)) signals.release(group);
+  for (const group of tramCalls) if (!wanted.has(group)) signals.release(group);
   for (const group of wanted) signals.call(group);
-  player.tramCalls = wanted;
+  tramCalls = wanted;
 }
 
 /**
@@ -1104,11 +1294,50 @@ function drawWalkers(x, y) {
 
 /** @param {number} dt */
 function update(dt) {
-  const G = S.gameplay;
   clock.tick(dt);
-  /** @type {import('../common/types.js').DriveInput} */
-  let inp = flying ? { up: false, down: false, left: false, right: false } : combineInput(keys, padInput);
-  if (P.auto) inp = autopilot();
+  forEachPlayer((one, k) => {
+    one.input = playerInput(k);
+    drivePlayer(dt);
+  });
+  const centres = players.map((one) => one.drive.center);
+  const places = players.map((one, k) => ({ ...centres[k], h: one.drive.h, length: one.length }));
+  fleet.update(clock.t, dt, places);
+  trams.update(clock.t, dt, places);
+  const busDiscs = trafficObstacles();
+  signals.advance(dt);
+  callJunctions();
+  forEachPlayer((one) => {
+    if (one.rail) tramRules(one.rail);
+  });
+  traffic.update(dt, centres, [...busDiscs, ...walkers.obstacles()]);
+  forEachPlayer(() => pushTraffic(dt));
+  walkers.update(dt, centres, {
+    vehicleComing: (x, y, impatient) =>
+      traffic.approaching(x, y, impatient ? 0 : S.pedestrians.clearRadius, S.pedestrians.clearNear) ||
+      busComing(x, y, impatient),
+    vehicleWaiting: (x, y) => traffic.waiting(x, y, S.pedestrians.clearNear) || busWaiting(x, y),
+    blocked: (x, y) => busDiscs.some((o) => Math.hypot(o.x - x, o.y - y) < o.r),
+  });
+  forEachPlayer(() => followService(dt));
+}
+
+/**
+ * What a player asks of its vehicle: the keyboard and the gamepad drive the first player, the test pilot
+ * (?auto) every player; the controls of the other players come with #51.
+ * @param {number} k index of the player @returns {import('../common/types.js').DriveInput}
+ */
+function playerInput(k) {
+  if (P.auto) return autopilot();
+  if (flying || k > 0) return { up: false, down: false, left: false, right: false };
+  return combineInput(keys, padInput);
+}
+
+/**
+ * One step of the current player's vehicle: its doors and their sounds, then the drive itself.
+ * @param {number} dt
+ */
+function drivePlayer(dt) {
+  const inp = player.input;
   const wasClosed = player.doors.closed;
   player.doors.update(dt);
   if (!wasClosed && player.doors.closed) announceNextStop();
@@ -1127,54 +1356,50 @@ function update(dt) {
     if (alarm.beep) sound.reverseBeep();
   }
   const walls = obstacles(solid, hf, () => player.busZ, ghost);
-  // the bus stands still until the doors are closed again (brake on, even on a slope)
-  /** @type {'bump' | null} */
-  let ev = null;
   /** @param {number} x @param {number} y */
   const onSurface = (x, y) => hf.surface(x, y, player.busZ);
   const slope = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ hd) =>
     slopeAlong(onSurface, x, y, hd, player.busZ, 6, S.drive);
-  if (player.doors.closed) ev = player.drive.update(inp, dt, { slope }, walls);
+  // the bus stands still until the doors are closed again (brake on, even on a slope)
+  player.event = null;
+  if (player.doors.closed) player.event = player.drive.update(inp, dt, { slope }, walls);
   else player.drive.hold();
   // height on the drivable surface, kept by the simulation (fast-forward runs without rendering)
   // a tram keeps the height of its rail track, even after a jump (debug): the deck on a bridge (#164)
   player.busZ = hf.surface(player.drive.x, player.drive.y, player.rail ? tramZ() : player.busZ);
   if (player.drive.bump === 0) player.bumps++;
-  const centres = players.map((one) => one.drive.center);
-  const places = players.map((one, k) => ({ ...centres[k], h: one.drive.h, length: one.length }));
-  fleet.update(clock.t, dt, places);
-  trams.update(clock.t, dt, places);
-  const busDiscs = trafficObstacles();
-  signals.advance(dt);
-  callJunctions();
-  if (player.rail) tramRules(player.rail);
-  traffic.update(dt, centres, [...busDiscs, ...walkers.obstacles()]);
-  // a car the driver keeps pushing against, or standing just before the bus held by it, gives way (#95)
-  if (player.doors.closed && !ghost && (inp.up || inp.down || player.trafficWait > 0)) {
-    const nose = player.shape.bodyLength - player.shape.rearOverhang + S.traffic.busGap / 2;
-    const ahead = inp.down
-      ? []
-      : [-1, 0, 1].map((side) => player.drive.point(nose, (side * player.shape.bodyWidth) / 2));
-    // and over its whole body, for a car or a bike that got inside the bus in a turn
-    const body = [];
-    for (
-      let f = -player.shape.rearOverhang;
-      f <= player.shape.bodyLength - player.shape.rearOverhang;
-      f += 1.5
-    )
-      for (const side of [-1, 0, 1]) body.push(player.drive.point(f, (side * player.shape.bodyWidth) / 2));
-    traffic.pushedBy([...player.drive.probes(), ...ahead, ...body], player.drive.h, dt, player.busZ);
-  }
-  walkers.update(dt, centres, {
-    vehicleComing: (x, y, impatient) =>
-      traffic.approaching(x, y, impatient ? 0 : S.pedestrians.clearRadius, S.pedestrians.clearNear) ||
-      busComing(x, y, impatient),
-    vehicleWaiting: (x, y) => traffic.waiting(x, y, S.pedestrians.clearNear) || busWaiting(x, y),
-    blocked: (x, y) => busDiscs.some((o) => Math.hypot(o.x - x, o.y - y) < o.r),
-  });
-  if (ev) toast(t('toast.' + ev), 'bad');
+  if (player.overlapping) player.overlapping = onOtherPlayer();
+}
+
+/**
+ * A car the driver of the current player keeps pushing against, or standing just before the bus held by
+ * it, gives way (#95).
+ * @param {number} dt
+ */
+function pushTraffic(dt) {
+  const inp = player.input;
+  if (!player.doors.closed || ghost || !(inp.up || inp.down || player.trafficWait > 0)) return;
+  const nose = player.shape.bodyLength - player.shape.rearOverhang + S.traffic.busGap / 2;
+  const ahead = inp.down
+    ? []
+    : [-1, 0, 1].map((side) => player.drive.point(nose, (side * player.shape.bodyWidth) / 2));
+  // and over its whole body, for a car or a bike that got inside the bus in a turn
+  const body = [];
+  for (let f = -player.shape.rearOverhang; f <= player.shape.bodyLength - player.shape.rearOverhang; f += 1.5)
+    for (const side of [-1, 0, 1]) body.push(player.drive.point(f, (side * player.shape.bodyWidth) / 2));
+  traffic.pushedBy([...player.drive.probes(), ...ahead, ...body], player.drive.h, dt, player.busZ);
+}
+
+/**
+ * The current player along its route once the world has moved: its bump and red lights, its progress, and
+ * the service of its stops.
+ * @param {number} dt
+ */
+function followService(dt) {
+  const G = S.gameplay;
+  if (player.event) toast(t('toast.' + player.event), 'bad');
   const nose = player.drive.point(player.shape.bodyLength - player.shape.rearOverhang, 0);
-  if (!player.isTram && redLights.step(nose.x, nose.y, player.drive.h, player.drive.v) >= 0) {
+  if (!player.isTram && player.redLights.step(nose.x, nose.y, player.drive.h, player.drive.v) >= 0) {
     player.redLightsRun++;
     toast(t('toast.redLight'), 'bad');
   }
@@ -1188,7 +1413,7 @@ function update(dt) {
   }
   player.progress = n.s;
   player.offT = n.d > G.offRouteDistance ? player.offT + dt : 0;
-  $('offroute').hidden = player.offT < G.offRouteDelay;
+  player.hud.offroute.hidden = player.offT < G.offRouteDelay;
 
   // stop service: the front door (front right of the bus) at the stop, doors open long enough; the first
   // door of a tram on the platform side, anywhere near its place (#139)
@@ -1225,9 +1450,9 @@ function tramHud(tram) {
   const now = currentLimit(tram);
   const limit = String(Math.round(now * 3.6));
   for (const id of ['limitSign', 'cabLimit']) {
-    $(id).hidden = false;
-    $(id).textContent = limit;
-    $(id).classList.toggle('over', player.speeding);
+    player.hud[id].hidden = false;
+    player.hud[id].textContent = limit;
+    player.hud[id].classList.toggle('over', player.speeding);
   }
   // the next lower limit, so that the driver brakes before it (#190)
   const ahead = nextLimit(
@@ -1238,7 +1463,7 @@ function tramHud(tram) {
     S.tramSignals.limitLookAhead,
   );
   for (const id of ['nextLimit', 'cabNextLimit']) {
-    const box = $(id);
+    const box = player.hud[id];
     box.hidden = !ahead;
     if (!ahead) continue;
     /** @type {HTMLElement} */ (box.querySelector('.limit')).textContent = String(
@@ -1252,8 +1477,8 @@ function tramHud(tram) {
     (l) => l.s >= tram.front - 1 && l.s - tram.front < S.tramSignals.callDistance,
   );
   for (const id of ['tramSignal', 'cabSignal']) {
-    $(id).hidden = !next;
-    $(id).className = 'tramSignal ' + (next ? signals.tramLight(next.group) : '');
+    player.hud[id].hidden = !next;
+    player.hud[id].className = 'tramSignal ' + (next ? signals.tramLight(next.group) : '');
   }
 }
 
@@ -1311,7 +1536,7 @@ function autopilot() {
 function stopToast(event) {
   const st = player.track.stops[event.index];
   if (event.type === 'served') {
-    const late = clock.t - clock.sched(st);
+    const late = clock.t - player.sched(st);
     toast(
       Math.abs(late) < S.gameplay.onTimeTolerance
         ? t('toast.servedOnTime', { stop: st.name })
@@ -1329,8 +1554,8 @@ function showIndicators() {
   const left = on && player.indicators.side === 'left',
     right = on && player.indicators.side === 'right';
   player.bus.setIndicators(left, right);
-  for (const id of ['blinkL', 'cabBlinkL']) $(id).classList.toggle('on', left);
-  for (const id of ['blinkR', 'cabBlinkR']) $(id).classList.toggle('on', right);
+  for (const id of ['blinkL', 'cabBlinkL']) player.hud[id].classList.toggle('on', left);
+  for (const id of ['blinkR', 'cabBlinkR']) player.hud[id].classList.toggle('on', right);
   if (on !== player.blinkWasOn && (on || player.indicators.side))
     sound.tick(S.indicators.tickHz, S.indicators.tickGain);
   player.blinkWasOn = on;
@@ -1378,8 +1603,12 @@ function renderRearBody(dt, surface) {
   rear.body.rotation.set(0, 0, Math.atan2(zJoint - surface(back.x, back.y), length));
   for (const w of rear.wheels) w.rotation.z -= (player.drive.v * dt) / 0.5;
 }
-/** @param {number} dt */
-function render(dt) {
+/**
+ * The current player's vehicle where the simulation put it: tilted with the ground, its wheels, lights,
+ * rear body or tram modules, its steering wheel, and the darkness of the tunnel it is in (#175).
+ * @param {number} dt
+ */
+function placeVehicle(dt) {
   // bus : position, cap, assiette selon le relief
   const g = player.bus.group,
     c = player.drive.center;
@@ -1427,75 +1656,31 @@ function render(dt) {
     S.tunnels,
   );
 
-  // camera
-  const inside = flying ? null : interiorView();
-  const m = CAMS[Math.min(player.camMode, CAMS.length - 1)];
-  if (flying) flyCamera(dt);
-  else if (inside) insideCamera(dt, inside);
-  else followCamera(dt, m, sh);
-  player.bus.interior.visible = inside !== null;
-  document.body.classList.toggle('cabin', inside === 'cabin');
-  const fov = inside ? insideView(inside).fov : m.fov,
-    near = inside ? S.camera.interiorNear : 1;
-  if (camera.fov !== fov || camera.near !== near) {
-    camera.fov = fov;
-    camera.near = near;
-    camera.updateProjectionMatrix();
-  }
   // the steering wheel of the dashboard turns about its column (#42)
   player.bus.interior.userData.wheel.rotation.y = steeringWheelAngle(
     player.drive.delta,
     player.shape.steeringRatio,
   );
-  sky.position.copy(camera.position);
+}
+
+/** @param {number} dt */
+function render(dt) {
+  forEachPlayer(() => placeVehicle(dt));
   world.water.uniforms.time.value += dt;
   world.landmarks?.update(clock.t);
-  player.crowd.update(dt, player.service.onBoard);
-  player.crowd.draw(camera.position.x, -camera.position.z);
+  for (const one of players) one.crowd.update(dt, one.service.onBoard);
   streamTiles(viewers());
   world.tiles.update(viewers(), S.tiles.buildBudget);
-  otherTrams.draw(trams.buses, tramDirections, camera.position.x, -camera.position.z, (x, y, zRef) =>
-    hf.surface(x, y, zRef),
-  );
-  otherBuses.draw(fleet.buses, fleetLines, camera.position.x, -camera.position.z, (x, y, zRef) =>
-    hf.surface(x, y, zRef),
-  );
-  drawWalkers(camera.position.x, -camera.position.z);
   signalLook.update();
-  player.tramSignalLook?.update((group) => signals.tramLight(group));
-  trafficLook.draw(
-    traffic.vehicles,
-    camera.position.x,
-    -camera.position.z,
-    (x, y, zRef) => hf.surface(x, y, zRef ?? hf.h(x, y)),
-    clock.t,
-  );
-  if (stress) {
-    stress.update(dt, { x: c.x, y: c.y, h: player.drive.h });
-    stress.draw(camera.position.x, -camera.position.z);
-  }
-
-  // soleil et ombres centres sur le bus
-  sun.target.position.set(c.x, z, -c.y);
-  sun.position.copy(tmpV.copy(sunDir).multiplyScalar(400).add(sun.target.position));
-  post.mat.uniforms.focus.value = m.focus;
-  // no tilt-shift blur from inside the bus
-  post.mat.uniforms.blur.value = inside ? 0 : m.blur;
+  tramSignalLook?.update((group) => signals.tramLight(group));
+  if (stress) stress.update(dt, { ...players[0].drive.center, h: players[0].drive.h });
   renderer.info.reset(); // counted over the whole frame (post-processing and mirrors draw several passes)
-  post.render(scene, camera, inside ? player.bus.interior : null);
+  forEachPlayer((_, k) => renderView(dt, layout.views[k]));
   // a screenshot must be read right after the frame is drawn, before the browser clears it (#193)
   if (shotRequest) {
     shotRequest(canvas);
     shotRequest = null;
   }
-  if (inside === 'cabin') {
-    player.mirrors.render(scene, player.bus.body, player.bus.interior, innerWidth, innerHeight);
-    const rects = player.mirrors.rects(innerWidth, innerHeight);
-    placeFrame($('mirrorL'), rects.left);
-    placeFrame($('mirrorR'), rects.right);
-    placeFrame($('mirrorC'), rects.inside);
-  }
-
   hud();
   // the simulated buses (the chosen line and the lines through its tiles), then the timetable of the others
   const simulated = [
@@ -1504,7 +1689,65 @@ function render(dt) {
   ];
   const skip = new Set([...fleetLines, ...tramDirections.map((d) => d.line)]);
   const scheduled = networkBuses(networkRoutes, networkStep, clock.t, S.fleet, skip);
-  minimap.draw({ x: c.x, y: c.y, h: player.drive.h }, player.service.next, [...simulated, ...scheduled]);
+  const first = players[0];
+  const c = first.drive.center;
+  minimap.draw({ x: c.x, y: c.y, h: first.drive.h }, first.service.next, [...simulated, ...scheduled]);
+}
+
+/**
+ * The view of the current player in its part of the screen (#51): its camera, the things drawn near it, its
+ * lights and shadows, then the HD-2D pass and its mirrors.
+ * @param {number} dt @param {import('./split.js').Rect} rect
+ */
+function renderView(dt, rect) {
+  const c = player.drive.center;
+  /** @param {number} x @param {number} y */
+  const sh = (x, y) => hf.surface(x, y, player.busZ);
+  const z = sh(c.x, c.y);
+  // debug free flight is the first player's view
+  const flight = flying && player === players[0];
+  const inside = flight ? null : interiorView();
+  const m = CAMS[Math.min(player.camMode, CAMS.length - 1)];
+  if (flight) flyCamera(dt);
+  else if (inside) insideCamera(dt, inside);
+  else followCamera(dt, m, sh);
+  for (const one of players) one.bus.interior.visible = one === player && inside !== null;
+  player.frame.classList.toggle('cabin', inside === 'cabin');
+  const fov = inside ? insideView(inside).fov : m.fov,
+    near = inside ? S.camera.interiorNear : 1,
+    aspect = rect.w / rect.h;
+  if (camera.fov !== fov || camera.near !== near || camera.aspect !== aspect) {
+    camera.fov = fov;
+    camera.near = near;
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+  }
+  sky.position.copy(camera.position);
+  // what is drawn nearest to the camera, within a budget, is chosen again for each view
+  const cx = camera.position.x,
+    cy = -camera.position.z;
+  for (const one of players) one.crowd.draw(cx, cy);
+  otherTrams.draw(trams.buses, tramDirections, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef));
+  otherBuses.draw(fleet.buses, fleetLines, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef));
+  drawWalkers(cx, cy);
+  trafficLook.draw(traffic.vehicles, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef ?? hf.h(x, y)), clock.t);
+  stress?.draw(cx, cy);
+  lightView();
+  // soleil et ombres centres sur le bus
+  sun.target.position.set(c.x, z, -c.y);
+  sun.position.copy(tmpV.copy(sunDir).multiplyScalar(400).add(sun.target.position));
+  const post = player.post;
+  post.mat.uniforms.focus.value = m.focus;
+  // no tilt-shift blur from inside the bus
+  post.mat.uniforms.blur.value = inside ? 0 : m.blur;
+  post.render(scene, camera, inside ? player.bus.interior : null, rect, innerHeight);
+  if (inside === 'cabin') {
+    player.mirrors.render(scene, player.bus.body, player.bus.interior, rect, innerHeight);
+    const rects = player.mirrors.rects(rect.w, rect.h);
+    placeFrame(player.hud.mirrorL, rects.left);
+    placeFrame(player.hud.mirrorR, rects.right);
+    placeFrame(player.hud.mirrorC, rects.inside);
+  }
 }
 
 /**
@@ -1520,7 +1763,7 @@ function render(dt) {
 async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, drivable, get, lineDone) {
   const trams = new Set(network.lines.filter((l) => l.mode === 'tram').map((l) => l.id));
   const ids = linesThrough(network, tileLoaded(tileIndex, tiles)).filter(
-    (id) => id !== player.line.id && !trams.has(id),
+    (id) => !players.some((one) => one.line.id === id) && !trams.has(id),
   );
   const others = await Promise.all(ids.map((id) => get(`lines/${encodeURIComponent(id)}.json`)));
   for (const [k, other] of others.entries()) {
@@ -1559,7 +1802,9 @@ async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
   const through = linesThrough(network, tileLoaded(tileIndex, tiles)).filter((id) => ids.has(id));
   /** @type {import('../common/types.js').LineData[]} */
   const datas = await Promise.all(
-    through.map((id) => (id === player.line.id ? player.line : get(`lines/${encodeURIComponent(id)}.json`))),
+    through.map(
+      (id) => players.find((one) => one.line.id === id)?.line ?? get(`lines/${encodeURIComponent(id)}.json`),
+    ),
   );
   /** @type {TramDirection[]} */
   const out = [];
@@ -1630,7 +1875,7 @@ function insideCamera(dt, id) {
   // the view turned with the mouse keeps its angle to the vehicle when it turns (#174)
   const view = player.orbit.view(dt, 0, insideView(id).pitch);
   const look = lookTarget({ x: p.x, y: -p.z, z: p.y }, player.drive.h + view.yaw, view.pitch);
-  $('camReset').hidden = player.orbit.state === 'auto';
+  player.hud.camReset.hidden = player.orbit.state === 'auto';
   camera.position.copy(p);
   camera.lookAt(look.x, look.z, -look.y);
   // keep the exterior cameras turned with the bus for when the player switches back
@@ -1667,7 +1912,7 @@ function followCamera(dt, m, sh) {
           S.tunnels,
           S.camera.groundClearance,
         );
-  $('camReset').hidden = player.orbit.state === 'auto';
+  player.hud.camReset.hidden = player.orbit.state === 'auto';
   camera.position.set(place.x, place.z, -place.y);
   camera.lookAt(tx, tz, -ty);
 }
@@ -1688,7 +1933,7 @@ function flyCamera(dt) {
     (x, y) => hf.h(x, y),
   );
   const look = fly.target;
-  $('camReset').hidden = true;
+  player.hud.camReset.hidden = true;
   camera.position.set(fly.x, fly.z, -fly.y);
   camera.lookAt(look.x, look.z, -look.y);
 }
@@ -1717,16 +1962,29 @@ function updateDaylight() {
   world.water.uniforms.skyMid.value.setRGB(...look.skyMiddle, srgb);
   hemi.color.setRGB(...look.ambientSky, srgb);
   hemi.groundColor.setRGB(...look.ambientGround, srgb);
-  // the tunnel lights the vehicle, not the sky (#175)
-  hemi.intensity = look.ambientIntensity * daylightShare(player.tunnelDark, S.tunnels);
   sun.color.setRGB(...look.light.colour, srgb);
-  sun.intensity = look.light.intensity * (1 - player.tunnelDark);
   sunDir.set(...towards(look.light));
   world.setNight(look.night);
   setBillboardLight(look.billboard);
   trafficLook.setNight(look.night);
   setBusLights(look.night * S.lights.vehicleLightGlow);
-  for (const light of headlights) light.intensity = (look.night * S.lights.headlightIntensity) / 2;
+  for (const one of players)
+    for (const light of one.headlights) light.intensity = (look.night * S.lights.headlightIntensity) / 2;
+  daylight = look;
+}
+
+/** Light of the sky and the sun at the last daylight update (#55), for each view @type {ReturnType<typeof skyLook> | null} */
+let daylight = null;
+
+/**
+ * The lights of the current player's view: the tunnel it drives in lights it, not the sky (#175), and the
+ * street lamps nearest to it light the scene at night.
+ */
+function lightView() {
+  const look = daylight;
+  if (!look) return;
+  hemi.intensity = look.ambientIntensity * daylightShare(player.tunnelDark, S.tunnels);
+  sun.intensity = look.light.intensity * (1 - player.tunnelDark);
   const c = player.drive.center;
   const near = world.lamps.nearest(c.x, c.y, lampLights.length);
   lampLights.forEach((light, i) => {
@@ -1747,32 +2005,38 @@ function hud() {
   lastHud = now;
   updateDaylight();
   if (debug) debugPanel();
-  $('clk').textContent = hms(clock.t);
-  $('spd').textContent = String(Math.round(Math.abs(player.drive.v) * 3.6));
+  forEachPlayer(() => playerHud());
+}
+
+/** The HUD of the current player: clock, speed, SAE, dashboard and synoptic. */
+function playerHud() {
+  player.hud.clk.textContent = hms(clock.t);
+  player.hud.spd.textContent = String(Math.round(Math.abs(player.drive.v) * 3.6));
   if (player.rail) tramHud(player.rail);
   const c = player.drive.center;
-  $('alt').textContent = Math.round(player.busZ) + ' m';
+  player.hud.alt.textContent = Math.round(player.busZ) + ' m';
   const sl =
     slopeAlong((x, y) => hf.surface(x, y, player.busZ), c.x, c.y, player.drive.h, player.busZ, 10, S.drive) *
     100;
-  $('slope').textContent = (sl > 0 ? '+' : '') + sl.toFixed(1) + ' %';
+  player.hud.slope.textContent = (sl > 0 ? '+' : '') + sl.toFixed(1) + ' %';
   const st = player.track.stops[player.service.next];
   const request = player.service.request;
-  $('saeAlight').classList.toggle('on', request.alight > 0);
-  $('saeBoard').classList.toggle('on', request.board > 0);
-  $('saeOnBoard').textContent = t('game.onBoard', { count: player.service.onBoard });
-  $('doorsState').textContent = t('game.doors.' + player.doors.state);
-  $('doorsState').className = 'doors ' + player.doors.state;
-  $('cabSpeed').textContent = String(Math.round(Math.abs(player.drive.v) * 3.6));
-  $('cabStop').classList.toggle('on', request.alight > 0);
-  $('cabDoors').classList.toggle('on', !player.doors.closed);
+  player.hud.saeAlight.classList.toggle('on', request.alight > 0);
+  player.hud.saeBoard.classList.toggle('on', request.board > 0);
+  player.hud.saeOnBoard.textContent = t('game.onBoard', { count: player.service.onBoard });
+  player.hud.doorsState.textContent = t('game.doors.' + player.doors.state);
+  player.hud.doorsState.className = 'doors ' + player.doors.state;
+  player.hud.cabSpeed.textContent = String(Math.round(Math.abs(player.drive.v) * 3.6));
+  player.hud.cabStop.classList.toggle('on', request.alight > 0);
+  player.hud.cabDoors.classList.toggle('on', !player.doors.closed);
   if (st) {
-    $('saeStop').textContent = st.name;
+    player.hud.saeStop.textContent = st.name;
     const d = Math.max(0, st.s - player.progress - (player.shape.bodyLength - player.shape.rearOverhang));
-    $('saeDist').textContent = d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m';
-    $('saeSched').textContent = t('game.scheduled', { time: hm(clock.sched(st)) });
-    const late = clock.t - clock.sched(st);
-    const e = $('saeDelta');
+    player.hud.saeDist.textContent =
+      d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m';
+    player.hud.saeSched.textContent = t('game.scheduled', { time: hm(player.sched(st)) });
+    const late = clock.t - player.sched(st);
+    const e = player.hud.saeDelta;
     const shown = S.gameplay.saeDeltaThreshold,
       coloured = S.gameplay.onTimeTolerance;
     e.textContent =
@@ -1783,16 +2047,16 @@ function hud() {
           : t('game.onTime');
     e.className = late > coloured ? 'late' : late < -coloured ? 'early' : '';
   } else {
-    $('saeStop').textContent = t('game.terminus');
-    $('saeDist').textContent = '';
-    $('saeSched').textContent = '';
-    $('saeDelta').textContent = '';
+    player.hud.saeStop.textContent = t('game.terminus');
+    player.hud.saeDist.textContent = '';
+    player.hud.saeSched.textContent = '';
+    player.hud.saeDelta.textContent = '';
   }
-  $('trDone').style.width = (player.progress / player.track.length) * 100 + '%';
-  $('trBus').style.left = (player.progress / player.track.length) * 100 + '%';
+  player.hud.trDone.style.width = (player.progress / player.track.length) * 100 + '%';
+  player.hud.trBus.style.left = (player.progress / player.track.length) * 100 + '%';
   player.track.stops.forEach((s, i) => {
-    const el = $('st' + i);
-    el.className = 'st' + (s.served ? ' ok' : s.missed ? ' miss' : i === player.service.next ? ' nx' : '');
+    player.stopMarks[i].className =
+      'st' + (s.served ? ' ok' : s.missed ? ' miss' : i === player.service.next ? ' nx' : '');
   });
 }
 
@@ -1995,7 +2259,7 @@ function debugKey(e) {
   const is = (/** @type {import('../common/keys.js').Action} */ action) => isAction(action, e.code, bindings);
   if (is('turbo')) {
     flyKeys.fast = true;
-    player.drive.tune(turboParams);
+    player.drive.tune(turboDrive(player.driveParams, S.debug));
   } else if (is('nextStop') || is('previousStop')) {
     placeAtStop(
       stepStop(
@@ -2167,8 +2431,9 @@ function runAction(action, repeat) {
     toast(t('toast.camera', { name: t(id ? 'camera.' + id : CAMS[player.camMode].name) }));
   } else if (action === 'resetView') player.orbit.reset();
   else if (action === 'guidance' && !player.isTram) {
-    world.route.visible = !world.route.visible;
-    toast(t(world.route.visible ? 'toast.guidanceOn' : 'toast.guidanceOff'));
+    const strip = world.routes[players.indexOf(player)];
+    strip.visible = !strip.visible;
+    toast(t(strip.visible ? 'toast.guidanceOn' : 'toast.guidanceOff'));
   } else if (action === 'replace') {
     placeOnRoute(player.progress - player.shape.rearOverhang);
     toast(t('toast.busReplaced'));
@@ -2242,7 +2507,6 @@ const endOrbitDrag = () => {
 };
 canvas.addEventListener('pointerup', endOrbitDrag);
 canvas.addEventListener('pointercancel', endOrbitDrag);
-$('camReset').onclick = () => player.orbit.reset();
 canvas.addEventListener(
   'wheel',
   (e) => {

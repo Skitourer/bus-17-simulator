@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { splitScreen } from '../../src/hd2d/split.js';
+
+/** Area of the views and the map, to check that they cover the screen. @param {ReturnType<typeof splitScreen>} s */
+const area = (s) => [...s.views, ...(s.map ? [s.map] : [])].reduce((sum, r) => sum + r.w * r.h, 0);
+
+describe('splitScreen (#51)', () => {
+  it('gives the whole screen to one player', () => {
+    expect(splitScreen(1, 1280, 720, false)).toEqual({ views: [{ x: 0, y: 0, w: 1280, h: 720 }], map: null });
+  });
+
+  it('puts two players one above the other, or side by side', () => {
+    expect(splitScreen(2, 1280, 721, false).views).toEqual([
+      { x: 0, y: 0, w: 1280, h: 361 },
+      { x: 0, y: 361, w: 1280, h: 360 },
+    ]);
+    expect(splitScreen(2, 1281, 720, true).views).toEqual([
+      { x: 0, y: 0, w: 641, h: 720 },
+      { x: 641, y: 0, w: 640, h: 720 },
+    ]);
+  });
+
+  it('puts three and four players in a 2×2 grid, the map in the cell left by three', () => {
+    const three = splitScreen(3, 1280, 720, true);
+    expect(three.views.map((r) => [r.x, r.y])).toEqual([
+      [0, 0],
+      [640, 0],
+      [0, 360],
+    ]);
+    expect(three.map).toEqual({ x: 640, y: 360, w: 640, h: 360 });
+    const four = splitScreen(4, 1281, 721, false);
+    expect(four.views).toHaveLength(4);
+    expect(four.map).toBeNull();
+    expect(area(four)).toBe(1281 * 721);
+    expect(area(three)).toBe(1280 * 720);
+  });
+});

@@ -57,8 +57,19 @@ body {
 }
 
 /* bandeau synoptique */
-#syn {
+/* the view of a player (#51): its HUD lies over its part of the screen, sized from it */
+.seat {
   position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+}
+.seat button {
+  pointer-events: auto;
+}
+.syn {
+  position: absolute;
   left: 0;
   right: 0;
   top: 0;
@@ -70,13 +81,13 @@ body {
   gap: 18px;
   padding: 0 20px;
 }
-#track {
+.track {
   flex: 1;
   position: relative;
   height: 40px;
   min-width: 0;
 }
-#track .rail {
+.track .rail {
   position: absolute;
   left: 0;
   right: 0;
@@ -85,7 +96,7 @@ body {
   background: #3a414b;
   border-radius: 3px;
 }
-#track .done {
+.track .done {
   position: absolute;
   left: 0;
   top: 17px;
@@ -94,7 +105,7 @@ body {
   border-radius: 3px;
   width: 0;
 }
-#track .st {
+.track .st {
   position: absolute;
   top: 12px;
   width: 16px;
@@ -104,18 +115,18 @@ body {
   border: 4px solid #6b7480;
   background: #111418;
 }
-#track .st.ok {
+.track .st.ok {
   border-color: var(--green);
   background: var(--green);
 }
-#track .st.miss {
+.track .st.miss {
   border-color: #c0392b;
 }
-#track .st.nx {
+.track .st.nx {
   border-color: var(--yellow);
   background: var(--yellow);
 }
-#track .bus {
+.track .bus {
   position: absolute;
   top: 6px;
   width: 14px;
@@ -125,26 +136,26 @@ body {
   background: #fff;
   border: 3px solid var(--green);
 }
-#clock {
+.clock {
   text-align: right;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
-#clock .t {
+.clock .t {
   font-size: 24px;
   font-family: 'Share Tech Mono', ui-monospace, Consolas, monospace;
 }
-#clock .d {
+.clock .d {
   font-size: 12px;
   color: var(--muted);
 }
 
 /* pupitre SAE */
-#sae {
-  position: fixed;
+.sae {
+  position: absolute;
   left: 16px;
   top: 80px;
-  width: min(420px, 44vw);
+  width: min(420px, 44cqw);
   background: var(--sae);
   border: 3px solid var(--line);
   border-radius: 14px;
@@ -152,14 +163,14 @@ body {
   color: var(--saeTxt);
   font-family: 'Share Tech Mono', ui-monospace, Consolas, monospace;
 }
-#sae .row {
+.sae .row {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   font-size: 14px;
   color: #7aa88a;
 }
-#sae .stop {
+.sae .stop {
   font-size: 26px;
   color: #fff;
   white-space: nowrap;
@@ -167,15 +178,15 @@ body {
   text-overflow: ellipsis;
   margin: 2px 0;
 }
-#sae .late {
+.sae .late {
   color: #ff8a6a;
 }
 /* SAE lights: dim when off, lit red (stop requested) or amber (people waiting) */
-#sae .lights {
+.sae .lights {
   margin-top: 6px;
   gap: 8px;
 }
-#sae .lights span {
+.sae .lights span {
   flex: 1;
   text-align: center;
   padding: 2px 4px;
@@ -184,22 +195,22 @@ body {
   opacity: 0.25;
   border: 1px solid currentColor;
 }
-#sae #saeAlight.on {
+.sae .saeAlight.on {
   opacity: 1;
   color: #fff;
   background: #c0262e;
 }
-#sae #saeBoard.on {
+.sae .saeBoard.on {
   opacity: 1;
   color: #1b1b1b;
   background: #ffa41b;
 }
-#sae .early {
+.sae .early {
   color: var(--yellow);
 }
 
-#speed {
-  position: fixed;
+.speed {
+  position: absolute;
   left: 16px;
   bottom: 44px;
   width: 190px;
@@ -212,25 +223,25 @@ body {
   align-items: baseline;
   column-gap: 8px;
 }
-#speed .v {
+.speed .v {
   font-size: 44px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
-#speed .u {
+.speed .u {
   color: var(--muted);
 }
 /* turn signals (#119): grey arrows, green while the lamps are lit */
-#speed .blinkers {
+.speed .blinkers {
   grid-column: 1 / -1;
   display: flex;
   justify-content: space-between;
   font-size: 16px;
   color: #3a3f47;
 }
-#speed .blinkers .on,
-#cabin .blinker.on {
+.speed .blinkers .on,
+.cab .blinker.on {
   color: #3ddc5a;
 }
 /* tram speed limit (#139): a French round sign, red ring, black figures; flashing red when speeding */
@@ -254,7 +265,7 @@ body {
 .limit.over {
   background: #ffd5d5;
 }
-#speed > .limit {
+.speed > .limit {
   position: absolute;
   right: 10px;
   top: 8px;
@@ -277,12 +288,12 @@ body {
   border-width: 4px;
   font-size: 12px;
 }
-#speed .nextLimit {
+.speed .nextLimit {
   position: absolute;
   right: 58px;
   top: 10px;
 }
-#cabin .nextLimit {
+.cab .nextLimit {
   align-self: center;
   color: #e8e8e8;
 }
@@ -310,21 +321,21 @@ body {
   width: 4px;
   height: 18px;
 }
-#speed .tramSignal {
+.speed .tramSignal {
   position: absolute;
   right: 15px;
   top: 54px;
 }
-#cabin .limit,
-#cabin .tramSignal {
+.cab .limit,
+.cab .tramSignal {
   align-self: center;
 }
-#cabin .blinker {
+.cab .blinker {
   align-self: center;
   font-size: 26px;
   color: #3a3f47;
 }
-#speed .alt {
+.speed .alt {
   grid-column: 1 / -1;
   display: flex;
   justify-content: space-between;
@@ -333,18 +344,18 @@ body {
   margin-top: 4px;
 }
 /* doors state: green when closed (the bus may drive), amber otherwise */
-#speed .doors {
+.speed .doors {
   grid-column: 1 / -1;
   font-size: 13px;
   font-weight: 700;
   color: #6fd08c;
 }
-#speed .doors:not(.closed) {
+.speed .doors:not(.closed) {
   color: var(--amber, #ffa41b);
 }
 
-#offroute {
-  position: fixed;
+.offroute {
+  position: absolute;
   left: 50%;
   top: 84px;
   transform: translateX(-50%);
@@ -356,16 +367,16 @@ body {
   font-size: 16px;
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
 }
-#offroute[hidden] {
+.offroute[hidden] {
   display: none;
 }
 /* alerts in the top right corner, under the clock and above the right mirror of the cab views: out of the
    road ahead, the SAE panel and the inside mirror (#173) */
-#toasts {
-  position: fixed;
+.toasts {
+  position: absolute;
   right: 16px;
   top: 76px;
-  max-width: min(420px, 40vw);
+  max-width: min(420px, 40cqw);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -459,6 +470,11 @@ body {
   background: #e9e4d6;
   overflow: hidden;
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+/* the shared map in the cell left by three players (#51), placed by main.js */
+#map.cell {
+  inset: auto;
+  border-radius: 0;
 }
 #map.small {
   right: 16px;
@@ -595,8 +611,8 @@ body {
 #view.drag {
   cursor: grabbing;
 }
-#camReset {
-  position: fixed;
+.camReset {
+  position: absolute;
   top: 76px;
   right: 16px;
   padding: 6px 12px;
@@ -609,10 +625,10 @@ body {
   border-radius: 10px;
   cursor: pointer;
 }
-#camReset:hover {
+.camReset:hover {
   border-color: var(--green);
 }
-#camReset[hidden] {
+.camReset[hidden] {
   display: none;
 }
 @media (max-width: 1000px) {
@@ -623,26 +639,26 @@ body {
 }
 
 /* cabin view: mirror frames over the rendered mirrors, dashboard with steering wheel, speed and lamps */
-#cabin {
+.cab {
   display: none;
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
 }
-body.cabin #cabin {
+.seat.cabin .cab {
   display: block;
 }
-body.cabin #speed {
+.seat.cabin .speed {
   display: none;
 }
-#cabin .mirror {
+.cab .mirror {
   position: absolute;
   box-sizing: border-box;
   border: 5px solid #1b1d22;
   border-radius: 10px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
 }
-#cabin .dash {
+.cab .dash {
   position: absolute;
   left: 16px;
   bottom: 30px;
@@ -650,11 +666,11 @@ body.cabin #speed {
   align-items: flex-end;
   gap: 10px;
 }
-#cabin .mirror.inside {
+.cab .mirror.inside {
   border-width: 6px;
   border-radius: 14px;
 }
-#cabin .gauge {
+.cab .gauge {
   min-width: 110px;
   padding: 6px 12px;
   border-radius: 10px;
@@ -667,12 +683,12 @@ body.cabin #speed {
     monospace;
   text-align: center;
 }
-#cabin .gauge small {
+.cab .gauge small {
   display: block;
   font-size: 12px;
   color: #a8b0a8;
 }
-#cabin .lamp {
+.cab .lamp {
   min-width: 120px;
   padding: 8px 10px;
   border-radius: 8px;
@@ -682,11 +698,11 @@ body.cabin #speed {
   font-weight: 700;
   text-align: center;
 }
-#cabin #cabStop.on {
+.cab .cabStop.on {
   background: #c0262e;
   color: #fff;
 }
-#cabin #cabDoors.on {
+.cab .cabDoors.on {
   background: #ffa41b;
   color: #1b1b1b;
 }
@@ -737,4 +753,17 @@ body.cabin #speed {
   border-radius: 10px;
   padding: 6px 12px;
   cursor: pointer;
+}
+
+/* a view of a split screen (#51): smaller panels, so that they keep clear of each other */
+@container (max-height: 560px) {
+  .syn,
+  .sae,
+  .speed,
+  .toasts,
+  .offroute,
+  .camReset,
+  .cab .dash {
+    zoom: 0.62;
+  }
 }

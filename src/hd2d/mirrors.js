@@ -89,15 +89,23 @@ export class Mirrors {
   }
 
   /**
-   * Render the three mirrors over the screen, after the main view.
+   * Render the three mirrors over the view of the player, after it (#51).
    * @param {THREE.Scene} scene @param {THREE.Object3D} body bus body (mirrors move with it)
    * @param {THREE.Object3D} interior inside of the bus, seen in the interior mirror
-   * @param {number} width @param {number} height screen size (CSS pixels)
+   * @param {{x: number, y: number, w: number, h: number}} view part of the screen of the view (CSS pixels)
+   * @param {number} height screen height (CSS pixels)
    */
-  render(scene, body, interior, width, height) {
+  render(scene, body, interior, view, height) {
     const r = this.r,
       b = this.bus;
-    const rects = this.rects(width, height);
+    const local = this.rects(view.w, view.h);
+    /** @param {{x: number, y: number, w: number, h: number}} rect */
+    const onScreen = (rect) => ({ ...rect, x: rect.x + view.x, y: rect.y + view.y });
+    const rects = {
+      left: onScreen(local.left),
+      right: onScreen(local.right),
+      inside: onScreen(local.inside),
+    };
     // the shadow map of the main view is still valid: do not redraw it for each mirror
     r.shadowMap.autoUpdate = false;
     body.updateMatrixWorld();
@@ -117,7 +125,6 @@ export class Mirrors {
     camera.position.copy(body.localToWorld(this.local.set(x, this.p.insideHeight, 0)));
     camera.lookAt(body.localToWorld(this.ahead.set(x - 10, this.p.insideHeight - this.p.insideDrop, 0)));
     this.draw(scene, camera, target, rects.inside, height, interior);
-    r.setViewport(0, 0, width, height);
     r.shadowMap.autoUpdate = true;
   }
 }
