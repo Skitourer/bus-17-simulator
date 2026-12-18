@@ -1889,6 +1889,20 @@
       "max": 2,
       "doc": "Height of the concrete barrier along the central reserve of an expressway (French GBA barriers stand about 0.8 m high)."
     },
+    "concreteBarrierFoot": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.2,
+      "max": 1.5,
+      "doc": "Width of the concrete wall at its foot (French GBA barriers: about 0.6 m)."
+    },
+    "concreteBarrierTop": {
+      "value": 0.25,
+      "unit": "m",
+      "min": 0.05,
+      "max": 1,
+      "doc": "Width of the concrete wall at its top (GBA: about 0.24 m); the lit top keeps the wall apart from the road."
+    },
     "railBottom": {
       "value": 0.45,
       "unit": "m",

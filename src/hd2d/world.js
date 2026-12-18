@@ -758,7 +758,8 @@ function crashBarriers(ground, key, records, street) {
   const P = [];
   /** @type {number[]} */
   const C = [];
-  const concrete = new THREE.Color('#bdb9ae'),
+  // a pale concrete, far lighter than the asphalt (#5f6168), with a lit top: the plain wall read as part of the road
+  const concrete = new THREE.Color('#e4e0d6'),
     steel = new THREE.Color('#a3abb0');
   /** @param {number[][]} q @param {THREE.Color} col */
   const quad = (q, col) => {
@@ -768,22 +769,22 @@ function crashBarriers(ground, key, records, street) {
   for (const [kind, ...flat] of records) {
     const points = [];
     for (let k = 0; k + 1 < flat.length; k += 2) points.push([ox + flat[k] / 10, oy + flat[k + 1] / 10]);
-    const [low, high, colour] =
-      kind === 0 ? [0, street.concreteBarrierHeight, concrete] : [street.railBottom, street.railTop, steel];
     for (let k = 0; k + 1 < points.length; k++) {
       const [x0, y0] = points[k],
         [x1, y1] = points[k + 1];
       const z0 = ground.h(x0, y0),
         z1 = ground.h(x1, y1);
-      quad(
-        [
-          [x0, z0 + low, -y0],
-          [x1, z1 + low, -y1],
-          [x1, z1 + high, -y1],
-          [x0, z0 + high, -y0],
-        ],
-        colour,
-      );
+      if (kind === 0) concreteWall(quad, x0, y0, z0, x1, y1, z1, street, concrete);
+      else
+        quad(
+          [
+            [x0, z0 + street.railBottom, -y0],
+            [x1, z1 + street.railBottom, -y1],
+            [x1, z1 + street.railTop, -y1],
+            [x0, z0 + street.railTop, -y0],
+          ],
+          steel,
+        );
     }
     if (kind === 1)
       for (const [x0, y0, x1, y1] of dashSegments(points, 0.15, street.railPostSpacing - 0.15)) {
@@ -809,6 +810,38 @@ function crashBarriers(ground, key, records, street) {
   );
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
+}
+
+/**
+ * One piece of a concrete wall (French GBA profile): sloping sides from a wide foot to a narrow top, and the top
+ * itself, so that the wall has a lit face whatever the sun.
+ * @param {(q: number[][], col: THREE.Color) => void} quad
+ * @param {number} x0 @param {number} y0 @param {number} z0 @param {number} x1 @param {number} y1 @param {number} z1
+ * @param {WorldSettings} street @param {THREE.Color} colour
+ */
+function concreteWall(quad, x0, y0, z0, x1, y1, z1, street, colour) {
+  const length = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const nx = -(y1 - y0) / length,
+    ny = (x1 - x0) / length;
+  const foot = street.concreteBarrierFoot / 2,
+    top = street.concreteBarrierTop / 2,
+    h = street.concreteBarrierHeight;
+  /** @param {number} x @param {number} y @param {number} z @param {number} side @param {number} up */
+  const at = (x, y, z, side, up) => [x + nx * side, z + up, -(y + ny * side)];
+  for (const side of [-1, 1])
+    quad(
+      [
+        at(x0, y0, z0, side * foot, 0),
+        at(x1, y1, z1, side * foot, 0),
+        at(x1, y1, z1, side * top, h),
+        at(x0, y0, z0, side * top, h),
+      ],
+      colour,
+    );
+  quad(
+    [at(x0, y0, z0, -top, h), at(x1, y1, z1, -top, h), at(x1, y1, z1, top, h), at(x0, y0, z0, top, h)],
+    colour,
+  );
 }
 
 /**
