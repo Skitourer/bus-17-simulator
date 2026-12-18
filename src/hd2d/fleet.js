@@ -100,12 +100,14 @@ function wrapAngle(a) {
  * @property {RouteStopLine[]} [lines] stop lines of the traffic lights along the route
  */
 
+/** @typedef {{x: number, y: number, h: number, length: number}} FleetPlayer a player's vehicle */
+
 export class Fleet {
   /**
    * @param {FleetDirection[]} directions by direction index
    * @param {FleetSettings} params
    * @param {{bodyLength: number, bodyWidth: number, frontDoorSetback: number}} bus shape of the other buses
-   * @param {{dir: number, dep: number}} own the player's service, never drawn twice
+   * @param {{dir: number, dep: number}[]} own the services of the players, never drawn twice (#51)
    * @param {FleetSignals | null} [signals] traffic lights the buses stop at
    */
   constructor(directions, params, bus, own, signals = null) {
@@ -116,8 +118,8 @@ export class Fleet {
     this.own = own;
     /** @type {Map<string, FleetBus>} running buses by "direction:departure" */
     this.running = new Map();
-    /** player's position along each route, for the next search */
-    this.hints = directions.map(() => 0);
+    /** @type {number[][]} position of each player along each route, for the next search */
+    this.hints = [];
   }
 
   /** @returns {FleetBus[]} */
@@ -126,27 +128,30 @@ export class Fleet {
   }
 
   /**
-   * Move every running service to the game time `now`, behind the player's bus and the bus ahead.
+   * Move every running service to the game time `now`, behind the players' vehicles and the bus ahead.
    * @param {number} now game time (s since midnight) @param {number} dt
-   * @param {{x: number, y: number, h: number, length: number}} player centre, heading and overall length
+   * @param {readonly FleetPlayer[]} players centre, heading and overall length of each player's vehicle (#51)
    */
-  update(now, dt, player) {
+  update(now, dt, players) {
     /** @type {Map<string, FleetBus>} */
     const next = new Map();
     this.directions.forEach((direction, dir) => {
       /** @type {number[]} back of what blocks the buses of this direction, along its route (m) */
       const blockers = [];
-      let p = projectOnTrack(direction.track, player.x, player.y, this.hints[dir], this.p.searchWindow);
-      // far from where it was (teleported, or on another street): search the whole route
-      if (p.d > this.p.searchWindow / 2) p = projectOnTrack(direction.track, player.x, player.y, 0, 0);
-      this.hints[dir] = p.s;
-      // the player blocks this direction when driving in its lane, the same way
-      if (p.d < this.p.laneTolerance && Math.abs(wrapAngle(player.h - p.h)) < this.p.headingTolerance)
-        blockers.push(p.s - player.length / 2);
+      players.forEach((player, k) => {
+        const hints = (this.hints[k] ??= this.directions.map(() => 0));
+        let p = projectOnTrack(direction.track, player.x, player.y, hints[dir], this.p.searchWindow);
+        // far from where it was (teleported, or on another street): search the whole route
+        if (p.d > this.p.searchWindow / 2) p = projectOnTrack(direction.track, player.x, player.y, 0, 0);
+        hints[dir] = p.s;
+        // a player blocks this direction when driving in its lane, the same way
+        if (p.d < this.p.laneTolerance && Math.abs(wrapAngle(player.h - p.h)) < this.p.headingTolerance)
+          blockers.push(p.s - player.length / 2);
+      });
       /** @type {{key: string, dep: number, target: {s: number, dwelling: boolean}}[]} */
       const wanted = [];
       for (const dep of direction.departures) {
-        if (dir === this.own.dir && dep === this.own.dep) continue;
+        if (this.own.some((own) => own.dir === dir && own.dep === dep)) continue;
         const target = scheduledPosition(direction.track.stops, now - dep, this.p);
         if (target) wanted.push({ key: dir + ':' + dep, dep, target });
       }
@@ -173,9 +178,13 @@ export class Fleet {
         if (previous) s = Math.max(previous.s, s);
         const centre = s + setback - this.bus.bodyLength / 2;
         const pos = direction.track.pos(centre, direction.lane(centre));
-        // a bus never appears on top of the player's bus: it waits at the depot until there is room
-        const room = (this.bus.bodyLength + player.length) / 2 + this.p.gap;
-        if (!previous && Math.hypot(pos.x - player.x, pos.y - player.y) < room) continue;
+        // a bus never appears on top of a player's vehicle: it waits at the depot until there is room
+        const onPlayer = players.some(
+          (player) =>
+            Math.hypot(pos.x - player.x, pos.y - player.y) <
+            (this.bus.bodyLength + player.length) / 2 + this.p.gap,
+        );
+        if (!previous && onPlayer) continue;
         const dwelling = target.dwelling && Math.abs(target.s - s) < 1;
         const v = previous && dt > 0 ? (s - previous.s) / dt : 0;
         const braking = v < this.p.brakeSpeed || (previous !== undefined && v < previous.v - 1e-6);

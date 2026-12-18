@@ -13,67 +13,70 @@
   <body>
     <canvas id="view"></canvas>
 
-    <header id="syn">
-      <div class="badge">17</div>
-      <div id="track">
-        <div class="rail"></div>
-        <div class="done" id="trDone"></div>
-        <div id="trStops"></div>
-        <div class="bus" id="trBus"></div>
-      </div>
-      <div id="clock">
-        <div class="t" id="clk">--:--:--</div>
-        <div class="d" id="svc"></div>
-      </div>
-    </header>
+    <!-- the view of each player (#51): its header, dashboard, messages and cabin; cloned for the other
+         players. Before the map: the enlarged map covers the mirror frames and the dashboard -->
+    <div class="seat" data-seat="0">
+      <header class="syn" data-hud="syn">
+        <div class="badge" data-hud="badge">17</div>
+        <div class="track" data-hud="track">
+          <div class="rail"></div>
+          <div class="done" data-hud="trDone"></div>
+          <div data-hud="trStops"></div>
+          <div class="bus" data-hud="trBus"></div>
+        </div>
+        <div class="clock" data-hud="clock">
+          <div class="t" data-hud="clk">--:--:--</div>
+          <div class="d" data-hud="svc"></div>
+        </div>
+      </header>
 
-    <section id="sae">
-      <div class="row"><span data-i18n="game.nextStop"></span><span id="saeDist"></span></div>
-      <div class="stop" id="saeStop">—</div>
-      <div class="row"><span id="saeSched"></span><span id="saeDelta"></span></div>
-      <div class="row lights">
-        <span id="saeAlight" data-i18n="game.stopRequested"></span
-        ><span id="saeBoard" data-i18n="game.peopleWaiting"></span>
-      </div>
-      <div class="row"><span id="saeOnBoard"></span></div>
-    </section>
+      <section class="sae" data-hud="sae">
+        <div class="row"><span data-i18n="game.nextStop"></span><span data-hud="saeDist"></span></div>
+        <div class="stop" data-hud="saeStop">—</div>
+        <div class="row"><span data-hud="saeSched"></span><span data-hud="saeDelta"></span></div>
+        <div class="row lights">
+          <span class="saeAlight" data-hud="saeAlight" data-i18n="game.stopRequested"></span
+          ><span class="saeBoard" data-hud="saeBoard" data-i18n="game.peopleWaiting"></span>
+        </div>
+        <div class="row"><span data-hud="saeOnBoard"></span></div>
+      </section>
 
-    <section id="speed">
-      <div class="v" id="spd">0</div>
-      <div class="u">km/h</div>
-      <div class="alt"><span id="alt">— m</span><span id="slope"></span></div>
-      <div class="doors closed" id="doorsState"></div>
-      <div class="blinkers"><span id="blinkL">◀</span><span id="blinkR">▶</span></div>
-      <div class="limit" id="limitSign" hidden data-i18n-title="game.speedLimit"></div>
-      <div class="nextLimit" id="nextLimit" hidden data-i18n-title="game.nextSpeedLimit">
-        <span class="limit"></span><span class="distance"></span>
-      </div>
-      <div class="tramSignal" id="tramSignal" hidden data-i18n-title="game.tramSignal"></div>
-    </section>
-
-    <div id="offroute" hidden data-i18n="game.offRoute"></div>
-    <div id="toasts"></div>
-    <button id="camReset" hidden data-i18n="game.resetView"></button>
-
-    <!-- before the map: the enlarged map covers the mirror frames and the dashboard -->
-    <section id="cabin">
-      <div class="mirror" id="mirrorL"></div>
-      <div class="mirror" id="mirrorR"></div>
-      <div class="mirror inside" id="mirrorC"></div>
-      <div class="dash">
-        <div class="lamp" id="cabStop" data-i18n="game.stopRequested"></div>
-        <div class="blinker" id="cabBlinkL">◀</div>
-        <div class="limit" id="cabLimit" hidden data-i18n-title="game.speedLimit"></div>
-        <div class="nextLimit" id="cabNextLimit" hidden data-i18n-title="game.nextSpeedLimit">
+      <section class="speed" data-hud="speed">
+        <div class="v" data-hud="spd">0</div>
+        <div class="u">km/h</div>
+        <div class="alt"><span data-hud="alt">— m</span><span data-hud="slope"></span></div>
+        <div class="doors closed" data-hud="doorsState"></div>
+        <div class="blinkers"><span data-hud="blinkL">◀</span><span data-hud="blinkR">▶</span></div>
+        <div class="limit" data-hud="limitSign" hidden data-i18n-title="game.speedLimit"></div>
+        <div class="nextLimit" data-hud="nextLimit" hidden data-i18n-title="game.nextSpeedLimit">
           <span class="limit"></span><span class="distance"></span>
         </div>
-        <div class="gauge"><span id="cabSpeed">0</span><small>km/h</small></div>
-        <div class="tramSignal" id="cabSignal" hidden data-i18n-title="game.tramSignal"></div>
-        <div class="blinker" id="cabBlinkR">▶</div>
-        <div class="lamp" id="cabDoors" data-i18n="game.doorsLamp"></div>
-      </div>
-    </section>
+        <div class="tramSignal" data-hud="tramSignal" hidden data-i18n-title="game.tramSignal"></div>
+      </section>
 
+      <div class="offroute" data-hud="offroute" hidden data-i18n="game.offRoute"></div>
+      <div class="toasts" data-hud="toasts"></div>
+      <div class="result" data-hud="result" hidden></div>
+      <button class="camReset" data-hud="camReset" hidden data-i18n="game.resetView"></button>
+
+      <section class="cab" data-hud="cabin">
+        <div class="mirror" data-hud="mirrorL"></div>
+        <div class="mirror" data-hud="mirrorR"></div>
+        <div class="mirror inside" data-hud="mirrorC"></div>
+        <div class="dash">
+          <div class="lamp cabStop" data-hud="cabStop" data-i18n="game.stopRequested"></div>
+          <div class="blinker" data-hud="cabBlinkL">◀</div>
+          <div class="limit" data-hud="cabLimit" hidden data-i18n-title="game.speedLimit"></div>
+          <div class="nextLimit" data-hud="cabNextLimit" hidden data-i18n-title="game.nextSpeedLimit">
+            <span class="limit"></span><span class="distance"></span>
+          </div>
+          <div class="gauge"><span data-hud="cabSpeed">0</span><small>km/h</small></div>
+          <div class="tramSignal" data-hud="cabSignal" hidden data-i18n-title="game.tramSignal"></div>
+          <div class="blinker" data-hud="cabBlinkR">▶</div>
+          <div class="lamp cabDoors" data-hud="cabDoors" data-i18n="game.doorsLamp"></div>
+        </div>
+      </section>
+    </div>
     <div id="map" class="small">
       <canvas id="mapc"></canvas>
       <div class="mapbtns">
@@ -119,7 +122,8 @@
       </form>
     </dialog>
     <div id="pause" hidden>
-      <p data-i18n="game.pause"></p>
+      <p id="pauseTitle" data-i18n="game.pause"></p>
+      <table id="ranking" hidden></table>
       <button id="resume" data-i18n="game.resume"></button><button id="quit" data-i18n="game.quit"></button>
     </div>
 

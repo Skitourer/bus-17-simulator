@@ -26,6 +26,8 @@ python -m http.server 8017
 
 Then open <http://localhost:8017/>, pick a line, a direction, a day and a departure, and drive.
 Keys: Z/↑ accelerate · S/↓ brake, press again at a stop to reverse · Q D/← → steer · M map · P pause.
+Up to four players on a split screen: choose their number at the top of the menu; two players share
+the keyboard (the first one on ZQSD, the second one on the arrows), the others drive with a gamepad.
 
 ## Development
 
@@ -41,7 +43,7 @@ uv run poe serve     # http://localhost:8017/ without browser caching
 
 Debug mode, to test the map: switch it on in Settings, or press F9 during the game, or open
 `http://localhost:8017/hd2d.html?debug&stop=saint-laurent` (any stop name of the line;
-`line=18&route=2` for another line and route, numbered as in `data/grenoble/lines/<line>.json`). Shift: turbo · N / B: next / previous stop · click on the
+`line=18&route=2` for another line and route, numbered as in `data/grenoble/lines/<line>.json`). Shift: turbo · N / B: next / previous stop (every player) · click on the
 mini-map: puts the bus on the nearest road · K: collisions on/off · F: free flight (arrows or ZQSD, Space / X up and
 down, mouse to look, Enter puts the bus below the camera) · I: report the defect in view (kind, text, screenshot).
 With `uv run poe serve` the reports go to `reports/defects.json` (git-ignored) and `uv run poe audit`

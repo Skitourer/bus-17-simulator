@@ -2,11 +2,13 @@
 /**
  * World tiles around the bus (#12): which tiles are built, and which of their layers are drawn, from their
  * distance to the bus. Far tiles keep only a light ground; the streets, trees and buildings appear as the
- * bus comes near and are freed once it is far. Pure logic, no Three.js.
+ * bus comes near and are freed once it is far. With several players (#51), a tile is as near as the nearest
+ * of their vehicles. Pure logic, no Three.js.
  */
 
 /** @typedef {import('../settings/settings.js').Settings['tiles']} TileSettings */
 /** @typedef {{x0: number, y0: number, x1: number, y1: number}} Rect */
+/** @typedef {{x: number, y: number}} Point */
 
 /**
  * Distance from (x, y) to the nearest point of a tile (0 inside it).
@@ -16,6 +18,16 @@ export function rectDistance(rect, x, y) {
   const dx = Math.max(rect.x0 - x, 0, x - rect.x1),
     dy = Math.max(rect.y0 - y, 0, y - rect.y1);
   return Math.hypot(dx, dy);
+}
+
+/**
+ * Distance from the nearest of `points` to a tile (0 inside it); Infinity without any point.
+ * @param {Rect} rect @param {readonly Point[]} points
+ */
+export function nearestDistance(rect, points) {
+  let best = Infinity;
+  for (const p of points) best = Math.min(best, rectDistance(rect, p.x, p.y));
+  return best;
 }
 
 /**
@@ -45,11 +57,11 @@ export function tileLevels(distance, p) {
 /**
  * Tiles to build next: wanted, not built yet, nearest first.
  * @param {readonly {key: string, rect: Rect}[]} tiles @param {ReadonlySet<string>} built
- * @param {number} x @param {number} y @param {TileSettings} p @returns {string[]}
+ * @param {readonly Point[]} points the vehicles of the players @param {TileSettings} p @returns {string[]}
  */
-export function buildOrder(tiles, built, x, y, p) {
+export function buildOrder(tiles, built, points, p) {
   return tiles
-    .map((t) => ({ key: t.key, d: rectDistance(t.rect, x, y) }))
+    .map((t) => ({ key: t.key, d: nearestDistance(t.rect, points) }))
     .filter((t) => !built.has(t.key) && tileLevels(t.d, p).want)
     .sort((a, b) => a.d - b.d)
     .map((t) => t.key);
@@ -88,37 +100,39 @@ export function tilesNear(index, routes, margin) {
 }
 
 /**
- * Tiles of the world to load on the way (#149): the tiles of the index within `radius` m of the viewer that
+ * Tiles of the world to load on the way (#149): the tiles of the index within `radius` m of a viewer that
  * are neither loaded nor being loaded, nearest first.
  * @param {{x0: number, y0: number, size: number, tiles: string[]}} index
  * @param {{has: (key: string) => boolean}} loaded tiles loaded or being loaded
- * @param {number} x @param {number} y viewer (m) @param {number} radius
+ * @param {readonly Point[]} points viewers (m) @param {number} radius
  * @returns {string[]}
  */
-export function tilesToStream(index, loaded, x, y, radius) {
+export function tilesToStream(index, loaded, points, radius) {
   const reach = Math.ceil(radius / index.size);
-  const ci = Math.floor((x - index.x0) / index.size),
-    cj = Math.floor((y - index.y0) / index.size);
   const known = indexKeys(index);
-  /** @type {{key: string, d: number}[]} */
-  const out = [];
-  for (let j = cj - reach; j <= cj + reach; j++)
-    for (let i = ci - reach; i <= ci + reach; i++) {
-      const key = i + '_' + j;
-      if (!known.has(key) || loaded.has(key)) continue;
-      const d = rectDistance(tileRect(index, key), x, y);
-      if (d <= radius) out.push({ key, d });
-    }
-  return out.sort((a, b) => a.d - b.d).map((t) => t.key);
+  /** @type {Map<string, number>} */
+  const found = new Map();
+  for (const { x, y } of points) {
+    const ci = Math.floor((x - index.x0) / index.size),
+      cj = Math.floor((y - index.y0) / index.size);
+    for (let j = cj - reach; j <= cj + reach; j++)
+      for (let i = ci - reach; i <= ci + reach; i++) {
+        const key = i + '_' + j;
+        if (found.has(key) || !known.has(key) || loaded.has(key)) continue;
+        const d = nearestDistance(tileRect(index, key), points);
+        if (d <= radius) found.set(key, d);
+      }
+  }
+  return [...found].sort((a, b) => a[1] - b[1]).map(([key]) => key);
 }
 
 /**
- * Tiles loaded on the way that are farther than `radius` m from the viewer, to forget (#149).
+ * Tiles loaded on the way that are farther than `radius` m from every viewer, to forget (#149).
  * @param {{x0: number, y0: number, size: number}} index @param {Iterable<string>} streamed
- * @param {number} x @param {number} y @param {number} radius @returns {string[]}
+ * @param {readonly Point[]} points viewers (m) @param {number} radius @returns {string[]}
  */
-export function tilesToDrop(index, streamed, x, y, radius) {
-  return [...streamed].filter((key) => rectDistance(tileRect(index, key), x, y) > radius);
+export function tilesToDrop(index, streamed, points, radius) {
+  return [...streamed].filter((key) => nearestDistance(tileRect(index, key), points) > radius);
 }
 
 /**

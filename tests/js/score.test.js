@@ -1,0 +1,58 @@
+// @ts-check
+import { describe, expect, it } from 'vitest';
+import { newRecord, points, ranking, recordStop } from '../../src/hd2d/score.js';
+
+const P = {
+  servedStop: 100,
+  onTimeBonus: 50,
+  perMinuteOff: 10,
+  maxMinutesOff: 10,
+  missedStop: 100,
+  redLight: 150,
+  bump: 25,
+};
+const clean = { redLights: 0, bumps: 0 };
+
+describe('recordStop (#51)', () => {
+  it('counts the stops served, on time or off time early or late, and the missed ones', () => {
+    const r = newRecord();
+    recordStop(r, 'served', 30, 60, 600);
+    recordStop(r, 'served', 120, 60, 600);
+    recordStop(r, 'served', -90, 60, 600);
+    recordStop(r, 'missed', 0, 60, 600);
+    recordStop(r, 'passed', 0, 60, 600);
+    expect(r).toEqual({ served: 3, onTime: 1, late: 210, missed: 1 });
+  });
+
+  it('counts at most the cap of a stop far off its timetable', () => {
+    const r = newRecord();
+    recordStop(r, 'served', -1500, 60, 600);
+    expect(r.late).toBe(600);
+  });
+});
+
+describe('points (#51)', () => {
+  it('adds the stops and takes the faults', () => {
+    const r = { served: 3, onTime: 1, late: 210, missed: 1 };
+    // 300 + 50 - 35 - 100
+    expect(points(r, clean, P)).toBe(215);
+    expect(points(r, { redLights: 1, bumps: 2 }, P)).toBe(15);
+  });
+
+  it('never goes below zero', () => {
+    expect(points(newRecord(), { redLights: 3, bumps: 0 }, P)).toBe(0);
+  });
+});
+
+describe('ranking (#51)', () => {
+  it('ranks by points, then by fewer missed stops, then in player order', () => {
+    expect(
+      ranking([
+        { points: 200, missed: 1 },
+        { points: 300, missed: 0 },
+        { points: 200, missed: 0 },
+        { points: 200, missed: 0 },
+      ]),
+    ).toEqual([1, 2, 3, 0]);
+  });
+});

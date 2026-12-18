@@ -45,10 +45,10 @@ describe('projectOnTrack', () => {
 
 /**
  * Fleet on a straight route heading east: one direction only.
- * @param {number[]} departures @param {{dir: number, dep: number}} [own]
+ * @param {number[]} departures @param {{dir: number, dep: number}[]} [own]
  * @param {import('../../src/hd2d/fleet.js').FleetSignals | null} [signals] lights of a stop line 600 m along
  */
-function fleetOf(departures, own = { dir: 0, dep: -1 }, signals = null) {
+function fleetOf(departures, own = [{ dir: 0, dep: -1 }], signals = null) {
   const track = straightTrack(2000);
   track.stops = [
     { name: 'A', commune: 'V', s: 0, off: 0, x: 0, y: 0, t: 0 },
@@ -62,8 +62,8 @@ const far = { x: 0, y: 5000, h: 0, length: 12 };
 
 describe('Fleet', () => {
   it('runs the services of the day, except the player own one', () => {
-    const fleet = fleetOf([0, 100, 1000], { dir: 0, dep: 100 });
-    fleet.update(150, 0.1, far);
+    const fleet = fleetOf([0, 100, 1000], [{ dir: 0, dep: 100 }]);
+    fleet.update(150, 0.1, [far]);
     expect(fleet.buses.map((b) => b.dep)).toEqual([0]);
     expect(fleet.buses[0].x).toBeGreaterThan(0);
     expect(fleet.buses[0].h).toBeCloseTo(0);
@@ -71,36 +71,63 @@ describe('Fleet', () => {
 
   it('waits behind the player bus in its lane, then catches up with its timetable', () => {
     const fleet = fleetOf([0]);
-    fleet.update(30, 0.1, far);
+    fleet.update(30, 0.1, [far]);
     const start = fleet.buses[0].s;
     // the player stands 60 m ahead, in the lane, heading the same way
     const player = { x: start + 60, y: 0, h: 0, length: 12 };
-    for (let t = 30; t < 90; t += 0.1) fleet.update(t, 0.1, player);
+    for (let t = 30; t < 90; t += 0.1) fleet.update(t, 0.1, [player]);
     const waiting = fleet.buses[0];
     // within one route step (2 m): the player is found at the nearest route point
     expect(Math.abs(waiting.s + bus.frontDoorSetback - (player.x - 6 - params.gap))).toBeLessThanOrEqual(2);
     // the player leaves: the bus catches up at catchUpSpeed at most
-    fleet.update(90.1, 0.1, far);
+    fleet.update(90.1, 0.1, [far]);
     expect(fleet.buses[0].s - waiting.s).toBeLessThanOrEqual(params.catchUpSpeed * 0.1 + 1e-9);
     expect(fleet.buses[0].s).toBeGreaterThan(waiting.s);
   });
 
   it('is not blocked by a player heading the other way, and keeps behind the bus ahead', () => {
     const fleet = fleetOf([0, 30]);
-    fleet.update(25, 0.1, far);
+    fleet.update(25, 0.1, [far]);
     const lead = fleet.buses.find((b) => b.dep === 0);
     const player = { x: (lead?.s ?? 0) + 30, y: 0, h: Math.PI, length: 12 };
-    for (let t = 25; t < 60; t += 0.1) fleet.update(t, 0.1, player);
+    for (let t = 25; t < 60; t += 0.1) fleet.update(t, 0.1, [player]);
     expect(fleet.buses.find((b) => b.dep === 0)?.s).toBeGreaterThan(player.x);
     const [first, second] = fleet.buses;
     expect(first.s - second.s).toBeGreaterThanOrEqual(bus.bodyLength + params.gap - 1e-6);
   });
 
+  it('runs none of the players own services, and waits behind the nearest player ahead (#51)', () => {
+    const fleet = fleetOf(
+      [0, 100, 1000],
+      [
+        { dir: 0, dep: 100 },
+        { dir: 0, dep: 0 },
+      ],
+    );
+    fleet.update(150, 0.1, [far, far]);
+    expect(fleet.buses).toEqual([]);
+    const other = fleetOf([0]);
+    other.update(30, 0.1, [far]);
+    const start = other.buses[0].s;
+    const near = { x: start + 40, y: 0, h: 0, length: 12 },
+      ahead = { x: start + 200, y: 0, h: 0, length: 12 };
+    for (let t = 30; t < 90; t += 0.1) other.update(t, 0.1, [ahead, near]);
+    expect(Math.abs(other.buses[0].s + bus.frontDoorSetback - (near.x - 6 - params.gap))).toBeLessThanOrEqual(
+      2,
+    );
+  });
+
+  it('never appears on top of a player, whichever it is (#51)', () => {
+    const fleet = fleetOf([0]);
+    fleet.update(5, 0.1, [far, { x: -5, y: 0, h: 0, length: 12 }]);
+    expect(fleet.buses).toHaveLength(0);
+  });
+
   it('never appears on top of the player, and stops the player bus', () => {
     const fleet = fleetOf([0]);
-    fleet.update(5, 0.1, { x: -5, y: 0, h: 0, length: 12 });
+    fleet.update(5, 0.1, [{ x: -5, y: 0, h: 0, length: 12 }]);
     expect(fleet.buses).toHaveLength(0);
-    fleet.update(5.1, 0.1, far);
+    fleet.update(5.1, 0.1, [far]);
     const b = fleet.buses[0];
     expect(fleet.hit(b.x, b.y)).toBe(true);
     expect(fleet.hit(b.x + 5.9, b.y + 1.2)).toBe(true);
@@ -112,17 +139,17 @@ describe('Fleet', () => {
     /** @type {import('../../src/hd2d/signals.js').Light} */
     let light = 'red';
     const fleet = fleetOf([0], undefined, { light: () => light, braking: 1.5, maxBraking: 4, atLine: 0.5 });
-    for (let t = 30; t < 200; t += 0.1) fleet.update(t, 0.1, far);
+    for (let t = 30; t < 200; t += 0.1) fleet.update(t, 0.1, [far]);
     const waiting = fleet.buses[0];
     expect(waiting.s + bus.frontDoorSetback).toBeCloseTo(600, 0);
     expect(waiting.v).toBeCloseTo(0);
     // standing at the line: brake lights on (#87)
     expect(waiting.braking).toBe(true);
     light = 'green';
-    fleet.update(200.1, 0.1, far);
+    fleet.update(200.1, 0.1, [far]);
     expect(fleet.buses[0].s).toBeGreaterThan(waiting.s);
     // driving off: brake lights off
-    for (let t = 200.2; t < 203; t += 0.1) fleet.update(t, 0.1, far);
+    for (let t = 200.2; t < 203; t += 0.1) fleet.update(t, 0.1, [far]);
     expect(fleet.buses[0].braking).toBe(false);
   });
 });

@@ -73,14 +73,22 @@ export class Post {
   }
 
   /**
+   * Render the scene, then put it on its part of the screen: the view of one player (#51).
    * @param {THREE.Scene} scene @param {THREE.Camera} camera
    * @param {THREE.Object3D | null} interior inside of the bus when the camera is in it
+   * @param {{x: number, y: number, w: number, h: number}} rect part of the screen, from its top left (CSS px)
+   * @param {number} height screen height (CSS px)
    */
-  render(scene, camera, interior) {
+  render(scene, camera, interior, rect, height) {
     this.r.setRenderTarget(this.rt);
     if (interior) renderFromInside(this.r, scene, camera, interior);
     else this.r.render(scene, camera);
     this.r.setRenderTarget(null);
+    // WebGL viewports start at the bottom left
+    this.r.setViewport(rect.x, height - rect.y - rect.h, rect.w, rect.h);
+    this.r.setScissor(rect.x, height - rect.y - rect.h, rect.w, rect.h);
+    this.r.setScissorTest(true);
     this.r.render(this.scene, this.cam);
+    this.r.setScissorTest(false);
   }
 }

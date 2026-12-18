@@ -203,3 +203,31 @@ export function combineInput(keys, pad) {
   const both = (k) => Math.max(Number(keys[k]), Number(pad[k]));
   return { up: both('up'), down: both('down'), left: both('left'), right: both('right') };
 }
+
+/**
+ * Player of each connected gamepad (#51), by browser gamepad index. A gamepad keeps its player while it
+ * stays connected; a new one goes to the first player without a gamepad, those who have no keys on the
+ * keyboard first, as a gamepad is all they can drive with. Gamepads beyond one per player drive nobody.
+ * @param {ReadonlyMap<number, number>} owners player of each gamepad at the last frame
+ * @param {readonly number[]} connected indices of the gamepads connected now, in the standard layout
+ * @param {number} playerCount @param {number} keyboardSeats players who have keys on the keyboard
+ * @returns {Map<number, number>}
+ */
+export function assignPads(owners, connected, playerCount, keyboardSeats) {
+  /** @type {Map<number, number>} */
+  const out = new Map();
+  for (const index of connected) {
+    const owner = owners.get(index);
+    if (owner !== undefined && owner < playerCount) out.set(index, owner);
+  }
+  const seats = Array.from({ length: playerCount }, (_, k) => k);
+  const order = [...seats.filter((k) => k >= keyboardSeats), ...seats.filter((k) => k < keyboardSeats)];
+  for (const index of connected) {
+    if (out.has(index)) continue;
+    const taken = new Set(out.values());
+    const free = order.find((k) => !taken.has(k));
+    if (free === undefined) break;
+    out.set(index, free);
+  }
+  return out;
+}

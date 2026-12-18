@@ -26,6 +26,8 @@ python -m http.server 8017
 
 Puis ouvrir <http://localhost:8017/>, choisir une ligne, un sens, un jour et un départ, et conduire.
 Touches : Z/↑ accélérer · S/↓ freiner, rappuyer à l'arrêt pour reculer · Q D/← → tourner · M carte · P pause.
+Jusqu'à quatre joueurs en écran partagé : choisir leur nombre en haut du menu ; deux joueurs se
+partagent le clavier (le premier sur ZQSD, le second sur les flèches), les autres conduisent à la manette.
 
 ## Développement
 
@@ -42,7 +44,7 @@ uv run poe serve     # http://localhost:8017/ sans cache navigateur
 Mode debug, pour tester la carte : l'activer dans Réglages, ou appuyer sur F9 en jeu, ou ouvrir
 `http://localhost:8017/hd2d.html?debug&stop=saint-laurent` (n'importe quel nom d'arrêt de
 la ligne ; `line=18&route=2` pour une autre ligne et un autre parcours, numérotés comme dans
-`data/grenoble/lines/<ligne>.json`). Maj : turbo · N / B : arrêt suivant / précédent ·
+`data/grenoble/lines/<ligne>.json`). Maj : turbo · N / B : arrêt suivant / précédent (tous les joueurs) ·
 clic sur la mini-carte : poser le bus sur la route la plus proche · K : collisions oui/non · F : vol libre (flèches ou
 ZQSD, Espace / X pour monter et descendre, souris pour regarder, Entrée pose le bus sous la
 caméra) · I : signaler le défaut en vue (type, texte, capture). Avec `uv run poe serve`, les

@@ -1,6 +1,17 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { BINDINGS, guessLayout, isAction, keyLabel, keyPlaceholders } from '../../src/common/keys.js';
+import {
+  BINDINGS,
+  SEAT_ACTIONS,
+  SECOND_SEAT,
+  guessLayout,
+  isAction,
+  keyLabel,
+  keyPlaceholders,
+  seatBindings,
+  seatOfKey,
+  seatPlaceholders,
+} from '../../src/common/keys.js';
 
 /** @param {string} code */
 const named = (code) => ({ Space: 'Espace', ShiftLeft: 'Maj', ShiftRight: 'Maj' })[code];
@@ -68,5 +79,80 @@ describe('keyPlaceholders', () => {
     const keys = keyPlaceholders((code) => keyLabel(code, null, 'qwerty', named));
     expect(keys.keySteer).toBe('A D / ← →');
     expect(keys.keyMove).toBe('WASD / ↑←↓→');
+  });
+});
+
+describe('seatBindings (#51)', () => {
+  it('gives every key of its actions to a single player', () => {
+    const [seat, ...others] = seatBindings(BINDINGS, 1);
+    expect(others).toEqual([]);
+    expect(seat.accelerate).toEqual(['KeyW', 'ArrowUp']);
+    expect(seat.doors).toEqual(['Space']);
+    expect(Object.keys(seat)).toEqual([...SEAT_ACTIONS]);
+  });
+
+  it('gives the main keys to the first player and the arrows to the second one', () => {
+    const seats = seatBindings(BINDINGS, 4);
+    expect(seats).toHaveLength(2);
+    expect(seats[0].accelerate).toEqual(['KeyW']);
+    expect(seats[0].left).toEqual(['KeyA']);
+    expect(seats[1].accelerate).toEqual(['ArrowUp']);
+    expect(seats[1].doors).toContain('Slash');
+  });
+
+  it('keeps a moved main key, or gives back its default when the second player has it', () => {
+    const moved = { ...BINDINGS, doors: ['KeyO'], accelerate: ['ArrowUp'] };
+    const [first, second] = seatBindings(moved, 2);
+    expect(first.doors).toEqual(['Space']); // KeyO is the guidance key of the second player
+    expect(first.accelerate).toEqual(['KeyW']);
+    expect(second.accelerate).toEqual(['ArrowUp']);
+    const own = seatBindings({ ...BINDINGS, doors: ['KeyH'] }, 2)[0];
+    expect(own.doors).toEqual(['KeyH']);
+  });
+
+  it('gives the second player keys clear of every other key of the game', () => {
+    const second = Object.values(SECOND_SEAT).flat();
+    expect(new Set(second).size).toBe(second.length);
+    const others = Object.entries(BINDINGS)
+      .filter(([action]) => !['accelerate', 'brake', 'left', 'right'].includes(action))
+      .flatMap(([, codes]) => codes);
+    const firstDriving = ['accelerate', 'brake', 'left', 'right'].map(
+      (a) => BINDINGS[/** @type {'left'} */ (a)][0],
+    );
+    for (const code of [...others, ...firstDriving]) expect(second).not.toContain(code);
+  });
+
+  it('has for every action of the second player a key that laptops have', () => {
+    for (const codes of Object.values(SECOND_SEAT))
+      expect(codes.some((c) => !c.startsWith('Numpad'))).toBe(true);
+  });
+});
+
+describe('seatOfKey (#51)', () => {
+  it('finds the player of a key, the first one winning a shared key', () => {
+    const seats = seatBindings(BINDINGS, 2);
+    expect(seatOfKey(seats, 'accelerate', 'KeyW')).toBe(0);
+    expect(seatOfKey(seats, 'accelerate', 'ArrowUp')).toBe(1);
+    expect(seatOfKey(seats, 'doors', 'KeyW')).toBe(-1);
+    expect(seatOfKey([seats[0], seats[0]], 'doors', 'Space')).toBe(0);
+  });
+});
+
+describe('seatPlaceholders (#51)', () => {
+  it('names the main key of each action of each keyboard player', () => {
+    const keys = seatPlaceholders((code) => keyLabel(code, null, 'azerty', named), seatBindings(BINDINGS, 2));
+    expect(keys.p1Move).toBe('ZQSD');
+    expect(keys.p1Doors).toBe('Espace');
+    expect(keys.p2Move).toBe('↑←↓→');
+    expect(keys.p2Doors).toBe('!');
+    expect(keys.p2IndicatorLeft).toBe(';');
+  });
+});
+
+describe('keyLabel of punctuation keys (#51)', () => {
+  it('names them on each layout without the browser map', () => {
+    expect(keyLabel('Slash', null, 'qwerty', named)).toBe('/');
+    expect(keyLabel('Slash', null, 'azerty', named)).toBe('!');
+    expect(keyLabel('Period', null, 'qwertz', named)).toBe('.');
   });
 });
