@@ -61,6 +61,7 @@ import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './rep
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { isAction } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
+import { bodyTilt, slopeAlong } from './tilt.js';
 import { combineInput, padBindingsWith, padChanges, padDrive, padLook, padState } from '../common/gamepad.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { SoundPlayer } from './audio.js';
@@ -1124,7 +1125,11 @@ function update(dt) {
   // the bus stands still until the doors are closed again (brake on, even on a slope)
   /** @type {'bump' | null} */
   let ev = null;
-  if (doors.closed) ev = drive.update(inp, dt, { slope: (x, y, hd) => hf.slopeAt(x, y, hd, busZ) }, walls);
+  /** @param {number} x @param {number} y */
+  const onSurface = (x, y) => hf.surface(x, y, busZ);
+  const slope = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ hd) =>
+    slopeAlong(onSurface, x, y, hd, busZ, 6, S.drive);
+  if (doors.closed) ev = drive.update(inp, dt, { slope }, walls);
   else drive.hold();
   // height on the drivable surface, kept by the simulation (fast-forward runs without rendering)
   // a tram keeps the height of its rail track, even after a jump (debug): the deck on a bridge (#164)
@@ -1361,14 +1366,25 @@ function render(dt) {
   const z = sh(c.x, c.y);
   g.position.set(drive.x, busZ, -drive.y);
   g.rotation.set(0, drive.h, 0);
-  const fr = drive.point(B.bodyLength - B.rearOverhang, 0),
-    rr = drive.point(-B.rearOverhang, 0);
-  const pitch = Math.atan2(sh(fr.x, fr.y) - sh(rr.x, rr.y), B.bodyLength);
-  const lt = drive.point(B.wheelbase / 2, -1.2),
-    rt = drive.point(B.wheelbase / 2, 1.2);
-  const roll =
-    Math.atan2(sh(lt.x, lt.y) - sh(rt.x, rt.y), 2.4) +
-    ((drive.v * drive.v * Math.tan(drive.delta)) / B.wheelbase) * 0.012;
+  /** surface height at a point of the bus frame (ahead, to the right), with its distance from the bus point */
+  const sample = (/** @type {number} */ ahead, /** @type {number} */ side) => {
+    const q = drive.point(ahead, side);
+    return { z: sh(q.x, q.y), distance: Math.hypot(ahead, side) };
+  };
+  const tilt = bodyTilt(
+    {
+      front: sample(B.bodyLength - B.rearOverhang, 0),
+      rear: sample(-B.rearOverhang, 0),
+      left: sample(B.wheelbase / 2, -1.2),
+      right: sample(B.wheelbase / 2, 1.2),
+    },
+    busZ,
+    B.bodyLength,
+    2.4,
+    S.drive,
+  );
+  const pitch = tilt.pitch;
+  const roll = tilt.roll + ((drive.v * drive.v * Math.tan(drive.delta)) / B.wheelbase) * 0.012;
   bus.body.rotation.set(roll, 0, pitch);
   bus.setBrake(drive.braking || !doors.closed);
   showIndicators();
@@ -1704,7 +1720,7 @@ function hud() {
   if (rail) tramHud(rail);
   const c = drive.center;
   $('alt').textContent = Math.round(busZ) + ' m';
-  const sl = hf.slopeAt(c.x, c.y, drive.h, busZ, 10) * 100;
+  const sl = slopeAlong((x, y) => hf.surface(x, y, busZ), c.x, c.y, drive.h, busZ, 10, S.drive) * 100;
   $('slope').textContent = (sl > 0 ? '+' : '') + sl.toFixed(1) + ' %';
   const st = track.stops[service.next];
   const request = service.request;
