@@ -983,6 +983,19 @@ def hard_shoulder(e: RoadEdge) -> BaseGeometry:
     return LineString(e.coords).buffer(right_sign(e) * (e.width / 2 + SHOULDER), single_sided=True)
 
 
+def deck_line(e: RoadEdge) -> tuple[LineString, float]:
+    """Centre line and half-width of the deck of a bridge edge (#222): the carriageway, with its hard
+    shoulder on the right of the traffic on an expressway, as on the ground; a tunnel floor keeps the
+    carriageway only, like the tunnel roads beside its mouths."""
+    line = LineString(e.coords)
+    if e.level != 'bridge' or not has_shoulder(e):
+        return line, e.width / 2
+    shifted = line.offset_curve(right_sign(e) * SHOULDER / 2)
+    if not isinstance(shifted, LineString) or shifted.is_empty:
+        return line, e.width / 2
+    return shifted, (e.width + SHOULDER) / 2
+
+
 def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[tuple[int, list[Point]]]:
     """Crash barriers of the expressways on the ground, stopped before junctions: a concrete wall on the
     left of each one-way carriageway (the central reserve) and a steel rail on its right beyond the hard

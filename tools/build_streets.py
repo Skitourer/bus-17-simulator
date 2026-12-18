@@ -97,6 +97,7 @@ from streets import (
     clear_trees,
     clip_building,
     crossings,
+    deck_line,
     edge_lines,
     flat_vertices,
     grid_triangles,
@@ -170,10 +171,13 @@ def dm(v: float) -> int:
 
 
 def bridge_record(e: RoadEdge, prof: Profile, ox: float, oy: float) -> list[int]:
-    line = LineString(e.coords)
-    s = sample_positions(line.length, PROFILE_STEP)
-    xs, ys = coordinates(interpolate(line, s))
-    rec = [dm(e.width)]
+    """[width, x, y, z, ...] of a deck; the heights follow the edge profile at the same share of the length,
+    the deck line of an expressway being shifted sideways (deck_line)."""
+    line, half = deck_line(e)
+    length = LineString(e.coords).length
+    s = sample_positions(length, PROFILE_STEP)
+    xs, ys = coordinates(interpolate(line, s * (line.length / length)))
+    rec = [dm(2 * half)]
     for x, y, si in zip(xs, ys, s, strict=True):
         rec += [dm(float(x) - ox), dm(float(y) - oy), dm(prof.at(float(si)))]
     return rec

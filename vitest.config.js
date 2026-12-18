@@ -54,6 +54,7 @@ export default defineConfig({
         'src/hd2d/tunnel.js',
         'src/hd2d/markings.js',
         'src/common/gamepad.js',
+        'src/hd2d/tilt.js',
         'src/settings/settings.js',
         'src/settings/preferences.js',
       ],

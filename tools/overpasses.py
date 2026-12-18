@@ -20,7 +20,7 @@ from shapely import LineString, Point, STRtree, union_all
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import substring
 from shapes import FloatArray, GeometryArray, coordinates, distances, interpolate, intersects, locate, points
-from streets import Profile, RoadEdge
+from streets import Profile, RoadEdge, deck_line
 
 # headroom of the French roads (4.75 m, ICTAAL / ARP gauge for new structures) plus the depth of a deck as
 # drawn by the game (0.8 m, world.js)
@@ -308,13 +308,14 @@ def under_decks(
     out = ground.copy()
     pts = points(xs, ys)
     for e, p in decks:
-        line = LineString(e.coords)
-        near = np.flatnonzero(distances(line, pts) <= e.width / 2)
+        line, half = deck_line(e)
+        near = np.flatnonzero(distances(line, pts) <= half)
         if not len(near):
             continue
         s = locate(np.full(len(near), line, dtype=object), pts[near])
         inside = (s > 0) & (s < line.length)
-        k, along = near[inside], s[inside]
+        # the profile runs along the edge, the deck line of an expressway beside it (same share of the length)
+        k, along = near[inside], s[inside] * (LineString(e.coords).length / line.length)
         out[k] = np.minimum(out[k], np.interp(along, p.s, p.z) - DECK_GAP)
     return out
 
