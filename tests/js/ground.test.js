@@ -128,7 +128,6 @@ describe('Ground', () => {
       SETTINGS.world.deckCatch,
       1,
     );
-    expect([...ground.tunnelEdges]).toEqual([7]);
     expect(ground.tunnelAt(10, 10)).toBeCloseTo(-6);
     expect(ground.tunnelAt(10, 15)).toBeNull();
     expect(ground.surface(10, 10, -5.5)).toBeCloseTo(-6);

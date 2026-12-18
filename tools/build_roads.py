@@ -29,6 +29,7 @@ from roads import (
     coverage_gaps,
     has_bus_lane,
     highway_base,
+    is_expressway,
     road_width,
     route_edges,
     signal_groups,
@@ -79,6 +80,8 @@ def edge_flags(tags: dict[str, str]) -> list[str]:
         flags.append('bus_lane')
     if tags.get('highway', '').endswith('_link'):
         flags.append('link')
+    if is_expressway(tags):
+        flags.append('expressway')
     return flags
 
 
@@ -93,6 +96,7 @@ FLAGS = [
     'link',
     'passage',
     'built_up',
+    'expressway',
 ]
 
 

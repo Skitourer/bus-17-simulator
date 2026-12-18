@@ -24,13 +24,18 @@ import { Heightfield } from './heightfield.js';
  * @property {number[]} ground n x n heights (dm), row by row from the south
  * @property {number[][][]} road carriageway polygons: rings [x, y, ...] (dm, relative to the tile origin)
  * @property {number[][]} bridges [width, x, y, z, x, y, z, ...] (dm, x and y relative to the tile origin)
- * @property {number[][]} [tunnels] floors of the underpasses (#86): [edge, width, x, y, z, ...], the road edge
+ * @property {number[][]} [tunnels] floors of the tunnels (#86, #175): [edge, width, x, y, z, ...], the road edge
  * of roads.json then like `bridges`
  * @property {number[][]} [terraces] roads held up by a retaining wall above a lower road (#108), like `bridges`:
  * inside them the ground height is the terrace height
  * @property {number[][][]} sidewalks sidewalk polygons, like `road`
  * @property {number[][]} kerbs carriageway outline along sidewalks: [x, y, ...] (dm, relative to the tile origin)
  * @property {number[][]} centre_lines dashed centre lines: [x, y, ...] (dm, relative)
+ * @property {number[][]} [lane_lines] lines between the lanes, centre lines in the country and the
+ *   tunnels: [kind, level, x, y, ...] (kind 0 T'1 in town, 1 T1; level 0 ground, 2 tunnel; dm, relative)
+ * @property {number[][]} [barriers] expressway crash barriers: [kind, x, y, ...] (kind 0 concrete, 1 steel)
+ * @property {number[][]} [edge_lines] expressway edge lines: [kind, level, x, y, ...] (kind 0 continuous, 1
+ *   along the hard shoulder, 2 on a link)
  * @property {number[][]} crossings zebra stripes: [x, y, x, y, x, y, x, y] (dm, relative)
  * @property {number[][]} buildings [height, kind, style, roof rise, roof shape, x, y, ...] (dm; clipped off the carriageway,
  * counter-clockwise; see tools/build_buildings.py)
@@ -122,10 +127,8 @@ export class Ground {
     this.water = new Map();
     /** @type {Deck[]} */
     this.decks = [];
-    /** @type {Deck[]} floors of the underpasses (#86), driven like decks: by vehicles near their height */
+    /** @type {Deck[]} floors of the tunnels (#86, #175), driven like decks: by vehicles near their height */
     this.tunnels = [];
-    /** @type {Set<number>} road edges (roads.json) of the underpasses */
-    this.tunnelEdges = new Set();
     /** @type {Deck[]} terraces (#108): stretches of road held up by a retaining wall */
     this.terraces = [];
     /** @type {Map<string, Deck[]>} terraces by the tiles their box touches */
@@ -169,10 +172,7 @@ export class Ground {
       oy = index.y0 + j * index.size;
     const decks = tile.bridges.map((rec) => deckFromRecord(rec, ox, oy));
     const terraces = (tile.terraces ?? []).map((rec) => deckFromRecord(rec, ox, oy));
-    const tunnels = (tile.tunnels ?? []).map(([edge, ...rec]) => {
-      this.tunnelEdges.add(edge);
-      return deckFromRecord(rec, ox, oy);
-    });
+    const tunnels = (tile.tunnels ?? []).map(([, ...rec]) => deckFromRecord(rec, ox, oy));
     this.decks.push(...decks);
     this.tunnels.push(...tunnels);
     for (const terrace of terraces) this.addTerrace(terrace);
