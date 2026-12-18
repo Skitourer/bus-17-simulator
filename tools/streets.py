@@ -170,6 +170,67 @@ def node_heights(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) -> dict
     return {n: sum(v) / len(v) for n, v in ends.items()}
 
 
+def tunnel_node_heights(
+    edges: Sequence[RoadEdge], profiles: Sequence[Profile], fixed: dict[int, float]
+) -> dict[int, float]:
+    """Height of every node inside the tunnels (#175): the tunnel floor runs straight from mouth to mouth
+    under the hill, whatever the ground above it. A node without a known height (`fixed`: the nodes of the
+    open roads) takes the mean of its neighbours along the tunnels weighted by 1 / length: along a chain of
+    tunnel edges the heights then change at a steady grade between the two mouths. A group of tunnel edges
+    that reaches no known node keeps the natural heights of its ends."""
+    links: defaultdict[int, list[tuple[int, float]]] = defaultdict(list)
+    natural: defaultdict[int, list[float]] = defaultdict(list)
+    for e, p in zip(edges, profiles, strict=True):
+        if e.level != 'tunnel' or e.a == e.b:
+            continue
+        weight = 1.0 / max(float(p.s[-1]), 1.0)
+        links[e.a].append((e.b, weight))
+        links[e.b].append((e.a, weight))
+        natural[e.a].append(float(p.z[0]))
+        natural[e.b].append(float(p.z[-1]))
+    free = sorted(n for n in links if n not in fixed)
+    if not free:
+        return {}
+    number = {n: k for k, n in enumerate(free)}
+    matrix = np.zeros((len(free), len(free)))
+    known = np.zeros(len(free))
+    for n in free:
+        row = number[n]
+        for m, weight in links[n]:
+            matrix[row, row] += weight
+            if m in number:
+                matrix[row, number[m]] -= weight
+            else:
+                known[row] += weight * fixed[m]
+    reached = reaches_known(free, links, fixed)
+    for n in free:
+        if not reached[n]:
+            # no mouth: the node keeps its natural height
+            row = number[n]
+            matrix[row, :] = 0.0
+            matrix[row, row] = 1.0
+            known[row] = sum(natural[n]) / len(natural[n])
+    solved = np.linalg.solve(matrix, known)
+    return {n: float(solved[number[n]]) for n in free}
+
+
+def reaches_known(
+    free: Sequence[int], links: dict[int, list[tuple[int, float]]], fixed: dict[int, float]
+) -> dict[int, bool]:
+    """Whether each free node is linked through the tunnels to a node of known height."""
+    reached = {n: False for n in free}
+    stack = [n for n in free if any(m in fixed for m, _ in links[n])]
+    for n in stack:
+        reached[n] = True
+    while stack:
+        n = stack.pop()
+        for m, _ in links[n]:
+            if m in reached and not reached[m]:
+                reached[m] = True
+                stack.append(m)
+    return reached
+
+
 def sample_frames(
     edges: Sequence[RoadEdge], profiles: Sequence[Profile]
 ) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
@@ -316,9 +377,11 @@ def runs_of_true(flags: BoolArray) -> list[tuple[int, int]]:
 
 def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profile]:
     """Road heights: natural profiles, dual carriageways at a common height, tied to shared node heights,
-    level through the hairpins and no steeper than GRADE_MAX; bridges straight between their ends."""
+    level through the hairpins and no steeper than GRADE_MAX; bridges and tunnels straight between their
+    ends."""
     natural = dual_carriageways(edges, natural_profiles(edges, terrain))
     nodes = node_heights(edges, natural)
+    nodes |= tunnel_node_heights(edges, natural, nodes)
     out: list[Profile] = []
     for e, p in zip(edges, natural, strict=True):
         za = nodes.get(e.a, float(p.z[0]))
@@ -326,7 +389,8 @@ def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profi
         t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
         straight = za + (zb - za) * t
         tied = p.z + (za - p.z[0]) * (1 - t) + (zb - p.z[-1]) * t
-        if e.level == 'bridge':
+        # a tunnel floor runs straight under the hill (#175): the natural profile climbed over it
+        if e.level in ('bridge', 'tunnel'):
             out.append(Profile(p.s, straight))
         else:
             level = level_hairpins(Profile(p.s, tied), turn_samples(LineString(e.coords), p.s))

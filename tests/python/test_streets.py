@@ -45,6 +45,7 @@ from streets import (
     straight_ends,
     triangle_gradients,
     trimmed,
+    tunnel_node_heights,
     tunnel_portals,
     turn_samples,
 )
@@ -184,6 +185,33 @@ def test_bridges_are_straight_between_their_ends() -> None:
     assert mid > 198  # not down in the valley
     tunnel = edge(5, 6, [(0.0, -100.0), (0.0, 100.0)], frozenset({'tunnel'}))
     assert 5 not in node_heights([tunnel], natural_profiles([tunnel], terrain))
+
+
+def test_tunnels_run_straight_under_the_hill_between_their_mouths() -> None:
+    # a hill 60 m high over the middle of a tunnel in two edges, with an open road at each end
+    n = 21
+    xs = -400 + np.arange(n) * 40.0
+    z = [round((200 + max(0.0, 60 - abs(x) * 0.5)) * 10) for _y in xs for x in xs]
+    terrain = TerrainGrid(-400, -400, n, n, 40, z)
+    roads = [
+        edge(1, 2, [(-300.0, 0.0), (-150.0, 0.0)]),
+        edge(2, 3, [(-150.0, 0.0), (50.0, 0.0)], frozenset({'tunnel'})),
+        edge(3, 4, [(50.0, 0.0), (150.0, 0.0)], frozenset({'tunnel'})),
+        edge(4, 5, [(150.0, 0.0), (300.0, 0.0)]),
+    ]
+    profiles = road_profiles(roads, terrain)
+    start, end = profiles[1].z[0], profiles[2].z[-1]
+    # a steady grade from mouth to mouth, through the node inside the hill
+    assert profiles[1].z[-1] == pytest.approx(start + (end - start) * 200 / 300)
+    assert profiles[1].at(100) == pytest.approx((profiles[1].z[0] + profiles[1].z[-1]) / 2)
+    assert max(profiles[1].z.max(), profiles[2].z.max()) < 210
+
+
+def test_tunnel_nodes_out_of_reach_of_a_mouth_keep_their_natural_height() -> None:
+    lone = edge(7, 8, [(0.0, 0.0), (100.0, 0.0)], frozenset({'tunnel'}))
+    profile = Profile(np.array([0.0, 100.0]), np.array([120.0, 140.0]))
+    assert tunnel_node_heights([lone], [profile], {}) == {7: 120.0, 8: 140.0}
+    assert tunnel_node_heights([lone], [profile], {7: 100.0, 8: 110.0}) == {}
 
 
 def test_carriageway_merges_edges_and_skips_bridges_and_tunnels() -> None:

@@ -627,7 +627,7 @@ async function load() {
   if (ownRail) tramLimits = ownRail.limits;
   const guide = rails ? railGuide(track, rails) : guidanceLine(track, roadLanes, lane, guideParams);
   // the buses drive the guidance line and stop at the traffic lights on their way (#85)
-  const network = new RoadNetwork(roads, S.traffic.speeds, hf.tunnelEdges);
+  const network = new RoadNetwork(roads, S.traffic.speeds);
   signals = new SignalMap(roads, network, S.signals);
   /** @param {import('./guidance.js').GuidanceLine} g */
   const stopLinesOf = (g) =>

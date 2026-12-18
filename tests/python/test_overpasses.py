@@ -159,7 +159,7 @@ def test_the_ground_covers_the_underpass_between_its_mouths() -> None:
 def test_the_ground_opens_over_the_tunnel_mouths_but_not_under_the_road_above() -> None:
     edges, profiles = underpass()
     dug = dig_underpasses(edges, profiles)
-    openings = tunnel_openings([edges[1]], [edges[0]], 2.5)
+    openings = tunnel_openings([edges[1]], {3, 4}, [edges[0]], 2.5)
     assert openings.contains(Polygon([(-1, -12), (1, -12), (1, -10), (-1, -10)]))
     assert not openings.intersects(Polygon([(-1, -1), (1, -1), (1, 1), (-1, 1)]))
     tris = polygons(
@@ -234,3 +234,12 @@ def test_the_ground_stays_under_the_decks() -> None:
         under_decks(xs, ys, ground, [(edges[0], Profile(profiles[0].s, profiles[0].z + 50))]).tolist()
         == ground.tolist()
     )
+
+
+def test_the_ground_over_a_long_tunnel_opens_only_near_its_mouths() -> None:
+    tunnel = RoadEdge(3, 4, 8.0, frozenset({'tunnel'}), [(0.0, 0.0), (0.0, 400.0)])
+    openings = tunnel_openings([tunnel], {3}, [], 2.5)
+    assert openings.contains(Polygon([(-1, 5), (1, 5), (1, 7), (-1, 7)]))
+    assert not openings.intersects(Polygon([(-1, 200), (1, 200), (1, 202), (-1, 202)]))
+    # the end at node 4 goes on into another tunnel edge: no mouth there
+    assert not openings.intersects(Polygon([(-1, 395), (1, 395), (1, 397), (-1, 397)]))

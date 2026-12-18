@@ -18,6 +18,7 @@ import numpy.typing as npt
 import shapely
 from shapely import LineString, Point, STRtree, union_all
 from shapely.geometry.base import BaseGeometry
+from shapely.ops import substring
 from shapes import FloatArray, GeometryArray, coordinates, distances, interpolate, intersects, locate, points
 from streets import Profile, RoadEdge
 
@@ -28,6 +29,9 @@ HUMP_GRADE = 0.06  # m/m: the deck rises at most this steeply towards the crossi
 CUT_GRADE = 0.08  # m/m: the road below dips at most this steeply (French urban underpasses: 6 to 8 %)
 MARGIN = 1.0  # m beyond the edges of the crossing roads kept at full height or depth
 COVER_MARGIN = 2.0  # m of ground kept over an underpass beyond the sides of its road (the tunnel walls)
+# m of a tunnel from its mouth where the ground over it may be cut open (#175): the trench of an urban
+# underpass climbs to the cover over a few 5 m ground cells
+MOUTH_REACH = 25.0
 DECK_GAP = 0.1  # m of the 0.8 m deck slab (world.js) kept above the ground under it, hiding the ground
 
 
@@ -315,15 +319,25 @@ def under_decks(
     return out
 
 
-def tunnel_openings(tunnels: Sequence[RoadEdge], above: Sequence[RoadEdge], margin: float) -> BaseGeometry:
-    """Where the ground is cut open over the underpasses (#86): the tunnels and COVER_MARGIN beside them,
-    between their mouths, except under the roads above (`margin` beyond their carriageway). There the ground
-    triangles slope from the trench up to the cover and closed the mouth."""
-    holes = union_all(
-        [LineString(e.coords).buffer(e.width / 2 + COVER_MARGIN, cap_style='flat') for e in tunnels]
-    )
+def tunnel_openings(
+    tunnels: Sequence[RoadEdge], mouths: set[int], above: Sequence[RoadEdge], margin: float
+) -> BaseGeometry:
+    """Where the ground is cut open over the tunnel mouths (#86, #175): the first MOUTH_REACH metres of
+    every tunnel end at a mouth (`mouths`: the nodes where a tunnel meets an open road) and COVER_MARGIN
+    beside them, except under the roads above (`margin` beyond their carriageway). There the ground
+    triangles slope from the trench up to the cover and closed the mouth; further in, the ground over a long
+    tunnel stays whole."""
+    parts: list[BaseGeometry] = []
+    for e in tunnels:
+        line = LineString(e.coords)
+        reach = min(MOUTH_REACH, line.length)
+        for node, start, end in ((e.a, 0.0, reach), (e.b, line.length - reach, line.length)):
+            if node in mouths:
+                piece = substring(line, start, end)
+                if isinstance(piece, LineString):
+                    parts.append(piece.buffer(e.width / 2 + COVER_MARGIN, cap_style='flat'))
     roads = union_all([LineString(e.coords).buffer(e.width / 2 + margin) for e in above])
-    return holes.difference(roads)
+    return union_all(parts).difference(roads)
 
 
 def opened_triangles(
