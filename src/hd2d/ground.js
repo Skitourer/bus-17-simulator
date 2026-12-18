@@ -125,6 +125,10 @@ export class Ground {
     this.levels = new Map();
     /** @type {Map<string, Map<number, number[][][]>>} water pieces by tile and ground triangle (m, tile frame) */
     this.water = new Map();
+    /** @type {Map<string, number[][][]>} carriageway of the tiles on the ground (dm, tile frame), as loaded */
+    this.roadData = new Map();
+    /** @type {Map<string, Map<number, number[][][]>>} the same by ground triangle (m), made when first asked */
+    this.roads = new Map();
     /** @type {Deck[]} */
     this.decks = [];
     /** @type {Deck[]} floors of the tunnels (#86, #175), driven like decks: by vehicles near their height */
@@ -158,6 +162,7 @@ export class Ground {
     if (this.grids.has(key)) return;
     const index = this.index;
     if (tile.water.length) this.water.set(key, this.piecesByTriangle(tile.water));
+    if (tile.road.length) this.roadData.set(key, tile.road);
     this.grids.set(
       key,
       Float32Array.from(tile.ground, (v) => v / 10),
@@ -189,6 +194,8 @@ export class Ground {
     this.grids.delete(key);
     this.levels.delete(key);
     this.water.delete(key);
+    this.roadData.delete(key);
+    this.roads.delete(key);
     const gone = new Set([...parts.decks, ...parts.tunnels, ...parts.terraces]);
     this.decks = this.decks.filter((d) => !gone.has(d));
     this.tunnels = this.tunnels.filter((d) => !gone.has(d));
@@ -233,7 +240,7 @@ export class Ground {
   }
 
   /**
-   * Water pieces grouped by the ground triangle that holds them (each piece lies in one triangle).
+   * Water or road pieces grouped by the ground triangle that holds them (each piece lies in one triangle).
    * @param {number[][][]} pieces rings [x, y, ...] in dm relative to the tile origin
    */
   piecesByTriangle(pieces) {
@@ -276,10 +283,39 @@ export class Ground {
    * @param {number} x @param {number} y
    */
   inWater(x, y) {
+    return this.inPieces((key) => this.water.get(key), x, y);
+  }
+
+  /**
+   * Whether (x, y) lies on the carriageway of a road on the ground (not on a bridge deck or in a tunnel).
+   * @param {number} x @param {number} y
+   */
+  onRoad(x, y) {
+    return this.inPieces(
+      (key) => {
+        let byTriangle = this.roads.get(key);
+        const data = this.roadData.get(key);
+        if (!byTriangle && data) {
+          byTriangle = this.piecesByTriangle(data);
+          this.roads.set(key, byTriangle);
+        }
+        return byTriangle;
+      },
+      x,
+      y,
+    );
+  }
+
+  /**
+   * Whether (x, y) lies in one of the pieces of its tile, grouped by ground triangle.
+   * @param {(key: string) => Map<number, number[][][]> | undefined} piecesOf pieces of a tile
+   * @param {number} x @param {number} y
+   */
+  inPieces(piecesOf, x, y) {
     const ix = this.index;
     const i = Math.floor((x - ix.x0) / ix.size),
       j = Math.floor((y - ix.y0) / ix.size);
-    const byTriangle = this.water.get(i + '_' + j);
+    const byTriangle = piecesOf(i + '_' + j);
     if (!byTriangle) return false;
     const lx = x - ix.x0 - i * ix.size,
       ly = y - ix.y0 - j * ix.size;
