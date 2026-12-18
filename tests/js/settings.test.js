@@ -47,8 +47,11 @@ describe('game.json', () => {
     // a module-level UPPER_CASE name bound to a plain number (or arithmetic on numbers)
     const constant = /^(?:export )?const ([A-Z][A-Z0-9_]*) = -?[\d.]+(?:\s*[-+*/]\s*[\d.]+)*\s*[;,]/gm;
     // not tunable: layout of the facade texture, calendar and astronomical constants (#55), golden ratio,
-    // render layer ids, codes of the data files, pixel size of the wall patterns
+    // render layer ids, codes of the data files, pixel size of the wall patterns, size of the standard gamepad
+    // layout and the half-travel that counts as a press (#51)
     const allowed = [
+      'PAD_BUTTON_COUNT',
+      'PRESSED',
       'PLAIN_U',
       'FACADE_BAYS',
       'UNIX_EPOCH_JD',

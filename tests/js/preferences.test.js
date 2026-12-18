@@ -35,6 +35,7 @@ describe('parsePreferences', () => {
       volume: 'medium',
       announcements: true,
       keys: { accelerate: 'KeyI' },
+      pad: {},
       debug: false,
     });
   });
@@ -56,6 +57,11 @@ describe('parsePreferences', () => {
     expect(parsePreferences(null, ['fr'])).toEqual(DEFAULT_PREFERENCES);
     expect(parsePreferences('high', ['fr'])).toEqual(DEFAULT_PREFERENCES);
     expect(parsePreferences({ language: 'xx', keys: 3 }, ['fr'])).toEqual(DEFAULT_PREFERENCES);
+  });
+
+  it('keeps the valid gamepad buttons only (#51)', () => {
+    const pad = { doors: 3, horn: 99, camera: 1.5, fly: 2, brake: '6' };
+    expect(parsePreferences({ pad }, ['fr']).pad).toEqual({ doors: 3 });
   });
 });
 

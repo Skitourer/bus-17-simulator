@@ -6,6 +6,7 @@
  * in the settings screen and kept in the browser. They are applied on top of the game.json values: a
  * preset replaces some parameters, the middle choice of each keeps game.json as is.
  */
+import { PAD_BINDINGS, PAD_BUTTON_COUNT } from '../common/gamepad.js';
 import { BINDINGS } from '../common/keys.js';
 
 /** Choices of each preset, the default one (game.json values, no override) in the middle. */
@@ -51,6 +52,8 @@ export const REMAPPABLE = Object.freeze(
  * @property {'off' | 'low' | 'medium' | 'high'} volume of the sounds
  * @property {boolean} announcements spoken announcement of the next stop
  * @property {Partial<Record<import('../common/keys.js').Action, string>>} keys main key of an action, when changed
+ * @property {Partial<Record<import('../common/gamepad.js').PadAction, number>>} pad gamepad button of an action,
+ *   when changed (#51)
  * @property {boolean} debug debug mode, for development (#67)
  */
 
@@ -65,6 +68,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   volume: 'medium',
   announcements: true,
   keys: {},
+  pad: {},
   debug: false,
 });
 
@@ -91,6 +95,12 @@ export function parsePreferences(raw, languages) {
   for (const [action, code] of Object.entries(storedKeys))
     if (REMAPPABLE.includes(/** @type {any} */ (action)) && typeof code === 'string' && KEY_CODE.test(code))
       keys[/** @type {import('../common/keys.js').Action} */ (action)] = code;
+  /** @type {Preferences['pad']} */
+  const pad = {};
+  const storedPad = typeof data.pad === 'object' && data.pad !== null ? data.pad : {};
+  for (const [action, index] of Object.entries(storedPad))
+    if (action in PAD_BINDINGS && Number.isInteger(index) && index >= 0 && index < PAD_BUTTON_COUNT)
+      pad[/** @type {import('../common/gamepad.js').PadAction} */ (action)] = index;
   return {
     language: pick(['', ...languages], data.language, DEFAULT_PREFERENCES.language),
     quality: pick(CHOICES.quality, data.quality, DEFAULT_PREFERENCES.quality),
@@ -101,6 +111,7 @@ export function parsePreferences(raw, languages) {
     volume: pick(CHOICES.volume, data.volume, DEFAULT_PREFERENCES.volume),
     announcements: data.announcements !== false,
     keys,
+    pad,
     debug: data.debug === true,
   };
 }

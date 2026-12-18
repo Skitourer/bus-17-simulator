@@ -9,23 +9,29 @@ from streets import (
     BUILDING_CLEARANCE,
     CROSSING_DEPTH,
     PASSAGE_CLEARANCE,
+    SHOULDER,
     SIDEWALK,
     STRIPE,
     TREE_CLEARANCE,
     TREE_DENSITY,
+    BarrierKind,
+    LineKind,
     Profile,
     RoadEdge,
     RoadHeights,
     TerrainGrid,
+    barriers,
     carriageway,
     centre_lines,
     clear_trees,
     clip_building,
     crossings,
+    edge_lines,
     flat_vertices,
     junction_radii,
     keep_out_zone,
     kerb_lines,
+    lane_lines,
     level_hairpins,
     limit_grade,
     lintels,
@@ -45,6 +51,7 @@ from streets import (
     straight_ends,
     triangle_gradients,
     trimmed,
+    tunnel_node_heights,
     tunnel_portals,
     turn_samples,
 )
@@ -186,6 +193,33 @@ def test_bridges_are_straight_between_their_ends() -> None:
     assert 5 not in node_heights([tunnel], natural_profiles([tunnel], terrain))
 
 
+def test_tunnels_run_straight_under_the_hill_between_their_mouths() -> None:
+    # a hill 60 m high over the middle of a tunnel in two edges, with an open road at each end
+    n = 21
+    xs = -400 + np.arange(n) * 40.0
+    z = [round((200 + max(0.0, 60 - abs(x) * 0.5)) * 10) for _y in xs for x in xs]
+    terrain = TerrainGrid(-400, -400, n, n, 40, z)
+    roads = [
+        edge(1, 2, [(-300.0, 0.0), (-150.0, 0.0)]),
+        edge(2, 3, [(-150.0, 0.0), (50.0, 0.0)], frozenset({'tunnel'})),
+        edge(3, 4, [(50.0, 0.0), (150.0, 0.0)], frozenset({'tunnel'})),
+        edge(4, 5, [(150.0, 0.0), (300.0, 0.0)]),
+    ]
+    profiles = road_profiles(roads, terrain)
+    start, end = profiles[1].z[0], profiles[2].z[-1]
+    # a steady grade from mouth to mouth, through the node inside the hill
+    assert profiles[1].z[-1] == pytest.approx(start + (end - start) * 200 / 300)
+    assert profiles[1].at(100) == pytest.approx((profiles[1].z[0] + profiles[1].z[-1]) / 2)
+    assert max(profiles[1].z.max(), profiles[2].z.max()) < 210
+
+
+def test_tunnel_nodes_out_of_reach_of_a_mouth_keep_their_natural_height() -> None:
+    lone = edge(7, 8, [(0.0, 0.0), (100.0, 0.0)], frozenset({'tunnel'}))
+    profile = Profile(np.array([0.0, 100.0]), np.array([120.0, 140.0]))
+    assert tunnel_node_heights([lone], [profile], {}) == {7: 120.0, 8: 140.0}
+    assert tunnel_node_heights([lone], [profile], {7: 100.0, 8: 110.0}) == {}
+
+
 def test_carriageway_merges_edges_and_skips_bridges_and_tunnels() -> None:
     a = edge(1, 2, [(0.0, 0.0), (50.0, 0.0)])
     b = edge(2, 3, [(50.0, 0.0), (50.0, 50.0)])
@@ -296,10 +330,14 @@ def test_centre_lines_skip_one_way_narrow_and_service_roads() -> None:
         edge(5, 6, [(0.0, 200.0), (100.0, 200.0)], frozenset({'oneway'})),
         edge(7, 8, [(0.0, 300.0), (100.0, 300.0)], width=4.0),
         edge(9, 10, [(0.0, 400.0), (100.0, 400.0)], frozenset({'tunnel'})),
+        edge(11, 12, [(0.0, 500.0), (100.0, 500.0)], frozenset({'built_up'})),
     ]
+    edges[:4] = [RoadEdge(e.a, e.b, e.width, e.flags | {'built_up'}, e.coords, e.cls) for e in edges[:4]]
     lines = centre_lines(edges, junction_radii(edges))
-    assert len(lines) == 3  # west, east and south (primary) of the junction
-    assert all(LineString(line).length == pytest.approx(95.0) for line in lines)
+    # west, east and south (primary) of the junction, and the street in town; the country road without the
+    # built_up flag gets its centre line from lane_lines
+    assert len(lines) == 4
+    assert [round(LineString(line).length) for line in lines] == [95, 95, 95, 100]
 
 
 def test_crossings_cross_main_roads_next_to_junctions() -> None:
@@ -449,3 +487,72 @@ def test_limit_grade_allows_the_mean_grade_of_a_steep_edge() -> None:
     limited = limit_grade(Profile(s, np.array([0.0, 0.0, 0.0, 0.0, 6.0])), 0.15)
     assert limited.z[0] == 0.0 and limited.z[-1] == 6.0
     assert np.all(np.abs(np.diff(limited.z)) <= 0.3 * 5.0 + 1e-9)
+
+
+def test_lane_lines_split_the_lanes_going_the_same_way() -> None:
+    one_way = edge(1, 2, [(0.0, 0.0), (100.0, 0.0)], frozenset({'oneway', 'expressway'}), width=9.75)
+    town = edge(3, 4, [(0.0, 50.0), (100.0, 50.0)], frozenset({'built_up'}), width=13.0)
+    narrow = edge(5, 6, [(0.0, 90.0), (100.0, 90.0)], frozenset({'built_up'}), width=6.5)
+    country = edge(7, 8, [(0.0, 130.0), (100.0, 130.0)], width=6.5)
+    lines = lane_lines([one_way, town, narrow, country], {})
+    rural = sorted(round(pts[0][1], 2) for kind, _, pts in lines if kind == LineKind.RURAL_DASH)
+    # three lanes of 3.25 m: two lines; four lanes both ways: one line on each side of the centre line (drawn
+    # by centre_lines in town); a country road: its centre line
+    assert rural == [-1.62, 1.62, 130.0]
+    assert sorted(round(pts[0][1], 2) for kind, _, pts in lines if kind == LineKind.TOWN_DASH) == [
+        46.75,
+        53.25,
+    ]
+    assert all(level == 0 for _, level, _ in lines)
+
+
+def test_lane_lines_draw_the_centre_line_in_the_tunnels() -> None:
+    bore = edge(1, 2, [(0.0, 0.0), (100.0, 0.0)], frozenset({'tunnel', 'built_up'}), width=6.5)
+    [(kind, level, pts)] = lane_lines([bore], {})
+    assert (kind, level, pts[0][1]) == (LineKind.TOWN_DASH, 2, 0.0)
+
+
+def test_expressway_edge_lines_dash_along_the_shoulder_and_run_on_by_the_reserve() -> None:
+    carriageway = edge(1, 2, [(0.0, 0.0), (100.0, 0.0)], frozenset({'oneway', 'expressway'}), width=6.5)
+    reversed_one = edge(
+        3, 4, [(0.0, 20.0), (100.0, 20.0)], frozenset({'oneway_reverse', 'expressway'}), width=6.5
+    )
+    street = edge(5, 6, [(0.0, 40.0), (100.0, 40.0)], frozenset({'oneway'}), width=6.5)
+    link = edge(7, 8, [(0.0, 60.0), (100.0, 60.0)], frozenset({'oneway', 'expressway', 'link'}), width=3.5)
+    lines = {
+        (kind, round(pts[0][1], 2))
+        for kind, _, pts in edge_lines([carriageway, reversed_one, street, link], {})
+    }
+    assert lines == {
+        (LineKind.SHOULDER_DASH, -2.95),
+        (LineKind.CONTINUOUS, 2.95),
+        (LineKind.SHOULDER_DASH, 22.95),
+        (LineKind.CONTINUOUS, 17.05),
+        (LineKind.LINK_DASH, 58.55),
+        (LineKind.CONTINUOUS, 61.45),
+    }
+
+
+def test_expressways_have_hard_shoulders_and_no_sidewalk_or_crossing() -> None:
+    carriageway_east = RoadEdge(
+        1, 2, 7.0, frozenset({'oneway', 'expressway'}), [(-100.0, 0.0), (100.0, 0.0)], 'primary'
+    )
+    surface = carriageway([carriageway_east])
+    # the shoulder on the right of the traffic going east (south of the line), none on the left
+    assert surface.contains(Point(0.0, -(3.5 + SHOULDER - 0.1)))
+    assert not surface.contains(Point(0.0, 3.6))
+    assert sidewalk_zone([carriageway_east], surface).is_empty
+    assert crossings([carriageway_east], {1: 5.0, 2: 5.0}) == []
+
+
+def test_expressway_barriers_stand_in_the_reserve_and_beyond_the_shoulder() -> None:
+    east = RoadEdge(1, 2, 7.0, frozenset({'oneway', 'expressway'}), [(0.0, 0.0), (100.0, 0.0)], 'primary')
+    link = RoadEdge(3, 4, 4.0, frozenset({'oneway', 'expressway', 'link'}), [(0.0, 50.0), (100.0, 50.0)])
+    street = RoadEdge(5, 6, 7.0, frozenset({'oneway'}), [(0.0, 90.0), (100.0, 90.0)])
+    found = {(kind, round(pts[0][1], 2)) for kind, pts in barriers([east, link, street], {})}
+    assert found == {
+        (BarrierKind.STEEL, -(3.5 + SHOULDER + 0.5)),
+        (BarrierKind.CONCRETE, 4.1),
+        (BarrierKind.STEEL, 47.5),
+        (BarrierKind.STEEL, 52.5),
+    }

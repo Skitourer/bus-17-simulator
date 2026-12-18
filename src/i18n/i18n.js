@@ -1,4 +1,5 @@
 // @ts-check
+import { PAD_BINDINGS, padPlaceholders } from '../common/gamepad.js';
 import { BINDINGS, guessLayout, keyLabel, keyPlaceholders } from '../common/keys.js';
 
 /**
@@ -97,8 +98,9 @@ export function translatePage(root) {
 
 /**
  * Load the player's language file and translate the page; resolves once texts are ready.
- * @param {{language?: string, bindings?: import('../common/keys.js').Bindings}} [options] language chosen in
- * the settings ('' or none: the browser's), and the player's key bindings for the key labels
+ * @param {{language?: string, bindings?: import('../common/keys.js').Bindings, pad?: import('../common/gamepad.js').PadBindings}} [options]
+ * language chosen in the settings ('' or none: the browser's), and the player's key and gamepad bindings
+ * for the key and button labels
  */
 export async function initI18n(options = {}) {
   const preferred = options.language ? [options.language, ...navigator.languages] : navigator.languages;
@@ -107,7 +109,10 @@ export async function initI18n(options = {}) {
   if (!res.ok) throw new Error(`language file ${lang}.json: HTTP ${res.status}`);
   const dev = ['localhost', '127.0.0.1'].includes(location.hostname);
   setMessages(await res.json(), { strict: dev });
-  setGlobalParams(await keyLabelParams(options.bindings));
+  setGlobalParams({
+    ...(await keyLabelParams(options.bindings)),
+    ...padPlaceholders(options.pad ?? PAD_BINDINGS),
+  });
   document.documentElement.lang = lang;
   translatePage(document);
 }
