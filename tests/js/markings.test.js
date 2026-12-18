@@ -35,7 +35,7 @@ describe('dashPattern', () => {
   const p = SETTINGS.world;
   it('gives each kind of line its dashes', () => {
     expect(dashPattern('lane', 0, p)).toEqual([p.dashLength, p.dashGap]);
-    expect(dashPattern('lane', 1, p)).toEqual([p.expresswayDash, p.expresswayGap]);
+    expect(dashPattern('lane', 1, p)).toEqual([p.ruralDash, p.ruralGap]);
     expect(dashPattern('edge', 1, p)).toEqual([p.shoulderDash, p.shoulderGap]);
     expect(dashPattern('edge', 2, p)).toEqual([p.linkEdgeDash, p.linkEdgeGap]);
     expect(dashPattern('edge', 0, p)[1]).toBe(0);

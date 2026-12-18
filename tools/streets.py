@@ -833,10 +833,17 @@ def trimmed(e: RoadEdge, radii: dict[int, float], extra: float = 0.0) -> LineStr
 
 
 def centre_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[list[Point]]:
-    """Dashed centre lines of two-way streets, stopped before junctions."""
+    """Dashed centre lines of the two-way streets of the built-up areas, stopped before junctions (the
+    country roads get theirs from lane_lines)."""
     out: list[list[Point]] = []
     for e in edges:
-        if e.level == 'tunnel' or one_way(e) or e.cls in NO_SIDEWALK or e.width < CENTRE_LINE_MIN_WIDTH:
+        if (
+            e.level == 'tunnel'
+            or rural(e)
+            or one_way(e)
+            or e.cls in NO_SIDEWALK
+            or e.width < CENTRE_LINE_MIN_WIDTH
+        ):
             continue
         line = trimmed(e, radii)
         if line is not None:
@@ -844,18 +851,19 @@ def centre_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[lis
     return out
 
 
-# road markings beyond the centre lines (ADR 0019), after the IISR 7th part (VC20250404), art. 113 and 114:
-# lanes going the same way separated by dashes (T1, 3 m every 13 m, out of town; the town dashes of the
-# centre lines in town); on an expressway the line by the central reserve is continuous (art. 114-4), the
-# one along the hard shoulder is a T4 (39 m dashes, 13 m gaps) and the edge of a link a T'3 (20 m, 6 m)
+# road markings (ADR 0019), after the IISR 7th part (VC20250404), art. 113 and 114: centre lines and lines
+# between the lanes are T'1 dashes (1.5 m every 6.5 m) in built-up areas and T1 dashes (3 m every 13 m) in
+# the country and on the expressways (art. 113-2 A.2); on an expressway the line by the central reserve is
+# continuous (art. 114-4), the one along the hard shoulder is a T4 (39 m dashes, 13 m gaps) and the edge of
+# a link a T'3 (20 m, 6 m)
 EDGE_INSET = 0.3  # m between the carriageway edge and the axis of an edge line
 
 
 class LineKind:
     """Kinds of the marking lines in the tiles (`lane_lines`, `edge_lines`)."""
 
-    TOWN_DASH = 0  # lane separators and centre lines in town
-    EXPRESSWAY_DASH = 1  # lane separators of the expressways
+    TOWN_DASH = 0  # T'1: centre lines and lane separators in built-up areas
+    RURAL_DASH = 1  # T1: the same in the country and on the expressways
     CONTINUOUS = 0  # edge lines: continuous (left side of an expressway carriageway)
     SHOULDER_DASH = 1  # edge lines: T4 along the hard shoulder
     LINK_DASH = 2  # edge lines: T'3 on the links
@@ -881,14 +889,19 @@ def offset_line(line: LineString, distance: float) -> list[Point] | None:
     return [(float(x), float(y)) for x, y in moved.coords]
 
 
+def rural(e: RoadEdge) -> bool:
+    """Whether an edge takes the markings of the open road: an expressway, or out of the built-up areas."""
+    return 'expressway' in e.flags or 'built_up' not in e.flags
+
+
 def marked(e: RoadEdge) -> bool:
     """Whether an edge carries painted lines: streets on the ground and in tunnels, no yard or bus way."""
     return e.level != 'bridge' and e.cls not in NO_SIDEWALK
 
 
 def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking]:
-    """Dashed lines between the lanes going the same way, stopped before junctions; in the tunnels also
-    the centre lines of the two-way roads, which centre_lines leaves to the ground."""
+    """Dashed lines between the lanes going the same way, stopped before junctions; also the centre lines of
+    the two-way roads in the tunnels and in the country, which centre_lines leaves to the built-up areas."""
     out: list[Marking] = []
     for e in edges:
         if not marked(e):
@@ -896,7 +909,7 @@ def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marki
         line = trimmed(e, radii)
         if line is None:
             continue
-        kind = LineKind.EXPRESSWAY_DASH if 'expressway' in e.flags else LineKind.TOWN_DASH
+        kind = LineKind.RURAL_DASH if rural(e) else LineKind.TOWN_DASH
         level = 2 if e.level == 'tunnel' else 0
         lanes = lane_count(e)
         if one_way(e):
@@ -904,12 +917,12 @@ def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marki
         else:
             side = lanes // 2 if lanes % 2 == 0 else 0
             offsets = [sign * k * e.width / lanes for k in range(1, side) for sign in (-1, 1)]
-            if level == 2 and e.width >= CENTRE_LINE_MIN_WIDTH:
+            if (level == 2 or rural(e)) and e.width >= CENTRE_LINE_MIN_WIDTH:
                 offsets.append(0.0)
         for offset in offsets:
             points = offset_line(line, offset)
             if points is not None:
-                out.append((LineKind.TOWN_DASH if offset == 0.0 else kind, level, points))
+                out.append((kind, level, points))
     return out
 
 

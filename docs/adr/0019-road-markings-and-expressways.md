@@ -18,10 +18,11 @@ at all; the tunnels had none either.
 - The tiles gain `lane_lines` (dashes between the lanes going the same way, and the centre lines in
   the tunnels) and `edge_lines` (expressway edge lines), as `[kind, level, x, y, ...]`; level 2
   lines are drawn on the tunnel floor.
-- Dash patterns follow the IISR 7th part (VC20250404, art. 113 and 114): T1 (3 m dashes, 10 m
-  gaps) between expressway lanes, T4 (39 m, 13 m) along the hard shoulder, T'3 (20 m, 6 m) on the
-  edge of the links, a continuous line by the central reserve; in town the lane lines take the
-  dashes of the existing centre lines. The values live in `game.json` (`world`); the lines stay
+- Dash patterns follow the IISR 7th part (VC20250404, art. 113 and 114): centre and lane lines
+  are T'1 (1.5 m dashes, 5 m gaps) in built-up areas and T1 (3 m, 10 m) in the country and on the
+  expressways; T4 (39 m, 13 m) along the hard shoulder, T'3 (20 m, 6 m) on the edge of the links,
+  a continuous line by the central reserve. The existing town centre lines (3 m, 5 m, no French
+  type) become T'1, and the country roads get their centre line from `lane_lines`. The values live in `game.json` (`world`); the lines stay
   wider than the real 2u-3u (u = 7.5 cm on expressways) to show at the HD-2D resolution.
 
 ## Consequences

@@ -6,8 +6,8 @@
 
 /**
  * @typedef {object} DashSettings
- * @property {number} dashLength town dash (m) @property {number} dashGap town gap (m)
- * @property {number} expresswayDash expressway lane dash (m) @property {number} expresswayGap its gap (m)
+ * @property {number} dashLength T'1 dash, in town (m) @property {number} dashGap its gap (m)
+ * @property {number} ruralDash T1 dash, in the country and on expressways (m) @property {number} ruralGap its gap (m)
  * @property {number} shoulderDash dash along the hard shoulder (m) @property {number} shoulderGap its gap (m)
  * @property {number} linkEdgeDash edge dash of an expressway link (m) @property {number} linkEdgeGap its gap (m)
  */
@@ -54,7 +54,7 @@ export function dashSegments(points, dash, gap) {
  * @param {DashSettings} p @returns {[number, number]}
  */
 export function dashPattern(family, kind, p) {
-  if (family === 'lane') return kind === 1 ? [p.expresswayDash, p.expresswayGap] : [p.dashLength, p.dashGap];
+  if (family === 'lane') return kind === 1 ? [p.ruralDash, p.ruralGap] : [p.dashLength, p.dashGap];
   if (kind === 1) return [p.shoulderDash, p.shoulderGap];
   return kind === 2 ? [p.linkEdgeDash, p.linkEdgeGap] : [1, 0];
 }

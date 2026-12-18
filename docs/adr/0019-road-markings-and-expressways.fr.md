@@ -18,10 +18,12 @@ les sens uniques n'avaient aucun marquage ; les tunnels non plus.
 - Les tuiles reçoivent `lane_lines` (tirets entre les voies de même sens, et lignes d'axe dans les
   tunnels) et `edge_lines` (lignes de rive des voies rapides), sous la forme
   `[kind, level, x, y, ...]` ; les lignes de niveau 2 sont dessinées sur le sol du tunnel.
-- Les tirets suivent la 7e partie de l'IISR (VC20250404, art. 113 et 114) : T1 (traits de 3 m,
-  intervalles de 10 m) entre les voies des voies rapides, T4 (39 m, 13 m) le long de la bande
-  d'arrêt d'urgence, T'3 (20 m, 6 m) en rive des bretelles, ligne continue le long du terre-plein
-  central ; en ville, les lignes de voies reprennent les tirets des lignes d'axe existantes. Les
+- Les tirets suivent la 7e partie de l'IISR (VC20250404, art. 113 et 114) : lignes d'axe et de
+  voies en T'1 (traits de 1,5 m, intervalles de 5 m) en agglomération et en T1 (3 m, 10 m) en rase
+  campagne et sur les voies rapides ; T4 (39 m, 13 m) le long de la bande d'arrêt d'urgence, T'3
+  (20 m, 6 m) en rive des bretelles, ligne continue le long du terre-plein central. Les lignes
+  d'axe urbaines existantes (3 m, 5 m, aucun type français) passent en T'1, et les routes de
+  campagne reçoivent leur ligne d'axe par `lane_lines`. Les
   valeurs sont dans `game.json` (`world`) ; les lignes restent plus larges que les 2u à 3u réels
   (u = 7,5 cm sur voie rapide) pour rester visibles en HD-2D.
 
