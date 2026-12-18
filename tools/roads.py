@@ -74,6 +74,16 @@ def highway_base(tags: dict[str, str]) -> str | None:
     return base
 
 
+def is_expressway(tags: dict[str, str]) -> bool:
+    """Motorways and the trunk roads built as motor roads or dual carriageways (A480, N87…): no crossing,
+    sidewalk or pedestrian, and the lane and edge lines of the expressways. A single-carriageway trunk
+    road through a town stays a street."""
+    base = highway_base(tags)
+    if base == 'motorway':
+        return True
+    return base == 'trunk' and (tags.get('motorroad') == 'yes' or tags.get('oneway') in ('yes', '1', 'true'))
+
+
 def parse_float(value: str | None) -> float | None:
     """Leading number of an OSM value such as "7", "7.5 m" or "2;3", else None."""
     if not value:

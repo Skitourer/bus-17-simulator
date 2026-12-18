@@ -16,6 +16,7 @@ import { tree, shelter, stopPole } from './sprites.js';
 import { quayWalls, waterSurface } from './water.js';
 import { deckFromRecord } from './ground.js';
 import { tunnelTriangles } from './tunnel.js';
+import { dashPattern, dashSegments } from './markings.js';
 import { BillboardPool } from './instances.js';
 import { TileSet } from './tileset.js';
 import { PlaceGrid, placesAlong } from './lamps.js';
@@ -452,6 +453,8 @@ function streetDetails(ground, tiles, street) {
   const P = [];
   /** @type {number[]} */
   const C = [];
+  /** @type {number[]} lines on the tunnel floors, lit by the tunnel lights like the walls (#175) */
+  const T = [];
   const kerb = new THREE.Color('#c9c5bb'),
     paint = new THREE.Color('#f1efe6');
   /** @param {number[][]} q four corners [x, z, -y] @param {THREE.Color} col */
@@ -459,22 +462,28 @@ function streetDetails(ground, tiles, street) {
     P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
     for (let k = 0; k < 6; k++) C.push(col.r, col.g, col.b);
   };
-  /** @param {number} x @param {number} y @param {number} lift */
-  const at = (x, y, lift) => [x, ground.h(x, y) + lift, -y];
+  /** @param {number} x @param {number} y @param {number} lift @param {boolean} [inTunnel] on its floor */
+  const at = (x, y, lift, inTunnel = false) => [
+    x,
+    ((inTunnel ? ground.tunnelAt(x, y) : null) ?? ground.h(x, y)) + lift,
+    -y,
+  ];
   /** flat strip of half-width w from (x0, y0) to (x1, y1) @param {number[]} seg */
-  const strip = ([x0, y0, x1, y1], w = markingWidth / 2) => {
+  const strip = ([x0, y0, x1, y1], w = markingWidth / 2, inTunnel = false) => {
+    // a tunnel floor not loaded yet: no line on the hill above it
+    if (inTunnel && (ground.tunnelAt(x0, y0) === null || ground.tunnelAt(x1, y1) === null)) return;
     const L = Math.hypot(x1 - x0, y1 - y0) || 1,
       nx = ((y1 - y0) / L) * w,
       ny = (-(x1 - x0) / L) * w;
-    quad(
-      [
-        at(x0 - nx, y0 - ny, markingLift),
-        at(x0 + nx, y0 + ny, markingLift),
-        at(x1 + nx, y1 + ny, markingLift),
-        at(x1 - nx, y1 - ny, markingLift),
-      ],
-      paint,
-    );
+    const corners = [
+      at(x0 - nx, y0 - ny, markingLift, inTunnel),
+      at(x0 + nx, y0 + ny, markingLift, inTunnel),
+      at(x1 + nx, y1 + ny, markingLift, inTunnel),
+      at(x1 - nx, y1 - ny, markingLift, inTunnel),
+    ];
+    if (inTunnel)
+      T.push(...corners[0], ...corners[1], ...corners[2], ...corners[0], ...corners[2], ...corners[3]);
+    else quad(corners, paint);
   };
   for (const [key, tile] of tiles) {
     const [ox, oy] = tileOrigin(ground, key);
@@ -495,28 +504,17 @@ function streetDetails(ground, tiles, street) {
         );
       }
     }
-    for (const line of tile.centre_lines) {
-      // dashes of dashLength metres every dashLength + dashGap metres, continued across the points of the line
-      const p = pts(line);
-      let phase = 0;
-      for (let k = 0; k + 1 < p.length; k++) {
-        const [x0, y0] = p[k],
-          [x1, y1] = p[k + 1];
-        const L = Math.hypot(x1 - x0, y1 - y0);
-        for (let s = -phase; s < L; s += dashLength + dashGap) {
-          const a = Math.max(0, s),
-            b = Math.min(L, s + dashLength);
-          if (b > a)
-            strip([
-              x0 + ((x1 - x0) * a) / L,
-              y0 + ((y1 - y0) * a) / L,
-              x0 + ((x1 - x0) * b) / L,
-              y0 + ((y1 - y0) * b) / L,
-            ]);
-        }
-        phase = (phase + L) % (dashLength + dashGap);
+    for (const line of tile.centre_lines)
+      for (const piece of dashSegments(pts(line), dashLength, dashGap)) strip(piece);
+    // lane and edge lines (ADR 0019): [kind, level, x, y, ...], level 2 on a tunnel floor
+    for (const [family, lines] of /** @type {const} */ ([
+      ['lane', tile.lane_lines ?? []],
+      ['edge', tile.edge_lines ?? []],
+    ]))
+      for (const [kind, level, ...line] of lines) {
+        const [dash, gap] = dashPattern(family, kind, street);
+        for (const piece of dashSegments(pts(line), dash, gap)) strip(piece, markingWidth / 2, level === 2);
       }
-    }
     for (const stripe of tile.crossings) {
       const p = pts(stripe);
       quad(
@@ -541,7 +539,23 @@ function streetDetails(ground, tiles, street) {
   );
   m.receiveShadow = true;
   m.renderOrder = 3;
-  return m;
+  if (!T.length) return m;
+  const inside = new THREE.BufferGeometry();
+  inside.setAttribute('position', new THREE.Float32BufferAttribute(T, 3));
+  const lines = new THREE.Mesh(
+    inside,
+    new THREE.MeshBasicMaterial({
+      color: '#d8d4c6',
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -12,
+    }),
+  );
+  lines.renderOrder = 3;
+  const group = new THREE.Group();
+  group.add(m, lines);
+  return group;
 }
 
 /**

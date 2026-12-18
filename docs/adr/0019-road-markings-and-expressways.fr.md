@@ -1,0 +1,41 @@
+# ADR 0019 : Marquage des voies et voies rapides
+
+_[English](0019-road-markings-and-expressways.md)_ · Statut : acceptée · Date : 2026-12-18
+
+## Contexte
+
+Les autoroutes et les routes nationales étaient rangées dans la classe `primary` : le jeu ne
+distinguait pas l'A480 d'un boulevard. Une 2×2 voies est faite de deux tronçons à sens unique, et
+les sens uniques n'avaient aucun marquage ; les tunnels non plus.
+
+## Décision
+
+- `roads.json` reçoit un indicateur `expressway`, ajouté en fin de table : les autoroutes et
+  leurs bretelles, et les routes `trunk` marquées `motorroad=yes` ou à sens unique (chaussées
+  séparées). Une nationale à une seule chaussée qui traverse une ville reste une rue.
+- Le nombre de voies est la largeur de la chaussée comptée en `LANE_WIDTH` (la largeur venait
+  déjà de `lanes`).
+- Les tuiles reçoivent `lane_lines` (tirets entre les voies de même sens, et lignes d'axe dans les
+  tunnels) et `edge_lines` (lignes de rive des voies rapides), sous la forme
+  `[kind, level, x, y, ...]` ; les lignes de niveau 2 sont dessinées sur le sol du tunnel.
+- Les tirets suivent la 7e partie de l'IISR (VC20250404, art. 113 et 114) : lignes d'axe et de
+  voies en T'1 (traits de 1,5 m, intervalles de 5 m) en agglomération et en T1 (3 m, 10 m) en rase
+  campagne et sur les voies rapides ; T4 (39 m, 13 m) le long de la bande d'arrêt d'urgence, T'3
+  (20 m, 6 m) en rive des bretelles, ligne continue le long du terre-plein central. Les lignes
+  d'axe urbaines existantes (3 m, 5 m, aucun type français) passent en T'1, et les routes de
+  campagne reçoivent leur ligne d'axe par `lane_lines`. Les
+  valeurs sont dans `game.json` (`world`) ; les lignes restent plus larges que les 2u à 3u réels
+  (u = 7,5 cm sur voie rapide) pour rester visibles en HD-2D.
+
+## Conséquences
+
+- Les anciennes tuiles sans les nouvelles clés se chargent toujours (les deux sont facultatives).
+- L'aspect des voies rapides (ni passage piéton, ni trottoir, ni piéton ; accotements, glissières)
+  utilise le même indicateur dans une seconde étape.
+
+## Alternatives rejetées
+
+- Une nouvelle classe de route `motorway` : chaque table par classe (vitesses, largeurs, passages
+  piétons) aurait besoin d'une entrée de plus pour ce qui est un indicateur en plus de `primary`.
+- Dessiner les lignes depuis `roads.json` dans le jeu : les tuiles portent déjà les lignes d'axe
+  coupées aux carrefours, et seule la construction des tuiles connaît les zones de carrefour.

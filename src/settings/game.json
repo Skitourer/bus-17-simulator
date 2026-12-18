@@ -1827,18 +1827,60 @@
       "doc": "Width of the centre lines, wider than real ones to stay visible at the HD-2D resolution."
     },
     "dashLength": {
-      "value": 3,
+      "value": 1.5,
       "unit": "m",
       "min": 0.5,
       "max": 20,
-      "doc": "Length of a dash of the centre lines."
+      "doc": "Length of a dash of the centre lines and lane lines in built-up areas: type T'1, 1.5 m dashes with 5 m gaps (IISR 7th part, art. 113-1 B and 113-2 A.2)."
     },
     "dashGap": {
       "value": 5,
       "unit": "m",
       "min": 0.5,
       "max": 30,
-      "doc": "Gap between two dashes of the centre lines."
+      "doc": "Gap between two dashes of the centre and lane lines in built-up areas (T'1)."
+    },
+    "ruralDash": {
+      "value": 3,
+      "unit": "m",
+      "min": 0.5,
+      "max": 100,
+      "doc": "Length of a dash of the centre lines and lane lines in the country and on the expressways: type T1, 3 m dashes with 10 m gaps (IISR 7th part, art. 113-1 B and 113-2 A.2)."
+    },
+    "ruralGap": {
+      "value": 10,
+      "unit": "m",
+      "min": 0.5,
+      "max": 100,
+      "doc": "Gap between two dashes of the centre and lane lines in the country and on the expressways (T1)."
+    },
+    "shoulderDash": {
+      "value": 39,
+      "unit": "m",
+      "min": 0.5,
+      "max": 100,
+      "doc": "Length of a dash of the line along the hard shoulder of an expressway: type T4, 39 m dashes with 13 m gaps (IISR 7th part, art. 113-2 B.3 and 114-4.B)."
+    },
+    "shoulderGap": {
+      "value": 13,
+      "unit": "m",
+      "min": 0.5,
+      "max": 100,
+      "doc": "Gap between two dashes of the line along the hard shoulder (T4, IISR art. 113-1 B)."
+    },
+    "linkEdgeDash": {
+      "value": 20,
+      "unit": "m",
+      "min": 0.5,
+      "max": 100,
+      "doc": "Length of a dash of the edge line of an expressway link: type T'3, 20 m dashes with 6 m gaps (IISR 7th part, art. 113-2 B.2)."
+    },
+    "linkEdgeGap": {
+      "value": 6,
+      "unit": "m",
+      "min": 0.5,
+      "max": 100,
+      "doc": "Gap between two dashes of the edge line of an expressway link (T'3, IISR art. 113-1 B)."
     },
     "deckCatch": {
       "value": 2.5,

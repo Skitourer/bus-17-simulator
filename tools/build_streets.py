@@ -18,6 +18,11 @@ Geometry: see tools/streets.py and ADR 0003. All coordinates in decimetres.
                       "sidewalks": [[ring, ...], ...]   (like "road"),
                       "kerbs": [[x, y, ...], ...]   (carriageway outline along sidewalks),
                       "centre_lines": [[x, y, ...], ...]   (dashed, stopped before junctions),
+                      "lane_lines": [[kind, level, x, y, ...], ...]   (dashed lines between the lanes,
+                                    and the centre lines in the tunnels and the country; kind 0 T'1
+                                    in town, 1 T1; level 0 ground, 2 tunnel; see streets.LineKind),
+                      "edge_lines": [[kind, level, x, y, ...], ...]   (expressway edge lines; kind 0
+                                    continuous, 1 long dashes along the hard shoulder),
                       "crossings": [[x, y, x, y, x, y, x, y], ...]   (zebra stripes),
                       "buildings": [[height, kind, style, roof_rise, roof_shape, x, y, ...], ...]   (see
                                          build_buildings.py; clipped off the carriageway, CCW),
@@ -79,6 +84,7 @@ from streets import (
     PROFILE_STEP,
     SIDEWALK,
     TREE_CLEARANCE,
+    Marking,
     Profile,
     RoadEdge,
     RoadHeights,
@@ -88,11 +94,13 @@ from streets import (
     clear_trees,
     clip_building,
     crossings,
+    edge_lines,
     flat_vertices,
     grid_triangles,
     junction_radii,
     keep_out_zone,
     kerb_lines,
+    lane_lines,
     lintels,
     load_edges,
     passage_zone,
@@ -238,6 +246,15 @@ def group_by_tile(
         x = sum(p[0] for p in coords) / len(coords) if is_polygon else coords[0][0]
         y = sum(p[1] for p in coords) / len(coords) if is_polygon else coords[0][1]
         out[tile_of(x, y, bx0, by0)].append(coords)
+    return out
+
+
+def markings_by_tile(markings: list[Marking], bx0: float, by0: float) -> dict[TileKey, list[Marking]]:
+    """Marking lines grouped by the tile of their first point."""
+    out: defaultdict[TileKey, list[Marking]] = defaultdict(list)
+    for marking in markings:
+        x, y = marking[2][0]
+        out[tile_of(x, y, bx0, by0)].append(marking)
     return out
 
 
@@ -407,6 +424,8 @@ class World:
     sidewalks: BaseGeometry
     junctions: BaseGeometry
     marks: dict[TileKey, list[list[Point]]]
+    lanes: dict[TileKey, list[Marking]]
+    rims: dict[TileKey, list[Marking]]
     zebras: dict[TileKey, list[list[Point]]]
     kerbs: dict[TileKey, list[list[Point]]]
     buildings: Footprints
@@ -498,6 +517,8 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         sidewalks=sidewalks,
         junctions=union_all([ShapelyPoint(ends[k]).buffer(r + JUNCTION_MARGIN) for k, r in radii.items()]),
         marks=group_by_tile([(line, False) for line in centre_lines(edges, radii)], bx0, by0),
+        lanes=markings_by_tile(lane_lines(edges, radii), bx0, by0),
+        rims=markings_by_tile(edge_lines(edges, radii), bx0, by0),
         zebras=group_by_tile([(poly, True) for poly in crossings(edges, radii)], bx0, by0),
         kerbs=group_by_tile([(line, False) for line in kerb_lines(surface, sidewalks)], bx0, by0),
         buildings=buildings,
@@ -621,6 +642,12 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
             'sidewalks': rings_of(MultiPolygon(walk_pieces), ox, oy) if walk_pieces else [],
             'kerbs': [flat_dm(line, ox, oy) for line in w.kerbs.get((i, j), [])],
             'centre_lines': [flat_dm(line, ox, oy) for line in w.marks.get((i, j), [])],
+            'lane_lines': [
+                [kind, level, *flat_dm(line, ox, oy)] for kind, level, line in w.lanes.get((i, j), [])
+            ],
+            'edge_lines': [
+                [kind, level, *flat_dm(line, ox, oy)] for kind, level, line in w.rims.get((i, j), [])
+            ],
             'crossings': [flat_dm(poly, ox, oy) for poly in w.zebras.get((i, j), [])],
             'buildings': [
                 [*head, *(v for x, y in ring for v in (dm(x - ox), dm(y - oy)))]
