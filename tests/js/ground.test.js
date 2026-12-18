@@ -9,6 +9,7 @@ function oneTile(
   /** @type {number[][]} */ bridges = [],
   /** @type {number[]} */ waterMetres = [],
   /** @type {number[][][]} */ water = [],
+  /** @type {number[][][]} */ road = [],
 ) {
   /** @type {import('../../src/hd2d/ground.js').TileIndex} */
   const index = { x0: 0, y0: 0, size: 20, step: 10, nx: 1, ny: 1, tiles: ['0_0'] };
@@ -17,7 +18,7 @@ function oneTile(
       '0_0',
       {
         ground: metres.map((m) => m * 10),
-        road: [],
+        road,
         sidewalks: [],
         kerbs: [],
         centre_lines: [],
@@ -145,6 +146,17 @@ describe('Ground', () => {
     expect(ground.inWater(12, 18)).toBe(true);
     expect(ground.inWater(18, 12)).toBe(false);
     expect(ground.inWater(-5, 5)).toBe(false); // outside the tiles
+  });
+
+  it('finds the carriageway on the ground, and forgets it with its tile (piers off the roads)', () => {
+    const road = [[[0, 0, 100, 0, 100, 50]]];
+    const ground = oneTile([0, 0, 0, 0, 0, 0, 0, 0, 0], [], [], [], road);
+    expect(ground.onRoad(8, 2)).toBe(true);
+    expect(ground.onRoad(8, 7)).toBe(false);
+    expect(ground.onRoad(2, 8)).toBe(false);
+    expect(ground.inWater(8, 2)).toBe(false);
+    ground.removeTile('0_0');
+    expect(ground.onRoad(8, 2)).toBe(false);
   });
 
   it('lets a vehicle cross the water only on a bridge deck', () => {
