@@ -28,8 +28,10 @@ at all; the tunnels had none either.
 ## Consequences
 
 - Older tiles without the new keys still load (both are optional).
-- The look of the expressways (no crossing, sidewalk or pedestrian, shoulders, barriers) uses the
-  same flag in a second step.
+- The expressways have no crossing, sidewalk, kerb or pedestrian. Each one-way carriageway (not a
+  link) has a 2.5 m hard shoulder on its right, inside the road surface. The tiles gain `barriers`
+  (`[kind, x, y, ...]`): a concrete wall in the central reserve and a steel rail beyond the
+  shoulder, or on both sides of a link or a two-way expressway.
 
 ## Rejected alternatives
 

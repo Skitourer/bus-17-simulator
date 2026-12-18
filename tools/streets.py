@@ -400,8 +400,10 @@ def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profi
 
 
 def carriageway(edges: Sequence[RoadEdge]) -> Polygon | MultiPolygon:
-    """Union of the ground-level road surfaces (round ends close junctions and roundabouts)."""
+    """Union of the ground-level road surfaces (round ends close junctions and roundabouts), with the hard
+    shoulders of the expressways."""
     shapes = [LineString(e.coords).buffer(e.width / 2, quad_segs=4) for e in edges if e.level == 'ground']
+    shapes += [hard_shoulder(e) for e in edges if e.level == 'ground' and has_shoulder(e)]
     union = shapely.union_all(shapes)
     if not isinstance(union, Polygon | MultiPolygon):
         raise ValueError(f'unexpected carriageway geometry: {union.geom_type}')
@@ -791,11 +793,12 @@ STRIPE, STRIPE_GAP = 0.5, 0.5
 
 
 def sidewalk_zone(edges: Sequence[RoadEdge], surface: BaseGeometry) -> BaseGeometry:
-    """SIDEWALK-wide strips beside the carriageway of the streets that have sidewalks."""
+    """SIDEWALK-wide strips beside the carriageway of the streets that have sidewalks (not the
+    expressways)."""
     shapes = [
         LineString(e.coords).buffer(e.width / 2 + SIDEWALK, quad_segs=4)
         for e in edges
-        if e.level == 'ground' and e.cls not in NO_SIDEWALK
+        if e.level == 'ground' and e.cls not in NO_SIDEWALK and 'expressway' not in e.flags
     ]
     return shapely.union_all(shapes).difference(surface)
 
@@ -938,8 +941,7 @@ def edge_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marki
         if line is None:
             continue
         level = 2 if e.level == 'tunnel' else 0
-        # the traffic of a reversed one-way edge runs from b to a: its right is the left of the line
-        right = -1.0 if 'oneway_reverse' not in e.flags else 1.0
+        right = right_sign(e)
         outer = LineKind.LINK_DASH if 'link' in e.flags else LineKind.SHOULDER_DASH
         sides = [(right, outer), (-right, LineKind.CONTINUOUS if one_way(e) else outer)]
         for sign, kind in sides:
@@ -949,11 +951,68 @@ def edge_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marki
     return out
 
 
+# hard shoulder of the expressways: 2.5 m wide on the right of each carriageway (French motorways, ICTAAL;
+# urban expressways often narrower, not told apart by OSM), none on the links
+SHOULDER = 2.5  # m
+# crash barriers (ADR 0019): a concrete wall in the central reserve, this far from the carriageway edge, and
+# a steel rail on posts this far beyond the hard shoulder or the edge of a link
+RESERVE_BARRIER_GAP = 0.6  # m
+RAIL_GAP = 0.5  # m
+
+
+class BarrierKind:
+    """Kinds of the crash barriers in the tiles (`barriers`)."""
+
+    CONCRETE = 0
+    STEEL = 1
+
+
+def has_shoulder(e: RoadEdge) -> bool:
+    """Whether an edge has a hard shoulder: a one-way expressway carriageway, not a link."""
+    return 'expressway' in e.flags and one_way(e) and 'link' not in e.flags
+
+
+def right_sign(e: RoadEdge) -> float:
+    """-1 when the right of the traffic is the right of the line (shapely offsets are positive to the left),
+    1 on a reversed one-way edge, whose traffic runs from b to a."""
+    return 1.0 if 'oneway_reverse' in e.flags else -1.0
+
+
+def hard_shoulder(e: RoadEdge) -> BaseGeometry:
+    """The strip of a carriageway and its hard shoulder on the right of the traffic."""
+    return LineString(e.coords).buffer(right_sign(e) * (e.width / 2 + SHOULDER), single_sided=True)
+
+
+def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[tuple[int, list[Point]]]:
+    """Crash barriers of the expressways on the ground, stopped before junctions: a concrete wall on the
+    left of each one-way carriageway (the central reserve) and a steel rail on its right beyond the hard
+    shoulder; a steel rail on both sides of the links and of the two-way expressways."""
+    out: list[tuple[int, list[Point]]] = []
+    for e in edges:
+        if e.level != 'ground' or 'expressway' not in e.flags:
+            continue
+        line = trimmed(e, radii)
+        if line is None:
+            continue
+        right = right_sign(e)
+        outer = e.width / 2 + (SHOULDER if has_shoulder(e) else 0.0) + RAIL_GAP
+        sides = [(right * outer, BarrierKind.STEEL)]
+        if one_way(e) and 'link' not in e.flags:
+            sides.append((-right * (e.width / 2 + RESERVE_BARRIER_GAP), BarrierKind.CONCRETE))
+        else:
+            sides.append((-right * (e.width / 2 + RAIL_GAP), BarrierKind.STEEL))
+        for offset, kind in sides:
+            points = offset_line(line, offset)
+            if points is not None:
+                out.append((kind, points))
+    return out
+
+
 def crossings(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[list[Point]]:
     """Zebra stripes (4-corner polygons) across main roads just outside their junctions."""
     out: list[list[Point]] = []
     for e in edges:
-        if e.level != 'ground' or e.cls not in CROSSING_CLASSES:
+        if e.level != 'ground' or e.cls not in CROSSING_CLASSES or 'expressway' in e.flags:
             continue
         line = LineString(e.coords)
         for node, at_start in ((e.a, True), (e.b, False)):

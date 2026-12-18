@@ -41,6 +41,8 @@ export class Walkways {
    */
   constructor(roads, speeds) {
     const tunnel = roads.flags.indexOf('tunnel');
+    // nobody walks along a motorway or an expressway (ADR 0019)
+    const expressway = roads.flags.indexOf('expressway');
     // people walk in towns, villages and hamlets only (#94)
     const builtUp = roads.flags.indexOf('built_up');
     /** @type {Walkway[]} */
@@ -53,6 +55,7 @@ export class Walkways {
       const [a, b, cls, widthDm, , mask] = edge;
       if (!classSpeed(roads.classes[cls], speeds) || (tunnel >= 0 && mask & (1 << tunnel))) continue;
       if (builtUp >= 0 && !(mask & (1 << builtUp))) continue;
+      if (expressway >= 0 && mask & (1 << expressway)) continue;
       const pts = Float64Array.from(edge.slice(6), (v) => v / 10);
       const cum = cumulative(pts);
       const id = this.edges.length;
