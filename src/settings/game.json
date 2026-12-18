@@ -2348,6 +2348,13 @@
     }
   },
   "audio": {
+    "splitPan": {
+      "value": 0.7,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Split screen (#51): stereo pan of the sounds of a view at the edge of the screen, so that each player hears its own bus on its side (0: every sound in the middle, 1: wholly in one ear)."
+    },
     "volumeLow": {
       "value": 0.25,
       "unit": "ratio",

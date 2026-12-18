@@ -5,7 +5,8 @@
  * the stop request bell and the reversing alarm synthesised, and the spoken announcement of the next stop (Web Speech API, the voice
  * of the browser). The tram (#139) is synthesised: whine of the traction motors, rolling on the rails, brake
  * squeal, door beeps and the warning gong; the bus horn too. Browsers start audio only after a key press or
- * a click on the page: `wake()` is called on each of them.
+ * a click on the page: `wake()` is called on each of them. In a split-screen game (#51) each player has its own
+ * sounds, panned towards its view, all through one `Mixer`.
  */
 import { engineTone, tramTone } from './sounds.js';
 
@@ -14,24 +15,72 @@ import { engineTone, tramTone } from './sounds.js';
 const ENGINE_URL = 'assets/audio/bus-engine.ogg',
   DOORS_URL = 'assets/audio/bus-doors.ogg';
 
+/** The audio output shared by the sounds of every player: one context, its master gain and compressor. */
+export class Mixer {
+  /** @param {number} gain master gain (0 mutes everything) */
+  constructor(gain) {
+    this.gain = gain;
+    /** @type {AudioContext | null} */
+    this.context = null;
+    /** @type {GainNode | null} */
+    this.master = null;
+    /** @type {SoundPlayer[]} the sounds of each player, started with the context */
+    this.voices = [];
+    /** @type {Map<string, Promise<AudioBuffer>>} recordings decoded once for every player */
+    this.recordings = new Map();
+  }
+
+  /** Start the audio after a gesture of the player (once), or resume it after a pause of the browser. */
+  wake() {
+    if (this.gain <= 0) return;
+    if (!this.context) this.start();
+    else if (this.context.state === 'suspended') void this.context.resume();
+  }
+
+  start() {
+    const ctx = new AudioContext();
+    this.context = ctx;
+    this.master = ctx.createGain();
+    this.master.gain.value = this.gain;
+    // a compressor softens the peaks when several sounds play together
+    this.master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
+    for (const voice of this.voices) void voice.start();
+  }
+
+  /** A recording, decoded once. @param {string} url */
+  recording(url) {
+    if (!this.context) throw new Error('the audio has not started');
+    let decoded = this.recordings.get(url);
+    if (!decoded) this.recordings.set(url, (decoded = load(this.context, url)));
+    return decoded;
+  }
+}
+
 export class SoundPlayer {
   /**
-   * @param {AudioSettings} params @param {number} gain master gain (0 mutes everything)
-   * @param {{announce: boolean, language: string}} speech spoken announcements, and their language
+   * @param {AudioSettings} params @param {Mixer} mixer the shared output, which starts these sounds
+   * @param {{announce: boolean, language: string, queue?: boolean}} speech spoken announcements, their
+   * language, and whether they wait for those of the other players instead of cutting them
    * @param {'bus' | 'tram'} vehicle what the player drives
    */
-  constructor(params, gain, speech, vehicle = 'bus') {
+  constructor(params, mixer, speech, vehicle = 'bus') {
     this.p = params;
+    this.mixer = mixer;
+    mixer.voices.push(this);
+    /** left (-1) to right (1): towards the player's view on a split screen */
+    this.pan = 0;
+    /** @type {StereoPannerNode | null} */
+    this.panner = null;
     this.vehicle = vehicle;
     /** @type {{whine: OscillatorNode, band: BiquadFilterNode, whineLevel: GainNode, roll: BiquadFilterNode, rollLevel: GainNode, squeal: OscillatorNode, squealLevel: GainNode} | null} */
     this.tram = null;
     /** @type {{oscillators: OscillatorNode[], level: GainNode} | null} */
     this.hornNotes = null;
-    this.gain = gain;
+    this.gain = mixer.gain;
     this.speech = speech;
     /** @type {AudioContext | null} */
     this.context = null;
-    /** @type {GainNode | null} */
+    /** @type {AudioNode | null} where every sound of this player goes */
     this.master = null;
     /** @type {{source: AudioBufferSourceNode, filter: BiquadFilterNode, level: GainNode} | null} */
     this.engine = null;
@@ -39,25 +88,27 @@ export class SoundPlayer {
     this.doorRecording = null;
   }
 
-  /** Start the audio after a gesture of the player (once), or resume it after a pause of the browser. */
-  wake() {
-    if (this.gain <= 0) return;
-    if (!this.context) void this.start();
-    else if (this.context.state === 'suspended') void this.context.resume();
+  /** Pan the sounds towards the player's view. @param {number} pan -1 (left) to 1 (right) */
+  setPan(pan) {
+    this.pan = pan;
+    if (this.panner) this.panner.pan.value = pan;
   }
 
+  /** Called by the mixer once the audio context runs. */
   async start() {
-    const ctx = new AudioContext();
+    const ctx = /** @type {AudioContext} */ (this.mixer.context);
     this.context = ctx;
-    this.master = ctx.createGain();
-    this.master.gain.value = this.gain;
-    // a compressor softens the peaks when several sounds play together
-    this.master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
+    this.panner = ctx.createStereoPanner();
+    this.panner.pan.value = this.pan;
+    this.panner.connect(/** @type {GainNode} */ (this.mixer.master));
+    this.master = this.panner;
     if (this.vehicle === 'tram') {
       this.tram = tramVoices(ctx, this.master);
       return;
     }
-    const [engine, doors] = await Promise.all([ENGINE_URL, DOORS_URL].map((url) => load(ctx, url)));
+    const [engine, doors] = await Promise.all(
+      [ENGINE_URL, DOORS_URL].map((url) => this.mixer.recording(url)),
+    );
     this.doorRecording = doors;
     // the engine: the idling part of the recording in a loop, its rate and filter following the drive
     const source = ctx.createBufferSource();
@@ -254,7 +305,8 @@ export class SoundPlayer {
     line.lang = this.speech.language;
     line.rate = this.p.announceRate;
     line.volume = Math.min(1, this.gain / this.p.volumeHigh);
-    speechSynthesis.cancel();
+    // alone, a new announcement cuts the last one; with several players, it waits for the others' (#51)
+    if (!this.speech.queue) speechSynthesis.cancel();
     speechSynthesis.speak(line);
   }
 }
@@ -262,7 +314,7 @@ export class SoundPlayer {
 /**
  * The tram voices, silent until `setTram`: a sawtooth whine through a band-pass, white noise through a
  * low-pass for the rolling, a sine for the squeal.
- * @param {AudioContext} ctx @param {GainNode} out
+ * @param {AudioContext} ctx @param {AudioNode} out
  */
 function tramVoices(ctx, out) {
   const whine = ctx.createOscillator();

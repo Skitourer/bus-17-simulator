@@ -1,6 +1,7 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import {
+  viewPan,
   doorSound,
   engineTone,
   masterGain,
@@ -122,5 +123,17 @@ describe('reverseAlarm', () => {
     expect(reverseAlarm(0.5, 0.1, 5, A)).toEqual({ timer: 0, beep: false });
     expect(reverseAlarm(0.5, 0.1, 0, A)).toEqual({ timer: 0, beep: false });
     expect(reverseAlarm(0, 0.1, -1, A).beep).toBe(true);
+  });
+});
+
+describe('viewPan (#51)', () => {
+  it('pans each view of a side-by-side screen towards its side', () => {
+    expect(viewPan({ x: 0, w: 500 }, 1000, 0.7)).toBeCloseTo(-0.35);
+    expect(viewPan({ x: 500, w: 500 }, 1000, 0.7)).toBeCloseTo(0.35);
+  });
+
+  it('keeps views across the whole width in the middle', () => {
+    expect(viewPan({ x: 0, w: 1000 }, 1000, 0.7)).toBeCloseTo(0);
+    expect(viewPan({ x: 0, w: 0 }, 0, 0.7)).toBe(0);
   });
 });

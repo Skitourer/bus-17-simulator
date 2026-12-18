@@ -27,7 +27,8 @@ python -m http.server 8017
 Then open <http://localhost:8017/>, pick a line, a direction, a day and a departure, and drive.
 Keys: Z/↑ accelerate · S/↓ brake, press again at a stop to reverse · Q D/← → steer · M map · P pause.
 Up to four players on a split screen: choose their number at the top of the menu; two players share
-the keyboard (the first one on ZQSD, the second one on the arrows), the others drive with a gamepad.
+the keyboard (the first one on ZQSD, the second one on the arrows), the others drive with a gamepad. Each player hears its own bus on the side of
+its view, and the map shows every player.
 
 ## Development
 

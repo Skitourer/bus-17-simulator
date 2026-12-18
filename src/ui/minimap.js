@@ -5,6 +5,7 @@
  * Les chemins sont construits une fois (Path2D en metres) puis dessines avec une transformation.
  */
 import { t } from '../i18n/i18n.js';
+import { mapFrame } from '../hd2d/split.js';
 
 const STYLE = {
   land: '#ece7da',
@@ -19,6 +20,8 @@ const STYLE = {
   tram: '#8a6fa8',
   rail: '#8d8d8d',
 };
+/** arrow of each player on the map (#51): the first in orange as with one player */
+const PLAYER_COLOURS = ['#ff7a1a', '#2f9bff', '#c04bd6', '#2fbf5a'];
 
 export class Minimap {
   /**
@@ -208,8 +211,10 @@ export class Minimap {
    * @param {{x:number, y:number, h:number}} bp position et cap du bus @param {number} nextStop
    * @param {readonly {x: number, y: number, line: string, tram?: boolean}[]} [buses] the other buses of every
    * line (#48, #130) and the trams (#140)
+   * @param {readonly {x: number, y: number, h: number}[]} [others] the other players of a split-screen game
+   * (#51): their arrows, numbered, and the map keeps them all in sight
    */
-  draw(bp, nextStop, buses = []) {
+  draw(bp, nextStop, buses = [], others = []) {
     if (this.root.classList.contains('hidden') || !this.track) return;
     const cv = this.cv,
       g = this.g,
@@ -221,11 +226,17 @@ export class Minimap {
       cv.height = Math.round(h * dpr);
     }
     const tr = this.track;
-    if (this.follow) {
+    let z = this.zoom;
+    if (this.follow && others.length) {
+      // 24 px of room between the arrows and the edge of the map
+      const frame = mapFrame([bp, ...others], w, h, z, 24);
+      this.cx = frame.x;
+      this.cy = frame.y;
+      z = frame.zoom;
+    } else if (this.follow) {
       this.cx = bp.x;
       this.cy = bp.y;
     }
-    const z = this.zoom;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = STYLE.land;
     g.fillRect(0, 0, w, h);
@@ -369,23 +380,34 @@ export class Minimap {
     g.fillStyle = this.color;
     g.lineWidth = 2;
     if (this.busView !== 'none') for (const o of buses) if (o.line === this.lineId) mark(o, 5);
-    // bus : fleche orientee
-    const [bx, by] = toS(bp.x, bp.y);
-    g.save();
-    g.translate(bx, by);
-    g.rotate(-bp.h);
-    g.fillStyle = '#ff7a1a';
-    g.strokeStyle = '#1a1a1a';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(10, 0);
-    g.lineTo(-7, -7);
-    g.lineTo(-3, 0);
-    g.lineTo(-7, 7);
-    g.closePath();
-    g.fill();
-    g.stroke();
-    g.restore();
+    // the players' buses: oriented arrows, numbered when there are several
+    const arrows = [bp, ...others];
+    arrows.forEach((one, k) => {
+      const [bx, by] = toS(one.x, one.y);
+      g.save();
+      g.translate(bx, by);
+      g.rotate(-one.h);
+      g.fillStyle = PLAYER_COLOURS[k % PLAYER_COLOURS.length];
+      g.strokeStyle = '#1a1a1a';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(10, 0);
+      g.lineTo(-7, -7);
+      g.lineTo(-3, 0);
+      g.lineTo(-7, 7);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.restore();
+      if (arrows.length > 1) {
+        g.font = '8px "Press Start 2P", monospace';
+        g.fillStyle = '#1a1a1a';
+        g.strokeStyle = 'rgba(255,255,255,0.9)';
+        g.lineWidth = 3;
+        g.strokeText(String(k + 1), bx + 9, by - 7);
+        g.fillText(String(k + 1), bx + 9, by - 7);
+      }
+    });
     // echelle
     const m = [20, 50, 100, 200, 500, 1000, 2000].find((v) => v * z > 50) || 5000;
     g.fillStyle = '#222';
