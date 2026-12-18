@@ -8,6 +8,8 @@ from streets import (
     BANK,
     BUILDING_CLEARANCE,
     CROSSING_DEPTH,
+    DECK_BARRIER_ROOM,
+    LEVELS,
     PASSAGE_CLEARANCE,
     SHOULDER,
     SIDEWALK,
@@ -550,7 +552,7 @@ def test_expressway_barriers_stand_in_the_reserve_and_beyond_the_shoulder() -> N
     east = RoadEdge(1, 2, 7.0, frozenset({'oneway', 'expressway'}), [(0.0, 0.0), (100.0, 0.0)], 'primary')
     link = RoadEdge(3, 4, 4.0, frozenset({'oneway', 'expressway', 'link'}), [(0.0, 50.0), (100.0, 50.0)])
     street = RoadEdge(5, 6, 7.0, frozenset({'oneway'}), [(0.0, 90.0), (100.0, 90.0)])
-    found = {(kind, round(pts[0][1], 2)) for kind, pts in barriers([east, link, street], {})}
+    found = {(kind, round(pts[0][1], 2)) for kind, _, pts in barriers([east, link, street], {})}
     assert found == {
         (BarrierKind.STEEL, -(3.5 + SHOULDER + 0.5)),
         (BarrierKind.CONCRETE, 4.1),
@@ -565,7 +567,7 @@ def test_expressway_barriers_stop_where_a_slip_road_leaves() -> None:
     exit_ = RoadEdge(
         3, 4, 4.0, frozenset({'oneway', 'expressway', 'link'}), [(100.0, -3.0), (160.0, -30.0)], 'primary'
     )
-    rails = [pts for kind, pts in barriers([east, exit_], {}) if kind == BarrierKind.STEEL]
+    rails = [pts for kind, _, pts in barriers([east, exit_], {}) if kind == BarrierKind.STEEL]
     outer = [pts for pts in rails if abs(pts[0][1] + (3.5 + SHOULDER + 0.5)) < 0.01]
     # the outer rail of the expressway is cut where the exit crosses it, in two parts
     assert len(outer) == 2
@@ -583,6 +585,37 @@ def test_expressway_decks_carry_the_hard_shoulder() -> None:
     street = RoadEdge(3, 4, 7.0, frozenset({'bridge'}), [(0.0, 50.0), (100.0, 50.0)])
     line, half = deck_line(east)
     # the shoulder lies on the right of the traffic going east: the deck centre moves south
-    assert half == (7.0 + SHOULDER) / 2
+    assert half == (7.0 + SHOULDER) / 2 + DECK_BARRIER_ROOM
     assert line.coords[0][1] == -SHOULDER / 2
     assert deck_line(street)[1] == 3.5
+
+
+def test_expressway_decks_carry_their_barriers_and_markings() -> None:
+    deck = RoadEdge(1, 2, 7.0, frozenset({'oneway', 'expressway', 'bridge'}), [(0.0, 0.0), (100.0, 0.0)])
+    walls = barriers([deck], {})
+    # the same barriers as on the ground, on the deck level, in front of the parapet
+    assert {(kind, level) for kind, level, _ in walls} == {
+        (BarrierKind.STEEL, LEVELS['bridge']),
+        (BarrierKind.CONCRETE, LEVELS['bridge']),
+    }
+    _, half = deck_line(deck)
+    assert all(abs(pts[0][1] + SHOULDER / 2) < half for _, _, pts in walls)
+    assert {level for _, level, _ in lane_lines([deck], {})} == {LEVELS['bridge']}
+    assert {level for _, level, _ in edge_lines([deck], {})} == {LEVELS['bridge']}
+
+
+def test_link_markings_stop_at_the_main_carriageway() -> None:
+    east = RoadEdge(1, 2, 7.0, frozenset({'oneway', 'expressway'}), [(0.0, 0.0), (200.0, 0.0)], 'primary')
+    # an entry joining from the right of the traffic going east, over the hard shoulder and the lanes
+    entry = RoadEdge(
+        3, 4, 7.0, frozenset({'oneway', 'expressway', 'link'}), [(40.0, -30.0), (100.0, -1.0)], 'primary'
+    )
+    lines = edge_lines([east, entry], {})
+    main = [pts for _, _, pts in lines if all(abs(y) < 4 for _, y in pts) and len(pts) == 2]
+    # the lines of the expressway go on whole
+    assert any(pts[0][0] == 0.0 and pts[-1][0] == 200.0 for pts in main)
+    # the link's lines end before they cross the carriageway and its hard shoulder
+    link = [pts for _, _, pts in lines if pts not in main]
+    assert link
+    for pts in link:
+        assert all(y < -3.5 - SHOULDER + 0.01 for _, y in pts)

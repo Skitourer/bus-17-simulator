@@ -32,9 +32,14 @@ les sens uniques n'avaient aucun marquage ; les tunnels non plus.
 - Les anciennes tuiles sans les nouvelles clés se chargent toujours (les deux sont facultatives).
 - Les voies rapides n'ont ni passage piéton, ni trottoir, ni bordure, ni piéton. Chaque chaussée
   à sens unique (hors bretelle) a une bande d'arrêt d'urgence de 2,5 m à sa droite, dans la
-  surface de la route. Les tuiles reçoivent `barriers` (`[kind, x, y, ...]`) : un mur en béton
+  surface de la route. Les tuiles reçoivent `barriers` (`[kind, level, x, y, ...]`) : un mur en béton
   sur le terre-plein central et une glissière métallique au-delà de la bande d'arrêt d'urgence, ou
   des deux côtés d'une bretelle ou d'une voie rapide à double sens.
+- Mise à jour (échangeurs) : les tabliers des ponts portent aussi leur marquage et leurs
+  glissières (niveau 1, à la hauteur du tablier) ; un tablier de voie rapide est élargi de 1 m de
+  chaque côté pour que les glissières se tiennent devant son parapet. Là où des chaussées se
+  chevauchent à une bretelle, une glissière s'arrête à l'autre chaussée, et les lignes d'une
+  bretelle s'arrêtent à la voie rapide, dont les lignes continuent.
 
 ## Alternatives rejetées
 

@@ -20,9 +20,11 @@ Geometry: see tools/streets.py and ADR 0003. All coordinates in decimetres.
                       "centre_lines": [[x, y, ...], ...]   (dashed, stopped before junctions),
                       "lane_lines": [[kind, level, x, y, ...], ...]   (dashed lines between the lanes,
                                     and the centre lines in the tunnels and the country; kind 0 T'1
-                                    in town, 1 T1; level 0 ground, 2 tunnel; see streets.LineKind),
-                      "barriers": [[kind, x, y, ...], ...]   (expressway crash barriers on the ground;
-                                  kind 0 concrete wall, 1 steel rail; see streets.BarrierKind),
+                                    in town, 1 T1; level 0 ground, 1 bridge deck, 2 tunnel; see
+                                    streets.LineKind and streets.LEVELS),
+                      "barriers": [[kind, level, x, y, ...], ...]   (expressway crash barriers on the
+                                  ground and the decks; kind 0 concrete wall, 1 steel rail; see
+                                  streets.BarrierKind),
                       "edge_lines": [[kind, level, x, y, ...], ...]   (expressway edge lines; kind 0
                                     continuous, 1 long dashes along the hard shoulder),
                       "crossings": [[x, y, x, y, x, y, x, y], ...]   (zebra stripes),
@@ -265,16 +267,6 @@ def markings_by_tile(markings: list[Marking], bx0: float, by0: float) -> dict[Ti
     return out
 
 
-def barriers_by_tile(
-    found: list[tuple[int, list[Point]]], bx0: float, by0: float
-) -> dict[TileKey, list[tuple[int, list[Point]]]]:
-    """Crash barriers grouped by the tile of their first point."""
-    out: defaultdict[TileKey, list[tuple[int, list[Point]]]] = defaultdict(list)
-    for kind, line in found:
-        out[tile_of(line[0][0], line[0][1], bx0, by0)].append((kind, line))
-    return out
-
-
 # record head (height, kind, style, roof rise) and ring of each building piece, by tile
 type Footprints = defaultdict[TileKey, list[tuple[list[int], list[Point]]]]
 
@@ -443,7 +435,7 @@ class World:
     marks: dict[TileKey, list[list[Point]]]
     lanes: dict[TileKey, list[Marking]]
     rims: dict[TileKey, list[Marking]]
-    rails_beside: dict[TileKey, list[tuple[int, list[Point]]]]
+    rails_beside: dict[TileKey, list[Marking]]
     zebras: dict[TileKey, list[list[Point]]]
     kerbs: dict[TileKey, list[list[Point]]]
     buildings: Footprints
@@ -537,7 +529,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         marks=group_by_tile([(line, False) for line in centre_lines(edges, radii)], bx0, by0),
         lanes=markings_by_tile(lane_lines(edges, radii), bx0, by0),
         rims=markings_by_tile(edge_lines(edges, radii), bx0, by0),
-        rails_beside=barriers_by_tile(barriers(edges, radii), bx0, by0),
+        rails_beside=markings_by_tile(barriers(edges, radii), bx0, by0),
         zebras=group_by_tile([(poly, True) for poly in crossings(edges, radii)], bx0, by0),
         kerbs=group_by_tile([(line, False) for line in kerb_lines(surface, sidewalks)], bx0, by0),
         buildings=buildings,
@@ -664,7 +656,9 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
             'lane_lines': [
                 [kind, level, *flat_dm(line, ox, oy)] for kind, level, line in w.lanes.get((i, j), [])
             ],
-            'barriers': [[kind, *flat_dm(line, ox, oy)] for kind, line in w.rails_beside.get((i, j), [])],
+            'barriers': [
+                [kind, level, *flat_dm(line, ox, oy)] for kind, level, line in w.rails_beside.get((i, j), [])
+            ],
             'edge_lines': [
                 [kind, level, *flat_dm(line, ox, oy)] for kind, level, line in w.rims.get((i, j), [])
             ],

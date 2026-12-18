@@ -443,6 +443,28 @@ function pavingTexture() {
 }
 
 /**
+ * Height of the road at (x, y) on a level of the tiles: the ground (0), the highest bridge deck (1) or a
+ * tunnel floor (2); the ground where the deck or the floor is not loaded.
+ * @param {Ground} ground @param {number} x @param {number} y @param {number} level
+ */
+function levelHeight(ground, x, y, level) {
+  const z = level === 1 ? ground.deckAt(x, y) : level === 2 ? ground.tunnelAt(x, y) : null;
+  return z ?? ground.h(x, y);
+}
+
+/** Whether the deck or tunnel floor of a level is loaded at (x, y); always on the ground. */
+function onLevel(
+  /** @type {Ground} */ ground,
+  /** @type {number} */ x,
+  /** @type {number} */ y,
+  /** @type {number} */ level,
+) {
+  if (level === 1) return ground.deckAt(x, y) !== null;
+  if (level === 2) return ground.tunnelAt(x, y) !== null;
+  return true;
+}
+
+/**
  * Kerb faces (from the road up to the sidewalk) and white markings: dashed centre lines and zebra crossings.
  * @param {Ground} ground @param {Map<string, TileData>} tiles @param {WorldSettings} street
  */
@@ -462,24 +484,21 @@ function streetDetails(ground, tiles, street) {
     P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
     for (let k = 0; k < 6; k++) C.push(col.r, col.g, col.b);
   };
-  /** @param {number} x @param {number} y @param {number} lift @param {boolean} [inTunnel] on its floor */
-  const at = (x, y, lift, inTunnel = false) => [
-    x,
-    ((inTunnel ? ground.tunnelAt(x, y) : null) ?? ground.h(x, y)) + lift,
-    -y,
-  ];
+  /** @param {number} x @param {number} y @param {number} lift @param {number} [level] 1 on a deck, 2 in a tunnel */
+  const at = (x, y, lift, level = 0) => [x, levelHeight(ground, x, y, level) + lift, -y];
   /** flat strip of half-width w from (x0, y0) to (x1, y1) @param {number[]} seg */
-  const strip = ([x0, y0, x1, y1], w = markingWidth / 2, inTunnel = false) => {
-    // a tunnel floor not loaded yet: no line on the hill above it
-    if (inTunnel && (ground.tunnelAt(x0, y0) === null || ground.tunnelAt(x1, y1) === null)) return;
+  const strip = ([x0, y0, x1, y1], w = markingWidth / 2, level = 0) => {
+    const inTunnel = level === 2;
+    // a deck or a tunnel floor not loaded yet: no line on the ground below or the hill above it
+    if (level && (!onLevel(ground, x0, y0, level) || !onLevel(ground, x1, y1, level))) return;
     const L = Math.hypot(x1 - x0, y1 - y0) || 1,
       nx = ((y1 - y0) / L) * w,
       ny = (-(x1 - x0) / L) * w;
     const corners = [
-      at(x0 - nx, y0 - ny, markingLift, inTunnel),
-      at(x0 + nx, y0 + ny, markingLift, inTunnel),
-      at(x1 + nx, y1 + ny, markingLift, inTunnel),
-      at(x1 - nx, y1 - ny, markingLift, inTunnel),
+      at(x0 - nx, y0 - ny, markingLift, level),
+      at(x0 + nx, y0 + ny, markingLift, level),
+      at(x1 + nx, y1 + ny, markingLift, level),
+      at(x1 - nx, y1 - ny, markingLift, level),
     ];
     if (inTunnel)
       T.push(...corners[0], ...corners[1], ...corners[2], ...corners[0], ...corners[2], ...corners[3]);
@@ -506,14 +525,14 @@ function streetDetails(ground, tiles, street) {
     }
     for (const line of tile.centre_lines)
       for (const piece of dashSegments(pts(line), dashLength, dashGap)) strip(piece);
-    // lane and edge lines (ADR 0019): [kind, level, x, y, ...], level 2 on a tunnel floor
+    // lane and edge lines (ADR 0019): [kind, level, x, y, ...], level 1 on a deck, 2 on a tunnel floor
     for (const [family, lines] of /** @type {const} */ ([
       ['lane', tile.lane_lines ?? []],
       ['edge', tile.edge_lines ?? []],
     ]))
       for (const [kind, level, ...line] of lines) {
         const [dash, gap] = dashPattern(family, kind, street);
-        for (const piece of dashSegments(pts(line), dash, gap)) strip(piece, markingWidth / 2, level === 2);
+        for (const piece of dashSegments(pts(line), dash, gap)) strip(piece, markingWidth / 2, level);
       }
     for (const stripe of tile.crossings) {
       const p = pts(stripe);
@@ -767,8 +786,10 @@ function routeStrip(hf, track, guide) {
 
 /**
  * Crash barriers of the expressways (ADR 0019): a concrete wall along the central reserve (kind 0) and a
- * steel rail on posts beyond the hard shoulder (kind 1), standing on the ground.
- * @param {Ground} ground @param {string} key "i_j" @param {number[][]} records [kind, x, y, ...] (dm, relative)
+ * steel rail on posts beyond the hard shoulder (kind 1), standing on the ground or on a bridge deck (level 1),
+ * in front of its parapet.
+ * @param {Ground} ground @param {string} key "i_j" @param {number[][]} records [kind, level, x, y, ...] (dm,
+ * relative)
  * @param {WorldSettings} street
  */
 function crashBarriers(ground, key, records, street) {
@@ -785,14 +806,18 @@ function crashBarriers(ground, key, records, street) {
     P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
     for (let k = 0; k < 6; k++) C.push(col.r, col.g, col.b);
   };
-  for (const [kind, ...flat] of records) {
+  for (const [kind, level, ...flat] of records) {
     const points = [];
     for (let k = 0; k + 1 < flat.length; k += 2) points.push([ox + flat[k] / 10, oy + flat[k + 1] / 10]);
+    /** @param {number} x @param {number} y */
+    const z = (x, y) => levelHeight(ground, x, y, level) + (level === 1 ? street.roadLift : 0);
     for (let k = 0; k + 1 < points.length; k++) {
       const [x0, y0] = points[k],
         [x1, y1] = points[k + 1];
-      const z0 = ground.h(x0, y0),
-        z1 = ground.h(x1, y1);
+      // a deck not loaded yet: no barrier on the ground below it
+      if (!onLevel(ground, x0, y0, level) || !onLevel(ground, x1, y1, level)) continue;
+      const z0 = z(x0, y0),
+        z1 = z(x1, y1);
       if (kind === 0) concreteWall(quad, x0, y0, z0, x1, y1, z1, street, concrete);
       else
         quad(
@@ -807,13 +832,14 @@ function crashBarriers(ground, key, records, street) {
     }
     if (kind === 1)
       for (const [x0, y0, x1, y1] of dashSegments(points, 0.15, street.railPostSpacing - 0.15)) {
-        const z = ground.h(x0, y0);
+        if (!onLevel(ground, x0, y0, level)) continue;
+        const foot = z(x0, y0);
         quad(
           [
-            [x0, z, -y0],
-            [x1, z, -y1],
-            [x1, z + street.railTop, -y1],
-            [x0, z + street.railTop, -y0],
+            [x0, foot, -y0],
+            [x1, foot, -y1],
+            [x1, foot + street.railTop, -y1],
+            [x0, foot + street.railTop, -y0],
           ],
           steel,
         );
