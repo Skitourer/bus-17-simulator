@@ -1882,6 +1882,34 @@
       "max": 100,
       "doc": "Gap between two dashes of the edge line of an expressway link (T'3, IISR art. 113-1 B)."
     },
+    "concreteBarrierHeight": {
+      "value": 0.8,
+      "unit": "m",
+      "min": 0.3,
+      "max": 2,
+      "doc": "Height of the concrete barrier along the central reserve of an expressway (French GBA barriers stand about 0.8 m high)."
+    },
+    "railBottom": {
+      "value": 0.45,
+      "unit": "m",
+      "min": 0,
+      "max": 1.5,
+      "doc": "Height of the lower edge of the steel rail beyond the hard shoulder."
+    },
+    "railTop": {
+      "value": 0.75,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Height of the top of the steel rail and of its posts beyond the hard shoulder."
+    },
+    "railPostSpacing": {
+      "value": 4,
+      "unit": "m",
+      "min": 1,
+      "max": 10,
+      "doc": "Distance between two posts of the steel rail."
+    },
     "deckCatch": {
       "value": 2.5,
       "unit": "m",
