@@ -113,11 +113,12 @@
  */
 
 /**
+ * Driving controls: a key gives true (fully pressed), a gamepad trigger or stick 0 to 1 (#51).
  * @typedef {object} DriveInput
- * @property {boolean} up
- * @property {boolean} down
- * @property {boolean} left
- * @property {boolean} right
+ * @property {boolean | number} up accelerator
+ * @property {boolean | number} down service brake, then reverse
+ * @property {boolean | number} left wheel turned to the left
+ * @property {boolean | number} right wheel turned to the right
  */
 
 export {};

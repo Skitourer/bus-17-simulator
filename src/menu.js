@@ -19,6 +19,14 @@ import { menuMusicGain } from './hd2d/sounds.js';
 import { createMusic, playMusic } from './common/music.js';
 import { LANGUAGES, initI18n, keyLabelParams, t } from './i18n/i18n.js';
 import {
+  PAD_BINDINGS,
+  firstPressed,
+  padBindingsWith,
+  padConflict,
+  padLabel,
+  padState,
+} from './common/gamepad.js';
+import {
   CHOICES,
   DEFAULT_PREFERENCES,
   REMAPPABLE,
@@ -356,7 +364,7 @@ for (const button of document.querySelectorAll('[data-screen]'))
   });
 addEventListener('hashchange', showScreen);
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && !listening && location.hash) location.hash = '';
+  if (e.code === 'Escape' && !listening && !listeningPad && location.hash) location.hash = '';
 });
 
 // ------------------------------------------------------------------ settings
@@ -372,6 +380,8 @@ function storage() {
 let preferences = loadPreferences(storage(), LANGUAGES);
 /** Action waiting for its new key, if any. @type {import('./common/keys.js').Action | null} */
 let listening = null;
+/** Action waiting for its new gamepad button, if any. @type {import('./common/gamepad.js').PadAction | null} */
+let listeningPad = null;
 
 // ------------------------------------------------------------------ music
 const music = createMusic();
@@ -388,7 +398,7 @@ async function changePreferences(/** @type {Partial<typeof preferences>} */ chan
   const languageChanged = 'language' in change && change.language !== preferences.language;
   preferences = { ...preferences, ...change };
   const saved = savePreferences(storage(), preferences);
-  if (languageChanged || 'keys' in change) await translate();
+  if (languageChanged || 'keys' in change || 'pad' in change) await translate();
   renderSettings();
   if ('volume' in change) playMenuMusic();
   $('saveMessage').textContent = t(saved ? 'settings.saved' : 'settings.notSaved');
@@ -396,7 +406,11 @@ async function changePreferences(/** @type {Partial<typeof preferences>} */ chan
 
 /** Translate the page in the chosen language, with the labels of the chosen keys. */
 async function translate() {
-  await initI18n({ language: preferences.language, bindings: bindingsWith(preferences.keys) });
+  await initI18n({
+    language: preferences.language,
+    bindings: bindingsWith(preferences.keys),
+    pad: padBindingsWith(preferences.pad),
+  });
   document.title = t('menu.pageTitle');
   render();
 }
@@ -490,6 +504,7 @@ function renderSettings() {
     (debug) => changePreferences({ debug }),
   );
   renderKeys();
+  renderPad();
 }
 
 async function renderKeys() {
@@ -542,9 +557,82 @@ addEventListener(
   { capture: true },
 );
 
+// Escape stops waiting for a gamepad button
+addEventListener(
+  'keydown',
+  (e) => {
+    if (!listeningPad || e.code !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    listeningPad = null;
+    renderPad();
+  },
+  { capture: true },
+);
+
+/** Gamepad buttons of the actions (#51), each changed by a click then a press on the gamepad. */
+function renderPad() {
+  const bindings = padBindingsWith(preferences.pad);
+  const list = $('padList');
+  list.replaceChildren();
+  for (const name of Object.keys(PAD_BINDINGS)) {
+    const action = /** @type {import('./common/gamepad.js').PadAction} */ (name);
+    const row = document.createElement('label');
+    row.className = 'key-row';
+    row.textContent = t('settings.action.' + action);
+    const button = document.createElement('button');
+    button.className = 'key' + (listeningPad === action ? ' listening' : '');
+    button.textContent = listeningPad === action ? t('settings.pressButton') : padLabel(bindings[action]);
+    button.onclick = () => {
+      // a button already held when the click comes is not taken as the answer
+      const before = firstPad();
+      listeningPad = action;
+      $('padMessage').textContent = '';
+      renderPad();
+      requestAnimationFrame(() => waitForButton(before));
+    };
+    row.append(button);
+    list.append(row);
+    if (listeningPad === action) button.focus();
+  }
+}
+
+/** First gamepad in the standard layout, if any. */
+function firstPad() {
+  for (const gamepad of navigator.getGamepads?.() ?? []) {
+    const state = padState(gamepad);
+    if (state) return state;
+  }
+  return null;
+}
+
+/**
+ * Poll the gamepad until a button goes down, then bind it to the action waiting for one.
+ * @param {import('./common/gamepad.js').PadState | null} before
+ */
+function waitForButton(before) {
+  const action = listeningPad;
+  if (!action) return;
+  const now = firstPad();
+  const index = now ? firstPressed(before, now) : null;
+  if (index === null) {
+    requestAnimationFrame(() => waitForButton(now));
+    return;
+  }
+  listeningPad = null;
+  const taken = padConflict(padBindingsWith(preferences.pad), action, index);
+  if (taken) {
+    $('padMessage').textContent = t('settings.buttonTaken', { action: t('settings.action.' + taken) });
+    renderPad();
+    return;
+  }
+  changePreferences({ pad: { ...preferences.pad, [action]: index } });
+}
+
 $('resetBtn').onclick = () => {
   $('keyMessage').textContent = '';
-  changePreferences({ ...DEFAULT_PREFERENCES, keys: {} });
+  $('padMessage').textContent = '';
+  changePreferences({ ...DEFAULT_PREFERENCES, keys: {}, pad: {} });
 };
 
 async function start() {
