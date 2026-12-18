@@ -486,6 +486,12 @@ function renderSettings() {
     (volume) => changePreferences({ volume }),
   );
   chips(
+    $('splitChips'),
+    CHOICES.split.map((value) => ({ value, label: t('settings.split_' + value) })),
+    preferences.split,
+    (split) => changePreferences({ split }),
+  );
+  chips(
     $('announcementChips'),
     [
       { value: false, label: t('settings.off') },

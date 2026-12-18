@@ -243,7 +243,7 @@ function resize() {
   const w = innerWidth,
     h = innerHeight;
   renderer.setSize(w, h, false);
-  layout = splitScreen(players.length, w, h, false);
+  layout = splitScreen(players.length, w, h, preferences.split === 'sideBySide');
   players.forEach((one, k) => {
     const rect = layout.views[k];
     placeFrame(one.frame, rect);

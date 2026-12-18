@@ -18,6 +18,8 @@ export const CHOICES = Object.freeze(
     traffic: ['none', 'low', 'medium', 'high'],
     pedestrians: ['none', 'low', 'medium', 'high'],
     volume: ['off', 'low', 'medium', 'high'],
+    // views of a split-screen game (#51): side by side or one above the other
+    split: ['sideBySide', 'stacked'],
   }),
 );
 
@@ -51,6 +53,7 @@ export const REMAPPABLE = Object.freeze(
  * @property {'none' | 'low' | 'medium' | 'high'} pedestrians people walking in the streets (#50)
  * @property {'off' | 'low' | 'medium' | 'high'} volume of the sounds
  * @property {boolean} announcements spoken announcement of the next stop
+ * @property {'sideBySide' | 'stacked'} split views of two players side by side or one above the other (#51)
  * @property {Partial<Record<import('../common/keys.js').Action, string>>} keys main key of an action, when changed
  * @property {Partial<Record<import('../common/gamepad.js').PadAction, number>>} pad gamepad button of an action,
  *   when changed (#51)
@@ -67,6 +70,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   pedestrians: 'medium',
   volume: 'medium',
   announcements: true,
+  split: 'sideBySide',
   keys: {},
   pad: {},
   debug: false,
@@ -110,6 +114,7 @@ export function parsePreferences(raw, languages) {
     pedestrians: pick(CHOICES.pedestrians, data.pedestrians, DEFAULT_PREFERENCES.pedestrians),
     volume: pick(CHOICES.volume, data.volume, DEFAULT_PREFERENCES.volume),
     announcements: data.announcements !== false,
+    split: pick(CHOICES.split, data.split, DEFAULT_PREFERENCES.split),
     keys,
     pad,
     debug: data.debug === true,
