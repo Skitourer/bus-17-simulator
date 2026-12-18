@@ -371,6 +371,50 @@
       "doc": "The SAE shows the delay or advance once it exceeds this value, else 'on time'."
     }
   },
+  "score": {
+    "servedStop": {
+      "value": 100,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Split-screen game (#51): points for each stop served. First proposal, to be tuned by playing."
+    },
+    "onTimeBonus": {
+      "value": 50,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Extra points for a stop served within gameplay.onTimeTolerance of its timetable."
+    },
+    "perMinuteOff": {
+      "value": 10,
+      "unit": "points/min",
+      "min": 0,
+      "max": 200,
+      "doc": "Points taken for each minute away from the timetable at a stop served off time, early or late (running early is a fault on a real network too)."
+    },
+    "missedStop": {
+      "value": 100,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Points taken for a stop passed without serving it."
+    },
+    "redLight": {
+      "value": 150,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Points taken for a red light run."
+    },
+    "bump": {
+      "value": 25,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Points taken for a bump into a vehicle, a person or a wall."
+    }
+  },
   "camera": {
     "hd2d": {
       "distance": {

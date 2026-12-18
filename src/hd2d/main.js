@@ -35,6 +35,7 @@ import { busGeometry } from './trailer.js';
 import { obstacles } from './drive.js';
 import { Post } from './post.js';
 import { splitScreen, viewAt } from './split.js';
+import { points, ranking, recordStop } from './score.js';
 import { FreeFly, findStop, stepStop, turboDrive } from './debug.js';
 import { StopService, drawService, serviceSeed } from './stops.js';
 import { Crowd } from './crowd.js';
@@ -1428,7 +1429,10 @@ function pushTraffic(dt) {
  */
 function followService(dt) {
   const G = S.gameplay;
-  if (player.event) toast(t('toast.' + player.event), 'bad');
+  if (player.event) {
+    toast(t('toast.' + player.event), 'bad');
+    if (player.event === 'bump') player.collisions++;
+  }
   const nose = player.drive.point(player.shape.bodyLength - player.shape.rearOverhang, 0);
   if (!player.isTram && player.redLights.step(nose.x, nose.y, player.drive.h, player.drive.v) >= 0) {
     player.redLightsRun++;
@@ -1470,7 +1474,11 @@ function followService(dt) {
     // people step off away from the vehicle, on the platform side
     else player.crowd.alight(allDoors, side > 0 ? player.drive.h : player.drive.h + Math.PI);
   }
-  if (event) stopToast(event);
+  if (event) {
+    stopToast(event);
+    const st = player.track.stops[event.index];
+    recordStop(player.record, event.type, clock.t - player.sched(st), S.gameplay.onTimeTolerance);
+  }
 }
 
 /**
@@ -1595,7 +1603,10 @@ function showIndicators() {
 function announceNextStop() {
   const st = player.track.stops[player.service.next];
   if (st) toast(t('toast.nextStop', { stop: st.name }), 'info');
-  else toast(t('toast.endOfService'), 'good');
+  else {
+    toast(t('toast.endOfService'), 'good');
+    finishService();
+  }
   // like the on-board announcements, the line and its direction (its last stop) at every stop
   const terminus = player.track.stops[player.track.stops.length - 1]?.name ?? '';
   const direction = t('speech.direction', { line: player.line.id, terminus });
@@ -2294,11 +2305,14 @@ function debugKey(e) {
     flyKeys.fast = true;
     player.drive.tune(turboDrive(player.driveParams, S.debug));
   } else if (is('nextStop') || is('previousStop')) {
-    placeAtStop(
-      stepStop(
-        player.track.stops,
-        player.progress - player.shape.rearOverhang + doorAhead(),
-        is('nextStop') ? 1 : -1,
+    // every player of a split-screen game, to try its end quickly (#51)
+    forEachPlayer(() =>
+      placeAtStop(
+        stepStop(
+          player.track.stops,
+          player.progress - player.shape.rearOverhang + doorAhead(),
+          is('nextStop') ? 1 : -1,
+        ),
       ),
     );
   } else if (is('laterLight') || is('earlierLight')) {
@@ -2460,10 +2474,83 @@ function frame(t) {
 }
 requestAnimationFrame(frame);
 
+/** the players of a split-screen game all reached their terminus (#51) */
+let gameOver = false;
+
 /** @param {boolean} p */
 function setPause(p) {
+  if (gameOver && !p) return;
   paused = p;
   $('pause').hidden = !p;
+  if (p) showRanking();
+}
+
+/** Points of the current player. */
+function playerPoints() {
+  return points(player.record, { redLights: player.redLightsRun, bumps: player.collisions }, S.score);
+}
+
+/**
+ * The current player reached its terminus: in a split-screen game its view shows its points, and the game
+ * ends with the ranking once every player is there (#51).
+ */
+function finishService() {
+  if (player.finished || players.length === 1) return;
+  player.finished = true;
+  const result = player.hud.result;
+  result.textContent = t('game.result', { points: playerPoints() });
+  result.hidden = false;
+  if (!players.every((one) => one.finished)) return;
+  gameOver = true;
+  $('pauseTitle').textContent = t('game.gameOver');
+  $('resume').hidden = true;
+  setPause(true);
+}
+
+/** Table of the players of a split-screen game on the pause screen, best first (#51). */
+function showRanking() {
+  const table = /** @type {HTMLTableElement} */ ($('ranking'));
+  table.hidden = players.length === 1;
+  if (table.hidden) return;
+  const rows = players.map((one, k) =>
+    withPlayer(k, () => ({
+      points: playerPoints(),
+      missed: one.record.missed,
+      cells: [
+        t('menu.player', { n: k + 1 }),
+        one.line.id,
+        String(one.record.served),
+        String(one.record.onTime),
+        String(one.record.missed),
+        String(one.redLightsRun),
+        String(one.collisions),
+        t(one.finished ? 'game.finished' : 'game.driving'),
+      ],
+    })),
+  );
+  const head = [
+    'rankingPlayer',
+    'rankingLine',
+    'rankingServed',
+    'rankingOnTime',
+    'rankingMissed',
+    'rankingRedLights',
+    'rankingBumps',
+    'rankingState',
+  ];
+  const line = (/** @type {string[]} */ cells, tag = 'td') => {
+    const tr = document.createElement('tr');
+    for (const text of cells) {
+      const cell = document.createElement(tag);
+      cell.textContent = text;
+      tr.append(cell);
+    }
+    return tr;
+  };
+  table.replaceChildren(
+    line(['#', ...head.map((key) => t('game.' + key)), t('game.rankingPoints')], 'th'),
+    ...ranking(rows).map((k, place) => line([String(place + 1), ...rows[k].cells, String(rows[k].points)])),
+  );
 }
 /**
  * Run a game action pressed on the keyboard or the gamepad.

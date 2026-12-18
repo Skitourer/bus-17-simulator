@@ -11,6 +11,7 @@ import { OrbitCamera } from './orbit.js';
 import { RailDrive, tramGeometry } from './tram.js';
 import { busGeometry } from './trailer.js';
 import { toSec } from '../common/service.js';
+import { newRecord } from './score.js';
 
 /** @typedef {import('../settings/settings.js').Settings} Settings */
 /** @typedef {import('../world/track.js').Track} Track */
@@ -137,6 +138,12 @@ export class Player {
     this.trafficWait = 0;
     this.trafficWaitMax = 0;
     this.bumps = 0;
+    /** bumps reported to the player (fast enough, after the cool-down), for its score (#51) */
+    this.collisions = 0;
+    /** stops served, on time or not, and missed, for the score of a split-screen game (#51) */
+    this.record = newRecord();
+    /** the service reached its terminus and its doors closed */
+    this.finished = false;
 
     // view
     /** its part of the screen, with its HUD (#51): set by main.js @type {HTMLElement} */

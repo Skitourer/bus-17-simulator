@@ -56,6 +56,7 @@
 
       <div class="offroute" data-hud="offroute" hidden data-i18n="game.offRoute"></div>
       <div class="toasts" data-hud="toasts"></div>
+      <div class="result" data-hud="result" hidden></div>
       <button class="camReset" data-hud="camReset" hidden data-i18n="game.resetView"></button>
 
       <section class="cab" data-hud="cabin">
@@ -121,7 +122,8 @@
       </form>
     </dialog>
     <div id="pause" hidden>
-      <p data-i18n="game.pause"></p>
+      <p id="pauseTitle" data-i18n="game.pause"></p>
+      <table id="ranking" hidden></table>
       <button id="resume" data-i18n="game.resume"></button><button id="quit" data-i18n="game.quit"></button>
     </div>
 
