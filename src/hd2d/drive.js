@@ -135,7 +135,7 @@ export class Drive {
 
     // volant : on braque en maintenant, il revient seul au centre ; moins de braquage a haute vitesse
     const lim = p.maxSteer * (1 - p.steerReductionAtMaxSpeed * Math.min(1, Math.abs(this.v) / this.maxSpeed));
-    const target = ((inp.left ? 1 : 0) - (inp.right ? 1 : 0)) * lim;
+    const target = (Number(inp.left) - Number(inp.right)) * lim;
     const rate = target === 0 ? p.steerReturnRate : p.steerRate;
     this.delta += Math.max(-rate * dt, Math.min(rate * dt, target - this.delta));
 
@@ -168,8 +168,9 @@ export class Drive {
 
   /**
    * Speed after `dt`: accelerator, service brake (stopping, then reverse on a new press), rolling resistance
-   * and slope. Shared by the bus and the tram (#139).
-   * @param {{up: boolean, down: boolean}} inp @param {number} dt
+   * and slope. Shared by the bus and the tram (#139). The pedals act in proportion to how far they are
+   * pressed (a gamepad trigger, #51; a key presses them fully).
+   * @param {Pick<import('../common/types.js').DriveInput, 'up' | 'down'>} inp @param {number} dt
    * @param {{slope: (x: number, y: number, hd: number) => number}} hf surface slope along a heading
    */
   accelerate(inp, dt, hf) {
@@ -179,15 +180,17 @@ export class Drive {
     let a = 0;
     this.braking = false;
     if (!inp.down) this.stopHeld = false;
-    if (inp.up) a += v >= -0.05 ? p.acceleration * (1 - (v / vmax) ** 2) : p.braking;
+    const up = Number(inp.up),
+      down = Number(inp.down);
+    if (inp.up) a += up * (v >= -0.05 ? p.acceleration * (1 - (v / vmax) ** 2) : p.braking);
     if (inp.down && v > 0.15) {
       this.brakeHeld += dt;
-      a -= this.brakeDeceleration(this.brakeHeld);
+      a -= down * this.brakeDeceleration(this.brakeHeld);
       this.braking = true;
     } else {
       this.brakeHeld = 0;
       if (this.stopHeld) this.braking = true;
-      else if (inp.down) a -= p.reverseAcceleration;
+      else if (inp.down) a -= down * p.reverseAcceleration;
     }
     if (!inp.up && !inp.down)
       a -= Math.sign(v) * Math.min(Math.abs(v) / dt, p.rollingDeceleration + p.airDrag * v * v);

@@ -59,6 +59,16 @@ describe('Drive (HD-2D free driving)', () => {
     expect(drive.delta).toBeCloseTo(0);
   });
 
+  it('accelerates and turns in proportion to a half-pressed trigger and stick (#51)', () => {
+    const full = new Drive(SETTINGS.drive, SETTINGS.bus);
+    const half = new Drive(SETTINGS.drive, SETTINGS.bus);
+    run(full, (dt) => full.update({ ...NO_INPUT, up: true, left: true }, dt, flat, noWalls), 1);
+    run(half, (dt) => half.update({ ...NO_INPUT, up: 0.5, left: 0.5 }, dt, flat, noWalls), 1);
+    expect(half.v).toBeCloseTo(full.v / 2, 1);
+    expect(Math.abs(half.delta)).toBeLessThan(Math.abs(full.delta));
+    expect(half.delta).toBeGreaterThan(0);
+  });
+
   it('brakes to a stop and holds it while the key stays down, then reverses on a new press', () => {
     const drive = new Drive(SETTINGS.drive, SETTINGS.bus);
     drive.v = 8;

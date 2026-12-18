@@ -87,6 +87,14 @@ describe('Walkways', () => {
     expect(w.edges.map((edge) => edge.b)).toEqual([1, 2]);
   });
 
+  it('leaves out the expressways (ADR 0019)', () => {
+    const data = streets();
+    data.flags = [...data.flags, 'expressway'];
+    data.edges[2][5] = 32;
+    const w = new Walkways(data, SPEEDS);
+    expect(w.edges.map((edge) => edge.b)).toEqual([1, 2]);
+  });
+
   it('puts each crossing on the nearest street', () => {
     const w = new Walkways(streets(), SPEEDS);
     w.addCrossings([120, 1, 200, 80, 900, 900], P.crossingReach);

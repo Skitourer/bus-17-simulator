@@ -13,6 +13,7 @@ import numpy as np
 import numpy.typing as npt
 import shapely
 from geo import Point, gauss_smooth
+from roads import LANE_WIDTH  # the carriageway width was lanes x LANE_WIDTH
 from shapely import (
     LineString,
     MultiLineString,
@@ -170,6 +171,67 @@ def node_heights(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) -> dict
     return {n: sum(v) / len(v) for n, v in ends.items()}
 
 
+def tunnel_node_heights(
+    edges: Sequence[RoadEdge], profiles: Sequence[Profile], fixed: dict[int, float]
+) -> dict[int, float]:
+    """Height of every node inside the tunnels (#175): the tunnel floor runs straight from mouth to mouth
+    under the hill, whatever the ground above it. A node without a known height (`fixed`: the nodes of the
+    open roads) takes the mean of its neighbours along the tunnels weighted by 1 / length: along a chain of
+    tunnel edges the heights then change at a steady grade between the two mouths. A group of tunnel edges
+    that reaches no known node keeps the natural heights of its ends."""
+    links: defaultdict[int, list[tuple[int, float]]] = defaultdict(list)
+    natural: defaultdict[int, list[float]] = defaultdict(list)
+    for e, p in zip(edges, profiles, strict=True):
+        if e.level != 'tunnel' or e.a == e.b:
+            continue
+        weight = 1.0 / max(float(p.s[-1]), 1.0)
+        links[e.a].append((e.b, weight))
+        links[e.b].append((e.a, weight))
+        natural[e.a].append(float(p.z[0]))
+        natural[e.b].append(float(p.z[-1]))
+    free = sorted(n for n in links if n not in fixed)
+    if not free:
+        return {}
+    number = {n: k for k, n in enumerate(free)}
+    matrix = np.zeros((len(free), len(free)))
+    known = np.zeros(len(free))
+    for n in free:
+        row = number[n]
+        for m, weight in links[n]:
+            matrix[row, row] += weight
+            if m in number:
+                matrix[row, number[m]] -= weight
+            else:
+                known[row] += weight * fixed[m]
+    reached = reaches_known(free, links, fixed)
+    for n in free:
+        if not reached[n]:
+            # no mouth: the node keeps its natural height
+            row = number[n]
+            matrix[row, :] = 0.0
+            matrix[row, row] = 1.0
+            known[row] = sum(natural[n]) / len(natural[n])
+    solved = np.linalg.solve(matrix, known)
+    return {n: float(solved[number[n]]) for n in free}
+
+
+def reaches_known(
+    free: Sequence[int], links: dict[int, list[tuple[int, float]]], fixed: dict[int, float]
+) -> dict[int, bool]:
+    """Whether each free node is linked through the tunnels to a node of known height."""
+    reached = {n: False for n in free}
+    stack = [n for n in free if any(m in fixed for m, _ in links[n])]
+    for n in stack:
+        reached[n] = True
+    while stack:
+        n = stack.pop()
+        for m, _ in links[n]:
+            if m in reached and not reached[m]:
+                reached[m] = True
+                stack.append(m)
+    return reached
+
+
 def sample_frames(
     edges: Sequence[RoadEdge], profiles: Sequence[Profile]
 ) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
@@ -316,9 +378,11 @@ def runs_of_true(flags: BoolArray) -> list[tuple[int, int]]:
 
 def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profile]:
     """Road heights: natural profiles, dual carriageways at a common height, tied to shared node heights,
-    level through the hairpins and no steeper than GRADE_MAX; bridges straight between their ends."""
+    level through the hairpins and no steeper than GRADE_MAX; bridges and tunnels straight between their
+    ends."""
     natural = dual_carriageways(edges, natural_profiles(edges, terrain))
     nodes = node_heights(edges, natural)
+    nodes |= tunnel_node_heights(edges, natural, nodes)
     out: list[Profile] = []
     for e, p in zip(edges, natural, strict=True):
         za = nodes.get(e.a, float(p.z[0]))
@@ -326,7 +390,8 @@ def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profi
         t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
         straight = za + (zb - za) * t
         tied = p.z + (za - p.z[0]) * (1 - t) + (zb - p.z[-1]) * t
-        if e.level == 'bridge':
+        # a tunnel floor runs straight under the hill (#175): the natural profile climbed over it
+        if e.level in ('bridge', 'tunnel'):
             out.append(Profile(p.s, straight))
         else:
             level = level_hairpins(Profile(p.s, tied), turn_samples(LineString(e.coords), p.s))
@@ -335,8 +400,10 @@ def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profi
 
 
 def carriageway(edges: Sequence[RoadEdge]) -> Polygon | MultiPolygon:
-    """Union of the ground-level road surfaces (round ends close junctions and roundabouts)."""
+    """Union of the ground-level road surfaces (round ends close junctions and roundabouts), with the hard
+    shoulders of the expressways."""
     shapes = [LineString(e.coords).buffer(e.width / 2, quad_segs=4) for e in edges if e.level == 'ground']
+    shapes += [hard_shoulder(e) for e in edges if e.level == 'ground' and has_shoulder(e)]
     union = shapely.union_all(shapes)
     if not isinstance(union, Polygon | MultiPolygon):
         raise ValueError(f'unexpected carriageway geometry: {union.geom_type}')
@@ -726,11 +793,12 @@ STRIPE, STRIPE_GAP = 0.5, 0.5
 
 
 def sidewalk_zone(edges: Sequence[RoadEdge], surface: BaseGeometry) -> BaseGeometry:
-    """SIDEWALK-wide strips beside the carriageway of the streets that have sidewalks."""
+    """SIDEWALK-wide strips beside the carriageway of the streets that have sidewalks (not the
+    expressways)."""
     shapes = [
         LineString(e.coords).buffer(e.width / 2 + SIDEWALK, quad_segs=4)
         for e in edges
-        if e.level == 'ground' and e.cls not in NO_SIDEWALK
+        if e.level == 'ground' and e.cls not in NO_SIDEWALK and 'expressway' not in e.flags
     ]
     return shapely.union_all(shapes).difference(surface)
 
@@ -768,12 +836,14 @@ def trimmed(e: RoadEdge, radii: dict[int, float], extra: float = 0.0) -> LineStr
 
 
 def centre_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[list[Point]]:
-    """Dashed centre lines of two-way streets, stopped before junctions."""
+    """Dashed centre lines of the two-way streets of the built-up areas, stopped before junctions (the
+    country roads get theirs from lane_lines)."""
     out: list[list[Point]] = []
     for e in edges:
         if (
             e.level == 'tunnel'
-            or 'oneway' in e.flags
+            or rural(e)
+            or one_way(e)
             or e.cls in NO_SIDEWALK
             or e.width < CENTRE_LINE_MIN_WIDTH
         ):
@@ -784,11 +854,165 @@ def centre_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[lis
     return out
 
 
+# road markings (ADR 0019), after the IISR 7th part (VC20250404), art. 113 and 114: centre lines and lines
+# between the lanes are T'1 dashes (1.5 m every 6.5 m) in built-up areas and T1 dashes (3 m every 13 m) in
+# the country and on the expressways (art. 113-2 A.2); on an expressway the line by the central reserve is
+# continuous (art. 114-4), the one along the hard shoulder is a T4 (39 m dashes, 13 m gaps) and the edge of
+# a link a T'3 (20 m, 6 m)
+EDGE_INSET = 0.3  # m between the carriageway edge and the axis of an edge line
+
+
+class LineKind:
+    """Kinds of the marking lines in the tiles (`lane_lines`, `edge_lines`)."""
+
+    TOWN_DASH = 0  # T'1: centre lines and lane separators in built-up areas
+    RURAL_DASH = 1  # T1: the same in the country and on the expressways
+    CONTINUOUS = 0  # edge lines: continuous (left side of an expressway carriageway)
+    SHOULDER_DASH = 1  # edge lines: T4 along the hard shoulder
+    LINK_DASH = 2  # edge lines: T'3 on the links
+
+
+type Marking = tuple[int, int, list[Point]]  # kind, level (0 ground, 2 tunnel), points
+
+
+def one_way(e: RoadEdge) -> bool:
+    return 'oneway' in e.flags or 'oneway_reverse' in e.flags
+
+
+def lane_count(e: RoadEdge) -> int:
+    """Number of traffic lanes of an edge: its width counted in LANE_WIDTH."""
+    return max(1, round(e.width / LANE_WIDTH))
+
+
+def offset_line(line: LineString, distance: float) -> list[Point] | None:
+    """The line moved `distance` m to its left (negative: to its right), or None when it breaks up."""
+    moved = line.offset_curve(distance)
+    if not isinstance(moved, LineString) or moved.length < 1.0:
+        return None
+    return [(float(x), float(y)) for x, y in moved.coords]
+
+
+def rural(e: RoadEdge) -> bool:
+    """Whether an edge takes the markings of the open road: an expressway, or out of the built-up areas."""
+    return 'expressway' in e.flags or 'built_up' not in e.flags
+
+
+def marked(e: RoadEdge) -> bool:
+    """Whether an edge carries painted lines: streets on the ground and in tunnels, no yard or bus way."""
+    return e.level != 'bridge' and e.cls not in NO_SIDEWALK
+
+
+def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking]:
+    """Dashed lines between the lanes going the same way, stopped before junctions; also the centre lines of
+    the two-way roads in the tunnels and in the country, which centre_lines leaves to the built-up areas."""
+    out: list[Marking] = []
+    for e in edges:
+        if not marked(e):
+            continue
+        line = trimmed(e, radii)
+        if line is None:
+            continue
+        kind = LineKind.RURAL_DASH if rural(e) else LineKind.TOWN_DASH
+        level = 2 if e.level == 'tunnel' else 0
+        lanes = lane_count(e)
+        if one_way(e):
+            offsets = [-e.width / 2 + k * e.width / lanes for k in range(1, lanes)]
+        else:
+            side = lanes // 2 if lanes % 2 == 0 else 0
+            offsets = [sign * k * e.width / lanes for k in range(1, side) for sign in (-1, 1)]
+            if (level == 2 or rural(e)) and e.width >= CENTRE_LINE_MIN_WIDTH:
+                offsets.append(0.0)
+        for offset in offsets:
+            points = offset_line(line, offset)
+            if points is not None:
+                out.append((kind, level, points))
+    return out
+
+
+def edge_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking]:
+    """Edge lines of the expressways, stopped before junctions: long dashes on the right of each
+    carriageway (the hard shoulder; shorter ones on a link), continuous on its left (the central reserve);
+    both sides of a two-way expressway are right sides."""
+    out: list[Marking] = []
+    for e in edges:
+        if not marked(e) or 'expressway' not in e.flags:
+            continue
+        line = trimmed(e, radii)
+        if line is None:
+            continue
+        level = 2 if e.level == 'tunnel' else 0
+        right = right_sign(e)
+        outer = LineKind.LINK_DASH if 'link' in e.flags else LineKind.SHOULDER_DASH
+        sides = [(right, outer), (-right, LineKind.CONTINUOUS if one_way(e) else outer)]
+        for sign, kind in sides:
+            points = offset_line(line, sign * (e.width / 2 - EDGE_INSET))
+            if points is not None:
+                out.append((kind, level, points))
+    return out
+
+
+# hard shoulder of the expressways: 2.5 m wide on the right of each carriageway (French motorways, ICTAAL;
+# urban expressways often narrower, not told apart by OSM), none on the links
+SHOULDER = 2.5  # m
+# crash barriers (ADR 0019): a concrete wall in the central reserve, this far from the carriageway edge, and
+# a steel rail on posts this far beyond the hard shoulder or the edge of a link
+RESERVE_BARRIER_GAP = 0.6  # m
+RAIL_GAP = 0.5  # m
+
+
+class BarrierKind:
+    """Kinds of the crash barriers in the tiles (`barriers`)."""
+
+    CONCRETE = 0
+    STEEL = 1
+
+
+def has_shoulder(e: RoadEdge) -> bool:
+    """Whether an edge has a hard shoulder: a one-way expressway carriageway, not a link."""
+    return 'expressway' in e.flags and one_way(e) and 'link' not in e.flags
+
+
+def right_sign(e: RoadEdge) -> float:
+    """-1 when the right of the traffic is the right of the line (shapely offsets are positive to the left),
+    1 on a reversed one-way edge, whose traffic runs from b to a."""
+    return 1.0 if 'oneway_reverse' in e.flags else -1.0
+
+
+def hard_shoulder(e: RoadEdge) -> BaseGeometry:
+    """The strip of a carriageway and its hard shoulder on the right of the traffic."""
+    return LineString(e.coords).buffer(right_sign(e) * (e.width / 2 + SHOULDER), single_sided=True)
+
+
+def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[tuple[int, list[Point]]]:
+    """Crash barriers of the expressways on the ground, stopped before junctions: a concrete wall on the
+    left of each one-way carriageway (the central reserve) and a steel rail on its right beyond the hard
+    shoulder; a steel rail on both sides of the links and of the two-way expressways."""
+    out: list[tuple[int, list[Point]]] = []
+    for e in edges:
+        if e.level != 'ground' or 'expressway' not in e.flags:
+            continue
+        line = trimmed(e, radii)
+        if line is None:
+            continue
+        right = right_sign(e)
+        outer = e.width / 2 + (SHOULDER if has_shoulder(e) else 0.0) + RAIL_GAP
+        sides = [(right * outer, BarrierKind.STEEL)]
+        if one_way(e) and 'link' not in e.flags:
+            sides.append((-right * (e.width / 2 + RESERVE_BARRIER_GAP), BarrierKind.CONCRETE))
+        else:
+            sides.append((-right * (e.width / 2 + RAIL_GAP), BarrierKind.STEEL))
+        for offset, kind in sides:
+            points = offset_line(line, offset)
+            if points is not None:
+                out.append((kind, points))
+    return out
+
+
 def crossings(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[list[Point]]:
     """Zebra stripes (4-corner polygons) across main roads just outside their junctions."""
     out: list[list[Point]] = []
     for e in edges:
-        if e.level != 'ground' or e.cls not in CROSSING_CLASSES:
+        if e.level != 'ground' or e.cls not in CROSSING_CLASSES or 'expressway' in e.flags:
             continue
         line = LineString(e.coords)
         for node, at_start in ((e.a, True), (e.b, False)):

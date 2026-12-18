@@ -91,9 +91,9 @@ describe('classSpeed', () => {
 });
 
 describe('RoadNetwork', () => {
-  it('has one lane per direction of the streets, none on bus ways and tunnels', () => {
+  it('has one lane per direction of the streets and tunnels, none on bus ways', () => {
     const n = new RoadNetwork(crossroads(), P.speeds);
-    expect(n.lanes).toHaveLength(6);
+    expect(n.lanes).toHaveLength(8);
     expect(n.junctions).toEqual(new Set([1]));
     expect(n.lanes[laneOf(n, 0, 1)].length).toBeCloseTo(200);
   });
@@ -422,11 +422,8 @@ describe('Traffic on two levels (#75)', () => {
     expect(d.x).toBeLessThan(80);
   });
 
-  it('drives through the underpasses that have a floor, not through the other tunnels (#86)', () => {
-    const closed = new RoadNetwork(crossroads(), P.speeds);
-    const open = new RoadNetwork(crossroads(), P.speeds, new Set([4]));
-    expect(closed.lanes.some((lane) => lane.edge === 4)).toBe(false);
-    const lane = open.lanes.find((l) => l.edge === 4);
+  it('drives through every tunnel, which all have a floor (#86, #175)', () => {
+    const lane = new RoadNetwork(crossroads(), P.speeds).lanes.find((l) => l.edge === 4);
     expect(lane?.tunnel).toBe(true);
     expect(lane?.bridge).toBe(false);
   });
@@ -500,8 +497,8 @@ describe('Traffic in built-up areas and in the countryside (#94)', () => {
   it('wants density vehicles per km of lane, fewer in the countryside, at most vehicles', () => {
     const n = village();
     const traffic = new Traffic(n, { ...P, density: 10, ruralShare: 0.25, vehicles: 100 }, seeded(4));
-    // 0.4 km of lanes in the village and 0.8 km in the countryside
-    expect(traffic.wanted({ x: 200, y: 0 })).toBe(Math.round(10 * (0.4 + 0.25 * 0.8)));
+    // 0.4 km of lanes in the village and 1.2 km in the countryside, the tunnel included
+    expect(traffic.wanted({ x: 200, y: 0 })).toBe(Math.round(10 * (0.4 + 0.25 * 1.2)));
     const capped = new Traffic(n, { ...P, density: 10, ruralShare: 0.25, vehicles: 3 }, seeded(4));
     expect(capped.wanted({ x: 200, y: 0 })).toBe(3);
   });

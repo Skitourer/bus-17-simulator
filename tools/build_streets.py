@@ -10,13 +10,21 @@ Geometry: see tools/streets.py and ADR 0003. All coordinates in decimetres.
                       "road": [[ring, hole, ...], ...]   (carriageway cut along the ground triangles;
                                                          rings [x, y, ...] relative to the tile origin),
                       "bridges": [[width, x, y, z, x, y, z, ...], ...] (x, y relative to the tile origin),
-                      "tunnels": [[edge, width, x, y, z, ...], ...]   (floors of the underpasses: their
-                                 edge in roads.json, then like "bridges"; see tools/overpasses.py),
+                      "tunnels": [[edge, width, x, y, z, ...], ...]   (floors of the tunnels and
+                                 underpasses: their edge in roads.json, then like "bridges"; see
+                                 tools/overpasses.py),
                       "terraces": [[width, x, y, z, ...], ...]   (roads held up by a retaining wall above a
                                   lower road, like "bridges"; see tools/terraces.py),
                       "sidewalks": [[ring, ...], ...]   (like "road"),
                       "kerbs": [[x, y, ...], ...]   (carriageway outline along sidewalks),
                       "centre_lines": [[x, y, ...], ...]   (dashed, stopped before junctions),
+                      "lane_lines": [[kind, level, x, y, ...], ...]   (dashed lines between the lanes,
+                                    and the centre lines in the tunnels and the country; kind 0 T'1
+                                    in town, 1 T1; level 0 ground, 2 tunnel; see streets.LineKind),
+                      "barriers": [[kind, x, y, ...], ...]   (expressway crash barriers on the ground;
+                                  kind 0 concrete wall, 1 steel rail; see streets.BarrierKind),
+                      "edge_lines": [[kind, level, x, y, ...], ...]   (expressway edge lines; kind 0
+                                    continuous, 1 long dashes along the hard shoulder),
                       "crossings": [[x, y, x, y, x, y, x, y], ...]   (zebra stripes),
                       "buildings": [[height, kind, style, roof_rise, roof_shape, x, y, ...], ...]   (see
                                          build_buildings.py; clipped off the carriageway, CCW),
@@ -27,7 +35,7 @@ Geometry: see tools/streets.py and ADR 0003. All coordinates in decimetres.
                       "trees": [x, y, ...]   (OSM and seeded, off roads and buildings),
                       "water": [[ring, ...], ...]   (water areas cut along the ground triangles, like "road"),
                       "water_level": [z, ...]   (n x n water surface, like "ground"; [] without water),
-                      "holes": [k, ...]   (ground triangles left out over the mouths of the underpasses,
+                      "holes": [k, ...]   (ground triangles left out over the tunnel mouths,
                                      numbered like "wet"; see tools/overpasses.py),
                       "wet": [k, ...]   (ground triangles under water, not drawn: k < (n-1)^2 is the first
                                          triangle of cell k, else the second of cell k - (n-1)^2),
@@ -78,20 +86,24 @@ from streets import (
     PROFILE_STEP,
     SIDEWALK,
     TREE_CLEARANCE,
+    Marking,
     Profile,
     RoadEdge,
     RoadHeights,
     TerrainGrid,
+    barriers,
     carriageway,
     centre_lines,
     clear_trees,
     clip_building,
     crossings,
+    edge_lines,
     flat_vertices,
     grid_triangles,
     junction_radii,
     keep_out_zone,
     kerb_lines,
+    lane_lines,
     lintels,
     load_edges,
     passage_zone,
@@ -237,6 +249,25 @@ def group_by_tile(
         x = sum(p[0] for p in coords) / len(coords) if is_polygon else coords[0][0]
         y = sum(p[1] for p in coords) / len(coords) if is_polygon else coords[0][1]
         out[tile_of(x, y, bx0, by0)].append(coords)
+    return out
+
+
+def markings_by_tile(markings: list[Marking], bx0: float, by0: float) -> dict[TileKey, list[Marking]]:
+    """Marking lines grouped by the tile of their first point."""
+    out: defaultdict[TileKey, list[Marking]] = defaultdict(list)
+    for marking in markings:
+        x, y = marking[2][0]
+        out[tile_of(x, y, bx0, by0)].append(marking)
+    return out
+
+
+def barriers_by_tile(
+    found: list[tuple[int, list[Point]]], bx0: float, by0: float
+) -> dict[TileKey, list[tuple[int, list[Point]]]]:
+    """Crash barriers grouped by the tile of their first point."""
+    out: defaultdict[TileKey, list[tuple[int, list[Point]]]] = defaultdict(list)
+    for kind, line in found:
+        out[tile_of(line[0][0], line[0][1], bx0, by0)].append((kind, line))
     return out
 
 
@@ -401,11 +432,14 @@ class World:
     surface: Polygon | MultiPolygon
     heights: RoadHeights
     bridges: list[tuple[RoadEdge, Profile]]
-    underpasses: list[int]
+    tunnels: list[int]  # every road tunnel has a floor (#175)
     openings: BaseGeometry
     sidewalks: BaseGeometry
     junctions: BaseGeometry
     marks: dict[TileKey, list[list[Point]]]
+    lanes: dict[TileKey, list[Marking]]
+    rims: dict[TileKey, list[Marking]]
+    rails_beside: dict[TileKey, list[tuple[int, list[Point]]]]
     zebras: dict[TileKey, list[list[Point]]]
     kerbs: dict[TileKey, list[list[Point]]]
     buildings: Footprints
@@ -447,9 +481,12 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     deck_heights = deck_ends(tram_bridges, profiles[roads_count:])
     bridges = [(e, p) for e, p in zip(edges, profiles, strict=True) if e.level == 'bridge']
     edges, profiles = edges[:roads_count], profiles[:roads_count]
-    underpasses = sorted({c.road for c in under})
-    print(f'  {len(underpasses)} passages inferieurs sous {len(under)} routes')
-    openings = tunnel_openings([edges[k] for k in underpasses], [edges[c.bridge] for c in under], SIDEWALK)
+    tunnels = [k for k, e in enumerate(edges) if e.level == 'tunnel']
+    mouths = {n for e in edges if e.level != 'tunnel' for n in (e.a, e.b)}
+    print(f'  {len(tunnels)} troncons en tunnel, {len(under)} sous une route')
+    openings = tunnel_openings(
+        [edges[k] for k in tunnels], mouths, [edges[c.bridge] for c in under], SIDEWALK
+    )
     print(f'  {len(found)} croisements sous un pont, {sum(c.missing > 0 for c in found)} sans hauteur libre')
     print('chaussee (union des troncons)...')
     surface = carriageway(edges)
@@ -489,11 +526,14 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         surface=surface,
         heights=heights,
         bridges=bridges,
-        underpasses=underpasses,
+        tunnels=tunnels,
         openings=openings,
         sidewalks=sidewalks,
         junctions=union_all([ShapelyPoint(ends[k]).buffer(r + JUNCTION_MARGIN) for k, r in radii.items()]),
         marks=group_by_tile([(line, False) for line in centre_lines(edges, radii)], bx0, by0),
+        lanes=markings_by_tile(lane_lines(edges, radii), bx0, by0),
+        rims=markings_by_tile(edge_lines(edges, radii), bx0, by0),
+        rails_beside=barriers_by_tile(barriers(edges, radii), bx0, by0),
         zebras=group_by_tile([(poly, True) for poly in crossings(edges, radii)], bx0, by0),
         kerbs=group_by_tile([(line, False) for line in kerb_lines(surface, sidewalks)], bx0, by0),
         buildings=buildings,
@@ -577,7 +617,7 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
         # every vertex of a triangle under the carriageway keeps the road height: the cover of a tunnel
         # beside the road tilted that triangle across the road (#150)
         on_roads = (distances(local, points(xs, ys)) <= SIDEWALK) | flat_vertices(local, ox, oy, n, STEP)
-        ground = covered_ground(xs, ys, ground, [(edges[k], profiles[k]) for k in w.underpasses], on_roads)
+        ground = covered_ground(xs, ys, ground, [(edges[k], profiles[k]) for k in w.tunnels], on_roads)
     ground, tilts = tram_beds(w, xs, ys, ground, local, near)
     ground = under_decks(
         xs, ys, ground, [(e, p) for e, p in w.bridges if LineString(e.coords).intersects(near)]
@@ -593,7 +633,7 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
         grid_triangles(ox, oy, n, STEP),
         triangle_corners(ground, n),
         clip(w.openings, near),
-        [(edges[k], profiles[k]) for k in w.underpasses],
+        [(edges[k], profiles[k]) for k in w.tunnels],
     )
     walk_pieces = (
         split_pieces(walk, terraces.area, ox, oy, n) if isinstance(walk, Polygon | MultiPolygon) else []
@@ -612,11 +652,18 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
             'bridges': [bridge_record(e, p, ox, oy) for e, p in w.bridges if centred(e)],
             'terraces': terraces.records(ox, oy),
             'tunnels': [
-                [k, *bridge_record(edges[k], profiles[k], ox, oy)] for k in w.underpasses if centred(edges[k])
+                [k, *bridge_record(edges[k], profiles[k], ox, oy)] for k in w.tunnels if centred(edges[k])
             ],
             'sidewalks': rings_of(MultiPolygon(walk_pieces), ox, oy) if walk_pieces else [],
             'kerbs': [flat_dm(line, ox, oy) for line in w.kerbs.get((i, j), [])],
             'centre_lines': [flat_dm(line, ox, oy) for line in w.marks.get((i, j), [])],
+            'lane_lines': [
+                [kind, level, *flat_dm(line, ox, oy)] for kind, level, line in w.lanes.get((i, j), [])
+            ],
+            'barriers': [[kind, *flat_dm(line, ox, oy)] for kind, line in w.rails_beside.get((i, j), [])],
+            'edge_lines': [
+                [kind, level, *flat_dm(line, ox, oy)] for kind, level, line in w.rims.get((i, j), [])
+            ],
             'crossings': [flat_dm(poly, ox, oy) for poly in w.zebras.get((i, j), [])],
             'buildings': [
                 [*head, *(v for x, y in ring for v in (dm(x - ox), dm(y - oy)))]
