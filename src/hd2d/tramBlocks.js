@@ -330,15 +330,15 @@ export class BlockSystem {
   }
 
   /**
-   * Light of a block signal: go for the tram that reserved its block through it, or while the block is
-   * free and unreserved; stop otherwise.
-   * @param {number} signal @returns {import('./tramSignals.js').TramLight}
+   * Light of a block signal: go for the tram that reserved its block, or while no other tram than `key`
+   * is on it and it is not reserved; stop otherwise. Without a key, as drawn: stop behind a tram on it.
+   * @param {number} signal @param {string} [key] @returns {import('./tramSignals.js').TramLight}
    */
-  light(signal) {
+  light(signal, key = '') {
     const block = this.layout.signals[signal].block;
     const hold = this.holds.get(block);
-    if (hold) return hold.signal === signal ? 'go' : 'stop';
-    return this.occupied.has(block) ? 'stop' : 'go';
+    if (hold) return hold.signal === signal || hold.key === key ? 'go' : 'stop';
+    return this.takenBy(block, key) ? 'stop' : 'go';
   }
 
   /**

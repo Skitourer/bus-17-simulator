@@ -162,6 +162,8 @@ describe('BlockSystem (#237)', () => {
     system.update([{ key: 'c', route: 1, front: c.s + 30, length: LENGTH, v: 2 }, waiting]);
     expect(system.gap(0, 'b', b.s)).toBe(0);
     expect(system.light(c.signal)).toBe('stop');
+    // but not to c itself, which is on it
+    expect(system.light(c.signal, 'c')).toBe('go');
     // the back of c has left it: b gets it
     system.update([{ key: 'c', route: 1, front: zoneEnd + LENGTH + 1, length: LENGTH, v: 2 }, waiting]);
     expect(system.gap(0, 'b', b.s)).toBeNull();

@@ -1207,7 +1207,9 @@ function callJunctions() {
  */
 function tramRules(tram) {
   const p = S.tramSignals;
-  const run = runAtStop(tramSignalsOf(player), player.tramFront, tram.front, tramLight);
+  const run = runAtStop(tramSignalsOf(player), player.tramFront, tram.front, (group) =>
+    tramLight(group, blockKey(player)),
+  );
   // the farthest point reached: a signal passed again after backing up is not run twice (#165)
   player.tramFront = Math.max(player.tramFront, tram.front);
   if (run && tram.v >= p.runMinSpeed) {
@@ -1379,21 +1381,27 @@ function tramSignalsOf(one) {
 }
 
 /**
- * Light of a tram signal: a junction (#139), or a block signal after them (#237).
- * @param {number} group @returns {import('./tramSignals.js').TramLight}
+ * Light of a tram signal: a junction (#139), or a block signal after them (#237), as the tram `key` sees
+ * it (its own block does not close it); as drawn, without a key.
+ * @param {number} group @param {string} [key] @returns {import('./tramSignals.js').TramLight}
  */
-function tramLight(group) {
+function tramLight(group, key) {
   const base = signals.junctions.length;
-  return group < base ? signals.tramLight(group) : blocks ? blocks.light(group - base) : 'go';
+  return group < base ? signals.tramLight(group) : blocks ? blocks.light(group - base, key) : 'go';
+}
+
+/** The key of a player's tram in the block sections. @param {Player} one */
+function blockKey(one) {
+  return 'player' + players.indexOf(one);
 }
 
 /** Every tram on the block sections: the players' (not through the others in ghost mode) and the fleet's. */
 function blockTrams() {
   const length = TRAM_SHAPE.tram.length;
   return [
-    ...players.flatMap((one, k) =>
+    ...players.flatMap((one) =>
       one.rail && !ghost
-        ? [{ key: 'player' + k, route: one.blockRoute, front: one.rail.front, length, v: one.rail.v }]
+        ? [{ key: blockKey(one), route: one.blockRoute, front: one.rail.front, length, v: one.rail.v }]
         : [],
     ),
     ...trams.buses.map((b) => ({ key: b.dir + ':' + b.dep, route: b.dir, front: b.s, length, v: b.v })),
@@ -1673,7 +1681,7 @@ function tramHud(tram) {
   );
   for (const id of ['tramSignal', 'cabSignal']) {
     player.hud[id].hidden = !next;
-    player.hud[id].className = 'tramSignal ' + (next ? tramLight(next.group) : '');
+    player.hud[id].className = 'tramSignal ' + (next ? tramLight(next.group, blockKey(player)) : '');
   }
 }
 
@@ -1696,7 +1704,7 @@ function autopilot() {
     player.ownStopLines,
     front,
     player.rail
-      ? (group) => (tramLight(group) === 'go' ? 'green' : 'red')
+      ? (group) => (tramLight(group, blockKey(player)) === 'go' ? 'green' : 'red')
       : (group, phase) => signals.light(group, phase),
     player.autopilotHolds ? 0 : player.drive.v,
     lightRule,
