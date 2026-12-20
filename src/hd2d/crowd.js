@@ -11,6 +11,7 @@ import { BillboardPool } from './instances.js';
 import { nearestWithin } from './budget.js';
 import { INTERIOR_LAYER } from './interior.js';
 import { random, waitingPlaces } from './stops.js';
+import { tramSeats } from './seatOrder.js';
 
 /** @typedef {import('../settings/settings.js').Settings['passengers']} PassengerSettings */
 /** @typedef {import('../settings/settings.js').Settings['budget']} BudgetSettings */
@@ -45,7 +46,8 @@ export class Crowd {
    * @param {{along: number, front: number, back: number, gap: number}} room how the people spread (m)
    * @param {number} seed same people at the same places for a service
    * @param {PassengerSettings} params @param {BudgetSettings} budget
-   * @param {THREE.Group} interior bus interior, with `userData.seats`
+   * @param {THREE.Group} interior bus interior, with `userData.seats`; or tram interior, with the seats of
+   * each module (`userData.roomSeats`) and the room group of each module (`userData.seatRooms`, #278)
    */
   constructor(scene, ground, stops, waiting, room, seed, params, budget, interior) {
     this.ground = ground;
@@ -66,7 +68,13 @@ export class Crowd {
     /** @type {Walker[]} */
     this.walkers = [];
     /** @type {THREE.Sprite[]} */
-    this.seated = /** @type {number[][]} */ (interior.userData.seats ?? []).map(([x, y, z], k) => {
+    /** @type {THREE.Group[] | undefined} */
+    const rooms = interior.userData.seatRooms;
+    // a tram fills its seats in a seeded random order over every module (#278); a bus keeps its own order
+    const seats = rooms
+      ? tramSeats(interior.userData.roomSeats, seed)
+      : /** @type {number[][]} */ (interior.userData.seats ?? []).map((seat) => ({ room: -1, seat }));
+    this.seated = seats.map(({ room, seat: [x, y, z] }, k) => {
       const map = new THREE.CanvasTexture(person((k % params.looks) + 1));
       map.magFilter = THREE.NearestFilter;
       map.minFilter = THREE.NearestFilter;
@@ -77,7 +85,7 @@ export class Crowd {
       sprite.position.set(x, y, z);
       sprite.visible = false;
       sprite.layers.enable(INTERIOR_LAYER);
-      interior.add(sprite);
+      (rooms ? rooms[room] : interior).add(sprite);
       return sprite;
     });
   }

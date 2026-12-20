@@ -373,7 +373,9 @@ function makeInterior(geometry, S, line) {
     box([eye.x - 0.3, CAB_FLOOR + 0.62, s * 0.32], [eye.x + 0.1, CAB_FLOOR + 0.7, s * 0.38], '#2f3a4a');
   // sun blinds at the top of the windscreen
   box([front - 0.12, HEADER - 0.1, -half + 0.1], [front - 0.04, HEADER, half - 0.1], '#2b2e35');
-  group.userData.seats = rooms[0].seats;
+  // the seats of every module, each in the frame of its room, which follows its module through curves (#278)
+  group.userData.roomSeats = rooms.map((room) => room.seats);
+  group.userData.seatRooms = roomGroups;
   // no steering wheel in a tram: the game turns this empty group
   group.userData.wheel = new THREE.Group();
   group.traverse((object) => object.layers.enable(INTERIOR_LAYER));
