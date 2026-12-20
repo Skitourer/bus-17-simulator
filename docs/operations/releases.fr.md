@@ -2,8 +2,13 @@
 
 Les versions suivent [SemVer](https://semver.org/lang/fr/), déduit des
 [Conventional Commits](https://www.conventionalcommits.org/fr/) fusionnés sur `main` : `fix` →
-correctif, `feat` → mineure, `!` ou `BREAKING CHANGE:` → majeure (avant 1.0.0, release-please monte
-la version mineure pour un changement cassant).
+correctif, `feat` → mineure, `!` ou `BREAKING CHANGE:` → majeure. Avant 1.0.0, un changement cassant
+ne monte que la version mineure (`bump-minor-pre-major` dans `release-please-config.json`) ; la 1.0.0
+se publie volontairement.
+
+Pour publier une version choisie, fusionner un commit dont le corps porte une ligne
+`Release-As: x.y.z` (le message squash d'une PR garde les messages de ses commits) : la PR de version
+suivante propose alors cette version. La première version, 0.2.0, a été fixée ainsi.
 
 ## Fonctionnement
 
