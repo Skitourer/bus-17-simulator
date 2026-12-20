@@ -5,6 +5,9 @@ node_modules/
 coverage/
 package-lock.json
 uv.lock
+# Written by release-please in its release PRs (docs/operations/releases.md): its format, not ours
+CHANGELOG.md
+.release-please-manifest.json
 # Single-file proof of concept kept as a frozen reference (see AGENTS.md)
 bus17-simulateur-v2.html
 # Shared with the agent-conventions template
