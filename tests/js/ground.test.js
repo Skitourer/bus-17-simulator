@@ -1,6 +1,12 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { Ground, deckFromRecord, deckHeight, insideRings } from '../../src/hd2d/ground.js';
+import {
+  Ground,
+  deckFromRecord,
+  deckHeight,
+  insideRings,
+  parapetOnOtherDeck,
+} from '../../src/hd2d/ground.js';
 import { SETTINGS, tiltedTerrain } from './fixtures.js';
 
 /** One 20 m tile with a 10 m grid: heights (m) given row by row from the south. */
@@ -207,6 +213,28 @@ describe('bridge decks', () => {
     expect(deckHeight(deck, 1005, 2002.9)).toBeCloseTo(15);
     expect(deckHeight(deck, 1005, 2003.5)).toBeNull();
     expect(deckHeight(deck, 900, 2000)).toBeNull();
+  });
+});
+
+describe('bridge parapets', () => {
+  // an expressway deck 12 m wide going east at 10 m, the 5 m deck of a slip road on top of its north lanes
+  const main = deckFromRecord([120, 0, 0, 100, 1000, 0, 100], 0, 0);
+  const link = deckFromRecord([50, 0, 30, 100, 600, 40, 100], 0, 0);
+  const decks = [main, link];
+
+  it('leaves out the parapet of a deck where it stands on another deck at its height', () => {
+    // the south parapet of the slip road, over the lanes of the expressway
+    expect(parapetOnOtherDeck(decks, link, 30, 0.5, 10, 2.5)).toBe(true);
+    // its north parapet, beyond the expressway deck
+    expect(parapetOnOtherDeck(decks, link, 30, 6, 10, 2.5)).toBe(false);
+    // the parapets of the expressway stand on no other deck
+    expect(parapetOnOtherDeck(decks, main, 30, -6, 10, 2.5)).toBe(false);
+  });
+
+  it('keeps a parapet above or below another deck, and beyond its square ends', () => {
+    expect(parapetOnOtherDeck(decks, link, 30, 0.5, 20, 2.5)).toBe(false);
+    // just before the start of the expressway deck: a round end would reach there
+    expect(parapetOnOtherDeck(decks, link, -1, 0.5, 10, 2.5)).toBe(false);
   });
 });
 

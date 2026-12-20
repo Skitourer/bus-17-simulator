@@ -2034,6 +2034,13 @@
       "max": 5,
       "doc": "Gap kept between a bridge pier and the edge of a carriageway below the deck: a pier that would stand on a road moves on along the deck, to the central reserve or the verge."
     },
+    "parapetStep": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.25,
+      "max": 5,
+      "doc": "Length of the pieces of a bridge parapet checked one by one: a piece that stands on another deck at about its height (the deck of a slip road over the expressway deck at a gore) is left out."
+    },
     "concreteBarrierTop": {
       "value": 0.25,
       "unit": "m",
@@ -4593,6 +4600,37 @@
       "min": 0,
       "max": 5,
       "doc": "Slower than this when its front passes a tram signal at stop, the tram is not counted as running it (it is being placed)."
+    }
+  },
+  "tramBlocks": {
+    "blockLength": {
+      "value": 400,
+      "unit": "m",
+      "min": 100,
+      "max": 2000,
+      "doc": "Longest block section of the tram tracks between two junction areas (#237): each stretch between the platforms is cut evenly into blocks no longer than this; one tram at a time on a block.",
+      "source": "Owner's choice for the game (#237)"
+    },
+    "zoneReach": {
+      "value": 20,
+      "unit": "m",
+      "min": 5,
+      "max": 60,
+      "doc": "A junction area (switches and crossings where the tram routes split, join or cross) reaches this far along each track from its outer switches; it is one block, guarded by the signals before the switches (#237). Junctions closer than twice this plus a tram length form one area."
+    },
+    "reserveMargin": {
+      "value": 30,
+      "unit": "m",
+      "min": 0,
+      "max": 200,
+      "doc": "A tram reserves the next block, and its signal goes for it, once its front comes within its service braking distance plus this margin of the signal (#237)."
+    },
+    "deadlockTimeout": {
+      "value": 180,
+      "unit": "s",
+      "min": 30,
+      "max": 1800,
+      "doc": "Safeguard against gridlock (#237): a tram of the fleet held this long at a closed block signal goes on through it; one in a ring of trams waiting for each other goes at once. The player's tram is never let through."
     }
   },
   "tunnels": {

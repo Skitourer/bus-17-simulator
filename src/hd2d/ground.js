@@ -108,6 +108,39 @@ export function deckHeight(deck, x, y, margin = 0) {
   return best <= deck.halfWidth + margin ? z : null;
 }
 
+/**
+ * Whether (x, y) lies on the surface of a deck as drawn: square at its ends, unlike `deckHeight`, which
+ * reaches round beyond them so that a vehicle drives on from the ramp.
+ * @param {Deck} deck @param {number} x @param {number} y
+ */
+function onDeckSurface(deck, x, y) {
+  for (let i = 0; i + 1 < deck.x.length; i++) {
+    const ax = deck.x[i],
+      ay = deck.y[i],
+      dx = deck.x[i + 1] - ax,
+      dy = deck.y[i + 1] - ay;
+    const l2 = dx * dx + dy * dy || 1e-9;
+    const t = ((x - ax) * dx + (y - ay) * dy) / l2;
+    if (t >= 0 && t <= 1 && Math.hypot(ax + dx * t - x, ay + dy * t - y) < deck.halfWidth) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether a point of a parapet of deck `own` stands on another deck within `reach` (m) of its height `z`:
+ * where the deck of a slip road overlaps the deck of the expressway at a gore, that parapet would wall off
+ * the lanes of the expressway.
+ * @param {Deck[]} decks @param {Deck} own @param {number} x @param {number} y @param {number} z
+ * @param {number} reach
+ */
+export function parapetOnOtherDeck(decks, own, x, y, z, reach) {
+  return decks.some((deck) => {
+    if (deck === own || !onDeckSurface(deck, x, y)) return false;
+    const h = deckHeight(deck, x, y);
+    return h !== null && Math.abs(h - z) < reach;
+  });
+}
+
 export class Ground {
   /**
    * @param {import('../common/types.js').TerrainData} terrain natural IGN grids (fallback outside the tiles)
