@@ -3400,7 +3400,9 @@ function storage() {
 async function boot() {
   try {
     await initI18n({ language: preferences.language, bindings, seats, pad: padBindings });
-    return applyPreferences(await loadSettings(storage()), preferences);
+    // a touch screen with no mouse is a phone or a tablet: the phone preset applies unless the player says no
+    const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+    return applyPreferences(await loadSettings(storage()), preferences, touchOnly);
   } catch (e) {
     showLoadError(e);
     throw e;

@@ -4644,6 +4644,139 @@
     }
   },
   "presets": {
+    "mobile": {
+      "render": {
+        "internalLines": {
+          "value": 200,
+          "unit": "px",
+          "min": 120,
+          "max": 1080,
+          "integer": true,
+          "doc": "Phone preset (#281), a cap over the other choices: height of the internal image; a phone screen is small, fewer pixels to draw keep its GPU within the frame."
+        },
+        "shadowMapSize": {
+          "value": 1024,
+          "unit": "px",
+          "min": 256,
+          "max": 8192,
+          "integer": true,
+          "doc": "Phone preset (#281), a cap over the other choices: resolution of the shadow map."
+        },
+        "viewDistance": {
+          "value": 9000,
+          "unit": "m",
+          "min": 5000,
+          "max": 100000,
+          "doc": "Phone preset (#281), a cap over the other choices: farthest distance drawn (as the near view distance)."
+        },
+        "fogFar": {
+          "value": 6000,
+          "unit": "m",
+          "min": 1000,
+          "max": 100000,
+          "doc": "Phone preset (#281), a cap over the other choices: distance where the fog hides everything (as the near view distance)."
+        }
+      },
+      "tiles": {
+        "loadRadius": {
+          "value": 1000,
+          "unit": "m",
+          "min": 300,
+          "max": 10000,
+          "doc": "Phone preset (#281), a cap over the other choices: the detailed layers of a tile are built within this distance of the bus: about half as many detailed tiles."
+        },
+        "unloadRadius": {
+          "value": 1300,
+          "unit": "m",
+          "min": 300,
+          "max": 12000,
+          "doc": "Phone preset (#281), a cap over the other choices: the detailed layers of a tile are freed beyond this distance (beyond loadRadius)."
+        },
+        "streamRadius": {
+          "value": 1000,
+          "unit": "m",
+          "min": 500,
+          "max": 10000,
+          "doc": "Phone preset (#281), a cap over the other choices: off the corridor of the line, tiles are loaded on the way within this distance (at most loadRadius is useful)."
+        },
+        "streamUnloadRadius": {
+          "value": 1500,
+          "unit": "m",
+          "min": 600,
+          "max": 12000,
+          "doc": "Phone preset (#281), a cap over the other choices: a tile loaded on the way is forgotten beyond this distance (beyond streamRadius)."
+        },
+        "fineGroundDistance": {
+          "value": 600,
+          "unit": "m",
+          "min": 100,
+          "max": 10000,
+          "doc": "Phone preset (#281), a cap over the other choices: the 10 m ground grid of a tile is drawn within this distance."
+        },
+        "streetDistance": {
+          "value": 600,
+          "unit": "m",
+          "min": 100,
+          "max": 10000,
+          "doc": "Phone preset (#281), a cap over the other choices: the streets of a tile are drawn within this distance."
+        },
+        "treeDistance": {
+          "value": 600,
+          "unit": "m",
+          "min": 100,
+          "max": 10000,
+          "doc": "Phone preset (#281), a cap over the other choices: the trees of a tile are drawn within this distance."
+        }
+      },
+      "traffic": {
+        "vehicles": {
+          "value": 25,
+          "unit": "count",
+          "min": 0,
+          "max": 300,
+          "integer": true,
+          "doc": "Phone preset (#281), a cap over the other choices: cars and bikes around the bus: their simulation weighs on the processor of a phone."
+        },
+        "density": {
+          "value": 0.6,
+          "unit": "vehicles/km",
+          "min": 0,
+          "max": 20,
+          "doc": "Phone preset (#281), a cap over the other choices: vehicles per km of lane in built-up areas."
+        },
+        "drawDistance": {
+          "value": 200,
+          "unit": "m",
+          "min": 50,
+          "max": 2000,
+          "doc": "Phone preset (#281), a cap over the other choices: cars and bikes are drawn within this distance."
+        }
+      },
+      "pedestrians": {
+        "count": {
+          "value": 25,
+          "unit": "people",
+          "min": 0,
+          "max": 400,
+          "integer": true,
+          "doc": "Phone preset (#281), a cap over the other choices: people walking around the bus."
+        },
+        "density": {
+          "value": 3.5,
+          "unit": "people/km",
+          "min": 0,
+          "max": 100,
+          "doc": "Phone preset (#281), a cap over the other choices: people per km of street with sidewalks."
+        },
+        "drawDistance": {
+          "value": 120,
+          "unit": "m",
+          "min": 30,
+          "max": 1000,
+          "doc": "Phone preset (#281), a cap over the other choices: people are drawn within this distance."
+        }
+      }
+    },
     "quality": {
       "low": {
         "internalLines": {

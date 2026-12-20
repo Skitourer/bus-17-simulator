@@ -35,6 +35,7 @@ describe('parsePreferences', () => {
       volume: 'medium',
       announcements: true,
       split: 'sideBySide',
+      phone: 'auto',
       keys: { accelerate: 'KeyI' },
       pad: {},
       debug: false,
@@ -159,6 +160,42 @@ describe('applyPreferences', () => {
       expect(applyPreferences(SETTINGS, { ...DEFAULT_PREFERENCES, pedestrians }).pedestrians.count).toBe(
         SETTINGS.presets.pedestrians[pedestrians].count,
       );
+  });
+
+  it('applies the phone preset on a touch-only device, or when chosen, as caps', () => {
+    const { mobile } = SETTINGS.presets;
+    const auto = applyPreferences(SETTINGS, DEFAULT_PREFERENCES, true);
+    expect(auto.render.internalLines).toBe(mobile.render.internalLines);
+    expect(auto.tiles.loadRadius).toBe(mobile.tiles.loadRadius);
+    expect(auto.traffic.vehicles).toBe(mobile.traffic.vehicles);
+    expect(auto.pedestrians.count).toBe(mobile.pedestrians.count);
+    expect(auto.render.fogNear).toBe(SETTINGS.render.fogNear);
+    expect(applyPreferences(SETTINGS, DEFAULT_PREFERENCES).tiles).toEqual(SETTINGS.tiles);
+    expect(applyPreferences(SETTINGS, { ...DEFAULT_PREFERENCES, phone: 'off' }, true).render).toEqual(
+      SETTINGS.render,
+    );
+    const forced = applyPreferences(SETTINGS, { ...DEFAULT_PREFERENCES, phone: 'on', traffic: 'none' });
+    expect(forced.render.shadowMapSize).toBe(mobile.render.shadowMapSize);
+    // a lighter choice of the player stays lighter
+    expect(forced.traffic.vehicles).toBe(0);
+  });
+
+  it('keeps every phone cap within its game.json range and below the default', () => {
+    const { mobile } = SETTINGS.presets;
+    for (const [group, caps] of Object.entries(mobile))
+      for (const [key, cap] of Object.entries(caps))
+        expect(cap, `${group}.${key}`).toBeLessThanOrEqual(
+          /** @type {Record<string, Record<string, number>>} */ (/** @type {unknown} */ (SETTINGS))[group][
+            key
+          ],
+        );
+    expect(mobile.tiles.unloadRadius).toBeGreaterThan(mobile.tiles.loadRadius);
+    expect(mobile.tiles.streamUnloadRadius).toBeGreaterThan(mobile.tiles.streamRadius);
+  });
+
+  it('reads the phone choice, falling back to auto', () => {
+    expect(parsePreferences({ phone: 'on' }, ['fr']).phone).toBe('on');
+    expect(parsePreferences({ phone: 'maybe' }, ['fr']).phone).toBe('auto');
   });
 
   it('orders the presets around the game.json values', () => {

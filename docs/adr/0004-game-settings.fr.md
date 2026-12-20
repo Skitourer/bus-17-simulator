@@ -53,6 +53,10 @@ rendu (#28).
   deux autres sont des préréglages documentés dans le groupe `presets` de `game.json` et
   recopiés sur les valeurs qu'ils remplacent : toutes les valeurs réglables restent dans
   un seul fichier.
+- Le préréglage téléphone (`presets.mobile`, #281) s'applique en dernier et ne fait que
+  plafonner des valeurs (rendu, tuiles, circulation, piétons), pour qu'un choix plus léger du
+  joueur reste plus léger. Il s'applique par défaut sur un écran tactile sans souris ; le
+  joueur peut l'activer ou le désactiver.
 - Rejeté : un jeu complet de valeurs par niveau (le niveau du milieu dupliquerait les
   valeurs de base et finirait par en diverger).
 

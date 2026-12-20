@@ -47,6 +47,9 @@ the pure modules imported the bus size from a rendering module (#28).
 - Each choice has three levels. The middle one keeps the `game.json` values; the two
   others are presets documented in the `presets` group of `game.json` and copied over
   the values they replace, so every tunable value still lives in one file.
+- The phone preset (`presets.mobile`, #281) is applied last and only caps values (render, tiles,
+  traffic, pedestrians), so that a lighter choice of the player stays lighter. It applies by
+  default on a touch screen with no mouse; the player can turn it on or off.
 - Rejected: one full set of values per level (the middle level would duplicate the base
   values and drift from them).
 
