@@ -33,10 +33,14 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
   d'écran partagé).
 - Sur un écran tactile ou peu haut (`touch.compactHeight`), un HUD compact : le prochain arrêt sur deux
   lignes, un bandeau de ligne plus fin, un petit panneau de vitesse, un panneau de débogage sur une
-  ligne, la minicarte repliée derrière son bouton. Dans la vue conducteur le haut de la cabine (plafond,
-  bandeau au-dessus du pare-brise, pare-soleil, rétroviseur intérieur) est masqué, car il cache la rue
-  sur un petit écran ; le PC le garde. Masquer ces maillages a été préféré à baisser la caméra, qui
-  aurait changé la vue PC et les rétroviseurs.
+  ligne, la minicarte repliée derrière son bouton. Les cabines du bus et du tram restent entières,
+  comme sur PC ; c'est la vue conducteur qui est recadrée (`camera.cabin` et `camera.tramCabin`,
+  valeurs `compact*`) : l'œil plus près du pare-brise et un peu plus incliné vers le bas, le champ de
+  vision réglé en largeur (jamais plus haut que sur PC), pour que la route remplisse le milieu et que
+  le toit, le bandeau et les montants ne fassent qu'encadrer les bords. Les rétroviseurs et le bouton
+  de retour à la vue sont placés à l'écart des boutons tactiles.
+- Rejeté : masquer le haut de la cabine et les montants sur téléphone (essayé d'abord) : le
+  propriétaire avait l'impression de conduire une décapotable.
 - Tailles, zone morte et course dans `game.json` (`touch`), textes dans `fr.json` (`touch`). Aucune
   dépendance.
 

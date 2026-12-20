@@ -75,8 +75,8 @@ import { SegmentGrid, kerbSegments, laneOffsets, offsetAt, placeStops } from './
 import { drivingRoute, guidanceLanes, guidanceLine, laneSpot, offRoadStretches } from './guidance.js';
 import { Mirrors } from './mirrors.js';
 import { Player } from './player.js';
-import { INTERIOR_LAYER, showCabTop } from './interior.js';
-import { eyePosition, lookTarget, showsInsideMirror, steeringWheelAngle } from './views.js';
+import { INTERIOR_LAYER } from './interior.js';
+import { compactCabView, eyePosition, lookTarget, showsInsideMirror, steeringWheelAngle } from './views.js';
 import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
 import { PatrolLog, patrolText, sensorReadings, spotEye } from './patrol.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
@@ -585,11 +585,16 @@ function tramStopsOf(tracks, rail, lineId, routeIndex, stops) {
 }
 
 /**
- * The view settings of an inside view: the cab of the tram has its own (#139).
+ * The view settings of an inside view: the cab of the tram has its own (#139); a phone frames the cab
+ * views its own way (#281).
  * @param {(typeof INTERIOR)[number]} id
  */
 function insideView(id) {
-  return player.isTram && id === 'cabin' ? S.camera.tramCabin : S.camera[id];
+  if (id !== 'cabin') return S.camera[id];
+  const view = player.isTram ? S.camera.tramCabin : S.camera.cabin;
+  if (!document.body.classList.contains('compact')) return view;
+  const frame = player.frame;
+  return compactCabView(view, frame.clientWidth / Math.max(1, frame.clientHeight));
 }
 
 /** Side of the doors at the next stop: 1 right, -1 left (the platform of a tram stop). */
@@ -2265,14 +2270,10 @@ function renderView(dt, rect) {
   post.mat.uniforms.focus.value = m.focus;
   // no tilt-shift blur from inside the bus
   post.mat.uniforms.blur.value = inside ? 0 : m.blur;
-  const compactHud = document.body.classList.contains('compact');
-  // the top of the cab hides too much of the street on a phone; the passenger views keep their ceiling
-  if (inside) showCabTop(player.bus.interior, !(compactHud && inside === 'cabin'));
   post.render(scene, camera, inside ? player.bus.interior : null, rect, innerHeight);
   if (inside === 'cabin') {
-    const withInside = showsInsideMirror(player.isTram, splitView, compactHud);
-    player.mirrors.compact = compactHud;
-    player.hud.mirrorC.hidden = !withInside;
+    // smaller mirrors on a phone, clear of the touch controls (#281)
+    player.mirrors.compact = document.body.classList.contains('compact');
     // the players in turn, so that the frames stay even
     const refresh = (frameCount + players.indexOf(player)) % mirrorInterval === 0;
     player.mirrors.render(
@@ -2281,7 +2282,7 @@ function renderView(dt, rect) {
       player.bus.interior,
       rect,
       innerHeight,
-      withInside,
+      showsInsideMirror(player.isTram, splitView),
       refresh,
     );
     const rects = player.mirrors.rects(rect.w, rect.h);

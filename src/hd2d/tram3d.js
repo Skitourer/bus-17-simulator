@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { digits } from './sprites.js';
-import { INTERIOR_LAYER, cabTop } from './interior.js';
+import { INTERIOR_LAYER } from './interior.js';
 import { eyePosition } from './views.js';
 import { brakeMaterial, glowAtNight, indicatorGeometry, indicatorMaterial } from './bus3d.js';
 import { boxes } from './instances.js';
@@ -264,8 +264,6 @@ const ROOM_COLOURS = {
   ceiling: '#eef0f2',
   wall: '#d9dbe0',
   pillar: '#3a3f48',
-  // the lintel over the windscreen, a part of its own so that a phone can hide it (#281)
-  lintel: '#3a3f48',
   cabFloor: '#3c4048',
   seatBack: '#2a2e38',
 };
@@ -279,11 +277,7 @@ function roomMeshes(list, material) {
   /** @type {Map<import('./tramBody.js').Part, number[][]>} */
   const parts = new Map();
   for (const { part, from, to } of list) parts.set(part, [...(parts.get(part) ?? []), boxOf(from, to)]);
-  for (const [part, shapes] of parts) {
-    const mesh = new THREE.Mesh(boxes(...shapes), material(part));
-    if (part === 'ceiling' || part === 'lintel') cabTop(mesh);
-    group.add(mesh);
-  }
+  for (const [part, shapes] of parts) group.add(new THREE.Mesh(boxes(...shapes), material(part)));
   return group;
 }
 
@@ -378,7 +372,7 @@ function makeInterior(geometry, S, line) {
   for (const s of [-1, 1])
     box([eye.x - 0.3, CAB_FLOOR + 0.62, s * 0.32], [eye.x + 0.1, CAB_FLOOR + 0.7, s * 0.38], '#2f3a4a');
   // sun blinds at the top of the windscreen
-  cabTop(box([front - 0.12, HEADER - 0.1, -half + 0.1], [front - 0.04, HEADER, half - 0.1], '#2b2e35'));
+  box([front - 0.12, HEADER - 0.1, -half + 0.1], [front - 0.04, HEADER, half - 0.1], '#2b2e35');
   // the seats of every module, each in the frame of its room, which follows its module through curves (#278)
   group.userData.roomSeats = rooms.map((room) => room.seats);
   group.userData.roomStanding = rooms.map((room) => room.standing);

@@ -1,6 +1,7 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import { hudScale, leverFromY, steerFromSlide, touchDrive, touchLayout } from '../../src/common/touch.js';
+import { mirrorRects } from '../../src/hd2d/views.js';
 import { SETTINGS } from './fixtures.js';
 
 const p = SETTINGS.touch;
@@ -38,6 +39,13 @@ describe('touchLayout', () => {
       expect(Math.min(rects[name].w, rects[name].h)).toBeGreaterThanOrEqual(44);
   });
 
+  it('keeps the buttons clear of the mirrors of a phone', () => {
+    const mirrors = mirrorRects(844, 390, SETTINGS.camera.mirrors, true);
+    for (const side of /** @type {const} */ (['left', 'right', 'inside']))
+      for (const name of /** @type {const} */ (['camReset', 'pause', 'map', 'fullscreen', 'camera']))
+        expect(overlap(rects[name], mirrors[side]), `${name} and the ${side} mirror`).toBe(false);
+  });
+
   it('overlaps neither the minimap, nor the speed panel, nor the header, nor each other', () => {
     const names = /** @type {const} */ ([
       'steer',
@@ -49,6 +57,7 @@ describe('touchLayout', () => {
       'pause',
       'map',
       'fullscreen',
+      'camReset',
       'minimap',
       'speed',
     ]);

@@ -957,6 +957,15 @@ body.touch .seat .cab .dash {
 body.compact .cab .dash .lamp:not(.on) {
   display: none;
 }
+/* the button that brings the view back leaves the top right corner to the exterior mirror (#281) */
+body.touch .seat .camReset {
+  left: calc(var(--touch-reset-x) / var(--hud-scale, 1));
+  top: calc(var(--touch-reset-y) / var(--hud-scale, 1));
+  width: calc(var(--touch-reset-w) / var(--hud-scale, 1));
+  min-height: calc(var(--touch-reset-h) / var(--hud-scale, 1));
+  right: auto;
+  box-sizing: border-box;
+}
 body.touch #map.small {
   left: var(--touch-map-x);
   top: var(--touch-map-y);

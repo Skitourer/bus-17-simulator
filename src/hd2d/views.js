@@ -6,7 +6,7 @@
  */
 
 /** @typedef {import('../settings/settings.js').Settings} Settings */
-/** @typedef {Settings['camera']['cabin']} InteriorView */
+/** @typedef {Settings['camera']['passenger']} InteriorView */
 
 /**
  * Eye position in the bus frame.
@@ -37,13 +37,31 @@ export function steeringWheelAngle(wheelAngle, ratio) {
 /**
  * Whether the cab view shows the interior mirror (#42): not in a tram, whose driver sits in a closed cab
  * with no view down the passenger room (asked by the owner), nor in a split screen, where it would hide too
- * much of a smaller view (#51), nor with the compact HUD of a phone, where it hangs from the top of the cab
- * hidden there (#281).
+ * much of a smaller view (#51).
  * @param {boolean} tram the vehicle driven is a tram @param {boolean} splitView several players share the screen
- * @param {boolean} [compact] the compact HUD of a phone or a short screen
  */
-export function showsInsideMirror(tram, splitView, compact = false) {
-  return !tram && !splitView && !compact;
+export function showsInsideMirror(tram, splitView) {
+  return !tram && !splitView;
+}
+
+/**
+ * The driver's view on the compact HUD of a phone (#281): the eye nearer the windscreen and pitched down,
+ * so that the road fills the middle of a wide, short screen and the roof, header and pillars only frame its
+ * edges. The field of view is set across the screen, never taller than the view of a computer.
+ * @template {Settings['camera']['cabin']} View
+ * @param {View} view @param {number} aspect width / height of the view
+ * @returns {View}
+ */
+export function compactCabView(view, aspect) {
+  const across = (view.compactHorizontalFov * Math.PI) / 360;
+  const fov = (Math.atan(Math.tan(across) / aspect) * 360) / Math.PI;
+  return {
+    ...view,
+    eyeFromFront: view.compactEyeFromFront,
+    eyeHeight: view.compactEyeHeight,
+    pitch: view.compactPitch,
+    fov: Math.min(view.fov, fov),
+  };
 }
 
 /**
@@ -63,7 +81,13 @@ export function mirrorRects(width, height, mirrors, compact = false) {
   return {
     left: { x: margin, y, w, h },
     right: { x: width - margin - w, y, w, h },
-    inside: { x: Math.round((width - iw) / 2), y: Math.round(height * mirrors.insideTop), w: iw, h: ih },
+    // on a phone the middle of the top edge holds the touch buttons: the interior mirror moves left of them
+    inside: {
+      x: Math.round(width * (compact ? mirrors.compactInsideCentre : 0.5) - iw / 2),
+      y: Math.round(height * mirrors.insideTop),
+      w: iw,
+      h: ih,
+    },
   };
 }
 
