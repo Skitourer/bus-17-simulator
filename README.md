@@ -17,7 +17,9 @@ the streets.
 ## Features
 
 - Pick a line, a direction, a day and a departure of the real timetable, then serve the stops on time.
-- Split screen for 1 to 4 players: two on the keyboard, the others with a gamepad.
+- Split screen for 1 to 4 players (choose their number at the top of the menu): the first player drives on
+  ZQSD, the second on the arrows, the others with a gamepad. Each player hears its own vehicle on the side
+  of its view, and the map shows every player.
 - Trams that run on block sections, with the signals at the switches (#247).
 - Weather chosen in the menu or drawn for the date: dry, rain or snow, with less grip, wet streets and snow on the ground (#250, #254).
 - A full settings page for every game parameter, with resets and a JSON export / import (#246).
