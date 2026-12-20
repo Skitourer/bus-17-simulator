@@ -73,6 +73,7 @@ import { nextService, terminusChoice } from '../common/nextService.js';
 import { gameQuery } from '../common/seats.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
+import { OVERRIDES_KEY } from '../settings/overrides.js';
 import { bodyTilt, slopeAlong } from './tilt.js';
 import {
   assignPads,
@@ -2799,7 +2800,7 @@ function storage() {
 async function boot() {
   try {
     await initI18n({ language: preferences.language, bindings, seats, pad: padBindings });
-    return applyPreferences(await loadSettings(), preferences);
+    return applyPreferences(await loadSettings(storage()), preferences);
   } catch (e) {
     showLoadError(e);
     throw e;
@@ -2812,6 +2813,8 @@ function showLoadError(e) {
   let text = message;
   try {
     text = t('game.loadError', { error: message });
+    // a parameter changed on the settings page (#238) may be the cause: say where to reset it
+    if (storage()?.getItem(OVERRIDES_KEY)) text += ' ' + t('game.overridesHint');
   } catch {
     // the language file itself is missing: show the raw error
   }
