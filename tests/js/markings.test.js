@@ -21,6 +21,36 @@ describe('dashSegments', () => {
     ]);
   });
 
+  it('carries the pattern on from the line before, which ended inside a dash (#225)', () => {
+    const before = dashSegments(
+      [
+        [0, 0],
+        [7, 0],
+      ],
+      3,
+      2,
+    );
+    expect(before).toEqual([
+      [0, 0, 3, 0],
+      [5, 0, 7, 0],
+    ]);
+    // the next line starts 7 m along: the last dash ends 1 m into it
+    const after = dashSegments(
+      [
+        [7, 0],
+        [17, 0],
+      ],
+      3,
+      2,
+      7,
+    );
+    expect(after).toEqual([
+      [7, 0, 8, 0],
+      [10, 0, 13, 0],
+      [15, 0, 17, 0],
+    ]);
+  });
+
   it('paints the whole line without a gap and skips repeated points', () => {
     const line = [
       [0, 0],

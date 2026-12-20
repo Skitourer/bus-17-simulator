@@ -25,6 +25,7 @@ from streets import (
     barriers,
     carriageway,
     centre_lines,
+    chain_starts,
     clear_trees,
     clip_building,
     crossings,
@@ -498,20 +499,20 @@ def test_lane_lines_split_the_lanes_going_the_same_way() -> None:
     narrow = edge(5, 6, [(0.0, 90.0), (100.0, 90.0)], frozenset({'built_up'}), width=6.5)
     country = edge(7, 8, [(0.0, 130.0), (100.0, 130.0)], width=6.5)
     lines = lane_lines([one_way, town, narrow, country], {})
-    rural = sorted(round(pts[0][1], 2) for kind, _, pts in lines if kind == LineKind.RURAL_DASH)
+    rural = sorted(round(pts[0][1], 2) for kind, _, pts, _ in lines if kind == LineKind.RURAL_DASH)
     # three lanes of 3.25 m: two lines; four lanes both ways: one line on each side of the centre line (drawn
     # by centre_lines in town); a country road: its centre line
     assert rural == [-1.62, 1.62, 130.0]
-    assert sorted(round(pts[0][1], 2) for kind, _, pts in lines if kind == LineKind.TOWN_DASH) == [
+    assert sorted(round(pts[0][1], 2) for kind, _, pts, _ in lines if kind == LineKind.TOWN_DASH) == [
         46.75,
         53.25,
     ]
-    assert all(level == 0 for _, level, _ in lines)
+    assert all(level == 0 for _, level, *_ in lines)
 
 
 def test_lane_lines_draw_the_centre_line_in_the_tunnels() -> None:
     bore = edge(1, 2, [(0.0, 0.0), (100.0, 0.0)], frozenset({'tunnel', 'built_up'}), width=6.5)
-    [(kind, level, pts)] = lane_lines([bore], {})
+    [(kind, level, pts, _)] = lane_lines([bore], {})
     assert (kind, level, pts[0][1]) == (LineKind.TOWN_DASH, 2, 0.0)
 
 
@@ -524,7 +525,7 @@ def test_expressway_edge_lines_dash_along_the_shoulder_and_run_on_by_the_reserve
     link = edge(7, 8, [(0.0, 60.0), (100.0, 60.0)], frozenset({'oneway', 'expressway', 'link'}), width=3.5)
     lines = {
         (kind, round(pts[0][1], 2))
-        for kind, _, pts in edge_lines([carriageway, reversed_one, street, link], {})
+        for kind, _, pts, _ in edge_lines([carriageway, reversed_one, street, link], {})
     }
     assert lines == {
         (LineKind.SHOULDER_DASH, -2.95),
@@ -600,8 +601,8 @@ def test_expressway_decks_carry_their_barriers_and_markings() -> None:
     }
     _, half = deck_line(deck)
     assert all(abs(pts[0][1] + SHOULDER / 2) < half for _, _, pts in walls)
-    assert {level for _, level, _ in lane_lines([deck], {})} == {LEVELS['bridge']}
-    assert {level for _, level, _ in edge_lines([deck], {})} == {LEVELS['bridge']}
+    assert {level for _, level, *_ in lane_lines([deck], {})} == {LEVELS['bridge']}
+    assert {level for _, level, *_ in edge_lines([deck], {})} == {LEVELS['bridge']}
 
 
 def test_link_markings_stop_at_the_main_carriageway() -> None:
@@ -611,11 +612,11 @@ def test_link_markings_stop_at_the_main_carriageway() -> None:
         3, 4, 7.0, frozenset({'oneway', 'expressway', 'link'}), [(40.0, -30.0), (100.0, -1.0)], 'primary'
     )
     lines = edge_lines([east, entry], {})
-    main = [pts for _, _, pts in lines if all(abs(y) < 4 for _, y in pts) and len(pts) == 2]
+    main = [pts for _, _, pts, _ in lines if all(abs(y) < 4 for _, y in pts) and len(pts) == 2]
     # the lines of the expressway go on whole
     assert any(pts[0][0] == 0.0 and pts[-1][0] == 200.0 for pts in main)
     # the link's lines end before they cross the carriageway and its hard shoulder
-    link = [pts for _, _, pts in lines if pts not in main]
+    link = [pts for _, _, pts, _ in lines if pts not in main]
     assert link
     for pts in link:
         assert all(y < -3.5 - SHOULDER + 0.01 for _, y in pts)
@@ -682,3 +683,32 @@ def test_the_reserve_wall_goes_on_past_a_service_road_on_the_right() -> None:
     assert wall_cover(walls, 0.0, 200.0) < 0.01
     rails = [pts for kind, _, pts in found if kind == BarrierKind.STEEL]
     assert wall_cover(rails, 0.0, 200.0) > 2 * junction_radii(edges)[2] - 0.01
+
+
+def test_marking_lines_carry_their_dash_pattern_on_from_edge_to_edge() -> None:
+    flags = frozenset({'oneway', 'expressway'})
+    # one carriageway split by OSM into three ways in a row, the last one on a bridge
+    first = RoadEdge(1, 2, 7.0, flags, [(0.0, 0.0), (130.0, 0.0)], 'primary')
+    second = RoadEdge(2, 3, 7.0, flags, [(130.0, 0.0), (200.0, 0.0)], 'primary')
+    deck = RoadEdge(3, 4, 7.0, flags | {'bridge'}, [(200.0, 0.0), (260.0, 0.0)], 'primary')
+    assert chain_starts([first, second, deck]) == [0.0, 130.0, 200.0]
+    starts = {
+        (round(pts[0][0]), level): start for _, level, pts, start in edge_lines([first, second, deck], {})
+    }
+    assert starts[(0, LEVELS['ground'])] == 0.0
+    assert starts[(130, LEVELS['ground'])] == pytest.approx(130.0)
+    assert starts[(200, LEVELS['bridge'])] == pytest.approx(200.0)
+    assert sorted(round(start, 6) for *_, start in lane_lines([first, second], {})) == [0.0, 130.0]
+
+
+def test_marking_lines_start_their_pattern_again_after_a_junction() -> None:
+    flags = frozenset({'oneway', 'expressway'})
+    before = RoadEdge(1, 2, 7.0, flags, [(0.0, 0.0), (100.0, 0.0)], 'primary')
+    after = RoadEdge(2, 3, 7.0, flags, [(100.0, 0.0), (200.0, 0.0)], 'primary')
+    exit_ = RoadEdge(2, 4, 4.0, flags | {'link'}, [(100.0, 0.0), (150.0, -30.0)], 'primary')
+    # against the flow (a ring of one-way edges is cut somewhere too)
+    back = RoadEdge(5, 6, 7.0, flags, [(0.0, 50.0), (100.0, 50.0)], 'primary')
+    ahead = RoadEdge(7, 6, 7.0, flags, [(200.0, 50.0), (100.0, 50.0)], 'primary')
+    assert chain_starts([before, after, exit_, back, ahead]) == [0.0, 0.0, 0.0, 0.0, 0.0]
+    ring = [RoadEdge(k, (k + 1) % 3, 7.0, flags, [(0.0, 0.0), (10.0, 0.0)], 'primary') for k in range(3)]
+    assert sorted(chain_starts(ring)) == [0.0, 10.0, 20.0]

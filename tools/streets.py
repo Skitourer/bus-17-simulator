@@ -873,6 +873,8 @@ class LineKind:
 
 
 type Marking = tuple[int, int, list[Point]]  # kind, level (0 ground, 1 bridge deck, 2 tunnel), points
+# a marking line and how far along its chain of edges it starts (m), for its dashes to carry on (#225)
+type DashedLine = tuple[int, int, list[Point], float]
 
 LEVELS = {'ground': 0, 'bridge': 1, 'tunnel': 2}  # level codes of the markings and barriers in the tiles
 
@@ -905,11 +907,59 @@ def marked(e: RoadEdge) -> bool:
     return e.cls not in NO_SIDEWALK
 
 
-def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking]:
+def chain_starts(edges: Sequence[RoadEdge]) -> list[float]:
+    """How far along its chain each edge starts (m): OSM splits a road into many ways (bridges, speed limits,
+    names), and the edges joined end to end at a node of no other edge, in the same direction, make one
+    chain, along which the dash pattern of the lines goes on. A ring of such edges starts at one of them."""
+    at_node: defaultdict[int, list[int]] = defaultdict(list)
+    for k, e in enumerate(edges):
+        at_node[e.a].append(k)
+        at_node[e.b].append(k)
+    previous: dict[int, int] = {}
+    for node, members in at_node.items():
+        if len(members) != 2:
+            continue
+        i, j = members
+        if edges[i].b == node and edges[j].a == node and i != j:
+            previous[j] = i
+        elif edges[j].b == node and edges[i].a == node and i != j:
+            previous[i] = j
+    lengths = [LineString(e.coords).length for e in edges]
+    starts: list[float | None] = [None] * len(edges)
+    for k in range(len(edges)):
+        back = [k]
+        while back[-1] in previous and starts[back[-1]] is None and previous[back[-1]] not in back:
+            back.append(previous[back[-1]])
+        first = back.pop()
+        known = starts[first]
+        distance = 0.0 if known is None else known
+        starts[first] = distance
+        for later in reversed(back):
+            distance += lengths[previous[later]]
+            starts[later] = distance
+    return [0.0 if start is None else start for start in starts]
+
+
+def dashed(
+    kind: int, level: int, points: list[Point], parts: list[list[Point]], start: float
+) -> list[DashedLine]:
+    """The pieces `parts` of a line `points` that starts `start` m along its chain, each with where it
+    starts along the chain."""
+    line = LineString(points)
+    return [(kind, level, part, start + float(line.project(shapely.Point(part[0])))) for part in parts]
+
+
+def line_start(e: RoadEdge, radii: dict[int, float], chain_start: float) -> float:
+    """How far along its chain the trimmed line of an edge starts (m)."""
+    return chain_start + radii.get(e.a, 0.0)
+
+
+def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[DashedLine]:
     """Dashed lines between the lanes going the same way, stopped before junctions; also the centre lines of
     the two-way roads in the tunnels and in the country, which centre_lines leaves to the built-up areas."""
-    out: list[Marking] = []
+    out: list[DashedLine] = []
     roads = Carriageways(edges, flat_ends=True)
+    starts = chain_starts(edges)
     for index, e in enumerate(edges):
         if not marked(e):
             continue
@@ -926,19 +976,21 @@ def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marki
             offsets = [sign * k * e.width / lanes for k in range(1, side) for sign in (-1, 1)]
             if (level == 2 or rural(e)) and e.width >= CENTRE_LINE_MIN_WIDTH:
                 offsets.append(0.0)
+        start = line_start(e, radii, starts[index])
         for offset in offsets:
             points = offset_line(line, offset)
             if points is not None:
-                out.extend((kind, level, part) for part in roads.expressway_lines(points, index))
+                out.extend(dashed(kind, level, points, roads.expressway_lines(points, index), start))
     return out
 
 
-def edge_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking]:
+def edge_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[DashedLine]:
     """Edge lines of the expressways, stopped before junctions: long dashes on the right of each
     carriageway (the hard shoulder; shorter ones on a link), continuous on its left (the central reserve);
     both sides of a two-way expressway are right sides."""
-    out: list[Marking] = []
+    out: list[DashedLine] = []
     roads = Carriageways(edges, flat_ends=True)
+    starts = chain_starts(edges)
     for index, e in enumerate(edges):
         if not marked(e) or 'expressway' not in e.flags:
             continue
@@ -949,10 +1001,11 @@ def edge_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marki
         right = right_sign(e)
         outer = LineKind.LINK_DASH if 'link' in e.flags else LineKind.SHOULDER_DASH
         sides = [(right, outer), (-right, LineKind.CONTINUOUS if one_way(e) else outer)]
+        start = line_start(e, radii, starts[index])
         for sign, kind in sides:
             points = offset_line(line, sign * (e.width / 2 - EDGE_INSET))
             if points is not None:
-                out.extend((kind, level, part) for part in roads.expressway_lines(points, index))
+                out.extend(dashed(kind, level, points, roads.expressway_lines(points, index), start))
     return out
 
 

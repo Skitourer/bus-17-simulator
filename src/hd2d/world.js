@@ -525,15 +525,17 @@ function streetDetails(ground, tiles, street) {
     }
     for (const line of tile.centre_lines)
       for (const piece of dashSegments(pts(line), dashLength, dashGap)) strip(piece);
-    // lane and edge lines (ADR 0019): [kind, level, x, y, ...], level 1 on a deck, 2 on a tunnel floor
-    for (const [family, lines] of /** @type {const} */ ([
-      ['lane', tile.lane_lines ?? []],
-      ['edge', tile.edge_lines ?? []],
+    // lane and edge lines (ADR 0019): [kind, level, x, y, ...], level 1 on a deck, 2 on a tunnel floor; each
+    // starts its dashes where it lies along its chain of edges (#225, dm)
+    for (const [family, lines, starts] of /** @type {const} */ ([
+      ['lane', tile.lane_lines ?? [], tile.lane_starts ?? []],
+      ['edge', tile.edge_lines ?? [], tile.edge_starts ?? []],
     ]))
-      for (const [kind, level, ...line] of lines) {
+      lines.forEach(([kind, level, ...line], k) => {
         const [dash, gap] = dashPattern(family, kind, street);
-        for (const piece of dashSegments(pts(line), dash, gap)) strip(piece, markingWidth / 2, level);
-      }
+        for (const piece of dashSegments(pts(line), dash, gap, (starts[k] ?? 0) / 10))
+          strip(piece, markingWidth / 2, level);
+      });
     for (const stripe of tile.crossings) {
       const p = pts(stripe);
       quad(
