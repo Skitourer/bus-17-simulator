@@ -70,3 +70,20 @@ export function mapFrame(points, width, height, zoom, margin) {
   const fit = Math.min(x1 > x0 ? roomX / (x1 - x0) : Infinity, y1 > y0 ? roomY / (y1 - y0) : Infinity);
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min(zoom, fit) };
 }
+
+/**
+ * Render settings for `count` views (#51): from `split.fromViews` views on, every view draws the city again,
+ * so the horizon comes nearer (never farther than chosen) and the mirrors are drawn again less often.
+ * @param {{viewDistance: number, fogNear: number, fogFar: number}} render
+ * @param {{fromViews: number, viewDistance: number, fogNear: number, fogFar: number, mirrorInterval: number}} split
+ * @param {number} count number of views
+ */
+export function splitRender(render, split, count) {
+  if (count < split.fromViews) return { ...render, mirrorInterval: 1 };
+  return {
+    viewDistance: Math.min(render.viewDistance, split.viewDistance),
+    fogNear: Math.min(render.fogNear, split.fogNear),
+    fogFar: Math.min(render.fogFar, split.fogFar),
+    mirrorInterval: split.mirrorInterval,
+  };
+}

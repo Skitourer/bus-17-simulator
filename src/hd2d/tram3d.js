@@ -421,6 +421,57 @@ function placeRooms(first, others, rooms) {
   });
 }
 
+/** @type {THREE.SpriteMaterial | null} glow of a flashing headlight, shared by every tram */
+let haloMaterial = null;
+
+/**
+ * The glow of one headlight while the tram greets the player: a soft disc, added to the light behind it.
+ * @param {Settings} S
+ */
+function headlightHalo(S) {
+  if (!haloMaterial) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+    const glow = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    glow.addColorStop(0, 'rgba(255,255,255,1)');
+    glow.addColorStop(0.35, 'rgba(255,255,255,0.8)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 32, 32);
+    haloMaterial = new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(c),
+      color: S.tramGreeting.haloColor,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+  }
+  const halo = new THREE.Sprite(haloMaterial);
+  halo.scale.setScalar(S.tramGreeting.haloSize);
+  halo.visible = false;
+  return halo;
+}
+
+/**
+ * The two headlight glows in front of the cab of a module, where `face` paints the lamps (rows 45 to 48,
+ * 3 to 8 pixels from each side).
+ * @param {Settings} S @param {number} length of the module (m)
+ */
+function headlightHalos(S, length) {
+  const car = S.tramCar;
+  // the face texture of `face`, laid on the front of the body box from 0.3 m up
+  const columns = Math.round(car.bodyWidth * car.texturePixelsPerMetre) * 2,
+    rows = Math.round(car.bodyHeight * car.texturePixelsPerMetre) * 2;
+  const up = 0.3 + (car.bodyHeight - 0.3) * (1 - 46.5 / rows);
+  const across = car.bodyWidth / 2 - (5.5 / columns) * car.bodyWidth;
+  return [-across, across].map((z) => {
+    const halo = headlightHalo(S);
+    halo.position.set(length + 0.15, up, z);
+    return halo;
+  });
+}
+
 /**
  * A tram of the other services (#140): the modules and the pantograph, without the cab inside.
  * @param {TramBus} geometry @param {Settings} S @param {{id: string, color: string}} line
@@ -434,6 +485,8 @@ export function makeOtherTram(geometry, S, line) {
   const panto = pantograph(S.tramCar.bodyHeight, S.trams.wireHeight);
   panto.position.x = lengths[middle] / 2;
   parts[middle].body.add(panto);
+  const halos = headlightHalos(S, lengths[0]);
+  for (const halo of halos) parts[0].body.add(halo);
   const group = new THREE.Group();
   for (const part of parts) group.add(part.group);
   return {
@@ -444,6 +497,10 @@ export function makeOtherTram(geometry, S, line) {
      */
     place(poses, surface) {
       parts.forEach((part, k) => placeModule(part, poses[k], lengths[k], surface));
+    },
+    /** The headlights flashing (1) or not (0) as the tram greets the player. @param {number} level */
+    flash(level) {
+      for (const halo of halos) halo.visible = level > 0;
     },
   };
 }

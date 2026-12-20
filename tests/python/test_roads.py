@@ -10,6 +10,7 @@ from roads import (
     Edge,
     Way,
     built_up_edges,
+    carried_limits,
     coverage_gaps,
     crossing_points,
     has_bus_lane,
@@ -17,6 +18,7 @@ from roads import (
     is_expressway,
     is_oneway,
     parse_float,
+    parse_maxspeed,
     road_width,
     route_edges,
     signal_groups,
@@ -226,3 +228,32 @@ def test_crossing_points_on_the_roads_from_nodes_and_footways() -> None:
     footways = [[(70.0, -6.0), (70.0, 6.0)], [(20.0, -6.0), (20.0, 6.0)]]
     found = crossing_points(nodes, footways, [road], 2.0, 4.0)
     assert found == [(20.0, 0.0), (70.0, 0.0)]
+
+
+def test_parse_maxspeed_reads_numbers_and_the_french_implicit_limits() -> None:
+    assert parse_maxspeed({'maxspeed': '50'}) == 50
+    assert parse_maxspeed({'maxspeed': '30 mph'}) == 48
+    assert parse_maxspeed({'maxspeed': '70;50'}) == 70
+    assert parse_maxspeed({'maxspeed': 'FR:urban'}) == 50
+    assert parse_maxspeed({'maxspeed': 'FR:zone30'}) == 30
+    assert parse_maxspeed({'maxspeed': 'FR:rural'}) == 80
+    assert parse_maxspeed({'zone:maxspeed': 'FR:30'}) == 30
+    assert parse_maxspeed({'source:maxspeed': 'FR:urban'}) == 50
+    assert parse_maxspeed({'highway': 'living_street'}) == 20
+    assert parse_maxspeed({'maxspeed': 'none'}) == 0
+    assert parse_maxspeed({'highway': 'primary'}) == 0
+
+
+def test_carried_limits_fill_the_unknown_edges_of_the_same_road() -> None:
+    primary = {'highway': 'primary'}
+    edges = [
+        Edge(1, 2, [(0.0, 0.0), (10.0, 0.0)], 1, primary),
+        Edge(2, 3, [(10.0, 0.0), (20.0, 0.0)], 2, primary),
+        Edge(3, 4, [(20.0, 0.0), (30.0, 0.0)], 3, primary),
+        # a residential street at node 3 does not stop the primary road, nor take its limit
+        Edge(3, 5, [(20.0, 0.0), (20.0, 10.0)], 4, {'highway': 'residential'}),
+    ]
+    assert carried_limits(edges, [50, 0, 0, 0]) == [50, 50, 50, 0]
+    # where two edges of the class carry on, which one is meant is unknown: left as it is
+    fork = [*edges[:2], Edge(2, 6, [(10.0, 0.0), (10.0, -10.0)], 5, primary)]
+    assert carried_limits(fork, [50, 0, 0]) == [50, 0, 0]

@@ -105,6 +105,22 @@ describe('Fleet', () => {
     expect(s).toBeGreaterThan(50);
   });
 
+  it('still finds a player that comes into the lane from far away, step by step', () => {
+    const fleet = fleetOf([0]);
+    fleet.update(30, 0.1, [far]);
+    const start = fleet.buses[0].s;
+    // the player drives down a cross street from 300 m north of the route into the lane, 60 m ahead
+    let t = 30;
+    // (fast: the bus ahead of it must not have gone by in the meantime)
+    for (let y = 300; y >= 0; y -= 1, t += 0.001)
+      fleet.update(t, 0.001, [{ x: start + 60, y, h: y > 0 ? -Math.PI / 2 : 0, length: 12 }]);
+    const player = { x: start + 60, y: 0, h: 0, length: 12 };
+    for (const end = t + 60; t < end; t += 0.1) fleet.update(t, 0.1, [player]);
+    expect(
+      Math.abs(fleet.buses[0].s + bus.frontDoorSetback - (player.x - 6 - params.gap)),
+    ).toBeLessThanOrEqual(2);
+  });
+
   it('is not blocked by a player heading the other way, and keeps behind the bus ahead', () => {
     const fleet = fleetOf([0, 30]);
     fleet.update(25, 0.1, [far]);

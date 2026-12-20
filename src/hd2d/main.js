@@ -34,7 +34,7 @@ import { makeBus, setBusLights } from './bus3d.js';
 import { busGeometry } from './trailer.js';
 import { obstacles } from './drive.js';
 import { Post } from './post.js';
-import { splitScreen, viewAt } from './split.js';
+import { splitRender, splitScreen, viewAt } from './split.js';
 import { points, ranking, recordStop } from './score.js';
 import { FreeFly, findStop, stepStop, turboDrive } from './debug.js';
 import { StopService, drawService, serviceSeed } from './stops.js';
@@ -118,6 +118,7 @@ import {
   tramStops,
 } from './tram.js';
 import { OtherTrams } from './otherTrams.js';
+import { flashLength, flashLevel, greetingGain, headOn, newGreetings, newGreetingState } from './greeting.js';
 import { LoadProgress } from './loading.js';
 import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { makeTram } from './tram3d.js';
@@ -151,6 +152,11 @@ const music = createMusic();
 playMusic(music, menuMusicGain(preferences.volume, S.audio));
 /** every player of the game, one per seat of the address; the world lives around all of them (#51) */
 const players = P.players.map((seat) => new Player(S, seat));
+// three or four views draw the city three or four times: a nearer horizon, mirrors drawn less often (#51)
+const { mirrorInterval, ...viewRange } = splitRender(S.render, S.splitScreen, players.length);
+Object.assign(S.render, viewRange);
+/** frames drawn, to draw the mirrors again every mirrorInterval frames */
+let frameCount = 0;
 /**
  * The player the code at hand is about: its vehicle, route, service, score and view (#51). The first player
  * by default; forEachPlayer() makes each player the current one in turn.
@@ -198,6 +204,9 @@ renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
+// the matrices of the world are brought up to date once per view (renderView), not again by every pass
+// drawn from it (interior, mirrors): each update walks the whole city (#51)
+scene.matrixWorldAutoUpdate = false;
 // sky, fog and lights follow the sun and the moon (#55): set by updateDaylight()
 const fogColor = new THREE.Color();
 scene.fog = new THREE.Fog(fogColor, S.render.fogNear, S.render.fogFar);
@@ -1170,6 +1179,9 @@ function addVehicle(one) {
     light.position.set(one.shape.bodyLength - one.shape.rearOverhang, 0.9, side);
     light.target.position.set(one.shape.bodyLength - one.shape.rearOverhang + 30, 0, side);
     one.bus.group.add(light, light.target);
+    // seen by the interior pass too, though their beam points away from it: with the same lights in both
+    // passes, three.js keeps the shader programs instead of choosing them again for every object (#51)
+    light.layers.enable(INTERIOR_LAYER);
     return light;
   });
   if (one.bus.trailer) scene.add(one.bus.trailer.group);
@@ -1688,6 +1700,7 @@ function update(dt) {
   fleet.update(clock.t, dt, places);
   blocks?.update(blockTrams(), dt);
   trams.update(clock.t, dt, places);
+  greetPlayers();
   const busDiscs = trafficObstacles();
   signals.advance(dt);
   callJunctions();
@@ -1706,6 +1719,39 @@ function update(dt) {
   });
   forEachPlayer(() => followService(dt));
   if (patrolLog) withPlayer(0, patrolSense);
+}
+
+/** what each player remembers of the oncoming trams that greeted it */
+const greetingStates = players.map(() => newGreetingState());
+/** when each tram of the traffic started flashing its headlights at a player (s, game time) */
+const tramFlashes = new Map();
+/** @param {import('./fleet.js').FleetBus} tram */
+const tramKey = (tram) => `${tram.dir}:${tram.dep}`;
+
+/**
+ * Oncoming trams greet the players they meet head-on: a headlight flash seen in every view, and the gong on
+ * the side of the player greeted.
+ */
+function greetPlayers() {
+  const p = S.tramGreeting;
+  for (const [key, start] of tramFlashes) if (clock.t - start >= flashLength(p)) tramFlashes.delete(key);
+  forEachPlayer((one, k) => {
+    const me = { x: one.drive.center.x, y: one.drive.center.y, h: one.drive.h };
+    /** @type {Map<string, number>} distance of each tram met head-on */
+    const meeting = new Map();
+    for (const tram of trams.buses)
+      if (headOn(me, tram, p)) meeting.set(tramKey(tram), Math.hypot(tram.x - me.x, tram.y - me.y));
+    for (const key of newGreetings(greetingStates[k], meeting.keys(), clock.t, p)) {
+      tramFlashes.set(key, clock.t);
+      sound().gong(greetingGain(/** @type {number} */ (meeting.get(key)), p));
+    }
+  });
+}
+
+/** Headlight flash of a tram of the traffic, 0 or 1. @param {import('./fleet.js').FleetBus} tram */
+function tramFlash(tram) {
+  const start = tramFlashes.get(tramKey(tram));
+  return start === undefined ? 0 : flashLevel(clock.t - start, S.tramGreeting);
 }
 
 /**
@@ -2094,6 +2140,7 @@ function render(dt) {
   tramSignalLook?.update(tramLight);
   if (stress) stress.update(dt, { ...players[0].drive.center, h: players[0].drive.h });
   renderer.info.reset(); // counted over the whole frame (post-processing and mirrors draw several passes)
+  frameCount++;
   forEachPlayer((_, k) => renderView(dt, layout.views[k]));
   // a screenshot must be read right after the frame is drawn, before the browser clears it (#193)
   if (shotRequest) {
@@ -2181,7 +2228,7 @@ function renderView(dt, rect) {
   const cx = camera.position.x,
     cy = -camera.position.z;
   for (const one of players) one.crowd.draw(cx, cy);
-  otherTrams.draw(trams.buses, tramDirections, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef));
+  otherTrams.draw(trams.buses, tramDirections, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef), tramFlash);
   otherBuses.draw(fleet.buses, fleetLines, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef));
   drawWalkers(cx, cy);
   trafficLook.draw(traffic.vehicles, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef ?? hf.h(x, y)), clock.t);
@@ -2191,12 +2238,15 @@ function renderView(dt, rect) {
   // sun and shadows centred on the bus
   sun.target.position.set(c.x, z, -c.y);
   sun.position.copy(tmpV.copy(sunDir).multiplyScalar(400).add(sun.target.position));
+  scene.updateMatrixWorld();
   const post = player.post;
   post.mat.uniforms.focus.value = m.focus;
   // no tilt-shift blur from inside the bus
   post.mat.uniforms.blur.value = inside ? 0 : m.blur;
   post.render(scene, camera, inside ? player.bus.interior : null, rect, innerHeight);
   if (inside === 'cabin') {
+    // the players in turn, so that the frames stay even
+    const refresh = (frameCount + players.indexOf(player)) % mirrorInterval === 0;
     player.mirrors.render(
       scene,
       player.bus.body,
@@ -2204,6 +2254,7 @@ function renderView(dt, rect) {
       rect,
       innerHeight,
       showsInsideMirror(player.isTram, splitView),
+      refresh,
     );
     const rects = player.mirrors.rects(rect.w, rect.h);
     placeFrame(player.hud.mirrorL, rects.left);

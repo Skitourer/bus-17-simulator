@@ -24,6 +24,11 @@ the Lycée du Grésivaudan terminus are absent (the route leaves the drawn roads
 - Update (#212): `roads.json` gains `crossings`, the pedestrian crossings mapped in OSM
   (`highway=crossing` nodes on a road, and where a `footway=crossing` way meets one), as flat
   decimetre coordinates; the tiles draw their zebra stripes there.
+- Update (#266): `roads.json` gains `maxspeed`, the speed limit of each edge (km/h, parallel to
+  `edges`, 0 unknown): OSM `maxspeed` or its French implicit values (`FR:urban` 50, `FR:zone30` 30,
+  `FR:rural` 80, `zone:maxspeed`, living streets 20), carried on to the edges of the same road with
+  none; the game gives the rest a default of its class (`busLimits`): 50 on a main road, 30 on a
+  minor road in a built-up area, 50 elsewhere, as the `built_up` flag misses many town streets.
 - The build checks that every metre of both directions of the line is within 8 m of a
   road and lists the gaps.
 - **shapely** (BSD-3-Clause) is the geometry library of the data scripts only; the game

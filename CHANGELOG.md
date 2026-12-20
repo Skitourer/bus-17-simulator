@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.2.0...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* **buses:** no next-limit box for buses ([#271](https://github.com/Skitourer/bus-17-simulator/issues/271)) ([da2ae04](https://github.com/Skitourer/bus-17-simulator/commit/da2ae0447988c0a923f55e714f39eb2341e4be1e)), refs [#266](https://github.com/Skitourer/bus-17-simulator/issues/266)
+* **buses:** speed limits, sign and over-speed warning ([#268](https://github.com/Skitourer/bus-17-simulator/issues/268)) ([66296ad](https://github.com/Skitourer/bus-17-simulator/commit/66296add4c9b4229550bda7094d2045030750c3d)), refs [#266](https://github.com/Skitourer/bus-17-simulator/issues/266)
+* **crossings:** zebra crossings where OSM maps them ([#270](https://github.com/Skitourer/bus-17-simulator/issues/270)) ([2115996](https://github.com/Skitourer/bus-17-simulator/commit/2115996093ae033f8b3f4451a6dce8fed09ccfaa)), refs [#212](https://github.com/Skitourer/bus-17-simulator/issues/212)
+* **roads:** OSM speed limits for the buses ([#272](https://github.com/Skitourer/bus-17-simulator/issues/272)) ([d8e2adc](https://github.com/Skitourer/bus-17-simulator/commit/d8e2adce636b72e2dcd10c20be45570ea19d3b0a)), refs [#266](https://github.com/Skitourer/bus-17-simulator/issues/266)
+* **trams:** oncoming trams greet the player with a headlight flash and the horn ([#273](https://github.com/Skitourer/bus-17-simulator/issues/273)) ([7df0907](https://github.com/Skitourer/bus-17-simulator/commit/7df090751ec721a779046c163811cbbd699052a3))
+
+
+### Performance Improvements
+
+* **split-screen:** fewer passes and searches per view, nearer horizon from three views ([#274](https://github.com/Skitourer/bus-17-simulator/issues/274)) ([636cf92](https://github.com/Skitourer/bus-17-simulator/commit/636cf92a5050b449e6ca8bffba876a42ad540af4)), refs [#51](https://github.com/Skitourer/bus-17-simulator/issues/51)
+
 ## [0.2.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 

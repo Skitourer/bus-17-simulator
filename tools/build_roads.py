@@ -12,7 +12,8 @@ Output (local frame, coordinates in decimetres, compact arrays to keep the file 
     "nodes": [x0, y0, x1, y1, ...],                       # graph node i at (x[2i], y[2i+1])
     "edges": [ [a, b, class, width_dm, layer, flag_mask, x, y, x, y, ...], ... ],
     "signals": [ [node, node, ...], ... ],    # junctions with traffic lights, one cycle per group
-    "crossings": [x0, y0, x1, y1, ...] }      # pedestrian crossings mapped in OSM, on the roads (#212)
+    "crossings": [x0, y0, x1, y1, ...],       # pedestrian crossings mapped in OSM, on the roads (#212)
+    "maxspeed": [km/h, ...] }                 # speed limit of each edge from OSM, 0 unknown (#266)
 """
 
 import os
@@ -27,11 +28,13 @@ from roads import (
     Edge,
     Way,
     built_up_edges,
+    carried_limits,
     coverage_gaps,
     crossing_points,
     has_bus_lane,
     highway_base,
     is_expressway,
+    parse_maxspeed,
     road_width,
     route_edges,
     signal_groups,
@@ -175,6 +178,17 @@ def main() -> None:
     built_up = built_up_edges(
         edges, footprints, BUILT_UP_RADIUS, BUILT_UP_COUNT, BUILT_UP_COVER, BUILT_UP_STEP, BUILT_UP_SHARE
     )
+    tagged = [parse_maxspeed(e.tags) for e in edges]
+    limits = carried_limits(edges, tagged)
+    mapped = sum(1 for v in limits if v > 0)
+    print(f'{sum(1 for v in tagged if v > 0)} troncons avec maxspeed, {mapped} avec ceux de la meme route')
+    print(f'{mapped} troncons avec une vitesse limite OSM, {len(edges) - mapped} sans (defaut du jeu)')
+    for base in ROAD_CLASSES:
+        of_class = [k for k, e in enumerate(edges) if highway_base(e.tags) == base]
+        if of_class:
+            known = sum(1 for k in of_class if limits[k] > 0)
+            rural = sum(1 for k in of_class if not limits[k] and k not in built_up)
+            print(f'  {base:14s} {known:6d} / {len(of_class):6d}, {rural} inconnus hors zone batie')
     length = sum(LineString(e.coords).length for e in edges)
     urban = sum(LineString(edges[i].coords).length for i in built_up)
     print(f'{len(built_up)} troncons en zone batie ({urban / length:.0%} de la longueur)')
@@ -196,6 +210,7 @@ def main() -> None:
             'edges': [edge_record(e, index, i in on_route, i in built_up) for i, e in enumerate(edges)],
             'signals': [[index[n] for n in group] for group in groups],
             'crossings': [round(v * 10) for xy in crossings for v in xy],
+            'maxspeed': limits,
         },
     )
 
