@@ -40,6 +40,13 @@ les sens uniques n'avaient aucun marquage ; les tunnels non plus.
   chaque côté pour que les glissières se tiennent devant son parapet. Là où des chaussées se
   chevauchent à une bretelle, une glissière s'arrête à l'autre chaussée, et les lignes d'une
   bretelle s'arrêtent à la voie rapide, dont les lignes continuent.
+- Mise à jour (musoirs) : une glissière ne s'arrête avant un carrefour que là où une rue (pas une
+  voie rapide) part de son côté ; à une sortie ou une entrée, où ne se rejoignent que des chaussées de
+  voie rapide et des bretelles, les glissières continuent jusqu'à l'autre chaussée, et le mur du
+  terre-plein central n'est jamais coupé par une bretelle (les bretelles partent et arrivent à droite ;
+  OSM les dessine souvent sur la chaussée près du musoir). Là où le tablier d'une bretelle chevauche
+  celui de la voie rapide, le jeu omet les morceaux de parapet posés sur l'autre tablier, à peu près à
+  sa hauteur.
 
 ## Alternatives rejetées
 

@@ -1035,9 +1035,12 @@ class Carriageways:
         }
         self.members = {level: [k for k, e in enumerate(edges) if e.level == level] for level in LEVELS}
 
-    def clear_parts(self, points: list[Point], own: int, outranked_only: bool = False) -> list[list[Point]]:
+    def clear_parts(
+        self, points: list[Point], own: int, outranked_only: bool = False, past_links: bool = False
+    ) -> list[list[Point]]:
         """The parts of a line of edge `own` that cross no carriageway of another edge at its level (with
-        `outranked_only`, of an edge that outranks it), at least SHORTEST_PIECE long."""
+        `outranked_only`, of an edge that outranks it; with `past_links`, of an edge that is no link), at
+        least SHORTEST_PIECE long."""
         e = self.edges[own]
         line = LineString(points)
         members = self.members[e.level]
@@ -1047,6 +1050,7 @@ class Carriageways:
             for k in near
             if k != own
             and (not outranked_only or outranks(self.edges[k], e, k, own))
+            and not (past_links and 'link' in self.edges[k].flags)
             and bool(shapely.intersects(self.shapes[k], line))
         ]
         if not others:
@@ -1067,19 +1071,51 @@ class Carriageways:
         return self.clear_parts(points, own, outranked_only=True)
 
 
+class StreetJunctions:
+    """Where streets (roads that are no expressway) meet the expressways, and on which side: a barrier stops
+    before a junction only when a street leaves on its side; where only expressway carriageways and their
+    links meet (an exit or an entry), or where the street leaves on the other side (a service road beyond
+    the hard shoulder), nothing crosses it."""
+
+    def __init__(self, edges: Sequence[RoadEdge], radii: dict[int, float]) -> None:
+        self.radii = radii
+        # for each junction, the direction of every street leaving it
+        self.leaving: defaultdict[int, list[Point]] = defaultdict(list)
+        for e in edges:
+            if e.level != 'ground' or 'expressway' in e.flags or len(e.coords) < 2:
+                continue
+            for node, (x0, y0), (x1, y1) in (
+                (e.a, e.coords[0], e.coords[1]),
+                (e.b, e.coords[-1], e.coords[-2]),
+            ):
+                if node in radii:
+                    self.leaving[node].append((x1 - x0, y1 - y0))
+
+    def on_side(self, e: RoadEdge, sign: float) -> dict[int, float]:
+        """The junction radii at the ends of `e` where a street leaves on the side of the offset `sign`
+        (shapely offsets: positive on the left of the line from a to b)."""
+        out: dict[int, float] = {}
+        ends = ((e.a, e.coords[0], e.coords[1]), (e.b, e.coords[-2], e.coords[-1]))
+        for node, (x0, y0), (x1, y1) in ends:
+            tx, ty = x1 - x0, y1 - y0
+            if any((tx * vy - ty * vx) * sign > 0 for vx, vy in self.leaving.get(node, [])):
+                out[node] = self.radii[node]
+        return out
+
+
 def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking]:
-    """Crash barriers of the expressways on the ground and across their bridges, stopped before junctions:
-    a concrete wall on the left of each one-way carriageway (the central reserve) and a steel rail on its
-    right beyond the hard shoulder; a steel rail on both sides of the links and of the two-way expressways.
-    A barrier stops where it would cross another carriageway at its level, where a slip road leaves or joins
-    the expressway."""
+    """Crash barriers of the expressways on the ground and across their bridges, stopped before the
+    junctions with streets on their side: a concrete wall on the left of each one-way carriageway (the
+    central reserve) and a steel rail on its right beyond the hard shoulder; a steel rail on both sides of
+    the links and of the two-way expressways. A barrier stops where it would cross another carriageway at
+    its level, where a slip road leaves or joins the expressway; the wall of the reserve goes on past the
+    slip roads, which leave and join on the right (OSM often draws them over the carriageway near the
+    gore)."""
     out: list[Marking] = []
     roads = Carriageways(edges)
+    junctions = StreetJunctions(edges, radii)
     for index, e in enumerate(edges):
         if e.level == 'tunnel' or 'expressway' not in e.flags:
-            continue
-        line = trimmed(e, radii)
-        if line is None:
             continue
         right = right_sign(e)
         outer = e.width / 2 + (SHOULDER if has_shoulder(e) else 0.0) + RAIL_GAP
@@ -1089,9 +1125,11 @@ def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking
         else:
             sides.append((-right * (e.width / 2 + RAIL_GAP), BarrierKind.STEEL))
         for offset, kind in sides:
-            points = offset_line(line, offset)
+            line = trimmed(e, junctions.on_side(e, offset))
+            points = None if line is None else offset_line(line, offset)
             if points is not None:
-                out.extend((kind, LEVELS[e.level], part) for part in roads.clear_parts(points, index))
+                parts = roads.clear_parts(points, index, past_links=kind == BarrierKind.CONCRETE)
+                out.extend((kind, LEVELS[e.level], part) for part in parts)
     return out
 
 

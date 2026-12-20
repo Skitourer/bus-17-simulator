@@ -14,7 +14,7 @@ import { gabledRoof, hippedRoof, isGable } from './roofs.js';
 import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
 import { quayWalls, waterSurface } from './water.js';
-import { deckFromRecord } from './ground.js';
+import { deckFromRecord, parapetOnOtherDeck } from './ground.js';
 import { tunnelTriangles } from './tunnel.js';
 import { dashPattern, dashSegments } from './markings.js';
 import { BillboardPool } from './instances.js';
@@ -595,12 +595,12 @@ function pierOnRoad(ground, x, y, s, clearance) {
 }
 
 /**
- * Bridge decks (flat across, straight between their ends) with parapets and piers; no pier on a road.
+ * Bridge decks (flat across, straight between their ends) with parapets and piers; no pier on a road, no
+ * parapet on another deck.
  * @param {Ground} ground @param {import('./ground.js').Deck[]} decks
- * @param {number} pierClearance gap kept between a pier and a carriageway below (m)
-
+ * @param {WorldSettings} street pier clearance and parapet step
  */
-function bridges(ground, decks, pierClearance) {
+function bridges(ground, decks, street) {
   /** @type {number[]} */
   const P = [];
   /** @type {number[]} */
@@ -625,10 +625,25 @@ function bridges(ground, decks, pierClearance) {
       /** @param {number} k @param {number} side @param {number} dz */
       const p = (k, side, dz) => [deck.x[k] + nx * w * side, deck.z[k] + dz, -(deck.y[k] + ny * w * side)];
       quad([p(i, -1, 0.05), p(i, 1, 0.05), p(i + 1, 1, 0.05), p(i + 1, -1, 0.05)], deckCol);
-      for (const side of [-1, 1]) {
-        // parapet (0.9 m above the deck) and deck edge (0.8 m deep); double-sided material
-        quad([p(i, side, -0.8), p(i + 1, side, -0.8), p(i + 1, side, 0.95), p(i, side, 0.95)], sideCol);
-      }
+      const pieces = Math.max(1, Math.round(L / street.parapetStep));
+      for (const side of [-1, 1])
+        for (let k = 0; k < pieces; k++) {
+          const t0 = k / pieces,
+            t1 = (k + 1) / pieces,
+            tm = (t0 + t1) / 2;
+          const x = deck.x[i] + dx * tm + nx * w * side,
+            y = deck.y[i] + dy * tm + ny * w * side,
+            z = deck.z[i] + (deck.z[i + 1] - deck.z[i]) * tm;
+          if (parapetOnOtherDeck(ground.decks, deck, x, y, z, ground.deckCatch)) continue;
+          /** @param {number} t @param {number} dz */
+          const at = (t, dz) => [
+            deck.x[i] + dx * t + nx * w * side,
+            deck.z[i] + (deck.z[i + 1] - deck.z[i]) * t + dz,
+            -(deck.y[i] + dy * t + ny * w * side),
+          ];
+          // parapet (0.9 m above the deck) and deck edge (0.8 m deep); double-sided material
+          quad([at(t0, -0.8), at(t1, -0.8), at(t1, 0.95), at(t0, 0.95)], sideCol);
+        }
       sinceLastPier += L;
       const groundZ = ground.h(deck.x[i], deck.y[i]);
       // in a river the pier stands on the bed, below the water surface
@@ -636,7 +651,11 @@ function bridges(ground, decks, pierClearance) {
       const s = 0.6,
         cx = deck.x[i],
         cy = deck.y[i];
-      if (sinceLastPier >= 25 && deck.z[i] - below > 2.5 && !pierOnRoad(ground, cx, cy, s, pierClearance)) {
+      if (
+        sinceLastPier >= 25 &&
+        deck.z[i] - below > 2.5 &&
+        !pierOnRoad(ground, cx, cy, s, street.pierClearance)
+      ) {
         // pier: a square column from the river bed or the ground up to the deck
         sinceLastPier = 0;
         const top = deck.z[i] - 0.8,
@@ -1932,7 +1951,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
     },
     settings.tiles,
   );
-  scene.add(bridges(hf, hf.decks, street.pierClearance));
+  scene.add(bridges(hf, hf.decks, street));
   const water = waterSurface(hf, data.tiles, settings.water);
   scene.add(water, quayWalls(hf, data.tiles, settings.water));
   const routes = tracks.map((track, k) => routeStrip(hf, track, data.guides[k]));
@@ -1984,7 +2003,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       const one = new Map([[key, tile]]);
       const group = new THREE.Group();
       const decks = hf.parts.get(key)?.decks ?? [];
-      if (decks.length) group.add(bridges(hf, decks, street.pierClearance));
+      if (decks.length) group.add(bridges(hf, decks, street));
       if (tile.water.length) {
         const surface = waterSurface(hf, one, settings.water);
         surface.material.dispose();
