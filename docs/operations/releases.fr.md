@@ -1,0 +1,42 @@
+# Versions publiées
+
+Les versions suivent [SemVer](https://semver.org/lang/fr/), déduit des
+[Conventional Commits](https://www.conventionalcommits.org/fr/) fusionnés sur `main` : `fix` →
+correctif, `feat` → mineure, `!` ou `BREAKING CHANGE:` → majeure (avant 1.0.0, release-please monte
+la version mineure pour un changement cassant).
+
+## Fonctionnement
+
+1. Chaque push sur `main` lance le workflow `Release` (`.github/workflows/release-please.yml`).
+2. [release-please](https://github.com/googleapis/release-please) ouvre ou met à jour une PR de
+   version, `chore(main): release x.y.z` : elle monte `package.json`, `package-lock.json` et
+   `.release-please-manifest.json`, et écrit les nouvelles entrées de `CHANGELOG.md`.
+3. Fusionner cette PR (en squash, comme toute PR) pose le tag `vx.y.z` et publie la release GitHub
+   avec ses notes.
+
+La configuration est dans `release-please-config.json` (type `node`, un seul paquet à la racine) ; le
+manifeste garde la version courante, 0.1.0 au départ.
+
+Le workflow écrit avec le jeton d'une GitHub App dédiée, jamais avec `GITHUB_TOKEN` (les PR qu'il
+ouvrirait ne lanceraient pas la CI) ni avec le compte du propriétaire. Sans les secrets de l'App, le
+workflow échoue avec un message qui renvoie ici.
+
+## Mise en place, une fois (propriétaire)
+
+1. Créer une GitHub App (Settings → Developer settings → GitHub Apps → New GitHub App), par exemple
+   `bus17-release-bot` : sans webhook, permissions de dépôt **Contents : read and write** et
+   **Pull requests : read and write**, installable seulement sur ce compte.
+2. Lui générer une clé privée, puis installer l'App sur ce seul dépôt.
+3. Ajouter deux secrets de dépôt (Settings → Secrets and variables → Actions) : `RELEASE_APP_ID`
+   (l'App ID affiché sur la page de l'App) et `RELEASE_APP_PRIVATE_KEY` (tout le fichier `.pem`).
+4. Créer les deux labels que release-please utilise pour suivre ses PR : `autorelease: pending` et
+   `autorelease: tagged`.
+5. Si la protection de `main` limite qui peut pousser, autoriser l'App (release-please pousse sa
+   branche `release-please--branches--main` et ouvre la PR depuis elle ; la fusion passe par les
+   contrôles habituels des PR).
+
+## Vérifier une version
+
+- La PR de version passe les contrôles de la CI comme toute PR (elle est ouverte par l'App).
+- Après sa fusion : le tag `vx.y.z` existe, la release GitHub est publiée et `CHANGELOG.md` sur `main`
+  a la nouvelle section.

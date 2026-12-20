@@ -1,0 +1,42 @@
+name: Release
+
+# release-please keeps a release PR up to date from the Conventional Commits on main; merging it tags the
+# version, publishes the GitHub release and updates CHANGELOG.md (docs/operations/releases.md).
+on:
+  push:
+    branches: [main]
+
+# the job writes with the token of the release GitHub App, never with GITHUB_TOKEN
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      # without the App, stop here: never fall back on GITHUB_TOKEN (its PRs would not run CI) or the owner's token
+      - name: Check the release App secrets
+        env:
+          APP_ID: ${{ secrets.RELEASE_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Secrets RELEASE_APP_ID and RELEASE_APP_PRIVATE_KEY are missing: see docs/operations/releases.md"
+            exit 1
+          fi
+      - name: Token of the release App
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

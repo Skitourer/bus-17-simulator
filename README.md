@@ -95,6 +95,7 @@ uv run poe audit --top 30 --json audit.json   # more, and every place in a JSON 
 - Decisions: [docs/adr/](docs/adr/)
 - Game parameters (units, meaning, sources): [src/settings/game.json](src/settings/game.json); each can be
   changed in the game, Settings → All game parameters (`settings.html`)
+- Releases and CHANGELOG (release-please): [docs/operations/releases.md](docs/operations/releases.md)
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Security: [SECURITY.md](SECURITY.md)
 
 ## Licence and data
