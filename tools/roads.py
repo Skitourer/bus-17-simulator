@@ -95,6 +95,67 @@ def parse_float(value: str | None) -> float | None:
         return None
 
 
+# implicit French limits (OSM wiki "Key:maxspeed", France; Code de la route R413-2 and R413-3); a `none`
+# or unknown value is 0, left to the game's defaults
+IMPLICIT_MAXSPEED = {
+    'FR:urban': 50,
+    'FR:zone30': 30,
+    'FR:30': 30,
+    'FR:zone20': 20,
+    'FR:20': 20,
+    'FR:rural': 80,
+    'FR:motorway': 130,
+    'FR:walk': 6,
+    'walk': 6,
+}
+LIVING_STREET_MAXSPEED = 20  # km/h, French "zone de rencontre" (Code de la route R110-2)
+MPH = 1.609344  # km per mile
+
+
+def parse_maxspeed(tags: dict[str, str]) -> int:
+    """Speed limit of a road (km/h) from its OSM tags (#266): `maxspeed` as a number ("50", "30 mph") or an
+    implicit French value ("FR:urban"), else the implicit value of `maxspeed:type`, `source:maxspeed` or
+    `zone:maxspeed`, else 20 on a living street; 0 when unknown."""
+    value = tags.get('maxspeed', '').split(';')[0].strip()
+    number = parse_float(value.replace('km/h', '').replace('mph', '')) if value else None
+    if number is not None and number > 0:
+        return round(number * MPH) if 'mph' in value else round(number)
+    for key in ('maxspeed', 'maxspeed:type', 'source:maxspeed', 'zone:maxspeed'):
+        implicit = IMPLICIT_MAXSPEED.get(tags.get(key, '').strip())
+        if implicit is not None:
+            return implicit
+    return LIVING_STREET_MAXSPEED if tags.get('highway') == 'living_street' else 0
+
+
+def carried_limits(edges: Sequence[Edge], limits: Sequence[int]) -> list[int]:
+    """The limits with the unknown ones (0) carried on from the same road: an edge takes the limit of an
+    edge of its highway class that carries on from it at a node where no other edge of that class meets
+    (OSM often tags `maxspeed` on one way of a road split at bridges or junctions), step by step until
+    nothing changes; the rest stays 0."""
+    out = list(limits)
+    at_node: dict[tuple[int, str | None], list[int]] = {}
+    for k, e in enumerate(edges):
+        base = highway_base(e.tags)
+        for node in (e.a, e.b):
+            at_node.setdefault((node, base), []).append(k)
+    changed = True
+    while changed:
+        changed = False
+        for k, e in enumerate(edges):
+            if out[k]:
+                continue
+            base = highway_base(e.tags)
+            for node in (e.a, e.b):
+                same = at_node[(node, base)]
+                if len(same) == 2:
+                    other = same[0] if same[1] == k else same[1]
+                    if out[other]:
+                        out[k] = out[other]
+                        changed = True
+                        break
+    return out
+
+
 def is_oneway(tags: dict[str, str]) -> bool:
     """True for one-way roads, in either direction, and roundabouts."""
     roundabout = tags.get('junction') in ('roundabout', 'circular')
@@ -264,3 +325,38 @@ def signal_groups(
         merged = [node] + [n for g in near for n in g]
         groups = [g for g in groups if g not in near] + [sorted(merged)]
     return sorted(groups)
+
+
+def crossing_points(
+    nodes: Sequence[Point],
+    footways: Sequence[Sequence[Point]],
+    edges: Sequence[Edge],
+    snap: float,
+    merge: float,
+) -> list[Point]:
+    """Pedestrian crossings on the roads (#212): the OSM `highway=crossing` nodes within `snap` m of a road,
+    and where a `footway=crossing` way meets one; crossings closer than `merge` m are one (the node of a
+    crossing way is often tagged too). Sorted, so the file stays the same from one build to the next."""
+    lines = [LineString(e.coords) for e in edges]
+    tree = STRtree(lines)
+    found: list[Point] = []
+    for x, y in nodes:
+        near = tree.query(ShapelyPoint(x, y), predicate='dwithin', distance=snap)
+        if len(near):
+            found.append((x, y))
+    for way in footways:
+        if len(way) < 2:
+            continue
+        path = LineString(way)
+        for k in tree.query(path, predicate='intersects'):
+            meeting = path.intersection(lines[int(k)])
+            found.extend(
+                (float(p.x), float(p.y))
+                for p in getattr(meeting, 'geoms', [meeting])
+                if p.geom_type == 'Point'
+            )
+    kept: list[Point] = []
+    for point in sorted(found):
+        if all(math.dist(point, other) > merge for other in kept):
+            kept.append(point)
+    return kept

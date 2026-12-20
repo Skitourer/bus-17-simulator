@@ -33,7 +33,9 @@ correspondait pas à ce qui était dessiné.
   - les tabliers des ponts, sous forme d'axes avec hauteurs ;
   - des trottoirs de 2,5 m (surélevés de 15 cm, avec bordures) le long des rues hors voies
     de desserte et voies bus, des lignes axiales discontinues sur les rues à double sens
-    d'au moins 5,5 m, et des passages piétons sur les grands axes près des carrefours ;
+    d'au moins 5,5 m, et des passages piétons là où OSM les cartographie, perpendiculaires à la route, ou sur
+    les branches d'un carrefour à feux sans passage cartographié (#212 ; aucun sur les voies
+    rapides) ;
   - les bâtiments recoupés à 0,3 m de la chaussée, et les arbres (OSM et semés dans les
     parcs et bois) gardés à 1 m de la chaussée et hors des bâtiments. La façade d'un
     bâtiment part de son point le plus bas, sur un socle bas d'une teinte plus sombre que

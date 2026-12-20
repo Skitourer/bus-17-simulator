@@ -488,7 +488,11 @@ class World:
 def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     """Road profiles, surfaces, markings, buildings, trees and tram details of the whole map."""
     terrain = TerrainGrid(**read_json(os.path.join(DATA, 'terrain.json'))['fine'])
-    edges = load_edges(read_json(os.path.join(DATA, 'roads.json')))
+    roads = read_json(os.path.join(DATA, 'roads.json'))
+    edges = load_edges(roads)
+    flat = roads.get('crossings', [])
+    mapped = [(flat[k] / 10, flat[k + 1] / 10) for k in range(0, len(flat) - 1, 2)]
+    signalised = {n for group in roads.get('signals', []) for n in group}
     tracks = read_json(os.path.join(DATA, 'tracks.json'))
     # the tram bridges join the road bridges (#155): the roads below get their headroom the same way
     tram_bridges = bridge_edges(tracks['edges'])
@@ -545,6 +549,8 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     axes = union_all([LineString(e.coords) for e in beds])
     beside = clip(surface, axes.buffer(BESIDE_GAP + 1)).buffer(BESIDE_GAP)
     bed_profiles = track_profiles(beds, terrain, heights, near_tracks, deck_heights, beside)
+    zebras = crossings(edges, radii, mapped, signalised)
+    print(f'  {len(mapped)} passages pietons OSM, {len(zebras)} bandes de passage')
     return World(
         terrain=terrain,
         edges=edges,
@@ -560,7 +566,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         lanes=lines_by_tile(lane_lines(edges, radii), bx0, by0),
         rims=lines_by_tile(edge_lines(edges, radii), bx0, by0),
         rails_beside=markings_by_tile(barriers(edges, radii), bx0, by0),
-        zebras=group_by_tile([(poly, True) for poly in crossings(edges, radii)], bx0, by0),
+        zebras=group_by_tile([(poly, True) for poly in zebras], bx0, by0),
         kerbs=group_by_tile([(line, False) for line in kerb_lines(surface, sidewalks)], bx0, by0),
         buildings=buildings,
         lintels=over,

@@ -344,14 +344,28 @@ def test_centre_lines_skip_one_way_narrow_and_service_roads() -> None:
     assert [round(LineString(line).length) for line in lines] == [95, 95, 95, 100]
 
 
-def test_crossings_cross_main_roads_next_to_junctions() -> None:
-    stripes = crossings(cross_junction(), junction_radii(cross_junction()))
-    assert len(stripes) == 7  # 8 m road: 0.5 m stripes every metre across the 7 m painted width
+def test_crossings_stand_where_osm_maps_them_square_to_the_road() -> None:
+    roads = cross_junction()
+    # a mapped crossing 40 m east of the junction, 1 m off the centre line of the 8 m road
+    stripes = crossings(roads, junction_radii(roads), [(40.0, 1.0)], set())
+    assert len(stripes) == 7  # 0.5 m stripes every metre across the 7 m painted width
     for s in stripes:
         poly = Polygon(s)
         assert poly.area == pytest.approx(STRIPE * CROSSING_DEPTH)
-        assert -10 < poly.centroid.y < -5  # just south of the junction, on the primary road
-    assert crossings([RoadEdge(0, 1, 8.0, frozenset(), [(0.0, 0.0), (0.0, 5.0)], 'primary')], {0: 5.0}) == []
+        assert poly.centroid.x == pytest.approx(40.0)
+    # an unmapped junction without lights has none; nor a point far from any road
+    assert crossings(roads, junction_radii(roads), [(40.0, 30.0)], set()) == []
+
+
+def test_signalised_junctions_without_a_mapped_crossing_get_them_on_their_approaches() -> None:
+    roads = cross_junction()
+    radii = junction_radii(roads)
+    stripes = crossings(roads, radii, [], {0})
+    # west, east and south approaches (8 m: 7 stripes each), not the service road
+    assert len(stripes) == 21
+    assert all(abs(Polygon(s).centroid.x) < 10 and abs(Polygon(s).centroid.y) < 10 for s in stripes)
+    # a mapped crossing near the junction stands for its crossings
+    assert len(crossings(roads, radii, [(20.0, 0.0)], {0})) == 7
 
 
 def test_lintels_keep_the_part_of_a_tall_building_over_a_passage() -> None:
@@ -546,7 +560,7 @@ def test_expressways_have_hard_shoulders_and_no_sidewalk_or_crossing() -> None:
     assert surface.contains(Point(0.0, -(3.5 + SHOULDER - 0.1)))
     assert not surface.contains(Point(0.0, 3.6))
     assert sidewalk_zone([carriageway_east], surface).is_empty
-    assert crossings([carriageway_east], {1: 5.0, 2: 5.0}) == []
+    assert crossings([carriageway_east], {1: 5.0, 2: 5.0}, [(0.0, 0.0)], {1, 2}) == []
 
 
 def test_expressway_barriers_stand_in_the_reserve_and_beyond_the_shoulder() -> None:
