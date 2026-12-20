@@ -271,6 +271,65 @@
       "doc": "Cruising speed of the test pilot (?auto in the address), below the 50 km/h of the town streets."
     }
   },
+  "patrol": {
+    "maxTilt": {
+      "value": 15,
+      "unit": "°",
+      "min": 1,
+      "max": 90,
+      "doc": "Patrol sensor (#224, ?auto&patrol): the drawn body rolls or pitches more than this; the steepest streets of Grenoble are about 10 % (6°), the bus on its side of #220 read far more."
+    },
+    "maxJump": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.1,
+      "max": 20,
+      "doc": "Patrol sensor: the vehicle height changes by more than this from one frame to the next."
+    },
+    "jumpReach": {
+      "value": 10,
+      "unit": "m",
+      "min": 1,
+      "max": 100,
+      "doc": "Patrol sensor: a height change counts as a jump only over a move shorter than this, so that a teleport is no defect."
+    },
+    "maxGap": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.1,
+      "max": 50,
+      "doc": "Patrol sensor: the vehicle is further than this from the ground, the deck and the tunnel floor under it."
+    },
+    "maxHeld": {
+      "value": 60,
+      "unit": "s",
+      "min": 5,
+      "max": 600,
+      "doc": "Patrol sensor: the autopilot is held by the traffic for longer than this."
+    },
+    "maxOffRoute": {
+      "value": 10,
+      "unit": "s",
+      "min": 1,
+      "max": 120,
+      "doc": "Patrol sensor: the vehicle stays off its route for longer than this."
+    },
+    "repeatRadius": {
+      "value": 30,
+      "unit": "m",
+      "min": 1,
+      "max": 500,
+      "doc": "Patrol reports: a sensor that fires again within this distance of one of its reports sends no new one."
+    },
+    "maxReports": {
+      "value": 50,
+      "unit": "count",
+      "min": 1,
+      "max": 1000,
+      "integer": true,
+      "doc": "Patrol reports: at most this many reports in one run, so that a broken run does not flood the report file."
+    }
+  },
   "gameplay": {
     "laneOffset": {
       "value": 1.8,

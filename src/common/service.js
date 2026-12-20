@@ -252,6 +252,8 @@ export function readParams() {
     players,
     s: q.has('s') ? +(q.get('s') || 0) : null,
     auto: q.has('auto'),
+    // the autopilot reports the defects its sensors find (#224)
+    patrol: q.has('patrol'),
     nodecor: q.has('nodecor'),
     map: q.has('map') ? +(q.get('map') || 1) : null,
     debug: q.has('debug'),
