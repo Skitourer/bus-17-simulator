@@ -30,9 +30,13 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
   touch; one player only. A device with no fine pointer gets a one-player menu (no split screen).
 - On a touch screen or a short one (`touch.compactHeight`), a compact HUD: the next stop on two lines,
   a thinner line strip, a small speed panel, a one-line debug panel, the minimap folded behind its
-  button. In the driver's view the top of the cab (ceiling, header over the windscreen, sun blinds,
-  interior mirror) is hidden, as it hides the street on a small screen; the PC keeps it. Hiding these
-  meshes was preferred to lowering the camera, which would have changed the PC view and the mirrors.
+  button. The bus and tram cabs stay whole, as on a PC; the driver's view is framed again instead
+  (`camera.cabin` and `camera.tramCabin`, `compact*` values): the eye nearer the windscreen and
+  pitched a little lower, the field of view set across the screen (never taller than on a PC), so that
+  the road fills the middle and the roof, header and pillars only frame the edges. The mirrors and the
+  button that brings the view back are placed clear of the touch buttons.
+- Rejected: hiding the top of the cab and the pillars on a phone (tried first): the owner found it felt
+  like driving a convertible.
 - Sizes, dead zone and travel in `game.json` (`touch`), texts in `fr.json` (`touch`). No dependency.
 
 ## Consequences

@@ -94,6 +94,8 @@ export class TouchControls {
     for (const [name, value] of Object.entries(rects.minimap))
       style.setProperty(`--touch-map-${name}`, `${value}px`);
     style.setProperty('--touch-speed-x', `${rects.speed.x}px`);
+    for (const [name, value] of Object.entries(rects.camReset))
+      style.setProperty(`--touch-reset-${name}`, `${value}px`);
   }
 
   /**

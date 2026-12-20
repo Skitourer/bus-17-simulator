@@ -57,10 +57,11 @@ export function hudScale(height, p) {
  * Rectangles of the controls on a `width` × `height` screen (CSS px). On the right, from the bottom up: the
  * accelerator with the brake on its left (like the pedals under a right foot), or the tram lever in their
  * place; the doors, horn and camera buttons over them; the minimap in the corner under the header, with the
- * pause, map and fullscreen buttons on its left. At the bottom middle the speed panel; on the left of it
+ * pause, map and fullscreen buttons on its left, and the button that brings the view back under them, clear
+ * of the exterior mirrors on the right edge. At the bottom middle the speed panel; on the left of it
  * the steering area.
  * @param {number} width @param {number} height @param {TouchSettings} p @param {HudRoom} hud
- * @returns {Record<TouchZone | TouchButton | 'minimap' | 'speed', Rect>}
+ * @returns {Record<TouchZone | TouchButton | 'minimap' | 'speed' | 'camReset', Rect>}
  */
 export function touchLayout(width, height, p, hud) {
   const { margin: m, gap, buttonSize: b } = p;
@@ -104,6 +105,7 @@ export function touchLayout(width, height, p, hud) {
     fullscreen: topButton(2),
     map: topButton(1),
     pause: topButton(0),
+    camReset: { x: topButton(2).x, y: mapTop + b + gap, w: 3 * b + 2 * gap, h: b },
     minimap,
     speed,
   };

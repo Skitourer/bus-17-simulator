@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   eyePosition,
   lookTarget,
+  compactCabView,
   mirrorRects,
   showsInsideMirror,
   steeringWheelAngle,
@@ -83,8 +84,24 @@ describe('showsInsideMirror', () => {
     expect(showsInsideMirror(true, false)).toBe(false);
     expect(showsInsideMirror(true, true)).toBe(false);
   });
+});
 
-  it('is not shown with the compact HUD of a phone', () => {
-    expect(showsInsideMirror(false, false, true)).toBe(false);
+describe('compactCabView', () => {
+  const cab = SETTINGS.camera.cabin;
+
+  it('brings the eye nearer the windscreen and pitches it down, on a phone only', () => {
+    const view = compactCabView(cab, 844 / 390);
+    expect(view.eyeFromFront).toBe(cab.compactEyeFromFront);
+    expect(view.eyeFromFront).toBeLessThan(cab.eyeFromFront);
+    expect(view.pitch).toBeGreaterThan(cab.pitch);
+    expect(view.eyeSide).toBe(cab.eyeSide);
+    expect(cab.eyeFromFront).toBe(1);
+  });
+
+  it('sets the field of view across the screen, never taller than on a computer', () => {
+    const wide = compactCabView(cab, 2);
+    const across = 2 * Math.atan(Math.tan((wide.fov * Math.PI) / 360) * 2);
+    expect((across * 180) / Math.PI).toBeCloseTo(cab.compactHorizontalFov);
+    expect(compactCabView(cab, 1).fov).toBe(cab.fov);
   });
 });

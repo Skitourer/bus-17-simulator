@@ -43,26 +43,6 @@ export function renderFromInside(renderer, scene, camera, interior) {
   camera.layers.mask = layers;
 }
 
-/**
- * Mark a part of the top of the cab, above the windscreen: hidden from the driver's view on a phone (#281).
- * @param {THREE.Object3D} part @returns {THREE.Object3D}
- */
-export function cabTop(part) {
-  part.userData.cabTop = true;
-  return part;
-}
-
-/**
- * Show or hide the top of the cab (ceiling, header over the windscreen, sun blinds): on the small screen
- * of a phone it hides a third of the street ahead from the driver's seat (#281).
- * @param {THREE.Object3D} interior @param {boolean} visible
- */
-export function showCabTop(interior, visible) {
-  interior.traverse((part) => {
-    if (part.userData.cabTop) part.visible = visible;
-  });
-}
-
 /** Interior heights (m above the road) of a low-floor city bus; windows between the sill and the header. */
 const LEVEL = { floor: 0.35, sill: 1.05, header: 2.45, ceiling: 2.95 };
 
@@ -184,7 +164,7 @@ function cockpit(group, box, mats, at, dash) {
   pivot.add(spin);
   group.add(pivot);
   // sun blind rolled at the top of the windscreen on the driver's side
-  cabTop(box([front - 0.12, LEVEL.header - 0.08, -half + 0.1], [front - 0.04, LEVEL.header, 0.1], 'blind'));
+  box([front - 0.12, LEVEL.header - 0.08, -half + 0.1], [front - 0.04, LEVEL.header, 0.1], 'blind');
   return spin;
 }
 
@@ -217,18 +197,18 @@ export function makeInterior(bus, driver) {
   const { floor: FLOOR, sill: SILL, header: HEADER, ceiling: CEILING } = LEVEL;
   const length = front - rear;
   box([rear, FLOOR - 0.04, -half], [front, FLOOR, half], 'floor');
-  cabTop(box([rear, CEILING, -half], [front, CEILING + 0.04, half], 'ceiling'));
+  box([rear, CEILING, -half], [front, CEILING + 0.04, half], 'ceiling');
   box([rear - 0.04, FLOOR, -half], [rear, CEILING, half], 'wall');
   for (const side of [-1, 1]) {
     const z = side * half;
     box([rear, FLOOR, z - 0.03], [front, SILL, z + 0.03], 'wall');
-    cabTop(box([rear, HEADER, z - 0.03], [front, CEILING, z + 0.03], 'wall'));
+    box([rear, HEADER, z - 0.03], [front, CEILING, z + 0.03], 'wall');
     // window pillars every 1.5 m; none beside the driver, where one would hide half of the side window
     for (let x = rear; x <= front - 1.5; x += 1.5)
       box([x, SILL, z - 0.05], [x + 0.12, HEADER, z + 0.05], 'pillar');
   }
   // windscreen frame: header and corner pillars; dashboard in front of the driver
-  cabTop(box([front - 0.05, HEADER, -half], [front, CEILING, half], 'pillar'));
+  box([front - 0.05, HEADER, -half], [front, CEILING, half], 'pillar');
   for (const side of [-1, 1])
     box([front - 0.08, SILL, side * (half - 0.08)], [front, HEADER, side * half], 'pillar');
   group.userData.wheel = cockpit(group, box, mats, { front, half, eye: driver.eye }, driver.dash);
