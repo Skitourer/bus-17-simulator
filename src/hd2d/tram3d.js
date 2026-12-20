@@ -4,7 +4,8 @@
  * bellows, a cab at each end, double doors on both sides, a pantograph on the middle module, and the cab of
  * a modern low-floor tram inside the front module: wide windscreen, the driver seated in the middle behind
  * a wrap-around desk with two screens, the combined traction and brake lever (manipulator) on the left, the
- * door, gong and pantograph buttons on the right.
+ * door, gong and pantograph buttons on the right; the passenger room runs on through every module, under
+ * the hollow bellows (#234, layout in tramBody.js).
  * Module frame: +X forward, +Y up, +Z right, origin at the back of the module on the rails.
  */
 import * as THREE from 'three';
@@ -13,6 +14,7 @@ import { INTERIOR_LAYER } from './interior.js';
 import { eyePosition } from './views.js';
 import { brakeMaterial, glowAtNight, indicatorGeometry, indicatorMaterial } from './bus3d.js';
 import { boxes } from './instances.js';
+import { ROOM, bellowsShell, boxOf, doorsOf, endFrames, moduleKinds, passengerRoom } from './tramBody.js';
 
 /** @typedef {import('../settings/settings.js').Settings} Settings */
 /** @typedef {ReturnType<typeof import('./tram.js').tramGeometry>} TramBus */
@@ -45,17 +47,6 @@ function tex(w, h, draw) {
   t.generateMipmaps = false;
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
-}
-
-/**
- * Door positions of a module (m from its back): one double door behind the cab of an end module, one in
- * the middle of a middle module.
- * @param {number} length @param {'front' | 'middle' | 'back'} kind @param {number} setback first door
- */
-function doorsOf(length, kind, setback) {
-  if (kind === 'front') return [length - setback];
-  if (kind === 'back') return [setback];
-  return [length / 2];
 }
 
 /**
@@ -149,13 +140,17 @@ function roof(car, length) {
   });
 }
 
+/** End face of a module opening on the bellows: not drawn, the view runs on into the next module (#234). */
+const OPEN_END = new THREE.MeshBasicMaterial({ visible: false });
+
 /**
  * One module: its body box (tilted with the ground by `body`), its bogie and, but for the first, the
- * bellows in front of it.
+ * bellows in front of it. An `open` module (the tram of the player, seen from inside) has no end face
+ * towards the bellows but a frame round it, and hollow bellows: it looks the same from outside.
  * @param {Settings['tramCar']} car @param {{id: string, color: string}} line @param {number} length
- * @param {'front' | 'middle' | 'back'} kind @param {boolean} bellows
+ * @param {import('./tramBody.js').ModuleKind} kind @param {boolean} open
  */
-function module(car, line, length, kind, bellows) {
+function module(car, line, length, kind, open) {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
@@ -172,9 +167,10 @@ function module(car, line, length, kind, bellows) {
     glowAtNight(material);
     return material;
   };
+  const joint = open ? OPEN_END : plain;
   const mats = [
-    kind === 'front' ? cab(false) : plain,
-    kind === 'back' ? cab(true) : plain,
+    kind === 'front' ? cab(false) : joint,
+    kind === 'back' ? cab(true) : joint,
     new THREE.MeshLambertMaterial({ map: roof(car, length) }),
     new THREE.MeshLambertMaterial({ color: '#222' }),
     new THREE.MeshLambertMaterial({ map: side(car, length, doors, line.color, false) }),
@@ -189,13 +185,21 @@ function module(car, line, length, kind, bellows) {
   const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, car.bodyWidth - 0.5), dark);
   bogie.position.set(length / 2, 0.18, 0);
   group.add(bogie);
-  if (bellows) {
-    const joint = new THREE.Mesh(
+  const bellowsMaterial = new THREE.MeshLambertMaterial({ color: car.bellowsColor });
+  if (open) {
+    const frames = endFrames(car, length, kind);
+    if (frames.length) body.add(new THREE.Mesh(boxes(...frames.map((b) => boxOf(b.from, b.to))), plain));
+    if (kind !== 'front')
+      body.add(
+        new THREE.Mesh(boxes(...bellowsShell(car, length).map((b) => boxOf(b.from, b.to))), bellowsMaterial),
+      );
+  } else if (kind !== 'front') {
+    const bellows = new THREE.Mesh(
       new THREE.BoxGeometry(car.jointGap + 0.1, height - 0.3, car.bodyWidth - 0.2),
-      new THREE.MeshLambertMaterial({ color: car.bellowsColor }),
+      bellowsMaterial,
     );
-    joint.position.set(length + car.jointGap / 2, 0.3 + height / 2, 0);
-    body.add(joint);
+    bellows.position.set(length + car.jointGap / 2, 0.3 + height / 2, 0);
+    body.add(bellows);
   }
   return { group, body };
 }
@@ -254,12 +258,37 @@ function drawScreens(g, speed, maxSpeed, doorsOpen, lineId, colour) {
   g.fillRect(52, 19, 28, 1);
 }
 
+/** Colours of the parts of a passenger room, but the seats (line colour) and the bellows (settings). */
+const ROOM_COLOURS = {
+  floor: '#4b4f57',
+  ceiling: '#eef0f2',
+  wall: '#d9dbe0',
+  pillar: '#3a3f48',
+  cabFloor: '#3c4048',
+  seatBack: '#2a2e38',
+};
+
 /**
- * The cab of a modern tram and the front of the passenger room, in the front module.
- * @param {TramBus} geometry @param {Settings['camera']['tramCabin']} view
- * @param {{id: string, color: string}} line @param {number} maxSpeed km/h
+ * The passenger room of a module in merged boxes (#234): one mesh per part, a few draw calls per module.
+ * @param {import('./tramBody.js').RoomBox[]} list @param {(part: import('./tramBody.js').Part) => THREE.Material} material
  */
-function makeInterior(geometry, view, line, maxSpeed) {
+function roomMeshes(list, material) {
+  const group = new THREE.Group();
+  /** @type {Map<import('./tramBody.js').Part, number[][]>} */
+  const parts = new Map();
+  for (const { part, from, to } of list) parts.set(part, [...(parts.get(part) ?? []), boxOf(from, to)]);
+  for (const [part, shapes] of parts) group.add(new THREE.Mesh(boxes(...shapes), material(part)));
+  return group;
+}
+
+/**
+ * The inside of the tram: the cab of a modern tram in the front module and the passenger room of every
+ * module, each room a child of the interior group so that the interior stays one object to show or hide.
+ * @param {TramBus} geometry @param {Settings} S @param {{id: string, color: string}} line
+ */
+function makeInterior(geometry, S, line) {
+  const view = S.camera.tramCabin,
+    maxSpeed = S.tramDrive.maxSpeed;
   const group = new THREE.Group();
   /** @type {Map<string, THREE.MeshLambertMaterial>} */
   const mats = new Map();
@@ -268,6 +297,18 @@ function makeInterior(geometry, view, line, maxSpeed) {
     if (!mats.has(colour)) mats.set(colour, new THREE.MeshLambertMaterial({ color: colour }));
     return /** @type {THREE.MeshLambertMaterial} */ (mats.get(colour));
   };
+  /** @param {import('./tramBody.js').Part} part */
+  const partMaterial = (part) =>
+    mat(part === 'seat' ? line.color : part === 'bellows' ? S.tramCar.bellowsColor : ROOM_COLOURS[part]);
+  const lengths = geometry.tram.modules;
+  const kinds = moduleKinds(lengths.length);
+  const rooms = lengths.map((length, k) => passengerRoom(length, kinds[k], S.tramCar));
+  const roomGroups = rooms.map((room) => roomMeshes(room.boxes, partMaterial));
+  roomGroups.forEach((room, k) => {
+    // the rooms behind the front one are placed at their module by `placeRooms`
+    room.matrixAutoUpdate = k === 0;
+    group.add(room);
+  });
   /** @param {number[]} a @param {number[]} b @param {string} colour */
   const box = (a, b, colour) => {
     const mesh = new THREE.Mesh(
@@ -279,32 +320,13 @@ function makeInterior(geometry, view, line, maxSpeed) {
     return mesh;
   };
   const front = geometry.bodyLength - 0.05,
-    rear = 0.05,
     half = geometry.bodyWidth / 2 - 0.06;
-  const FLOOR = 0.35,
-    SILL = 0.95,
-    HEADER = 2.6,
-    CEILING = 3.0,
-    CAB_FLOOR = 0.75,
+  const { cabFloor: CAB_FLOOR, header: HEADER } = ROOM,
     DESK = 1.25;
   const eye = eyePosition(view, geometry);
-  const wall = '#d9dbe0',
-    pillar = '#3a3f48',
-    desk = '#2a2d33',
+  const desk = '#2a2d33',
     panel = '#17181c';
-  box([rear, FLOOR - 0.04, -half], [front, FLOOR, half], '#4b4f57');
-  box([rear, CEILING, -half], [front, CEILING + 0.04, half], '#eef0f2');
-  for (const s of [-1, 1]) {
-    box([rear, FLOOR, s * half - 0.03], [front, SILL, s * half + 0.03], wall);
-    box([rear, HEADER, s * half - 0.03], [front, CEILING, s * half + 0.03], wall);
-    for (let x = rear; x <= front - 2.4; x += 1.5)
-      box([x, SILL, s * half - 0.05], [x + 0.1, HEADER, s * half + 0.05], pillar);
-    // thin corner pillars: the windscreen wraps round the cab
-    box([front - 0.1, SILL, s * (half - 0.06)], [front, HEADER, s * half], pillar);
-  }
-  box([front - 0.06, HEADER, -half], [front, CEILING, half], pillar);
-  // raised cab floor and the wrap-around desk under the windscreen, the full width of the cab
-  box([front - 2.0, FLOOR, -half], [front, CAB_FLOOR, half], '#3c4048');
+  // the wrap-around desk under the windscreen, the full width of the cab
   box([front - 0.9, CAB_FLOOR, -half], [front - 0.02, DESK, half], desk);
   // side consoles reaching back on each side of the seat, under the driver's hands
   for (const s of [-1, 1]) box([eye.x + 0.2, CAB_FLOOR, s * 0.42], [front - 0.9, DESK - 0.1, s * 0.85], desk);
@@ -351,23 +373,7 @@ function makeInterior(geometry, view, line, maxSpeed) {
     box([eye.x - 0.3, CAB_FLOOR + 0.62, s * 0.32], [eye.x + 0.1, CAB_FLOOR + 0.7, s * 0.38], '#2f3a4a');
   // sun blinds at the top of the windscreen
   box([front - 0.12, HEADER - 0.1, -half + 0.1], [front - 0.04, HEADER, half - 0.1], '#2b2e35');
-  // cab partition with its door, behind the driver
-  const back = front - 2.0;
-  box([back - 0.05, FLOOR, -half], [back, CEILING, -0.45], pillar);
-  box([back - 0.05, FLOOR, 0.45], [back, CEILING, half], pillar);
-  box([back - 0.05, 2.1, -0.45], [back, CEILING, 0.45], pillar);
-  // passenger seats facing forward on both sides, behind the cab
-  /** @type {number[][]} */
-  const seats = [];
-  for (let x = rear + 0.5; x < back - 1.2; x += 0.95)
-    for (const s of [-1, 1]) {
-      const z0 = s * 0.35,
-        z1 = s * (half - 0.05);
-      box([x, FLOOR, z0], [x + 0.45, 0.8, z1], line.color);
-      box([x, 0.8, z0], [x + 0.08, 1.4, z1], '#2a2e38');
-      for (const share of [0.25, 0.75]) seats.push([x + 0.25, FLOOR + 0.15, z0 + (z1 - z0) * share]);
-    }
-  group.userData.seats = seats;
+  group.userData.seats = rooms[0].seats;
   // no steering wheel in a tram: the game turns this empty group
   group.userData.wheel = new THREE.Group();
   group.traverse((object) => object.layers.enable(INTERIOR_LAYER));
@@ -375,6 +381,7 @@ function makeInterior(geometry, view, line, maxSpeed) {
   return {
     group,
     lever,
+    rooms: roomGroups,
     /** @param {number} speed km/h @param {boolean} doorsOpen */
     screens(speed, doorsOpen) {
       drawScreens(g, speed, maxSpeed, doorsOpen, line.id, line.color);
@@ -398,14 +405,31 @@ function placeModule(part, pose, length, surface) {
 }
 
 /**
+ * The passenger room of each module behind the front one at its module, in the frame of the interior
+ * group (the front body), so that the whole interior is shown and hidden as one object (#234).
+ * @param {{group: THREE.Group, body: THREE.Group}} first the front module
+ * @param {{group: THREE.Group, body: THREE.Group}[]} others the modules behind it
+ * @param {THREE.Group[]} rooms their rooms
+ */
+function placeRooms(first, others, rooms) {
+  first.group.updateMatrixWorld(true);
+  const toFront = new THREE.Matrix4().copy(first.body.matrixWorld).invert();
+  others.forEach((part, k) => {
+    part.group.updateMatrixWorld(true);
+    rooms[k].matrix.multiplyMatrices(toFront, part.body.matrixWorld);
+    rooms[k].matrixWorldNeedsUpdate = true;
+  });
+}
+
+/**
  * A tram of the other services (#140): the modules and the pantograph, without the cab inside.
  * @param {TramBus} geometry @param {Settings} S @param {{id: string, color: string}} line
  */
 export function makeOtherTram(geometry, S, line) {
   const lengths = geometry.tram.modules;
-  const parts = lengths.map((length, k) =>
-    module(S.tramCar, line, length, k === 0 ? 'front' : k === lengths.length - 1 ? 'back' : 'middle', k > 0),
-  );
+  const kinds = moduleKinds(lengths.length);
+  // seen from outside only: closed modules and solid bellows
+  const parts = lengths.map((length, k) => module(S.tramCar, line, length, kinds[k], false));
   const middle = Math.floor(parts.length / 2);
   const panto = pantograph(S.tramCar.bodyHeight, S.trams.wireHeight);
   panto.position.x = lengths[middle] / 2;
@@ -431,16 +455,15 @@ export function makeOtherTram(geometry, S, line) {
 export function makeTram(geometry, S, line) {
   const car = S.tramCar;
   const lengths = geometry.tram.modules;
-  const parts = lengths.map((length, k) =>
-    module(car, line, length, k === 0 ? 'front' : k === lengths.length - 1 ? 'back' : 'middle', k > 0),
-  );
+  const kinds = moduleKinds(lengths.length);
+  const parts = lengths.map((length, k) => module(car, line, length, kinds[k], true));
   const [first] = parts;
   const others = parts.slice(1);
   const middle = parts[Math.floor(parts.length / 2)];
   const panto = pantograph(car.bodyHeight, S.trams.wireHeight);
   panto.position.x = lengths[Math.floor(parts.length / 2)] / 2;
   middle.body.add(panto);
-  const cabin = makeInterior(geometry, S.camera.tramCabin, line, S.tramDrive.maxSpeed);
+  const cabin = makeInterior(geometry, S, line);
   first.body.add(cabin.group);
   const brakes = new THREE.Mesh(
     boxes([0.05, 0.12, 0.3, -0.03, 0.75, -0.85], [0.05, 0.12, 0.3, -0.03, 0.75, 0.85]),
@@ -485,6 +508,7 @@ export function makeTram(geometry, S, line) {
      */
     placeModules(poses, surface) {
       others.forEach((part, k) => placeModule(part, poses[k + 1], lengths[k + 1], surface));
+      placeRooms(first, others, cabin.rooms.slice(1));
     },
     /**
      * The cab: the manipulator eases towards traction (1), neutral (0) or brake (-1), and the screens.
