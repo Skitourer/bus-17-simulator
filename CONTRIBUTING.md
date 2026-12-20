@@ -4,6 +4,8 @@
 - Work on a short branch named `<type>/<short-description>` (e.g. `feat/cabin-view`).
 - Commits and PR titles follow [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `ci`, `build`, `chore`).
+- The PR title becomes the squash commit, and release-please derives the next version and the
+  CHANGELOG from it ([releases](docs/operations/releases.md)): `fix` → patch, `feat` → minor.
 - One PR = one topic. It references its issue (`Closes #12`) and says why, what was
   checked, and what a human must test in the browser.
 - Code, comments and commits in English. Docs in English with a French mirror

@@ -21,6 +21,7 @@ import { BillboardPool } from './instances.js';
 import { TileSet } from './tileset.js';
 import { PlaceGrid, placesAlong } from './lamps.js';
 import { mountainColour } from './season.js';
+import { snowOnTrees, weathered } from './surfaces.js';
 import { coarseHeight, verticesNearTile } from './coarse.js';
 import { buildLandmarks, skips } from './landmarks.js';
 
@@ -407,13 +408,16 @@ function piecesMesh(ground, tiles, select, lift, map, order, slopeJump) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
   geo.setIndex(I);
   smoothNormals(geo, ground, slopeJump);
-  const mat = new THREE.MeshLambertMaterial({
-    map,
-    side: THREE.DoubleSide, // ring orientation from shapely is not guaranteed
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -4 * order,
-  });
+  const mat = weathered(
+    new THREE.MeshLambertMaterial({
+      map,
+      side: THREE.DoubleSide, // ring orientation from shapely is not guaranteed
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4 * order,
+    }),
+    'road',
+  );
   const m = new THREE.Mesh(geo, mat);
   m.receiveShadow = true;
   m.renderOrder = order;
@@ -548,13 +552,16 @@ function streetDetails(ground, tiles, street) {
   geo.computeVertexNormals();
   const m = new THREE.Mesh(
     geo,
-    new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -12,
-    }),
+    weathered(
+      new THREE.MeshLambertMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -12,
+      }),
+      'road',
+    ),
   );
   m.receiveShadow = true;
   m.renderOrder = 3;
@@ -688,7 +695,7 @@ function bridges(ground, decks, street) {
   geo.computeVertexNormals();
   const m = new THREE.Mesh(
     geo,
-    new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    weathered(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'road'),
   );
   m.castShadow = true;
   m.receiveShadow = true;
@@ -1429,7 +1436,7 @@ function buildings(hf, data, seed, wallMaterial, street, lifts) {
   rg.computeVertexNormals();
   const roofs = new THREE.Mesh(
     rg,
-    new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    weathered(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'ground'),
   );
   for (const m of [walls, roofs]) {
     m.castShadow = true;
@@ -1575,6 +1582,7 @@ function treeBillboards(hf, positions, season) {
       middle: css(season.leafMiddle),
       light: css(season.leafLight),
       leaves: season.leaves,
+      snow: snowOnTrees(),
     };
     for (let i = 0; i < VAR; i++) g.drawImage(tree(i + 1, foliage), i * TW, 0);
     return new THREE.CanvasTexture(c);
@@ -1901,9 +1909,12 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
   const coarse = terrainCoarse(hf, season, settings.seasons, settings.tiles);
   scene.add(coarse.mesh);
   const textured = hf.bounds;
-  const groundMaterial = new THREE.MeshLambertMaterial({ map: groundTexture(data.map, textured, season) });
+  const groundMaterial = weathered(
+    new THREE.MeshLambertMaterial({ map: groundTexture(data.map, textured, season) }),
+    'ground',
+  );
   // tiles loaded on the way beyond the map texture (#149): the land colour of the season, like the far terrain
-  const plainMaterial = new THREE.MeshLambertMaterial({ color: css(season.land) });
+  const plainMaterial = weathered(new THREE.MeshLambertMaterial({ color: css(season.land) }), 'ground');
   /** @param {string} key */
   const materialOf = (key) => {
     const [x0, y0] = tileOrigin(hf, key);
