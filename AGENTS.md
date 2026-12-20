@@ -253,7 +253,7 @@ approved. An approval covers the proposed action only.
 - **What**: browser bus-driving game (trams coming, ADR 0016) on the real routes of Grenoble bus lines 17
   (Verdun – Préfecture ⇄ Meylan, Lycée du Grésivaudan), 18 and N62, in one shared world (ADR 0010). Rendered in HD-2D (Three.js,
   free driving in the city); the pseudo-3D OutRun prototype was dropped on 2026-11-24.
-  Requirements: `docs/requirements.md` (French mirror `docs/requirements.fr.md`); feature wishlist: `idees.txt`.
+  Requirements and wishlist: `docs/requirements.md` (French mirror `docs/requirements.fr.md`).
 - **Start-of-project answers (2026-11-24)**: personal project · public repo
   `Skitourer/bus-17-simulator` · licence MIT for code; data in `data/` stays ODbL (OSM,
   GTFS M réso) and Licence Ouverte (IGN) with attribution · no accounts (no 2FA) · no
