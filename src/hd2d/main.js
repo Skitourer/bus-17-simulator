@@ -68,7 +68,7 @@ import { Player } from './player.js';
 import { INTERIOR_LAYER } from './interior.js';
 import { eyePosition, lookTarget, steeringWheelAngle } from './views.js';
 import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
-import { PatrolLog, patrolText, sensorReadings } from './patrol.js';
+import { PatrolLog, patrolText, sensorReadings, spotEye } from './patrol.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { nextService, terminusChoice } from '../common/nextService.js';
@@ -1584,6 +1584,7 @@ function update(dt) {
     blocked: (x, y) => busDiscs.some((o) => Math.hypot(o.x - x, o.y - y) < o.r),
   });
   forEachPlayer(() => followService(dt));
+  if (patrolLog) withPlayer(0, patrolSense);
 }
 
 /**
@@ -1899,27 +1900,7 @@ function placeVehicle(dt) {
   const z = sh(c.x, c.y);
   g.position.set(player.drive.x, player.busZ, -player.drive.y);
   g.rotation.set(0, player.drive.h, 0);
-  /** surface height at a point of the bus frame (ahead, to the right), with its distance from the bus point */
-  const sample = (/** @type {number} */ ahead, /** @type {number} */ side) => {
-    const q = player.drive.point(ahead, side);
-    return { z: sh(q.x, q.y), distance: Math.hypot(ahead, side) };
-  };
-  const tilt = bodyTilt(
-    {
-      front: sample(player.shape.bodyLength - player.shape.rearOverhang, 0),
-      rear: sample(-player.shape.rearOverhang, 0),
-      left: sample(player.shape.wheelbase / 2, -1.2),
-      right: sample(player.shape.wheelbase / 2, 1.2),
-    },
-    player.busZ,
-    player.shape.bodyLength,
-    2.4,
-    S.drive,
-  );
-  const pitch = tilt.pitch;
-  const roll =
-    tilt.roll +
-    ((player.drive.v * player.drive.v * Math.tan(player.drive.delta)) / player.shape.wheelbase) * 0.012;
+  const { roll, pitch } = bodyPose();
   player.bus.body.rotation.set(roll, 0, pitch);
   player.bus.setBrake(player.drive.braking || !player.doors.closed);
   showIndicators();
@@ -1944,10 +1925,37 @@ function placeVehicle(dt) {
   );
 }
 
+/**
+ * Roll and pitch of the current player's body (rad): it follows the surface under its corners, and leans
+ * out of the bends.
+ */
+function bodyPose() {
+  /** surface height at a point of the bus frame (ahead, to the right), with its distance from the bus point */
+  const sample = (/** @type {number} */ ahead, /** @type {number} */ side) => {
+    const q = player.drive.point(ahead, side);
+    return { z: hf.surface(q.x, q.y, player.busZ), distance: Math.hypot(ahead, side) };
+  };
+  const tilt = bodyTilt(
+    {
+      front: sample(player.shape.bodyLength - player.shape.rearOverhang, 0),
+      rear: sample(-player.shape.rearOverhang, 0),
+      left: sample(player.shape.wheelbase / 2, -1.2),
+      right: sample(player.shape.wheelbase / 2, 1.2),
+    },
+    player.busZ,
+    player.shape.bodyLength,
+    2.4,
+    S.drive,
+  );
+  const lean =
+    ((player.drive.v * player.drive.v * Math.tan(player.drive.delta)) / player.shape.wheelbase) * 0.012;
+  return { roll: tilt.roll + lean, pitch: tilt.pitch };
+}
+
 /** @param {number} dt */
 function render(dt) {
   forEachPlayer(() => placeVehicle(dt));
-  if (patrolLog) patrolCheck();
+  if (patrolLog) patrolReport();
   world.water.uniforms.time.value += dt;
   world.landmarks?.update(clock.t);
   for (const one of players) one.crowd.update(dt, one.service.onBoard);
@@ -2464,7 +2472,10 @@ function openReport() {
     route: P.route,
     vehicle: player.isTram ? 'tram' : P.bus,
   };
+  // a patrol report waiting for its screenshot gets it as well (#224)
+  const waiting = shotRequest;
   shotRequest = (source) => {
+    waiting?.(source);
     if (reportDraft) reportDraft.shot = reportShot(source);
   };
   const kinds = /** @type {HTMLSelectElement} */ ($('reportKind'));
@@ -2544,49 +2555,69 @@ function reportShot(source) {
 }
 
 // ------------------------------------------------------------------ patrol mode (#224)
-/** the reports of the patrol (?auto&patrol): its sensors read the first player's vehicle at each frame */
+/** the reports of the patrol (?auto&patrol): its sensors read the first player's vehicle at each step */
 const patrolLog = P.auto && P.patrol ? new PatrolLog(S.patrol) : null;
-/** what the sensors read at the frame before @type {import('./patrol.js').PatrolSample | null} */
+/** what the sensors read at the step before @type {import('./patrol.js').PatrolSample | null} */
 let patrolBefore = null;
+/** new defects waiting for the next frame and its screenshot @type {{reading: import('./patrol.js').Reading, sample: import('./patrol.js').PatrolSample}[]} */
+const patrolPending = [];
 
-/** Read the sensors, and report each new defect with the view of the frame about to be drawn. */
-function patrolCheck() {
-  const one = players[0],
-    { x, y } = one.drive;
+/**
+ * Read the sensors on the current player's vehicle at a simulation step, so that a fast-forward (`ff=`,
+ * `fast=`) is sensed as well, and keep each new defect for the next frame.
+ */
+function patrolSense() {
+  if (!patrolLog) return;
+  const { x, y, h } = player.drive;
   const surfaces = [hf.h(x, y), hf.deckAt(x, y), hf.tunnelAt(x, y)].filter((z) => z !== null);
   const sample = {
     x,
     y,
-    z: one.busZ,
-    roll: one.bus.body.rotation.x,
-    pitch: one.bus.body.rotation.z,
+    h,
+    z: player.busZ,
+    ...bodyPose(),
     surfaces,
-    held: one.trafficWait,
-    offRoute: one.offT,
-    bumps: one.collisions,
+    held: player.trafficWait,
+    offRoute: player.offT,
+    bumps: player.collisions,
   };
-  const readings = sensorReadings(sample, patrolBefore, S.patrol);
+  for (const reading of sensorReadings(sample, patrolBefore, S.patrol))
+    if (patrolLog.accept(reading, x, y)) patrolPending.push({ reading, sample });
   patrolBefore = sample;
+}
+
+/** Send the defects found since the last frame with the view of this one, and show where the patrol is. */
+function patrolReport() {
+  const one = players[0];
+  document.body.dataset.patrol = JSON.stringify({
+    progress: Math.round(one.progress),
+    length: Math.round(one.track.length),
+    reports: patrolLog?.spots.length ?? 0,
+    // the autopilot does not serve the terminus: the run ends where its route does
+    done: one.finished || one.progress >= one.track.length - S.patrol.arrivalMargin,
+  });
   // a report window waiting for its screenshot keeps it
-  if (!patrolLog || shotRequest) return;
-  const fresh = readings.filter((reading) => patrolLog.accept(reading, x, y));
-  if (!fresh.length) return;
-  document.body.dataset.patrolReports = String(patrolLog.spots.length);
-  shotRequest = (source) => void sendPatrolReports(fresh, sample, one, reportShot(source));
+  if (!patrolPending.length || shotRequest) return;
+  const found = patrolPending.splice(0);
+  shotRequest = (source) => void sendPatrolReports(found, one, reportShot(source));
 }
 
 /**
- * Send the reports of the sensors that fired (or keep them in the browser), with the view just drawn.
- * @param {import('./patrol.js').Reading[]} readings @param {import('./patrol.js').PatrolSample} sample
+ * Send the reports of the sensors that fired (or keep them in the browser). A defect still in view gets
+ * the screenshot and the eye of the frame just drawn, one left behind during a fast-forward a view from
+ * above its spot.
+ * @param {{reading: import('./patrol.js').Reading, sample: import('./patrol.js').PatrolSample}[]} found
  * @param {Player} one @param {string} shot
  */
-async function sendPatrolReports(readings, sample, one, shot) {
+async function sendPatrolReports(found, one, shot) {
   const eye = eyeOf(
     camera.position,
     camera.getWorldDirection(new THREE.Vector3()),
     hf.h(camera.position.x, -camera.position.z),
   );
-  for (const reading of readings) {
+  const here = one.drive;
+  for (const { reading, sample } of found) {
+    const inView = Math.hypot(sample.x - here.x, sample.y - here.y) < S.patrol.shotReach;
     /** @type {import('./reports.js').Report} */
     const report = {
       kind: 'other',
@@ -2594,11 +2625,11 @@ async function sendPatrolReports(readings, sample, one, shot) {
       x: sample.x,
       y: sample.y,
       z: sample.z,
-      eye,
+      eye: inView ? eye : spotEye(sample, S.patrol),
       line: one.line.id,
       route: one.seat.route,
       vehicle: one.isTram ? 'tram' : one.seat.bus,
-      shot,
+      ...(inView ? { shot } : {}),
     };
     if (!(await sendReport((url, init) => fetch(url, init), report)))
       keepReport(storage(), report, new Date());
@@ -2820,7 +2851,8 @@ function frame(t) {
   if (!running) return;
   pollPads(el);
   if (!paused) {
-    acc += el;
+    // the autopilot may run the simulation faster than the clock (?auto&fast=4, #224)
+    acc += el * (P.auto ? P.fast : 1);
     while (acc >= STEP) {
       update(STEP);
       acc -= STEP;

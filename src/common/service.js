@@ -254,6 +254,8 @@ export function readParams() {
     auto: q.has('auto'),
     // the autopilot reports the defects its sensors find (#224)
     patrol: q.has('patrol'),
+    // simulation steps per clock step of the autopilot, to patrol faster (#224)
+    fast: Math.max(1, Math.min(16, Math.round(+(q.get('fast') || 1)) || 1)),
     nodecor: q.has('nodecor'),
     map: q.has('map') ? +(q.get('map') || 1) : null,
     debug: q.has('debug'),
