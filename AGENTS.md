@@ -167,6 +167,9 @@ Based on OWASP Top 10 and ASVS level 1; applies to anything reachable over a net
 
 - Windows 11 with Git Bash and PowerShell. Documented commands work on Windows and Linux;
   tooling in Python rather than shell beyond a few lines.
+- Agents start a new shell for each command, so an activated virtual environment does
+  not carry over: run Python tools with `uv run …` or the `.venv` interpreter, never a
+  bare `python`.
 - `.gitattributes` with `* text=auto eol=lf`. Pinned tool versions (`.python-version`,
   `engines` in `package.json`, compiler in CMake).
 - Task runners: poe (Python), npm scripts, CMake presets. No Makefile.
