@@ -30,7 +30,8 @@ découpage des routes et les talus demandent des opérations sur les polygones.
   parallèle à `edges`, 0 inconnue) : `maxspeed` d'OSM ou ses valeurs implicites françaises
   (`FR:urban` 50, `FR:zone30` 30, `FR:rural` 80, `zone:maxspeed`, zones de rencontre 20), reportée sur
   les tronçons de la même route qui n'en ont pas ; le jeu donne au reste une valeur par défaut de sa
-  catégorie.
+  catégorie (`busLimits`) : 50 sur une route principale, 30 sur une petite rue en zone bâtie, 50
+  ailleurs, car le drapeau `built_up` manque beaucoup de rues en ville.
 - La construction vérifie que chaque mètre des deux sens de la ligne est à moins de 8 m
   d'une route et liste les trous.
 - **shapely** (BSD-3-Clause) est la bibliothèque de géométrie des scripts de données

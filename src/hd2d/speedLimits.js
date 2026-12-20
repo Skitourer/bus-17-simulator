@@ -19,7 +19,7 @@ export function defaultLimit(roadClass, flags, p) {
   if (roadClass === 'busway') return p.busway;
   // a main road with no OSM limit, even on its carried stretches, is most often a town boulevard: the
   // built-up flag comes from the building density and misses half of them (#266); the country main roads
-  // nearly all have their 80 or 90 mapped
+  // nearly all have their 80 or 90 mapped. The same flag misses town streets, hence the low `rural`
   if (roadClass !== 'minor') return p.urban;
   return flags.builtUp ? p.minor : p.rural;
 }

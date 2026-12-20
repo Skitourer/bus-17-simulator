@@ -534,12 +534,12 @@
       "source": "Grenoble-Alpes Métropole, \"Métropole apaisée\" (2016): 30 km/h by default in its towns, 50 km/h kept on the main roads"
     },
     "rural": {
-      "value": 80,
+      "value": 50,
       "unit": "km/h",
       "min": 10,
       "max": 130,
-      "doc": "Bus speed limit on a minor road outside the built-up areas, when OSM gives no maxspeed.",
-      "source": "Code de la route R413-2: 80 km/h on two-way roads outside built-up areas (since 2018)"
+      "doc": "Bus speed limit on a minor road outside the built-up areas, when OSM gives no maxspeed: 50 rather than the legal 80, as the built-up flag (building density) misses many town streets and the country lanes of the bus routes are narrow (#266).",
+      "source": "Code de la route R413-2: 80 km/h on two-way roads outside built-up areas (since 2018), lowered here on purpose"
     },
     "expressway": {
       "value": 90,
