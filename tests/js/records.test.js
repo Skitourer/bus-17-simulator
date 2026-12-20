@@ -5,6 +5,7 @@ import {
   bestStarsOfLine,
   keepRecord,
   readRecords,
+  recordAllowed,
   recordKey,
   saveRecords,
   starText,
@@ -77,5 +78,15 @@ describe('bestStarsOfLine (#280)', () => {
     expect(bestStarsOfLine(records, '170')).toBe(2);
     expect(bestStarsOfLine(records, 'A')).toBe(0);
     expect(starText(2)).toBe('★★☆');
+  });
+});
+
+describe('recordAllowed (#280)', () => {
+  it('keeps a record only for a service driven without the debug mode, the autopilot or a jump', () => {
+    const clean = { debug: false, autopilot: false, jumped: false };
+    expect(recordAllowed(clean)).toBe(true);
+    expect(recordAllowed({ ...clean, debug: true })).toBe(false);
+    expect(recordAllowed({ ...clean, autopilot: true })).toBe(false);
+    expect(recordAllowed({ ...clean, jumped: true })).toBe(false);
   });
 });

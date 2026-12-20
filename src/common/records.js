@@ -61,6 +61,15 @@ export function keepRecord(records, key, service) {
 }
 
 /**
+ * Whether a service may become a record: not with the debug mode on at any time, the autopilot, or a debug
+ * jump or teleport, which all skip part of the driving (#280).
+ * @param {{debug: boolean, autopilot: boolean, jumped: boolean}} session
+ */
+export function recordAllowed(session) {
+  return !session.debug && !session.autopilot && !session.jumped;
+}
+
+/**
  * Keep the records; false when the browser refuses (private browsing, full storage).
  * @param {Pick<Storage, 'setItem'> | null} storage @param {Records} records
  */

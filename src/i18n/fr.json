@@ -220,6 +220,7 @@
     "reportNewRecord": "Nouveau record pour {line} vers {stop} ! (ancien : {previous} points)",
     "reportFirstRecord": "Premier service terminé pour {line} vers {stop} : c'est le record à battre.",
     "reportRecord": "Record pour {line} vers {stop} : {points} points {stars}",
+    "reportNoRecord": "Mode debug ou pilote automatique : aucun record enregistré.",
     "nextService": "Repartir vers {stop} à {time} ?",
     "nextServiceGo": "Repartir",
     "noNextService": "Plus aucun départ de {stop} dans l'autre sens aujourd'hui.",

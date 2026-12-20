@@ -37,7 +37,14 @@ import { Post } from './post.js';
 import { splitRender, splitScreen, viewAt } from './split.js';
 import { TouchControls } from './touchControls.js';
 import { breakdown, maxPoints, points, ranking, recordStop, stars } from './score.js';
-import { keepRecord, readRecords, recordKey, saveRecords, starText } from '../common/records.js';
+import {
+  keepRecord,
+  readRecords,
+  recordAllowed,
+  recordKey,
+  saveRecords,
+  starText,
+} from '../common/records.js';
 import { FreeFly, findStop, stepStop, turboDrive } from './debug.js';
 import { StopService, drawService, serviceSeed } from './stops.js';
 import { Crowd } from './crowd.js';
@@ -148,6 +155,8 @@ const padBindings = padBindingsWith(preferences.pad);
 const seats = seatBindings(bindings, P.players.length);
 /** debug mode: forced by `?debug`, or chosen in the settings and switched in game (#67) */
 let debug = P.debug || preferences.debug;
+/** the debug mode was on at some time of this game: no record can be kept (#280) */
+let debugUsed = debug;
 const S = await boot();
 // the menu music goes on while the game loads, and fades out when the service starts
 const music = createMusic();
@@ -2597,6 +2606,7 @@ const doorAhead = () => player.shape.bodyLength - player.shape.rearOverhang - pl
 
 /** Place the bus with its front door at stop `i`. @param {number} i */
 function placeAtStop(i) {
+  player.jumped = true;
   if (player.isTram) placeTram(player.tramStopList[i].front);
   else placeOnRoute(Math.max(0, player.track.stops[i].s - doorAhead()));
   player.service.reset(player.progress);
@@ -2620,6 +2630,7 @@ function teleport(x, y, h = player.drive.h) {
     toast(t('debug.blocked'), 'bad');
     return false;
   }
+  player.jumped = true;
   player.progress = nearest(x, y, 0, 0).s;
   player.camYaw = player.drive.h;
   player.service.reset(player.progress);
@@ -2867,6 +2878,7 @@ function showDebug(on) {
  */
 function setDebug(on) {
   debug = on;
+  if (on) debugUsed = true;
   if (!on) {
     if (flying) setFlying(false);
     ghost = false;
@@ -3163,21 +3175,24 @@ function showReport(earned) {
   );
   const direction = player.line.routes[player.seat.route].direction;
   const where = { line: player.line.id, stop: player.track.stops[player.track.stops.length - 1].name };
+  const allowed = recordAllowed({ debug: debugUsed, autopilot: P.auto, jumped: player.jumped });
   const kept = keepRecord(readRecords(storage()), recordKey(player.line.id, direction), {
     points: earned,
     stars: won,
     date: gameDate,
   });
-  if (kept.beaten) saveRecords(storage(), kept.records);
-  $('reportRecord').textContent = !kept.previous
-    ? t('game.reportFirstRecord', where)
-    : kept.beaten
-      ? t('game.reportNewRecord', { ...where, previous: kept.previous.points })
-      : t('game.reportRecord', {
-          ...where,
-          points: kept.previous.points,
-          stars: starText(kept.previous.stars),
-        });
+  if (allowed && kept.beaten) saveRecords(storage(), kept.records);
+  $('reportRecord').textContent = !allowed
+    ? t('game.reportNoRecord')
+    : !kept.previous
+      ? t('game.reportFirstRecord', where)
+      : kept.beaten
+        ? t('game.reportNewRecord', { ...where, previous: kept.previous.points })
+        : t('game.reportRecord', {
+            ...where,
+            points: kept.previous.points,
+            stars: starText(kept.previous.stars),
+          });
   $('report').hidden = false;
 }
 
