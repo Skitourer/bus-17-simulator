@@ -1857,10 +1857,9 @@ function tramHud(tram) {
   }
 }
 
-/** The speed limit sign of the bus and the next lower limit ahead, as for the tram (#266). */
+/** The speed limit sign of the bus (#266); unlike the tram, no next limit ahead (asked by the owner). */
 function busHud() {
-  const now = busLimit();
-  limitHud(now, nextLimit(player.busLimits, player.driveTrack.step, busFront(), now, S.busLimits.lookAhead));
+  limitHud(busLimit(), null);
 }
 
 /**
