@@ -126,7 +126,7 @@ describe('readParams', () => {
   it('reads the game parameters from the URL', () => {
     vi.stubGlobal('location', {
       search:
-        '?line=N62&route=3&date=20261224&dep=09:15&day=20261223&bus=art&s=150&auto&map=2&debug&stop=saint-laurent&stress=200&at=-2990,-1332.5,90',
+        '?line=N62&route=3&date=20261224&dep=09:15&day=20261223&bus=art&s=150&auto&map=2&debug&stop=saint-laurent&stress=200&at=-2990,-1332.5,90&weather=rain',
     });
     expect(readParams()).toEqual({
       line: 'N62',
@@ -147,6 +147,7 @@ describe('readParams', () => {
       stress: 200,
       at: { x: -2990, y: -1332.5, h: Math.PI / 2 },
       eye: null,
+      weather: 'rain',
     });
   });
 
