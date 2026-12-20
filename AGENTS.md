@@ -263,7 +263,7 @@ approved. An approval covers the proposed action only.
   Linux server, no professional network · deliverable: static site on GitHub Pages · API reference: not needed yet.
 - **Architecture**: plain JavaScript ES modules served as static files, no build step.
   Three.js is vendored in `vendor/` (MIT). Python scripts in `tools/` (standard library
-  plus `geo.py`, `lines.py`, `buildings.py`, `roads.py`, `streets.py`, `terraces.py`, `overpasses.py`, `landmarks.py`, `water.py`, `shapes.py`, `sources.py`, `osm.py`, `tracks.py`, `trackbed.py`, `audit.py`; shapely, pyosmium) download OSM (Geofabrik extract, ADR 0015) / GTFS / IGN (RGE ALTI, BD TOPO) data and write the JSON files in `data/grenoble/`.
+  plus `geo.py`, `lines.py`, `buildings.py`, `roads.py`, `streets.py`, `terraces.py`, `overpasses.py`, `landmarks.py`, `water.py`, `shapes.py`, `sources.py`, `osm.py`, `tracks.py`, `trackbed.py`, `audit.py`; shapely, pyosmium) download OSM (Geofabrik extract, ADR 0015) / GTFS / IGN (RGE ALTI, BD TOPO) data and write the JSON files in `data/grenoble/`. `patrol_tour.py` (#224, with the pure `patrol_report.py`) drives every line on autopilot in a real browser (Playwright, not a declared dependency) and gathers the sensor reports.
 - **Layout**: `index.html` + `src/menu.js` menu · `hd2d.html` + `src/hd2d/` game · shared
   `src/common/`, `src/world/track.js`, `src/ui/minimap.js`; heights only through
   `src/hd2d/ground.js` · `tests/js/`, `tests/python/` ·
@@ -271,7 +271,7 @@ approved. An approval covers the proposed action only.
 - **Commands**: `uv run poe serve` (no-cache static server, `tools/serve.py`), open
   `http://localhost:8017/`; plain `python -m http.server` lets browsers mix cached modules. Rebuild data (network needed, cached in `tools/cache/`,
   git-ignored): `uv run poe build-data` (`tools/build_all.py`, progress bars, `--from <step>` to resume) runs `build_line.py`, then `build_map.py`,
-  `build_terrain.py`, `build_buildings.py`, `build_roads.py` (road graph, ADR 0002), `build_streets.py` (ground and road tiles, ADR 0003, terraces ADR 0011), `build_tracks.py` (tram tracks and platforms, ADR 0016), `build_landmarks.py` (Bastille cable car and walls, Tour Perret); `uv run poe audit` (`tools/audit_tiles.py`, #176) then lists the visible defects of every tile; a pure refactor of `tools/` must leave
+  `build_terrain.py`, `build_buildings.py`, `build_roads.py` (road graph, ADR 0002), `build_streets.py` (ground and road tiles, ADR 0003, terraces ADR 0011), `build_tracks.py` (tram tracks and platforms, ADR 0016), `build_landmarks.py` (Bastille cable car and walls, Tour Perret); `uv run poe audit` (`tools/audit_tiles.py`, #176) then lists the visible defects of every tile; `uv run --with playwright python tools/patrol_tour.py --line 17` (every line without `--line`; not during a data rebuild) drives the patrol tour and writes `reports/patrol/<date>/summary.md`; a pure refactor of `tools/` must leave
   `data/` byte-identical (`git status data/`).
 - **Checks**: `npm ci` and `uv sync` once, `uv run pre-commit install`; then
   `npm run check` (Prettier, tsc, Vitest + coverage) and `uv run poe check` (ruff,

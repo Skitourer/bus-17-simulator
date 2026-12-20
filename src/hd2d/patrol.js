@@ -10,6 +10,7 @@
 /**
  * @typedef {object} PatrolSample what the sensors read on the vehicle at one frame
  * @property {number} x @property {number} y @property {number} z place of the vehicle (m)
+ * @property {number} h its heading (rad, counter-clockwise from east)
  * @property {number} roll @property {number} pitch tilt of the drawn body (rad)
  * @property {number[]} surfaces heights of the ground, the deck and the tunnel floor under it (m), those
  * there are
@@ -54,6 +55,23 @@ export function sensorReadings(sample, previous, p) {
 export function patrolText(reading) {
   const round = (/** @type {number} */ v) => Math.round(v * 10) / 10;
   return `patrol: ${reading.sensor} ${round(reading.value)} (limit ${round(reading.limit)})`;
+}
+
+/**
+ * View of a defect left behind during a fast-forward, as the `eye=` of hd2d.html: behind the vehicle and
+ * above it, looking down at its spot along its heading.
+ * @param {PatrolSample} sample @param {PatrolSettings} p @returns {number[]} x, y, height (m), heading, pitch (°)
+ */
+export function spotEye(sample, p) {
+  const round = (/** @type {number} */ v) => Math.round(v * 10) / 10;
+  const back = p.spotEyeHeight / Math.tan(p.spotEyePitch / DEGREES);
+  return [
+    sample.x - Math.cos(sample.h) * back,
+    sample.y - Math.sin(sample.h) * back,
+    p.spotEyeHeight,
+    sample.h * DEGREES,
+    p.spotEyePitch,
+  ].map(round);
 }
 
 /** The reports of a patrol: one per sensor within a radius, up to a maximum for the run. */
