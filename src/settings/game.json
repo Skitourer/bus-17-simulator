@@ -2098,6 +2098,91 @@
         "max": 20
       }
     },
+    "surfaces": {
+      "snowColor": {
+        "value": "#eef2f8",
+        "unit": "colour",
+        "doc": "Colour of the snow lying on the ground, the streets, the roofs and the trees."
+      },
+      "roadSnow": {
+        "value": 0.55,
+        "unit": "ratio",
+        "doc": "Snow cover of the streets and sidewalks against the ground and the roofs: the traffic and the snow ploughs clear them.",
+        "min": 0,
+        "max": 1
+      },
+      "skywardFrom": {
+        "value": 0.5,
+        "unit": "ratio",
+        "doc": "Upward share of the normal of a face below which no snow lies on it (0.5: steeper than 60°).",
+        "min": 0,
+        "max": 1
+      },
+      "skywardFull": {
+        "value": 0.85,
+        "unit": "ratio",
+        "doc": "Upward share of the normal of a face from which it takes the full snow cover (0.85: flatter than about 30°).",
+        "min": 0,
+        "max": 1
+      },
+      "patchSize": {
+        "value": 1.5,
+        "unit": "m",
+        "doc": "Size of the patches of uneven snow depth.",
+        "min": 0.1,
+        "max": 20
+      },
+      "patchShare": {
+        "value": 0.35,
+        "unit": "ratio",
+        "doc": "How much thinner the thinnest snow patches are than the full cover.",
+        "min": 0,
+        "max": 1
+      },
+      "wetDarken": {
+        "value": 0.7,
+        "unit": "ratio",
+        "doc": "Brightness left to a wet surface: water fills the pores and darkens asphalt and ground.",
+        "source": "Lekner and Dorf (1988), Why some things are darker when wet: wet surfaces reflect about half to three quarters of their dry albedo",
+        "min": 0,
+        "max": 1
+      },
+      "wetGloss": {
+        "value": 0.45,
+        "unit": "ratio",
+        "doc": "Share of the sky colour a wet street mirrors at a grazing angle.",
+        "min": 0,
+        "max": 1
+      },
+      "glossPower": {
+        "value": 3,
+        "unit": "exponent",
+        "doc": "How fast the mirrored sky fades as the view turns from grazing to straight down (Schlick-like falloff, 5 for a true Fresnel).",
+        "min": 1,
+        "max": 10
+      },
+      "valleySnowLine": {
+        "value": 0,
+        "unit": "m",
+        "doc": "Snow line of the far terrain on a snowy day: the whole valley is white.",
+        "min": 0,
+        "max": 5000
+      },
+      "treeSnow": {
+        "value": 0.7,
+        "unit": "ratio",
+        "doc": "Share of the upper edges of the branches and the crowns of the trees that hold snow on a snowy day.",
+        "min": 0,
+        "max": 1
+      }
+    },
+    "cloudGrey": {
+      "value": 0.8,
+      "unit": "ratio",
+      "doc": "How far the colours of the sky and the fog turn to grey under the clouds of rain or snow.",
+      "min": 0,
+      "max": 1
+    },
     "overcastLight": {
       "value": 0.65,
       "unit": "ratio",

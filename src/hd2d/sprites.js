@@ -57,7 +57,8 @@ export function digits(g, str, x, y, color) {
 /**
  * A street tree with the foliage of the season (#70): bare branches show through as the leaves thin out.
  * @param {number} seed
- * @param {{dark: string, middle: string, light: string, leaves: number}} foliage CSS colours and leafiness 0..1
+ * @param {{dark: string, middle: string, light: string, leaves: number, snow?: {colour: string, share: number} | null}} foliage
+ * CSS colours, leafiness 0..1 and the snow lying on the branches and the crown (#78)
  */
 export function tree(seed, foliage) {
   const r = rng(seed);
@@ -89,7 +90,24 @@ export function tree(seed, foliage) {
       }
     }
   }
+  if (foliage.snow) snowCaps(g, foliage.snow, r);
   return c;
+}
+
+/**
+ * Snow on the upper edge of every branch and clump of leaves of a tree sprite: each drawn pixel with an empty
+ * pixel above it, above the trunk, may turn white.
+ * @param {CanvasRenderingContext2D} g @param {{colour: string, share: number}} snow @param {() => number} r
+ */
+function snowCaps(g, snow, r) {
+  const { width, height } = g.canvas;
+  const pixels = g.getImageData(0, 0, width, height).data;
+  const drawn = (/** @type {number} */ x, /** @type {number} */ y) => pixels[(y * width + x) * 4 + 3] > 0;
+  g.fillStyle = snow.colour;
+  // the trunk starts at row 34: the crown and the branches are above it
+  for (let y = 1; y < 34; y++)
+    for (let x = 0; x < width; x++)
+      if (drawn(x, y) && !drawn(x, y - 1) && r() < snow.share) g.fillRect(x, y, 1, 2);
 }
 
 export function shelter() {

@@ -8,6 +8,12 @@
 /** @typedef {import('../settings/settings.js').Settings['weather']} WeatherSettings */
 /** @typedef {import('../settings/settings.js').Settings['drive']} DriveSettings */
 /** @typedef {'dry' | 'rain' | 'snow'} Weather */
+/** @typedef {ReturnType<typeof import('./season.js').seasonLook>} SeasonLook */
+/** @typedef {ReturnType<typeof import('./daylight.js').skyLook>} SkyLook */
+/**
+ * @typedef {WeatherSettings['surfaces'] & {snow: number, wet: number}} SurfaceLook how the city surfaces
+ * look: snow cover and wetness 0..1, and the settings of their shading
+ */
 
 /** The weathers a game can have, as the menu offers them. */
 export const WEATHERS = /** @type {const} */ (['dry', 'rain', 'snow']);
@@ -103,4 +109,37 @@ export function overcast(weather, settings) {
   return weather === 'dry'
     ? { sun: 1, sky: 1 }
     : { sun: settings.overcastLight, sky: settings.overcastAmbient };
+}
+
+/**
+ * Look of the city surfaces in a weather: wet in rain, under snow in snow.
+ * @param {Weather} weather @param {WeatherSettings} settings @returns {SurfaceLook}
+ */
+export function surfaceLook(weather, settings) {
+  return { ...settings.surfaces, snow: weather === 'snow' ? 1 : 0, wet: weather === 'rain' ? 1 : 0 };
+}
+
+/**
+ * The season under the snow of the day: the far terrain white down to the valley.
+ * @param {SeasonLook} season @param {Weather} weather @param {WeatherSettings} settings @returns {SeasonLook}
+ */
+export function snowySeason(season, weather, settings) {
+  if (weather !== 'snow') return season;
+  return { ...season, snowLine: Math.min(season.snowLine, settings.surfaces.valleySnowLine) };
+}
+
+/**
+ * The sky under the clouds of rain or snow: its colours and the fog turn towards a grey of the same
+ * brightness, so the overcast day is grey and the night stays dark.
+ * @param {SkyLook} look @param {Weather} weather @param {WeatherSettings} settings @returns {SkyLook}
+ */
+export function cloudySky(look, weather, settings) {
+  if (weather === 'dry') return look;
+  const share = settings.cloudGrey;
+  /** @param {[number, number, number]} rgb @returns {[number, number, number]} */
+  const grey = ([r, g, b]) => {
+    const level = (r + g + b) / 3;
+    return [r + (level - r) * share, g + (level - g) * share, b + (level - b) * share];
+  };
+  return { ...look, skyTop: grey(look.skyTop), skyMiddle: grey(look.skyMiddle), horizon: grey(look.horizon) };
 }
