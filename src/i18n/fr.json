@@ -49,7 +49,13 @@
     "settings": "Réglages",
     "creditsTitle": "Crédits",
     "back": "◀ Retour",
-    "developedWith": "Jeu développé avec l'aide de Claude (Anthropic). Code sous licence MIT ; données sous ODbL (OpenStreetMap, GTFS M réso) et Licence Ouverte (IGN)."
+    "developedWith": "Jeu développé avec l'aide de Claude (Anthropic). Code sous licence MIT ; données sous ODbL (OpenStreetMap, GTFS M réso) et Licence Ouverte (IGN).",
+    "weather": "Météo",
+    "weatherAuto": "Selon la date",
+    "weatherDry": "Sec",
+    "weatherRain": "Pluie",
+    "weatherSnow": "Neige",
+    "weatherDrawn": "Tirée au sort pour cette date : {weather}. Sous la pluie et la neige, le bus freine moins fort et patine au démarrage."
   },
   "settings": {
     "title": "Réglages",
@@ -244,7 +250,9 @@
     "busReplaced": "Bus replacé sur le parcours",
     "passedStop": "{stop} : personne à prendre ni à déposer",
     "doorsTooFast": "Arrête le bus avant d’ouvrir les portes",
-    "gamepad": "Manette détectée"
+    "gamepad": "Manette détectée",
+    "weather_rain": "Il pleut : chaussée mouillée, le freinage est plus long.",
+    "weather_snow": "Il neige : chaussée glissante, freine tôt et démarre doucement."
   },
   "speech": {
     "direction": "Ligne {line}, direction {terminus}.",

@@ -52,7 +52,7 @@ export function keptDeparture(offered, own, time) {
 /**
  * Address of the game: the shared service and game dates, then the line, route, departure and vehicle of
  * each player in order, as `seatsParam` of service.js reads them back.
- * @param {{day: string, date: string}} shared
+ * @param {{day: string, date: string, weather?: string}} shared weather '' or none: drawn for the date (#78)
  * @param {readonly {line: string, route: number, dep: string, bus: string}[]} seats
  * @param {(line: string) => boolean} isTram whether a line is a tram line, driven with its tram (#139)
  */
@@ -64,6 +64,7 @@ export function gameQuery(shared, seats, isTram) {
     if (k === 0) {
       q.append('day', shared.day);
       q.append('date', shared.date);
+      if (shared.weather) q.append('weather', shared.weather);
     }
     q.append('dep', seat.dep);
     q.append('bus', isTram(seat.line) ? 'tram' : seat.bus);
@@ -75,7 +76,7 @@ export function gameQuery(shared, seats, isTram) {
  * Menu choices kept in the browser: the number of players and the line, direction and bus of each; an
  * entry of a solo menu holds the first player's choice at its top level.
  * @param {unknown} raw parsed JSON
- * @returns {{count: number, seats: MenuSeat[], season: string, customDate: string}}
+ * @returns {{count: number, seats: MenuSeat[], season: string, customDate: string, weather: string}}
  */
 export function parseMenuState(raw) {
   const data = typeof raw === 'object' && raw !== null ? /** @type {Record<string, unknown>} */ (raw) : {};
@@ -101,5 +102,6 @@ export function parseMenuState(raw) {
     seats,
     season: typeof data.season === 'string' ? data.season : '',
     customDate: typeof data.customDate === 'string' && /^\d{8}$/.test(data.customDate) ? data.customDate : '',
+    weather: typeof data.weather === 'string' ? data.weather : '',
   };
 }
