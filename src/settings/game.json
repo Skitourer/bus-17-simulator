@@ -4680,6 +4680,15 @@
       "doc": "Safeguard against gridlock (#237): a tram of the fleet held this long at a closed block signal goes on through it; one in a ring of trams waiting for each other goes at once. The player's tram is never let through."
     }
   },
+  "takeOver": {
+    "pickPixels": {
+      "value": 8,
+      "unit": "px",
+      "min": 2,
+      "max": 30,
+      "doc": "A click on the minimap within this many CSS pixels of a bus or tram symbol offers to take that vehicle over (#218); elsewhere, the debug mode teleports."
+    }
+  },
   "tunnels": {
     "clearance": {
       "value": 4.5,

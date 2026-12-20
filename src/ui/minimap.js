@@ -47,8 +47,13 @@ export class Minimap {
     this.cx = 0;
     this.cy = 0; // centre de la vue (metres)
     this.follow = true;
-    /** @type {((x: number, y: number) => void) | null} called with the world point of a click (debug mode) */
+    /**
+     * called with the world point of a click and the metres of one CSS pixel there (#218)
+     * @type {((x: number, y: number, perPixel: number) => void) | null}
+     */
     this.onPick = null;
+    /** the vehicles drawn at the last frame, that a click can pick (#218) @type {readonly {x: number, y: number, line: string, tram?: boolean}[]} */
+    this.shown = [];
     /** defects reported in debug mode (#193) @type {{x: number, y: number}[]} */
     this.marks = [];
     /** @type {import('../world/track.js').Track | null} */
@@ -161,6 +166,7 @@ export class Minimap {
         this.onPick(
           this.cx + (e.clientX - r.left - r.width / 2) / this.zoom,
           this.cy - (e.clientY - r.top - r.height / 2) / this.zoom,
+          1 / this.zoom,
         );
       }
       end();
@@ -210,7 +216,7 @@ export class Minimap {
   /**
    * @param {{x:number, y:number, h:number}} bp position et cap du bus @param {number} nextStop
    * @param {readonly {x: number, y: number, line: string, tram?: boolean}[]} [buses] the other buses of every
-   * line (#48, #130) and the trams (#140)
+   * line (#48, #130) and the trams (#140); those drawn are kept in `shown`
    * @param {readonly {x: number, y: number, h: number}[]} [others] the other players of a split-screen game
    * (#51): their arrows, numbered, and the map keeps them all in sight
    */
@@ -370,16 +376,20 @@ export class Minimap {
     };
     /** @param {{x: number, y: number, tram?: boolean}} o @param {number} half */
     const mark = (o, half) => (o.tram ? diamond(o.x, o.y, half * 1.4) : square(o.x, o.y, half));
+    this.shown = buses.filter((o) =>
+      o.line === this.lineId
+        ? this.busView !== 'none'
+        : this.busView === 'all' || (this.busView === 'buses' && !o.tram),
+    );
     g.lineWidth = 1;
-    if (this.busView === 'all' || this.busView === 'buses')
-      for (const o of buses)
-        if (o.line !== this.lineId && (this.busView === 'all' || !o.tram)) {
-          g.fillStyle = this.colours[o.line] ?? '#808080';
-          mark(o, 3.5);
-        }
+    for (const o of this.shown)
+      if (o.line !== this.lineId) {
+        g.fillStyle = this.colours[o.line] ?? '#808080';
+        mark(o, 3.5);
+      }
     g.fillStyle = this.color;
     g.lineWidth = 2;
-    if (this.busView !== 'none') for (const o of buses) if (o.line === this.lineId) mark(o, 5);
+    for (const o of this.shown) if (o.line === this.lineId) mark(o, 5);
     // the players' buses: oriented arrows, numbered when there are several
     const arrows = [bp, ...others];
     arrows.forEach((one, k) => {
