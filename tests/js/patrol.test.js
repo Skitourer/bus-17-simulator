@@ -1,13 +1,24 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { PatrolLog, patrolText, sensorReadings } from '../../src/hd2d/patrol.js';
+import { PatrolLog, patrolText, sensorReadings, spotEye } from '../../src/hd2d/patrol.js';
 import { SETTINGS } from './fixtures.js';
 
 const P = SETTINGS.patrol;
 const DEGREE = Math.PI / 180;
 
 /** A bus on a flat street, upright and moving: every sensor quiet. */
-const QUIET = { x: 100, y: 200, z: 215, roll: 0, pitch: 0, surfaces: [215], held: 0, offRoute: 0, bumps: 0 };
+const QUIET = {
+  x: 100,
+  y: 200,
+  h: 0,
+  z: 215,
+  roll: 0,
+  pitch: 0,
+  surfaces: [215],
+  held: 0,
+  offRoute: 0,
+  bumps: 0,
+};
 /** @param {Partial<typeof QUIET>} change */
 const at = (change) => ({ ...QUIET, ...change });
 /** @param {ReturnType<typeof sensorReadings>} readings */
@@ -74,5 +85,16 @@ describe('PatrolLog', () => {
   it('stops at the most reports of a run', () => {
     const log = new PatrolLog({ ...P, maxReports: 2 });
     expect([0, 100, 200].map((x) => log.accept(tilt, x, 0))).toEqual([true, true, false]);
+  });
+});
+
+describe('spotEye', () => {
+  it('looks down at the spot from behind it, along the heading', () => {
+    // heading north: the view stands south of the spot
+    const [x, y, height, heading, pitch] = spotEye(at({ h: Math.PI / 2 }), P);
+    const back = P.spotEyeHeight / Math.tan(P.spotEyePitch * DEGREE);
+    expect(x).toBeCloseTo(QUIET.x, 1);
+    expect(y).toBeCloseTo(QUIET.y - back, 1);
+    expect([height, heading, pitch]).toEqual([P.spotEyeHeight, 90, P.spotEyePitch]);
   });
 });

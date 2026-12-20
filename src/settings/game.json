@@ -314,6 +314,34 @@
       "max": 120,
       "doc": "Patrol sensor: the vehicle stays off its route for longer than this."
     },
+    "arrivalMargin": {
+      "value": 5,
+      "unit": "m",
+      "min": 0,
+      "max": 100,
+      "doc": "Patrol tour: a run is over once the vehicle is this close to the end of its route."
+    },
+    "shotReach": {
+      "value": 30,
+      "unit": "m",
+      "min": 1,
+      "max": 500,
+      "doc": "Patrol reports: a defect found during a fast-forward gets the screenshot of the next frame only when the vehicle is still this close to it."
+    },
+    "spotEyeHeight": {
+      "value": 20,
+      "unit": "m",
+      "min": 2,
+      "max": 200,
+      "doc": "Patrol reports: height above the ground of the view given to a defect without a screenshot."
+    },
+    "spotEyePitch": {
+      "value": 35,
+      "unit": "°",
+      "min": 5,
+      "max": 89,
+      "doc": "Patrol reports: angle below the horizon of the view given to a defect without a screenshot, looking at its spot."
+    },
     "repeatRadius": {
       "value": 30,
       "unit": "m",
