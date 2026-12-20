@@ -17,7 +17,9 @@ librement dans les rues.
 ## Fonctionnalités
 
 - Choisir une ligne, un sens, un jour et un départ de l'horaire réel, puis desservir les arrêts à l'heure.
-- Écran partagé de 1 à 4 joueurs : deux au clavier, les autres à la manette.
+- Écran partagé de 1 à 4 joueurs (choisir leur nombre en haut du menu) : le premier joueur conduit sur
+  ZQSD, le second sur les flèches, les autres à la manette. Chacun entend son véhicule du côté de sa vue,
+  et la carte montre tous les joueurs.
 - Des trams qui roulent par cantons, avec les signaux aux aiguillages (#247).
 - Météo choisie dans le menu ou tirée selon la date : sec, pluie ou neige, avec moins d'adhérence, chaussée mouillée et neige au sol (#250, #254).
 - Une page de réglages complète pour tous les paramètres du jeu, avec remises à zéro et export / import
