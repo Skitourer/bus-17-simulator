@@ -324,3 +324,10 @@ The prototype keeps the **OutRun-style pseudo-3D**. Leads for later (the "classi
 | Cockpit: "stop requested" sign, expected arrival time at the next stop, name of the next stop, audio announcements | GAME-03, SND-01                                   |
 | Linear passenger information panel (previous / next / following)                                                   | GAME-04 (line diagram)                            |
 | Bus shelters                                                                                                       | GFX-08                                            |
+
+## 13. Wishlist
+
+Ideas of the owner's wishlist (`idees.txt`, merged here on 20/12/2026) that no requirement covers yet. The detailed follow-up is in the GitHub issues (#n).
+
+- Richer buildings and hand-drawn monuments (#16).
+- Two-player co-operative mode, screen split vertically or horizontally (#51).
