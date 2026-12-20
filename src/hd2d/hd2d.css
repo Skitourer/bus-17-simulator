@@ -557,6 +557,11 @@ body {
 #pause p {
   margin: 0;
 }
+/* the service offered at the terminus of a solo game (#232) */
+#nextService {
+  font-size: 20px;
+  font-weight: 600;
+}
 /* ranking of a split-screen game (#51) */
 #ranking {
   border-collapse: collapse;

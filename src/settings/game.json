@@ -4672,5 +4672,15 @@
       "max": 2000,
       "doc": "Right stick at full travel turns the view like a mouse drag of this many pixels per second (see camera.orbit)."
     }
+  },
+  "terminus": {
+    "returnGap": {
+      "value": 300,
+      "unit": "m",
+      "min": 50,
+      "max": 2000,
+      "doc": "Farthest distance between the last stop of a finished service and the first stop of a route of the other direction for that route to count as the way back from the terminus (#232); the two ends of a terminus are often different platforms.",
+      "source": "Measured on the 2026 data: lines 17 and C1 start back 105 m and 198 m from where they end"
+    }
   }
 }

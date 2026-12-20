@@ -69,6 +69,8 @@ import { eyePosition, lookTarget, steeringWheelAngle } from './views.js';
 import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
+import { nextService } from '../common/nextService.js';
+import { gameQuery } from '../common/seats.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
 import { bodyTilt, slopeAlong } from './tilt.js';
@@ -327,6 +329,8 @@ const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0]);
 for (const one of players) one.clockOffset = one.departure - clock.t0;
 /** date of the game "YYYYMMDD" (#55), from the URL or the service @type {string} */
 let gameDate = P.date;
+/** service date "YYYYMMDD" whose timetable the game runs, set once the line is read @type {string} */
+let timetableDay = '';
 /** debug mode: shift of the light from the clock (s) */
 let lightShift = 0;
 /** sun elevation of the last daylight update (°), for the debug panel */
@@ -721,6 +725,7 @@ async function load() {
     );
   // the service date of the timetable; without one, the first day type of the first player's line
   const serviceDay = P.day || dayTypeDates(first.line.calendar, new Date())[0]?.date || '';
+  timetableDay = serviceDay;
   if (networkData) {
     networkRoutes = daySchedule(networkData, serviceDay, S.fleet);
     networkStep = networkData.step;
@@ -2566,7 +2571,8 @@ function playerPoints() {
  * ends with the ranking once every player is there (#51).
  */
 function finishService() {
-  if (player.finished || players.length === 1) return;
+  if (player.finished) return;
+  if (players.length === 1) return offerNextService();
   player.finished = true;
   player.finalPoints = playerPoints();
   const result = player.hud.result;
@@ -2577,6 +2583,36 @@ function finishService() {
   $('pauseTitle').textContent = t('game.gameOver');
   $('resume').hidden = true;
   setPause(true);
+}
+
+/**
+ * A solo game at its terminus (#232): its points, then the next service of the other direction from there
+ * with the same vehicle, or back to the menu when none is left that day.
+ */
+function offerNextService() {
+  player.finished = true;
+  player.finalPoints = playerPoints();
+  const now = player.time(clock.t);
+  const next = nextService(player.line, player.seat.route, timetableDay, now, S.terminus.returnGap);
+  $('pauseTitle').textContent = t('game.terminusPoints', { points: player.finalPoints });
+  const offer = $('nextService');
+  offer.textContent = next
+    ? t('game.nextService', { stop: next.terminus, time: next.time })
+    : t('game.noNextService', { stop: player.track.stops[player.track.stops.length - 1].name });
+  offer.hidden = false;
+  const go = $('nextGo');
+  go.hidden = !next;
+  if (next)
+    go.onclick = () => {
+      const seat = { line: player.line.id, route: next.route, dep: next.time, bus: P.bus };
+      location.href =
+        'hd2d.html?' + gameQuery({ day: timetableDay, date: P.date }, [seat], () => player.isTram);
+    };
+  $('quit').textContent = t('game.backToMenu');
+  $('resume').hidden = true;
+  gameOver = true;
+  setPause(true);
+  (next ? go : $('quit')).focus();
 }
 
 /** Table of the players of a split-screen game on the pause screen, best first (#51). */

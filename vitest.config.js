@@ -18,6 +18,7 @@ export default defineConfig({
         'src/common/astro.js',
         'src/common/keys.js',
         'src/common/seats.js',
+        'src/common/nextService.js',
         'src/hd2d/score.js',
         'src/i18n/i18n.js',
         'src/world/track.js',
