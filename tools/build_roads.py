@@ -11,7 +11,8 @@ Output (local frame, coordinates in decimetres, compact arrays to keep the file 
                                                           # in a town, village or hamlet (#94)
     "nodes": [x0, y0, x1, y1, ...],                       # graph node i at (x[2i], y[2i+1])
     "edges": [ [a, b, class, width_dm, layer, flag_mask, x, y, x, y, ...], ... ],
-    "signals": [ [node, node, ...], ... ] }   # junctions with traffic lights, one cycle per group
+    "signals": [ [node, node, ...], ... ],    # junctions with traffic lights, one cycle per group
+    "crossings": [x0, y0, x1, y1, ...] }      # pedestrian crossings mapped in OSM, on the roads (#212)
 """
 
 import os
@@ -27,6 +28,7 @@ from roads import (
     Way,
     built_up_edges,
     coverage_gaps,
+    crossing_points,
     has_bus_lane,
     highway_base,
     is_expressway,
@@ -58,6 +60,9 @@ ROUTE_SHARE = 0.6  # share of an edge length along the route for the edge to car
 # OSM signals stand on the junction node or a few metres before the stop line of each approach
 SIGNAL_REACH = 25.0  # m from a signal to the junction it controls
 SIGNAL_GATHER = 30.0  # m: signalised junctions this close (dual carriageways crossing) share one cycle
+# a `highway=crossing` node stands on the road way, so on its centre line (a few dm off once simplified)
+CROSSING_SNAP = 2.0  # m
+CROSSING_MERGE = 4.0  # m: a crossing way and its tagged node, or the two halves of a crossing, are one
 
 
 def edge_flags(tags: dict[str, str]) -> list[str]:
@@ -151,6 +156,19 @@ def main() -> None:
     groups = signal_groups(signals, nodes, edges, SIGNAL_REACH, SIGNAL_GATHER)
     print(f'{len(signals)} feux, {len(groups)} carrefours a feux')
 
+    print('Passages pietons OSM...')
+    crossing_nodes = [
+        to_xy(el['lat'], el['lon'])
+        for el in elements([Selector('node', 'highway', '^crossing$')], area, to_xy)
+    ]
+    crossing_ways = [
+        [to_xy(g['lat'], g['lon']) for g in el['geometry']]
+        for el in elements([Selector('way', 'footway', '^crossing$')], area, to_xy)
+        if 'geometry' in el
+    ]
+    crossings = crossing_points(crossing_nodes, crossing_ways, edges, CROSSING_SNAP, CROSSING_MERGE)
+    print(f'{len(crossing_nodes)} noeuds et {len(crossing_ways)} voies de passage, {len(crossings)} passages')
+
     on_route = route_edges(edges, routes, ROUTE_TOLERANCE, ROUTE_SHARE)
     print(f'{len(on_route)} troncons parcourus par les lignes')
     footprints = [footprint_summary(b[RECORD_HEAD:]) for b in read_json(BUILDINGS)['b']]
@@ -177,6 +195,7 @@ def main() -> None:
             'nodes': [round(v * 10) for xy in nodes.values() for v in xy],
             'edges': [edge_record(e, index, i in on_route, i in built_up) for i, e in enumerate(edges)],
             'signals': [[index[n] for n in group] for group in groups],
+            'crossings': [round(v * 10) for xy in crossings for v in xy],
         },
     )
 

@@ -30,7 +30,8 @@ each read a terrain that did not match what was drawn.
   - bridge decks as centrelines with heights;
   - 2.5 m sidewalks (raised 15 cm, kerb faces) along streets other than service roads
     and busways, dashed centre lines on two-way streets of 5.5 m or more, and zebra
-    crossings on main roads next to junctions;
+    crossings where OSM maps them, square to the road, or on the approaches of a signalised
+    junction with no mapped crossing (#212; none on the expressways);
   - buildings clipped 0.3 m off the carriageway, and trees (OSM and seeded in parks and
     woods) kept 1 m off the carriageway and outside buildings. The facade of a building
     starts at its lowest ground point, on a low plinth of a darker shade of its wall

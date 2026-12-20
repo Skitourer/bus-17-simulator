@@ -23,6 +23,9 @@ découpage des routes et les talus demandent des opérations sur les polygones.
 - Des tableaux compacts (tables des catégories et indicateurs en tête de fichier,
   coordonnées en décimètres) gardent le fichier sous la limite de 1 Mo du pre-commit
   (840 ko pour la zone actuelle).
+- Mise à jour (#212) : `roads.json` gagne `crossings`, les passages piétons cartographiés dans
+  OSM (nœuds `highway=crossing` sur une route, et là où une voie `footway=crossing` en croise
+  une), en coordonnées plates en décimètres ; les tuiles y dessinent leurs bandes.
 - La construction vérifie que chaque mètre des deux sens de la ligne est à moins de 8 m
   d'une route et liste les trous.
 - **shapely** (BSD-3-Clause) est la bibliothèque de géométrie des scripts de données

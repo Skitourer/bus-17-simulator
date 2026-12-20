@@ -787,9 +787,13 @@ def clear_trees(trees: Sequence[Point], keep_out: BaseGeometry, footprints: Sequ
 
 NO_SIDEWALK = ('service', 'busway')  # classes without sidewalks (yards, bus-only links)
 CENTRE_LINE_MIN_WIDTH = 5.5  # m: narrower two-way streets have no centre line (French practice)
-CROSSING_CLASSES = ('primary', 'secondary')
 CROSSING_DEPTH = 2.5  # m along the road (zebra stripes of French crossings: 0.5 m wide, 0.5 m apart)
 STRIPE, STRIPE_GAP = 0.5, 0.5
+# a crossing of roads.json (on an OSM road way) belongs to the nearest road this close to it (#212)
+CROSSING_REACH = 3.0  # m
+# a signalised junction with no mapped crossing this close gets crossings on its approaches (OSM often maps
+# the lights and not the zebra stripes that go with them)
+SIGNAL_CROSSING_REACH = 30.0  # m
 
 
 def sidewalk_zone(edges: Sequence[RoadEdge], surface: BaseGeometry) -> BaseGeometry:
@@ -1186,31 +1190,68 @@ def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking
     return out
 
 
-def crossings(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[list[Point]]:
-    """Zebra stripes (4-corner polygons) across main roads just outside their junctions."""
+def zebra(e: RoadEdge, line: LineString, s0: float) -> list[list[Point]]:
+    """Zebra stripes (4-corner polygons) across edge `e` from `s0` to `s0 + CROSSING_DEPTH` m along it,
+    square to the road."""
+    p0, p1 = line.interpolate(s0), line.interpolate(s0 + CROSSING_DEPTH)
+    dx, dy = p1.x - p0.x, p1.y - p0.y
+    length = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / length, dy / length  # along the road
+    nx, ny = uy, -ux  # across
+    half = e.width / 2 - 0.5
     out: list[list[Point]] = []
-    for e in edges:
-        if e.level != 'ground' or e.cls not in CROSSING_CLASSES or 'expressway' in e.flags:
+    offset = -half
+    while offset + STRIPE <= half:
+        corners = [
+            (offset, 0.0),
+            (offset + STRIPE, 0.0),
+            (offset + STRIPE, CROSSING_DEPTH),
+            (offset, CROSSING_DEPTH),
+        ]
+        out.append([(p0.x + nx * a + ux * b, p0.y + ny * a + uy * b) for a, b in corners])
+        offset += STRIPE + STRIPE_GAP
+    return out
+
+
+def crossable(e: RoadEdge) -> bool:
+    """Whether an edge may carry a zebra crossing: a road on the ground, no expressway or bus way."""
+    return e.level == 'ground' and 'expressway' not in e.flags and e.cls != 'busway'
+
+
+def crossings(
+    edges: Sequence[RoadEdge], radii: dict[int, float], mapped: Sequence[Point], signalised: set[int]
+) -> list[list[Point]]:
+    """Zebra stripes where OSM maps a pedestrian crossing (#212), across the nearest road within
+    CROSSING_REACH, centred on the crossing; and, at a signalised junction with no mapped crossing near it,
+    across each approach just outside the junction."""
+    out: list[list[Point]] = []
+    candidates = [k for k, e in enumerate(edges) if crossable(e)]
+    lines = {k: LineString(edges[k].coords) for k in candidates}
+    tree = STRtree([lines[k] for k in candidates])
+    for x, y in mapped:
+        point = shapely.Point(x, y)
+        near = [candidates[int(i)] for i in tree.query(point, predicate='dwithin', distance=CROSSING_REACH)]
+        if not near:
             continue
-        line = LineString(e.coords)
+        k = min(near, key=lambda n: (lines[n].distance(point), n))
+        line = lines[k]
+        if line.length < CROSSING_DEPTH:
+            continue
+        s0 = min(max(line.project(point) - CROSSING_DEPTH / 2, 0.0), line.length - CROSSING_DEPTH)
+        out.extend(zebra(edges[k], line, s0))
+    ends = {e.a: e.coords[0] for e in edges} | {e.b: e.coords[-1] for e in edges}
+    bare = {
+        n
+        for n in signalised
+        if n in radii and n in ends and all(math.dist(ends[n], p) > SIGNAL_CROSSING_REACH for p in mapped)
+    }
+    for k in candidates:
+        e, line = edges[k], lines[k]
+        if e.cls in NO_SIDEWALK:
+            continue
         for node, at_start in ((e.a, True), (e.b, False)):
-            if node not in radii or line.length < radii[node] + CROSSING_DEPTH + 2:
+            if node not in bare or line.length < radii[node] + CROSSING_DEPTH + 2:
                 continue
             s0 = radii[node] + 1.0 if at_start else line.length - radii[node] - 1.0 - CROSSING_DEPTH
-            p0, p1 = line.interpolate(s0), line.interpolate(s0 + CROSSING_DEPTH)
-            dx, dy = p1.x - p0.x, p1.y - p0.y
-            length = math.hypot(dx, dy) or 1.0
-            ux, uy = dx / length, dy / length  # along the road
-            nx, ny = uy, -ux  # across
-            half = e.width / 2 - 0.5
-            offset = -half
-            while offset + STRIPE <= half:
-                corners = [
-                    (offset, 0.0),
-                    (offset + STRIPE, 0.0),
-                    (offset + STRIPE, CROSSING_DEPTH),
-                    (offset, CROSSING_DEPTH),
-                ]
-                out.append([(p0.x + nx * a + ux * b, p0.y + ny * a + uy * b) for a, b in corners])
-                offset += STRIPE + STRIPE_GAP
+            out.extend(zebra(e, line, s0))
     return out

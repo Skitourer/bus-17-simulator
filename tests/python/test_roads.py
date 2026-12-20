@@ -11,6 +11,7 @@ from roads import (
     Way,
     built_up_edges,
     coverage_gaps,
+    crossing_points,
     has_bus_lane,
     highway_base,
     is_expressway,
@@ -216,3 +217,12 @@ def test_expressways_are_motorways_and_dual_carriageway_or_motor_road_trunks() -
     assert is_expressway({'highway': 'trunk', 'motorroad': 'yes'})
     assert not is_expressway({'highway': 'trunk'})
     assert not is_expressway({'highway': 'primary', 'oneway': 'yes'})
+
+
+def test_crossing_points_on_the_roads_from_nodes_and_footways() -> None:
+    road = Edge(1, 2, [(0.0, 0.0), (100.0, 0.0)], 10, {'highway': 'primary'})
+    nodes = [(20.0, 0.5), (50.0, 30.0)]  # on the road, and far from it
+    # a crossing footway over the road at x = 70, and one tagged on its node at x = 20 as well
+    footways = [[(70.0, -6.0), (70.0, 6.0)], [(20.0, -6.0), (20.0, 6.0)]]
+    found = crossing_points(nodes, footways, [road], 2.0, 4.0)
+    assert found == [(20.0, 0.0), (70.0, 0.0)]

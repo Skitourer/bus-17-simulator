@@ -264,3 +264,38 @@ def signal_groups(
         merged = [node] + [n for g in near for n in g]
         groups = [g for g in groups if g not in near] + [sorted(merged)]
     return sorted(groups)
+
+
+def crossing_points(
+    nodes: Sequence[Point],
+    footways: Sequence[Sequence[Point]],
+    edges: Sequence[Edge],
+    snap: float,
+    merge: float,
+) -> list[Point]:
+    """Pedestrian crossings on the roads (#212): the OSM `highway=crossing` nodes within `snap` m of a road,
+    and where a `footway=crossing` way meets one; crossings closer than `merge` m are one (the node of a
+    crossing way is often tagged too). Sorted, so the file stays the same from one build to the next."""
+    lines = [LineString(e.coords) for e in edges]
+    tree = STRtree(lines)
+    found: list[Point] = []
+    for x, y in nodes:
+        near = tree.query(ShapelyPoint(x, y), predicate='dwithin', distance=snap)
+        if len(near):
+            found.append((x, y))
+    for way in footways:
+        if len(way) < 2:
+            continue
+        path = LineString(way)
+        for k in tree.query(path, predicate='intersects'):
+            meeting = path.intersection(lines[int(k)])
+            found.extend(
+                (float(p.x), float(p.y))
+                for p in getattr(meeting, 'geoms', [meeting])
+                if p.geom_type == 'Point'
+            )
+    kept: list[Point] = []
+    for point in sorted(found):
+        if all(math.dist(point, other) > merge for other in kept):
+            kept.append(point)
+    return kept
