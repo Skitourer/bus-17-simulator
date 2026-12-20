@@ -126,6 +126,12 @@ export class Fleet {
     this.running = new Map();
     /** @type {number[][]} position of each player along each route, for the next search */
     this.hints = [];
+    /**
+     * Where each player stood when each route was last searched whole and found far away, and how far: the
+     * route stays at least that far minus the distance walked since (#51).
+     * @type {({x: number, y: number, d: number} | null)[][]}
+     */
+    this.farFrom = [];
   }
 
   /** @returns {FleetBus[]} */
@@ -146,9 +152,20 @@ export class Fleet {
       const blockers = [];
       players.forEach((player, k) => {
         const hints = (this.hints[k] ??= this.directions.map(() => 0));
+        const farFrom = (this.farFrom[k] ??= []);
+        // a route that cannot have come within the lane is not searched again: with every player looked for
+        // along every route at every step, the whole-route searches took most of the time of a split screen
+        const last = farFrom[dir];
+        const step = direction.track.step;
+        if (last && last.d - Math.hypot(player.x - last.x, player.y - last.y) - step > this.p.laneTolerance)
+          return;
+        farFrom[dir] = null;
         let p = projectOnTrack(direction.track, player.x, player.y, hints[dir], this.p.searchWindow);
         // far from where it was (teleported, or on another street): search the whole route
-        if (p.d > this.p.searchWindow / 2) p = projectOnTrack(direction.track, player.x, player.y, 0, 0);
+        if (p.d > this.p.searchWindow / 2) {
+          p = projectOnTrack(direction.track, player.x, player.y, 0, 0);
+          if (p.d > this.p.laneTolerance) farFrom[dir] = { x: player.x, y: player.y, d: p.d };
+        }
         hints[dir] = p.s;
         // a player blocks this direction when driving in its lane, the same way
         if (p.d < this.p.laneTolerance && Math.abs(wrapAngle(player.h - p.h)) < this.p.headingTolerance)

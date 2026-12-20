@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapFrame, splitScreen, viewAt } from '../../src/hd2d/split.js';
+import { mapFrame, splitRender, splitScreen, viewAt } from '../../src/hd2d/split.js';
 
 /** Area of the views and the map, to check that they cover the screen. @param {ReturnType<typeof splitScreen>} s */
 const area = (s) => [...s.views, ...(s.map ? [s.map] : [])].reduce((sum, r) => sum + r.w * r.h, 0);
@@ -80,5 +80,30 @@ describe('mapFrame (#51)', () => {
 
   it('keeps the chosen zoom for one point', () => {
     expect(mapFrame([{ x: 5, y: 7 }], 300, 200, 2, 20)).toEqual({ x: 5, y: 7, zoom: 2 });
+  });
+});
+
+describe('splitRender', () => {
+  const render = { viewDistance: 45000, fogNear: 900, fogFar: 26000 };
+  const split = { fromViews: 3, viewDistance: 9000, fogNear: 900, fogFar: 6000, mirrorInterval: 2 };
+
+  it('keeps the solo and two-view settings', () => {
+    expect(splitRender(render, split, 1)).toEqual({ ...render, mirrorInterval: 1 });
+    expect(splitRender(render, split, 2)).toEqual({ ...render, mirrorInterval: 1 });
+  });
+
+  it('brings the horizon nearer and draws the mirrors less often from three views on', () => {
+    expect(splitRender(render, split, 3)).toEqual({
+      viewDistance: 9000,
+      fogNear: 900,
+      fogFar: 6000,
+      mirrorInterval: 2,
+    });
+    expect(splitRender(render, split, 4).viewDistance).toBe(9000);
+  });
+
+  it('never draws farther than the chosen view distance', () => {
+    const near = { viewDistance: 9000, fogNear: 500, fogFar: 4000 };
+    expect(splitRender(near, split, 4)).toEqual({ ...near, mirrorInterval: 2 });
   });
 });

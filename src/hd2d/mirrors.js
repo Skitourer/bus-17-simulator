@@ -72,13 +72,16 @@ export class Mirrors {
    * @param {THREE.Scene} scene @param {THREE.Camera} camera @param {THREE.WebGLRenderTarget} target
    * @param {{x: number, y: number, w: number, h: number}} rect @param {number} height screen height
    * @param {THREE.Object3D} [interior] inside of the bus, drawn over the world in a second pass
+   * @param {boolean} [refresh] false: show the last image of the mirror without drawing the world again
    */
-  draw(scene, camera, target, rect, height, interior) {
+  draw(scene, camera, target, rect, height, interior, refresh = true) {
     const r = this.r;
-    r.setRenderTarget(target);
-    if (interior) renderFromInside(r, scene, camera, interior);
-    else r.render(scene, camera);
-    r.setRenderTarget(null);
+    if (refresh) {
+      r.setRenderTarget(target);
+      if (interior) renderFromInside(r, scene, camera, interior);
+      else r.render(scene, camera);
+      r.setRenderTarget(null);
+    }
     // WebGL viewports start at the bottom left
     r.setViewport(rect.x, height - rect.y - rect.h, rect.w, rect.h);
     r.setScissor(rect.x, height - rect.y - rect.h, rect.w, rect.h);
@@ -95,8 +98,9 @@ export class Mirrors {
    * @param {THREE.Object3D} interior inside of the bus, seen in the interior mirror
    * @param {{x: number, y: number, w: number, h: number}} view part of the screen of the view (CSS pixels)
    * @param {number} height screen height (CSS pixels) @param {boolean} [withInside]
+   * @param {boolean} [refresh] false: the mirrors show their last image, the world is not drawn again (#51)
    */
-  render(scene, body, interior, view, height, withInside = true) {
+  render(scene, body, interior, view, height, withInside = true, refresh = true) {
     const r = this.r,
       b = this.bus;
     const local = this.rects(view.w, view.h);
@@ -118,7 +122,7 @@ export class Mirrors {
       camera.lookAt(
         body.localToWorld(this.ahead.set(x - 10, this.p.height - 0.6, z + side * this.p.outward)),
       );
-      this.draw(scene, camera, target, side < 0 ? rects.left : rects.right, height);
+      this.draw(scene, camera, target, side < 0 ? rects.left : rects.right, height, undefined, refresh);
     }
     if (!withInside) {
       r.shadowMap.autoUpdate = true;
@@ -129,7 +133,7 @@ export class Mirrors {
     const { camera, target } = this.inside;
     camera.position.copy(body.localToWorld(this.local.set(x, this.p.insideHeight, 0)));
     camera.lookAt(body.localToWorld(this.ahead.set(x - 10, this.p.insideHeight - this.p.insideDrop, 0)));
-    this.draw(scene, camera, target, rects.inside, height, interior);
+    this.draw(scene, camera, target, rects.inside, height, interior, refresh);
     r.shadowMap.autoUpdate = true;
   }
 }

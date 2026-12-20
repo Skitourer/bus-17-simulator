@@ -1120,6 +1120,45 @@
       "doc": "Half side of the square around the bus where shadows are drawn."
     }
   },
+  "splitScreen": {
+    "fromViews": {
+      "value": 3,
+      "unit": "views",
+      "min": 2,
+      "max": 5,
+      "integer": true,
+      "doc": "From this many views of a split screen on (#51), the lighter settings below apply; 5 never. Measured on 20 December 2026: four outside views at 35 to 48 fps and four cab views at 7 to 8 fps before them (see PR)."
+    },
+    "viewDistance": {
+      "value": 9000,
+      "unit": "m",
+      "min": 5000,
+      "max": 100000,
+      "doc": "Farthest distance drawn in each view of a split screen of fromViews views or more, instead of render.viewDistance (never farther); like the « proche » view distance preset."
+    },
+    "fogNear": {
+      "value": 900,
+      "unit": "m",
+      "min": 0,
+      "max": 50000,
+      "doc": "Distance where the fog starts in each view of such a split screen, instead of render.fogNear (never farther)."
+    },
+    "fogFar": {
+      "value": 6000,
+      "unit": "m",
+      "min": 1000,
+      "max": 100000,
+      "doc": "Distance where the fog hides everything in each view of such a split screen, instead of render.fogFar (never farther); below splitScreen.viewDistance so that nothing pops in."
+    },
+    "mirrorInterval": {
+      "value": 2,
+      "unit": "frames",
+      "min": 1,
+      "max": 10,
+      "integer": true,
+      "doc": "The mirrors of the cab views of such a split screen are drawn again every this many frames, and shown from their last image in between; 1 draws them at every frame like a solo game. Each mirror draws the city again."
+    }
+  },
   "daylight": {
     "keys": {
       "day": {

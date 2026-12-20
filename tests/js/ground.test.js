@@ -256,4 +256,14 @@ describe('Ground tiles loaded on the way (#149)', () => {
     expect(ground.decks).toHaveLength(0);
     expect(ground.h(30, 10)).toBe(natural);
   });
+
+  it('drives a deck of a tile where it reaches over the next tile, until its tile is forgotten', () => {
+    const ground = oneTile([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // 10 m long at 8 m, from 5 m inside tile 0_0 (x 15) to 5 m inside tile 1_0 (x 25)
+    ground.addTile('1_0', { ...tileData(ground), bridges: [[60, -50, 50, 80, 50, 50, 80]] });
+    expect(ground.surface(17, 5, 7.5)).toBeCloseTo(8);
+    expect(ground.surface(23, 5, 7.5)).toBeCloseTo(8);
+    ground.removeTile('1_0');
+    expect(ground.surface(17, 5, 7.5)).toBeCloseTo(0);
+  });
 });
