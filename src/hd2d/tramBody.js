@@ -8,7 +8,7 @@
 
 /** @typedef {import('../settings/settings.js').Settings['tramCar']} TramCar */
 /** @typedef {'front' | 'middle' | 'back'} ModuleKind */
-/** @typedef {'floor' | 'ceiling' | 'wall' | 'pillar' | 'cabFloor' | 'seat' | 'seatBack' | 'bellows'} Part */
+/** @typedef {'floor' | 'ceiling' | 'wall' | 'pillar' | 'lintel' | 'cabFloor' | 'seat' | 'seatBack' | 'bellows'} Part */
 /** @typedef {{part: Part, from: number[], to: number[]}} RoomBox two opposite corners [x, y, z] */
 /** @typedef {{from: number[], to: number[]}} Box */
 
@@ -231,7 +231,7 @@ function cabShell(add, end, inward, half) {
   const [c0, c1] = along(0, 0.1);
   for (const s of [-1, 1]) add('pillar', [c0, sill, s * (half - 0.06)], [c1, header, s * half]);
   const [l0, l1] = along(0, 0.06);
-  add('pillar', [l0, header, -half], [l1, ceiling, half]);
+  add('lintel', [l0, header, -half], [l1, ceiling, half]);
   const [p0, p1] = along(cabLength, cabLength + 0.05);
   add('pillar', [p0, floor, -half], [p1, ceiling, -0.45]);
   add('pillar', [p0, floor, 0.45], [p1, ceiling, half]);

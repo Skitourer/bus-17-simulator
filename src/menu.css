@@ -462,3 +462,27 @@ a.menu-button {
 .param-source {
   font-size: 12px;
 }
+
+/* a phone or a tablet without mouse (#281): the touch help instead of the keys, and touch targets of at
+   least 44 px (Apple Human Interface Guidelines) */
+.help .touch,
+body.touch-only .keyboard {
+  display: none;
+}
+body.touch-only .help .touch {
+  display: block;
+}
+@media (any-pointer: coarse) {
+  .chip,
+  .go,
+  .menu-button,
+  .key,
+  input,
+  select {
+    min-height: 44px;
+  }
+  .chip {
+    min-width: 44px;
+    justify-content: center;
+  }
+}

@@ -19,6 +19,8 @@ export class Mirrors {
   constructor(renderer, params, bus) {
     this.r = renderer;
     this.p = params;
+    /** smaller and higher exterior mirrors, for the compact HUD of a phone (#281) */
+    this.compact = false;
     this.bus = bus;
     const lines = params.lines,
       width = Math.round(lines * params.aspect);
@@ -64,7 +66,7 @@ export class Mirrors {
    * @param {number} width @param {number} height
    */
   rects(width, height) {
-    return mirrorRects(width, height, this.p);
+    return mirrorRects(width, height, this.p, this.compact);
   }
 
   /**
