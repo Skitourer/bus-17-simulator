@@ -47,10 +47,20 @@ les sens uniques n'avaient aucun marquage ; les tunnels non plus.
   OSM les dessine souvent sur la chaussée près du musoir). Là où le tablier d'une bretelle chevauche
   celui de la voie rapide, le jeu omet les morceaux de parapet posés sur l'autre tablier, à peu près à
   sa hauteur.
+- Mise à jour (chaînes de tirets, #225) : OSM découpe une chaussée en nombreuses voies, et chacune
+  recommençait le motif des tirets : une ligne T4 montrait des tirets de toutes les longueurs. Les tuiles
+  gagnent `lane_starts` et `edge_starts` (facultatives, une valeur par ligne, en dm) : à quelle distance
+  le long de sa chaîne de tronçons (bout à bout à un nœud sans autre tronçon, dans le même sens) chaque
+  ligne commence ; le jeu commence ses tirets à cette phase. Les lignes sont aussi coupées aux bords des
+  tuiles, chaque morceau dans sa tuile : une ligne gardée entière dans la tuile de son premier point
+  manquait tant que cette tuile, parfois à un kilomètre, n'était pas chargée.
 
 ## Alternatives rejetées
 
 - Une nouvelle classe de route `motorway` : chaque table par classe (vitesses, largeurs, passages
   piétons) aurait besoin d'une entrée de plus pour ce qui est un indicateur en plus de `primary`.
+- Une polyligne par chaîne (#225) : une chaîne court sur de nombreuses tuiles et ne se chargerait
+  qu'avec la tuile de son début, et elle change de niveau à chaque pont, alors qu'une ligne n'a qu'un
+  niveau.
 - Dessiner les lignes depuis `roads.json` dans le jeu : les tuiles portent déjà les lignes d'axe
   coupées aux carrefours, et seule la construction des tuiles connaît les zones de carrefour.

@@ -38,6 +38,9 @@ import { Heightfield } from './heightfield.js';
  *   steel; level as for the lane lines)
  * @property {number[][]} [edge_lines] expressway edge lines: [kind, level, x, y, ...] (kind 0 continuous, 1
  *   along the hard shoulder, 2 on a link)
+ * @property {number[]} [lane_starts] for each lane line, how far along its chain of edges it starts (dm): its
+ *   dashes go on from the line before (#225)
+ * @property {number[]} [edge_starts] the same for the edge lines
  * @property {number[][]} crossings zebra stripes: [x, y, x, y, x, y, x, y] (dm, relative)
  * @property {number[][]} buildings [height, kind, style, roof rise, roof shape, x, y, ...] (dm; clipped off the carriageway,
  * counter-clockwise; see tools/build_buildings.py)

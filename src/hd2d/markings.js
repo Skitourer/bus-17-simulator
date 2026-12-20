@@ -14,15 +14,16 @@
 
 /**
  * Pieces [x0, y0, x1, y1] of the dashes along a polyline: `dash` m painted every `dash + gap` m, the pattern
- * carried on across its points; a gap of 0 paints the whole line.
- * @param {number[][]} points [x, y] @param {number} dash @param {number} gap
+ * carried on across its points; a gap of 0 paints the whole line. A line that starts `start` m along a longer
+ * one (#225: the next OSM way of the same road) carries its pattern on.
+ * @param {number[][]} points [x, y] @param {number} dash @param {number} gap @param {number} [start]
  * @returns {number[][]}
  */
-export function dashSegments(points, dash, gap) {
+export function dashSegments(points, dash, gap, start = 0) {
   /** @type {number[][]} */
   const out = [];
   const period = dash + gap;
-  let phase = 0;
+  let phase = gap > 0 ? ((start % period) + period) % period : 0;
   for (let k = 0; k + 1 < points.length; k++) {
     const [x0, y0] = points[k],
       [x1, y1] = points[k + 1];

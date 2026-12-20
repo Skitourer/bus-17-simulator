@@ -42,10 +42,18 @@ at all; the tunnels had none either.
   (slip roads leave and join on the right; OSM often draws them over the carriageway near the gore).
   Where the deck of a link overlaps the expressway deck, the game leaves out the parapet pieces that
   stand on the other deck at about its height.
+- Update (dash chains, #225): OSM splits a carriageway into many ways, and each one restarted the dash
+  pattern, so a T4 line showed dashes of every length. The tiles gain `lane_starts` and `edge_starts`
+  (optional, one per line, in dm): how far along its chain of edges (joined end to end at a node of no
+  other edge, in the same direction) each line starts; the game starts its dashes at that phase. The
+  lines are also cut at the tile edges, each piece in its own tile: a line kept whole in the tile of its
+  first point was missing until that tile, up to a kilometre away, was loaded.
 
 ## Rejected alternatives
 
 - A new `motorway` road class: every class table (speeds, widths, crossings) would need a new
   entry for what is a flag on top of `primary`.
+- One polyline per chain (#225): a chain runs over many tiles and would load with the tile of its start
+  only, and it changes level at each bridge, which is one level per line.
 - Drawing the lines from `roads.json` in the game: the tiles already carry the trimmed centre lines
   and the junction areas are only known to the tile build.
