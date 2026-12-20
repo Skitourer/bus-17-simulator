@@ -1,8 +1,9 @@
 // @ts-check
 /**
- * Trace reel d'un sens de la ligne : polyline reechantillonnee (pas constant), altitude, cap, courbure.
- * Toute la simulation repose sur l'abscisse curviligne `s` (metres depuis le terminus de depart).
- * Repere local : x = est, y = nord (metres), z = altitude (metres). Cap `h` = angle math (0 = est, sens trigo).
+ * Real route of one direction of the line: resampled polyline (constant step), altitude, heading, curvature.
+ * The whole simulation relies on the distance along the route `s` (metres from the starting terminus).
+ * Local frame: x = east, y = north (metres), z = altitude (metres). Heading `h` = math angle (0 = east,
+ * counter-clockwise).
  */
 export class Track {
   /** @param {import('../common/types.js').Route} dir @param {number} step */
@@ -19,7 +20,7 @@ export class Track {
       this.y[i] = dir.pts[i * 3 + 1];
       this.z[i] = dir.pts[i * 3 + 2];
     }
-    // cap deroule (continu, sans saut de 2pi) -> interpolation et moyennes faciles
+    // unwrapped heading (continuous, no 2pi jump) -> easy interpolation and averages
     this.h = new Float64Array(n);
     let prev = 0;
     for (let i = 0; i < n; i++) {
@@ -33,7 +34,7 @@ export class Track {
       this.h[i] = h;
       prev = h;
     }
-    // courbure lissee (1/m, > 0 = virage a gauche)
+    // smoothed curvature (1/m, > 0 = left-hand bend)
     this.k = new Float64Array(n);
     const W = 4;
     for (let i = 0; i < n; i++) {
@@ -47,7 +48,7 @@ export class Track {
   }
 
   /**
-   * valeur interpolee d'un tableau a l'abscisse s (extrapolation lineaire hors trace)
+   * value of an array interpolated at distance s (linear extrapolation beyond the route)
    * @param {Float64Array} arr @param {number} s
    */
   _lerp(arr, s) {
@@ -68,16 +69,16 @@ export class Track {
   alt(s) {
     return this._lerp(this.z, Math.max(0, Math.min(this.length, s)));
   }
-  /** pente (m/m) moyenne sur [s, s+span] @param {number} s */
+  /** mean slope (m/m) over [s, s+span] @param {number} s */
   slope(s, span = 10) {
     return (this.alt(s + span) - this.alt(s)) / span;
   }
 
-  /** position monde d'un point a l'abscisse s, decale lateralement de d (m, > 0 = a droite) @param {number} s */
+  /** world position of the point at distance s, shifted sideways by d (m, > 0 = to the right) @param {number} s */
   pos(s, d = 0) {
     let x, y;
     if (s < 0 || s > this.length) {
-      // prolongement en ligne droite au-dela des terminus
+      // straight extension beyond the termini
       const e = s < 0 ? 0 : this.length,
         h = this.heading(e);
       x = this._lerp(this.x, e) + Math.cos(h) * (s - e);
@@ -90,7 +91,7 @@ export class Track {
     return { x: x + Math.sin(h) * d, y: y - Math.cos(h) * d, z: this.alt(s), h };
   }
 
-  /** cap moyen sur [s, s+span] (pour une camera qui ne tremble pas) @param {number} s @param {number} span */
+  /** mean heading over [s, s+span] (for a camera that does not shake) @param {number} s @param {number} span */
   meanHeading(s, span) {
     let acc = 0;
     const N = 6;
