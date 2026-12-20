@@ -33,6 +33,12 @@ export const ROOM = {
  */
 const SEATS = { depth: 0.45, pitch: 0.95, aisle: 0.35, doorClearance: 0.9 };
 
+/**
+ * Places to stand in front of a door once the seats are taken (#278), as offsets from the door (m): along
+ * the module, inside the free space kept in front of the door, and across it, clear of its walls.
+ */
+const STANDING = { along: [-0.5, 0, 0.5], across: [-0.75, -0.25, 0.25, 0.75] };
+
 /** Inset of the bellows from the body on each side, roof and floor (m), and the thickness of its shell. */
 const BELLOWS = { side: 0.1, top: 0.15, bottom: 0.15, shell: 0.05 };
 
@@ -163,7 +169,8 @@ function roomEnds(length, kind) {
  * pillars, the seats, the shell of each cab (raised floor, corner pillars, partition with its door), the
  * portal at each open end and, but in the front module, the lining of the bellows in front of it.
  * @param {number} length @param {ModuleKind} kind @param {TramCar} car
- * @returns {{boxes: RoomBox[], seats: number[][]}} seats: where a seated passenger sits
+ * @returns {{boxes: RoomBox[], seats: number[][], standing: number[][]}} seats: where a seated passenger
+ * sits; standing: where a standing passenger stands, in the door areas
  */
 export function passengerRoom(length, kind, car) {
   const { rear, front } = roomEnds(length, kind);
@@ -202,7 +209,10 @@ export function passengerRoom(length, kind, car) {
       add('seatBack', [x, 0.8, z0], [x + 0.08, 1.4, z1]);
       for (const share of [0.25, 0.75]) seats.push([x + 0.25, floor + 0.15, z0 + (z1 - z0) * share]);
     }
-  return { boxes, seats };
+  const standing = doorsOf(length, kind, car.frontDoorSetback).flatMap((door) =>
+    STANDING.along.flatMap((along) => STANDING.across.map((across) => [door + along, floor, across])),
+  );
+  return { boxes, seats, standing };
 }
 
 /**

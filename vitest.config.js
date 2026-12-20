@@ -31,6 +31,7 @@ export default defineConfig({
         'src/hd2d/tramSignals.js',
         'src/hd2d/tramBlocks.js',
         'src/hd2d/speedLimits.js',
+        'src/hd2d/seatOrder.js',
         'src/hd2d/takeOver.js',
         'src/hd2d/trailer.js',
         'src/hd2d/ground.js',

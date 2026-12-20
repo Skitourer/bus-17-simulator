@@ -44,6 +44,21 @@ describe('boxOf', () => {
 });
 
 describe('passengerRoom', () => {
+  it('puts the standing places in the door areas, clear of every seat (#278)', () => {
+    for (const [length, kind] of MODULES) {
+      const { boxes, standing } = passengerRoom(length, kind, car);
+      expect(standing.length, kind).toBeGreaterThan(0);
+      const seats = boxes.filter((b) => b.part === 'seat').map(extent);
+      for (const [x, , z] of standing) {
+        expect(x).toBeGreaterThan(0);
+        expect(x).toBeLessThan(length);
+        expect(Math.abs(z)).toBeLessThan(car.bodyWidth / 2 - 0.2);
+        const inSeat = seats.some((e) => x >= e.x[0] && x <= e.x[1] && z >= e.z[0] && z <= e.z[1]);
+        expect(inSeat, `${kind} ${x} ${z}`).toBe(false);
+      }
+    }
+  });
+
   it('runs the floor and the ceiling the whole length of every module', () => {
     for (const [length, kind] of MODULES) {
       const { boxes } = passengerRoom(length, kind, car);

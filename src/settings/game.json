@@ -3644,6 +3644,14 @@
       "integer": true,
       "doc": "Most people on board a tram at the start of a service."
     },
+    "tramStandingMax": {
+      "value": 60,
+      "unit": "people",
+      "min": 0,
+      "max": 120,
+      "integer": true,
+      "doc": "Most people shown standing in the door areas of a tram once its seats are taken (#278); each one is a sprite drawn in the cab and passenger views, so the cap bounds their cost. The others on board are counted but not drawn."
+    },
     "tramAlightMax": {
       "value": 8,
       "unit": "people",
