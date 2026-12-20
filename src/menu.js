@@ -23,6 +23,7 @@ import {
   showLineNumber,
 } from './common/lines.js';
 import { loadSettings } from './settings/settings.js';
+import { bestStarsOfLine, readRecords, recordKey, starText } from './common/records.js';
 import { dateOfDay } from './hd2d/season.js';
 import { WEATHERS, drawWeather, weatherParam } from './hd2d/weather.js';
 import { menuMusicGain } from './hd2d/sounds.js';
@@ -50,6 +51,8 @@ import {
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const KEY = 'bus17.menu';
 const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
+/** best score of each line and direction in a solo game (#280), read once when the menu opens */
+const records = readRecords(storage());
 /** @type {unknown} */
 let stored = null;
 try {
@@ -272,12 +275,18 @@ function lineChips(lines, chosen) {
     list.className = 'chips';
     chips(
       list,
-      members.map((l) => ({
-        value: l.id,
-        label: '',
-        badge: l,
-        title: t('menu.termini', { from: l.termini[0], to: l.termini[1] }),
-      })),
+      members.map((l) => {
+        // the best stars won on the line in a solo game (#280)
+        const best = bestStarsOfLine(records, l.id);
+        const termini = t('menu.termini', { from: l.termini[0], to: l.termini[1] });
+        return {
+          value: l.id,
+          label: '',
+          badge: l,
+          detail: best ? starText(best) : '',
+          title: best ? termini + ' · ' + t('menu.bestStars', { stars: starText(best) }) : termini,
+        };
+      }),
       sel.line,
       (id) => void pickLine(id),
     );
@@ -317,14 +326,14 @@ function render() {
       const z = d.pts,
         dz = z[z.length - 1] - z[2];
       const hint = t(dz > 20 ? 'menu.uphill' : dz < -20 ? 'menu.downhill' : 'menu.flat');
+      const record = records[recordKey(line.id, direction)];
+      const info = t('menu.directionInfo', { hint, km: (d.length / 1000).toFixed(1), stops: d.stops.length });
       return {
         value: direction,
         label: t('menu.towards', { stop: d.stops[d.stops.length - 1].name }),
-        detail: t('menu.directionInfo', {
-          hint,
-          km: (d.length / 1000).toFixed(1),
-          stops: d.stops.length,
-        }),
+        detail: record
+          ? info + ' · ' + t('menu.directionRecord', { points: record.points, stars: starText(record.stars) })
+          : info,
       };
     }),
     sel.direction,

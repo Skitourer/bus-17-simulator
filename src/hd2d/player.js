@@ -156,6 +156,8 @@ export class Player {
     /** the service reached its terminus and its doors closed, and the points it had then */
     this.finished = false;
     this.finalPoints = /** @type {number | null} */ (null);
+    /** the service was moved by a debug jump or teleport: its score is not a record (#280) */
+    this.jumped = false;
 
     // view
     /** its part of the screen, with its HUD (#51): set by main.js @type {HTMLElement} */
