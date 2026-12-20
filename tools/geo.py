@@ -25,8 +25,8 @@ def make_proj(lat0: float, lon0: float) -> tuple[Projection, Projection]:
 
 
 def close_dips(vals: list[float], width_n: int) -> list[float]:
-    """Fermeture morphologique (max puis min glissants) : supprime les creux etroits du MNT
-    (riviere sous un pont, tranchee) sans toucher aux vraies cotes."""
+    """Morphological closing (sliding max then min): removes the narrow dips of the elevation model
+    (river under a bridge, cutting) without touching the real heights."""
 
     def run(v: list[float], fn: Callable[[list[float]], float]) -> list[float]:
         n = len(v)
@@ -36,9 +36,9 @@ def close_dips(vals: list[float], width_n: int) -> list[float]:
 
 
 def resample(pts: Sequence[Point], step: float) -> list[Point]:
-    """Polyline -> points equidistants de `step` metres."""
+    """Polyline -> points `step` metres apart."""
     out = [pts[0]]
-    need = step  # distance restant a parcourir avant le prochain echantillon
+    need = step  # distance left to go before the next sample
     for (x0, y0), (x1, y1) in pairwise(pts):
         d = math.hypot(x1 - x0, y1 - y0)
         if d == 0:
@@ -80,7 +80,7 @@ def cumlen(pts: Sequence[Point]) -> list[float]:
 
 
 def project_on(pts: Sequence[Point], cum: Sequence[float], x: float, y: float) -> tuple[float, float]:
-    """Abscisse curviligne du point du trace le plus proche de (x, y), et distance a ce point."""
+    """Distance along the polyline of its point nearest to (x, y), and the distance to that point."""
     best = (1e18, 0.0)
     for i in range(len(pts) - 1):
         (x0, y0), (x1, y1) = pts[i], pts[i + 1]
@@ -118,7 +118,7 @@ def douglas_peucker(pts: list[Point], eps: float) -> list[Point]:
 
 
 def dp_ring(ring: list[Point], eps: float) -> list[Point]:
-    """Douglas-Peucker sur un anneau ferme (premier point == dernier) : traite en 2 moities."""
+    """Douglas-Peucker on a closed ring (first point == last): simplified in 2 halves."""
     if len(ring) > 1 and ring[0] == ring[-1]:
         ring = ring[:-1]
     if len(ring) < 4:
@@ -128,7 +128,7 @@ def dp_ring(ring: list[Point], eps: float) -> list[Point]:
 
 
 def join_rings(parts: Sequence[Sequence[Point]]) -> list[list[Point]]:
-    """Assemble des morceaux de ways (membres 'outer' d'un multipolygone) en anneaux fermes."""
+    """Join pieces of ways (the 'outer' members of a multipolygon) into closed rings."""
     todo = [list(p) for p in parts if len(p) > 1]
     rings: list[list[Point]] = []
     while todo:
@@ -222,7 +222,7 @@ PUBLIC_AMENITIES = ('place_of_worship', 'townhall', 'school', 'university', 'hos
 
 
 def building_kind(tags: dict[str, str]) -> int:
-    """0 = immeuble/autre, 1 = maison, 2 = commerce/industrie, 3 = edifice public/religieux."""
+    """0 = block of flats/other, 1 = house, 2 = commercial/industrial, 3 = public/religious building."""
     if tags.get('amenity') in PUBLIC_AMENITIES:
         return 3
     return BUILDING_KINDS.get(tags.get('building', ''), 0)
@@ -247,4 +247,4 @@ def building_height(tags: dict[str, str], kind: int, seed: int) -> float:
         return 7 + r * 5
     if tags.get('building') in ('garage', 'garages', 'shed', 'roof', 'carport'):
         return 3
-    return 10 + r * 9  # immeuble grenoblois typique : R+3 a R+6
+    return 10 + r * 9  # typical Grenoble block of flats: 4 to 7 storeys (R+3 to R+6)
