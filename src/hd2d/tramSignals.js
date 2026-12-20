@@ -64,27 +64,57 @@ export function nextLimit(limits, step, front, current, reach) {
 
 /**
  * Tram stop lines: each time the track enters a signalised junction (comes within `reach` of one of its
- * nodes), a line where it enters and a signal pole `setback` m to the right of the track there.
+ * nodes), a line where it enters and a signal pole `setback` m to the right of the track there. A track
+ * that leaves the junction and enters it again less than `rejoin` m further (between two nodes of one
+ * group, #235) keeps its first line, called until it leaves the junction for good.
  * @param {Track} rail @param {readonly JunctionArea[]} junctions by signal group @param {number} setback
- * @returns {TramStopLine[]} in track order
+ * @param {number} rejoin m @returns {TramStopLine[]} in track order
  */
-export function tramStopLines(rail, junctions, setback) {
+export function tramStopLines(rail, junctions, setback, rejoin) {
   /** @type {TramStopLine[]} */
   const out = [];
   junctions.forEach((junction, group) => {
     let inside = false,
       enter = 0;
+    /** @type {TramStopLine | null} */
+    let last = null;
     for (let i = 0; i <= rail.n; i++) {
       const now = i < rail.n && near(rail.x[i], rail.y[i], junction);
       if (now && !inside) enter = i * rail.step;
       if (!now && inside) {
-        const pole = rail.pos(enter, setback);
-        out.push({ s: enter, clear: i * rail.step, group, x: pole.x, y: pole.y, h: pole.h });
+        if (last && enter - last.clear < rejoin) last.clear = i * rail.step;
+        else {
+          const pole = rail.pos(enter, setback);
+          last = { s: enter, clear: i * rail.step, group, x: pole.x, y: pole.y, h: pole.h };
+          out.push(last);
+        }
       }
       inside = now;
     }
   });
   return out.sort((a, b) => a.s - b.s);
+}
+
+/**
+ * The signals to draw for several routes (#235): routes sharing a trunk (B and C, A and E…) each have a
+ * stop line at the same junction, a sample or two apart; one pole stands for those of the same group and
+ * the same direction (headings less than a quarter turn apart) within `radius` m of each other.
+ * @param {readonly TramStopLine[]} lines @param {number} radius m @returns {TramStopLine[]}
+ */
+export function distinctPoles(lines, radius) {
+  /** @type {TramStopLine[]} */
+  const out = [];
+  for (const line of lines)
+    if (
+      !out.some(
+        (kept) =>
+          kept.group === line.group &&
+          Math.cos(kept.h - line.h) > 0 &&
+          Math.hypot(kept.x - line.x, kept.y - line.y) < radius,
+      )
+    )
+      out.push(line);
+  return out;
 }
 
 /** @param {number} x @param {number} y @param {JunctionArea} junction */

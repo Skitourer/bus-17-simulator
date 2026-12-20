@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   calledGroups,
+  distinctPoles,
   limitAt,
   nextLimit,
   runAtStop,
@@ -57,7 +58,7 @@ describe('tram stop lines', () => {
   ];
 
   it('stand where the track enters a junction, with the pole on its right', () => {
-    const lines = tramStopLines(rail, junctions, 2);
+    const lines = tramStopLines(rail, junctions, 2, 40);
     expect(lines).toHaveLength(1);
     const [line] = lines;
     expect(line.group).toBe(0);
@@ -68,7 +69,7 @@ describe('tram stop lines', () => {
   });
 
   it('call the junction from a distance until the back of the tram has cleared it', () => {
-    const lines = tramStopLines(rail, junctions, 2);
+    const lines = tramStopLines(rail, junctions, 2, 40);
     expect(calledGroups(lines, 50, 30, 120)).toEqual(new Set());
     expect(calledGroups(lines, 80, 30, 120)).toEqual(new Set([0]));
     expect(calledGroups(lines, 235, 30, 120)).toEqual(new Set([0]));
@@ -76,9 +77,49 @@ describe('tram stop lines', () => {
   });
 
   it('tell when the tram passes its signal at stop', () => {
-    const lines = tramStopLines(rail, junctions, 2);
+    const lines = tramStopLines(rail, junctions, 2, 40);
     expect(runAtStop(lines, 190, 196, () => 'stop')?.group).toBe(0);
     expect(runAtStop(lines, 190, 196, () => 'go')).toBeNull();
     expect(runAtStop(lines, 196, 200, () => 'stop')).toBeNull();
+  });
+});
+
+describe('repeated tram signals (#235)', () => {
+  const rail = straightTrack();
+  // two nodes of one signal group 30 m apart: the track leaves the reach of the first before the second
+  const twoNodes = [{ xs: [200, 230], ys: [0, 0], reach: 10 }];
+
+  it('give one stop line to a junction the track leaves and enters again shortly after', () => {
+    const lines = tramStopLines(rail, twoNodes, 2, 40);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].s).toBeCloseTo(195);
+    // the call lasts until the back of the tram leaves the last node
+    expect(lines[0].clear).toBeCloseTo(240);
+  });
+
+  it('give two stop lines when the track comes back to the junction farther away', () => {
+    const lines = tramStopLines(rail, twoNodes, 2, 5);
+    expect(lines.map((l) => l.s)).toEqual([195, 225]);
+  });
+
+  /** @param {number} x @param {number} y @param {number} h @param {number} group */
+  const pole = (x, y, h, group) => ({ s: 0, clear: 10, group, x, y, h });
+
+  it('draw one pole where two routes on a shared trunk have one each', () => {
+    // 1.5 m apart along the track: the positions round to different metres
+    const poles = distinctPoles([pole(10.4, 0, 0, 3), pole(11.9, 0.1, 0.05, 3)], 5);
+    expect(poles).toHaveLength(1);
+  });
+
+  it('keep the poles of the other direction and of another junction', () => {
+    const poles = distinctPoles(
+      [pole(10, 0, 0, 3), pole(11, 0, Math.PI, 3), pole(12, 0, 0, 4), pole(10, 0, -2 * Math.PI, 3)],
+      5,
+    );
+    expect(poles.map((l) => [l.x, l.group])).toEqual([
+      [10, 3],
+      [11, 3],
+      [12, 4],
+    ]);
   });
 });
