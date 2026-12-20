@@ -582,13 +582,6 @@
       "min": 0,
       "max": 10,
       "doc": "The bus counts as speeding once it stays above the limit plus the tolerance this long: a short overshoot when the limit drops is not a fault."
-    },
-    "lookAhead": {
-      "value": 200,
-      "unit": "m",
-      "min": 50,
-      "max": 1000,
-      "doc": "The bus dashboards show the next lower speed limit within this distance ahead of the front, with the distance left (as the tram, #190)."
     }
   },
   "camera": {
