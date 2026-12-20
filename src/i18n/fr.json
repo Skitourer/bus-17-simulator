@@ -275,6 +275,13 @@
     "noRoad": "Aucune route à moins de {reach} m du clic : le bus reste où il est",
     "blocked": "Emplacement occupé (bâtiment ou eau) : coupe les collisions avec {keyGhost} pour y aller"
   },
+  "takeOver": {
+    "title": "Prendre ce véhicule ?",
+    "question": "Prendre le {line} de {time} vers {terminus} ?",
+    "warning": "Le service en cours sera perdu : ses voyageurs et sa ponctualité.",
+    "take": "Prendre le volant",
+    "cancel": "Annuler"
+  },
   "report": {
     "title": "Signaler un défaut",
     "place": "x {x} · y {y} · vue enregistrée avec une capture",

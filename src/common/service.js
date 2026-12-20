@@ -1,5 +1,5 @@
 // @ts-check
-/** Services (jours, departs) tires du GTFS, partages par la page d'accueil et le jeu. */
+/** Services (days, departures) from the GTFS, shared by the home page and the game. */
 import { t } from '../i18n/i18n.js';
 
 /** M réso day types, in menu order. @typedef {(typeof DAY_TYPES)[number]} DayType */
@@ -178,7 +178,7 @@ export const hms = (s) => {
 };
 /** @param {number} s seconds since midnight */
 export const hm = (s) => hms(s).slice(0, 5);
-/** ecart horaire lisible : +1:20 (retard) / -0:45 (avance) @param {number} s */
+/** schedule deviation, readable: +1:20 (late) / -0:45 (early) @param {number} s */
 export const delta = (s) =>
   `${s >= 0 ? '+' : '−'}${Math.floor(Math.abs(s) / 60)}:${pad(Math.round(Math.abs(s)) % 60)}`;
 
@@ -235,7 +235,7 @@ export function seatsParam(q) {
   }));
 }
 
-/** Parametres de partie passes dans l'URL par la page d'accueil. */
+/** Game parameters passed in the URL by the home page. */
 export function readParams() {
   const q = new URLSearchParams(location.search);
   const players = seatsParam(q);
@@ -252,6 +252,10 @@ export function readParams() {
     players,
     s: q.has('s') ? +(q.get('s') || 0) : null,
     auto: q.has('auto'),
+    // the autopilot reports the defects its sensors find (#224)
+    patrol: q.has('patrol'),
+    // simulation steps per clock step of the autopilot, to patrol faster (#224)
+    fast: Math.max(1, Math.min(16, Math.round(+(q.get('fast') || 1)) || 1)),
     nodecor: q.has('nodecor'),
     map: q.has('map') ? +(q.get('map') || 1) : null,
     debug: q.has('debug'),
@@ -265,7 +269,7 @@ export function readParams() {
   };
 }
 
-/** Horloge de service : heure de depart + temps de jeu ecoule. */
+/** Service clock: departure time + elapsed game time. */
 export class ServiceClock {
   /** @param {string} dep departure time "HH:MM" */
   constructor(dep) {
@@ -276,7 +280,7 @@ export class ServiceClock {
   tick(dt) {
     this.t += dt;
   }
-  /** heure theorique de passage a un arret @param {{t?: number}} stop */
+  /** scheduled time at a stop @param {{t?: number}} stop */
   sched(stop) {
     return this.t0 + (stop.t || 0);
   }

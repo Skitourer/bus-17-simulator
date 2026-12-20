@@ -138,6 +138,8 @@ describe('readParams', () => {
       players: [{ line: 'N62', route: 3, dep: '09:15', bus: 'art' }],
       s: 150,
       auto: true,
+      patrol: false,
+      fast: 1,
       nodecor: false,
       map: 2,
       debug: true,
@@ -146,6 +148,19 @@ describe('readParams', () => {
       at: { x: -2990, y: -1332.5, h: Math.PI / 2 },
       eye: null,
     });
+  });
+
+  it('reads the speed of a patrol, from 1 to 16 simulation steps per clock step (#224)', () => {
+    for (const [search, fast] of /** @type {[string, number][]} */ ([
+      ['?auto&patrol&fast=4', 4],
+      ['?auto&fast=99', 16],
+      ['?auto&fast=x', 1],
+      ['?auto', 1],
+    ])) {
+      vi.stubGlobal('location', { search });
+      expect(readParams().fast).toBe(fast);
+    }
+    expect(readParams().patrol).toBe(false);
   });
 
   it('reads one seat per player, at most four (#51)', () => {

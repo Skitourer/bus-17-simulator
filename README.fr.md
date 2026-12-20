@@ -51,6 +51,17 @@ ZQSD, Espace / X pour monter et descendre, souris pour regarder, Entrée pose le
 caméra) · I : signaler le défaut en vue (type, texte, capture). Avec `uv run poe serve`, les
 signalements vont dans `reports/defects.json` (ignoré par git) et `uv run poe audit` les liste avec la
 vue qui rouvre chacun ; ailleurs ils restent dans le navigateur (bouton Exporter).
+Mode patrouille (#224) : `hd2d.html?line=17&auto&patrol` laisse le pilote automatique rouler et signaler seul,
+avec sa capture et sa vue, chaque endroit où un capteur se déclenche : caisse penchée, saut de hauteur, loin du
+sol, du tablier ou du fond de tunnel, bloqué par la circulation, choc, hors parcours (seuils dans le groupe
+`patrol` de `src/settings/game.json`).
+`&fast=4` fait tourner la simulation 4 fois plus vite (1 à 16). Tournée de toutes les lignes dans les deux sens,
+dans Microsoft Edge (avec fenêtre, pour que la carte graphique dessine) :
+`uv run --with playwright python tools/patrol_tour.py` (`--line 17` pour une ligne, `--help` pour les
+options ; pas pendant une génération des données). Elle enregistre une capture tous les 200 m et écrit
+`reports/patrol/<date>/summary.md` : les trajets, les signalements par capteur et par ligne, et chaque
+signalement avec sa capture et un lien qui rouvre sa vue. Relire ce fichier, écarter les fausses alertes,
+regrouper les défauts de même cause, puis ouvrir les tickets à la main.
 
 Les fichiers JSON de `data/grenoble/` sont produits par les scripts de `tools/` (accès
 réseau nécessaire ; les téléchargements sont mis en cache dans `tools/cache/`) :
