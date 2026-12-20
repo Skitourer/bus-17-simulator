@@ -755,23 +755,28 @@ body {
 }
 
 /* defect report of the debug mode (#193) */
-#reportBox {
+#reportBox,
+#takeOverBox {
   background: var(--panel);
   color: var(--txt);
   border: 2px solid var(--line);
   border-radius: 14px;
   width: min(460px, 90vw);
 }
-#reportBox::backdrop {
+#reportBox::backdrop,
+#takeOverBox::backdrop {
   background: rgba(10, 12, 15, 0.5);
 }
-#reportForm {
+#reportForm,
+.dialogForm {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 #reportForm h2,
-#reportForm p {
+#reportForm p,
+.dialogForm h2,
+.dialogForm p {
   margin: 0;
 }
 #reportForm p {
@@ -787,12 +792,14 @@ body {
   border-radius: 8px;
   padding: 6px;
 }
-#reportForm .buttons {
+#reportForm .buttons,
+.dialogForm .buttons {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
 }
-#reportForm button {
+#reportForm button,
+.dialogForm button {
   font: inherit;
   background: #15181c;
   color: var(--txt);

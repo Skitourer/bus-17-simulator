@@ -21,12 +21,16 @@ import { scheduledPosition } from './fleet.js';
  */
 /**
  * @typedef {object} RouteSchedule a route on one day
- * @property {string} line @property {string} color @property {boolean} tram a tram line (#140)
+ * @property {string} line @property {number} route index of the route in the line (#218)
+ * @property {string} color @property {boolean} tram a tram line (#140)
  * @property {number[]} xy @property {{s: number, t: number}[]} stops
  * @property {number[]} departures s since midnight, sorted
  * @property {number} duration s from the departure to the end of the last dwell
  */
-/** @typedef {{x: number, y: number, color: string, line: string, tram: boolean}} NetworkBus */
+/**
+ * @typedef {{x: number, y: number, color: string, line: string, tram: boolean, route: number, dep: number,
+ *   s: number}} NetworkBus a bus in service, its route, departure (s since midnight) and place along it (m)
+ */
 
 /**
  * The routes of every line on a service date, with their departures of that day.
@@ -39,7 +43,7 @@ export function daySchedule(network, ymd, params) {
   const out = [];
   for (const line of network.lines) {
     const services = activeServices(line.calendar, ymd);
-    for (const route of line.routes) {
+    for (const [index, route] of line.routes.entries()) {
       const times = new Set(services.flatMap((sid) => route.services[sid] ?? []));
       if (!times.size) continue;
       /** @type {{s: number, t: number}[]} */
@@ -49,6 +53,7 @@ export function daySchedule(network, ymd, params) {
       const last = stops[stops.length - 1];
       out.push({
         line: line.id,
+        route: index,
         color: line.color,
         tram: line.mode === 'tram',
         xy: route.xy,
@@ -115,6 +120,9 @@ export function networkBuses(schedule, step, now, params, skip) {
           color: route.color,
           line: route.line,
           tram: route.tram,
+          route: route.route,
+          dep,
+          s: at.s,
         });
     }
   }
