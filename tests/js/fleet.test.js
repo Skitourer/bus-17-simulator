@@ -85,6 +85,26 @@ describe('Fleet', () => {
     expect(fleet.buses[0].s).toBeGreaterThan(waiting.s);
   });
 
+  it('never drives above the speed limit of its road, even late on its timetable (#266)', () => {
+    const track = straightTrack(2000);
+    track.stops = [
+      { name: 'A', commune: 'V', s: 0, off: 0, x: 0, y: 0, t: 0 },
+      { name: 'B', commune: 'V', s: 1800, off: 0, x: 1800, y: 0, t: 300 },
+    ];
+    // 3 m/s (10.8 km/h) everywhere: slower than the timetable, which runs about 6 m/s
+    const limits = new Float64Array(track.n).fill(3);
+    const fleet = new Fleet([{ track, departures: [0], lane: () => 0, limits }], params, bus, []);
+    fleet.update(10, 0.1, [far]);
+    let s = fleet.buses[0].s;
+    for (let t = 10.1; t < 60; t += 0.1) {
+      fleet.update(t, 0.1, [far]);
+      expect(fleet.buses[0].s - s).toBeLessThanOrEqual(3 * 0.1 + 1e-9);
+      s = fleet.buses[0].s;
+    }
+    // it still moves on, at the limit, once its dwell at the first stop is over
+    expect(s).toBeGreaterThan(50);
+  });
+
   it('is not blocked by a player heading the other way, and keeps behind the bus ahead', () => {
     const fleet = fleetOf([0, 30]);
     fleet.update(25, 0.1, [far]);

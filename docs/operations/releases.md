@@ -2,8 +2,12 @@
 
 Versions follow [SemVer](https://semver.org/), derived from the
 [Conventional Commits](https://www.conventionalcommits.org/) merged on `main`: `fix` → patch,
-`feat` → minor, `!` or `BREAKING CHANGE:` → major (before 1.0.0, release-please bumps the minor
-version for breaking changes).
+`feat` → minor, `!` or `BREAKING CHANGE:` → major. Before 1.0.0, a breaking change only bumps the
+minor version (`bump-minor-pre-major` in `release-please-config.json`); 1.0.0 is released on purpose.
+
+To release a chosen version, merge a commit whose body has a `Release-As: x.y.z` footer (the squash
+message of a PR keeps the messages of its commits): the next release PR then proposes that version.
+The first release, 0.2.0, was set this way.
 
 ## How it works
 

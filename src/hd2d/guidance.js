@@ -18,6 +18,7 @@ import { cumulative, polylinePoint } from './traffic.js';
  * @property {number} from start node @property {number} to end node
  * @property {Float64Array} pts flat [x, y, ...] in driving order @property {Float64Array} cum distance at each point
  * @property {number} length @property {number} width width of the road (m) @property {boolean} oneway
+ * @property {number} edge index of its road edge in the graph (its speed limit, #266)
  */
 
 /**
@@ -46,8 +47,11 @@ export function guidanceLanes(roads) {
     tunnel = flag('tunnel');
   /** @type {GuidanceLane[]} */
   const lanes = [];
-  /** @param {number} from @param {number} to @param {number[]} pts @param {number} width @param {boolean} single */
-  const add = (from, to, pts, width, single) => {
+  /**
+   * @param {number} from @param {number} to @param {number[]} pts @param {number} width @param {boolean} single
+   * @param {number} edge
+   */
+  const add = (from, to, pts, width, single, edge) => {
     const cum = cumulative(pts);
     lanes.push({
       from,
@@ -57,16 +61,17 @@ export function guidanceLanes(roads) {
       length: cum[cum.length - 1],
       width,
       oneway: single,
+      edge,
     });
   };
-  for (const edge of roads.edges) {
+  roads.edges.forEach((edge, k) => {
     const [a, b, , widthDm, , mask] = edge;
-    if (mask & tunnel) continue;
+    if (mask & tunnel) return;
     const pts = edge.slice(6).map((v) => v / 10);
     const single = Boolean(mask & (oneway | reverse));
-    if (!(mask & reverse)) add(a, b, pts, widthDm / 10, single);
-    if (!(mask & oneway)) add(b, a, backwards(pts), widthDm / 10, single);
-  }
+    if (!(mask & reverse)) add(a, b, pts, widthDm / 10, single, k);
+    if (!(mask & oneway)) add(b, a, backwards(pts), widthDm / 10, single, k);
+  });
   return lanes;
 }
 

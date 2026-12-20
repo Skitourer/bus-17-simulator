@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * Score of a player of a split-screen game (#51): the stops served and how close to the timetable, the
- * stops missed, the red lights run and the bumps; then the ranking of the players. Pure logic, no DOM.
+ * stops missed, the red lights run, the bumps and the over-speeds (#266); then the ranking of the players. Pure logic, no DOM.
  */
 
 /** @typedef {import('../settings/settings.js').Settings['score']} ScoreSettings */
@@ -36,7 +36,8 @@ export function recordStop(record, type, gap, tolerance, cap) {
 
 /**
  * Points of a service, never below zero.
- * @param {ServiceRecord} record @param {{redLights: number, bumps: number}} faults @param {ScoreSettings} p
+ * @param {ServiceRecord} record @param {{redLights: number, bumps: number, overSpeeds?: number}} faults
+ * @param {ScoreSettings} p
  */
 export function points(record, faults, p) {
   const total =
@@ -45,7 +46,8 @@ export function points(record, faults, p) {
     (record.late / 60) * p.perMinuteOff -
     record.missed * p.missedStop -
     faults.redLights * p.redLight -
-    faults.bumps * p.bump;
+    faults.bumps * p.bump -
+    (faults.overSpeeds ?? 0) * p.overSpeed;
   return Math.max(0, Math.round(total));
 }
 

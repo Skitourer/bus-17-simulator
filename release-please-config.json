@@ -3,6 +3,7 @@
   "packages": {
     ".": {
       "release-type": "node",
+      "bump-minor-pre-major": true,
       "package-name": "bus-17-simulator",
       "changelog-path": "CHANGELOG.md",
       "include-component-in-tag": false

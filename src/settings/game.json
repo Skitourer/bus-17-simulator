@@ -507,6 +507,88 @@
       "min": 0,
       "max": 1000,
       "doc": "Points taken for a bump into a vehicle, a person or a wall."
+    },
+    "overSpeed": {
+      "value": 50,
+      "unit": "points",
+      "min": 0,
+      "max": 1000,
+      "doc": "Points taken each time the bus or the tram counts as speeding (#266). First proposal, to be tuned by playing."
+    }
+  },
+  "busLimits": {
+    "urban": {
+      "value": 50,
+      "unit": "km/h",
+      "min": 10,
+      "max": 130,
+      "doc": "Bus speed limit on a main road (primary, secondary) in a built-up area, when OSM gives no maxspeed (#266).",
+      "source": "Code de la route R413-3: 50 km/h in built-up areas"
+    },
+    "minor": {
+      "value": 30,
+      "unit": "km/h",
+      "min": 10,
+      "max": 130,
+      "doc": "Bus speed limit on a minor road (residential, unclassified, living street) in a built-up area, when OSM gives no maxspeed.",
+      "source": "Grenoble-Alpes Métropole, \"Métropole apaisée\" (2016): 30 km/h by default in its towns, 50 km/h kept on the main roads"
+    },
+    "rural": {
+      "value": 80,
+      "unit": "km/h",
+      "min": 10,
+      "max": 130,
+      "doc": "Bus speed limit on a road outside the built-up areas, when OSM gives no maxspeed.",
+      "source": "Code de la route R413-2: 80 km/h on two-way roads outside built-up areas (since 2018)"
+    },
+    "expressway": {
+      "value": 90,
+      "unit": "km/h",
+      "min": 10,
+      "max": 130,
+      "doc": "Bus speed limit on an expressway (A480, Rocade sud), when OSM gives no maxspeed (assumption: the 90 km/h signed on the Grenoble expressways)."
+    },
+    "link": {
+      "value": 50,
+      "unit": "km/h",
+      "min": 10,
+      "max": 130,
+      "doc": "Bus speed limit on a slip road, when OSM gives no maxspeed (assumption: the usual sign on the Grenoble slip roads)."
+    },
+    "busway": {
+      "value": 50,
+      "unit": "km/h",
+      "min": 10,
+      "max": 130,
+      "doc": "Bus speed limit on a busway, when OSM gives no maxspeed (assumption: the urban limit)."
+    },
+    "service": {
+      "value": 20,
+      "unit": "km/h",
+      "min": 5,
+      "max": 130,
+      "doc": "Bus speed limit on a service road (depot, parking, access), when OSM gives no maxspeed (assumption: walking-pace areas)."
+    },
+    "tolerance": {
+      "value": 5,
+      "unit": "km/h",
+      "min": 0,
+      "max": 20,
+      "doc": "The bus counts as speeding only beyond its speed limit plus this margin (as the tram, tramSignals.overspeedTolerance)."
+    },
+    "duration": {
+      "value": 2,
+      "unit": "s",
+      "min": 0,
+      "max": 10,
+      "doc": "The bus counts as speeding once it stays above the limit plus the tolerance this long: a short overshoot when the limit drops is not a fault."
+    },
+    "lookAhead": {
+      "value": 200,
+      "unit": "m",
+      "min": 50,
+      "max": 1000,
+      "doc": "The bus dashboards show the next lower speed limit within this distance ahead of the front, with the distance left (as the tram, #190)."
     }
   },
   "camera": {
