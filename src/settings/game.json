@@ -4558,6 +4558,13 @@
       "min": 0,
       "max": 200,
       "doc": "A tram reserves the next block, and its signal goes for it, once its front comes within its service braking distance plus this margin of the signal (#237)."
+    },
+    "deadlockTimeout": {
+      "value": 180,
+      "unit": "s",
+      "min": 30,
+      "max": 1800,
+      "doc": "Safeguard against gridlock (#237): a tram of the fleet held this long at a closed block signal goes on through it; one in a ring of trams waiting for each other goes at once. The player's tram is never let through."
     }
   },
   "tunnels": {

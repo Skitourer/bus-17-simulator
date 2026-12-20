@@ -1404,7 +1404,14 @@ function blockTrams() {
         ? [{ key: blockKey(one), route: one.blockRoute, front: one.rail.front, length, v: one.rail.v }]
         : [],
     ),
-    ...trams.buses.map((b) => ({ key: b.dir + ':' + b.dep, route: b.dir, front: b.s, length, v: b.v })),
+    ...trams.buses.map((b) => ({
+      key: b.dir + ':' + b.dep,
+      route: b.dir,
+      front: b.s,
+      length,
+      v: b.v,
+      fleet: true,
+    })),
   ];
 }
 
@@ -1496,7 +1503,7 @@ function update(dt) {
     one.rail ? tramPlace(one) : { ...centres[k], h: one.drive.h, length: one.length },
   );
   fleet.update(clock.t, dt, places);
-  blocks?.update(blockTrams());
+  blocks?.update(blockTrams(), dt);
   trams.update(clock.t, dt, places);
   const busDiscs = trafficObstacles();
   signals.advance(dt);

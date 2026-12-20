@@ -1,10 +1,10 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { BlockSystem, buildBlocks } from '../../src/hd2d/tramBlocks.js';
+import { BlockSystem, buildBlocks, waitRings } from '../../src/hd2d/tramBlocks.js';
 import { railChain, resample } from '../../src/hd2d/tram.js';
 import { Track } from '../../src/world/track.js';
 
-const P = { blockLength: 400, zoneReach: 20, reserveMargin: 30 };
+const P = { blockLength: 400, zoneReach: 20, reserveMargin: 30, deadlockTimeout: 180 };
 const LENGTH = 40;
 const TRAM = { length: LENGTH, setback: 2, tolerance: 1 };
 
@@ -179,5 +179,73 @@ describe('BlockSystem (#237)', () => {
     expect(empty.appear(0, 'x', 0, LENGTH)).toBe(true);
     // the first that appears takes the block
     expect(empty.appear(0, 'y', 0, LENGTH)).toBe(false);
+  });
+});
+
+describe('gridlock safeguard (#237)', () => {
+  /**
+   * Routes of two blocks each: route k from block k (0 to 100 m) into block (k + 1) % n, its signal at 100 m.
+   * @param {number} n @returns {import('../../src/hd2d/tramBlocks.js').BlockLayout}
+   */
+  function ring(n) {
+    return {
+      count: n,
+      zones: 0,
+      signals: Array.from({ length: n }, (_, k) => ({ block: (k + 1) % n, x: 0, y: 0, h: 0 })),
+      routes: Array.from({ length: n }, (_, k) => ({
+        spans: [
+          { s0: 0, s1: 100, block: k },
+          { s0: 100, s1: 200, block: (k + 1) % n },
+        ],
+        entries: [{ s: 100, block: (k + 1) % n, signal: k }],
+      })),
+    };
+  }
+  /** Tram k waiting at its signal. @param {number} k @param {boolean} fleet */
+  const waiting = (k, fleet = true) => ({ key: 't' + k, route: k, front: 100, length: LENGTH, v: 0, fleet });
+
+  it('finds the rings of trams waiting for each other', () => {
+    const waitFor = new Map([
+      ['a', ['b']],
+      ['b', ['c']],
+      ['c', ['a']],
+      ['d', ['a']],
+    ]);
+    expect(waitRings(waitFor).map((r) => [...r].sort())).toEqual([['a', 'b', 'c']]);
+  });
+
+  it('lets one tram of a ring of four go through its closed signal', () => {
+    const system = new BlockSystem(ring(4), P, 2.8);
+    const trams = [0, 1, 2, 3].map((k) => waiting(k));
+    system.update(trams, 1);
+    expect(system.releases).toBe(1);
+    const free = trams.filter((t) => system.gap(t.route, t.key, t.front) === null);
+    expect(free).toHaveLength(1);
+    // the ring is broken: no more releases while the released tram moves on
+    system.update(trams, 1);
+    expect(system.releases).toBe(1);
+  });
+
+  it('lets a fleet tram go after the timeout behind a tram that never leaves', () => {
+    const system = new BlockSystem(ring(2), P, 2.8);
+    // t1 parks on block 1 for good, without waiting for anything (past its signal)
+    const parked = { key: 't1', route: 1, front: 50, length: LENGTH, v: 0, fleet: true };
+    for (let t = 10; t <= P.deadlockTimeout; t += 10) system.update([waiting(0), parked], 10);
+    expect(system.gap(0, 't0', 100)).toBe(0);
+    system.update([waiting(0), parked], 10);
+    expect(system.gap(0, 't0', 100)).toBeNull();
+  });
+
+  it('never lets the player through a closed signal', () => {
+    const behind = new BlockSystem(ring(2), P, 2.8);
+    const parked = { key: 't1', route: 1, front: 50, length: LENGTH, v: 0, fleet: true };
+    for (let t = 0; t < 2 * P.deadlockTimeout; t += 10) behind.update([waiting(0, false), parked], 10);
+    expect(behind.gap(0, 't0', 100)).toBe(0);
+    expect(behind.light(0, 't0')).toBe('stop');
+    // in a ring with a fleet tram, the fleet tram goes
+    const both = new BlockSystem(ring(2), P, 2.8);
+    both.update([waiting(0, false), waiting(1)], 1);
+    expect(both.released.has('t1')).toBe(true);
+    expect(both.released.has('t0')).toBe(false);
   });
 });

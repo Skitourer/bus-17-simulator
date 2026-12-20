@@ -18,6 +18,7 @@ import { projectOnTrack } from './fleet.js';
  * @property {number} blockLength longest block between two junction areas (m)
  * @property {number} zoneReach a junction area reaches this far from its switch along each track (m)
  * @property {number} reserveMargin a tram reserves the next block this far beyond its braking distance (m)
+ * @property {number} deadlockTimeout a fleet tram held this long at a closed block signal goes on (s)
  */
 
 /** @typedef {{s0: number, s1: number, block: number}} BlockSpan a block along a route (m) */
@@ -244,7 +245,10 @@ function cutsOn(piece, cuts, from, to, tolerance) {
   return out.sort((a, b) => a - b);
 }
 
-/** @typedef {{key: string, route: number, front: number, length: number, v: number}} BlockTram */
+/**
+ * @typedef {{key: string, route: number, front: number, length: number, v: number, fleet?: boolean}} BlockTram
+ * a tram on the block sections; only a tram of the fleet is ever let through a closed signal
+ */
 
 /**
  * Who occupies and who reserved each block, and the lights of the block signals (#237).
@@ -262,6 +266,12 @@ export class BlockSystem {
     this.occupied = new Map();
     /** @type {Map<number, {key: string, signal: number}>} the tram that reserved a block, and its way in */
     this.holds = new Map();
+    /** @type {Map<string, number>} how long each tram has been held at a closed block signal (s) */
+    this.waits = new Map();
+    /** @type {Map<string, number>} fleet trams let through the closed signal of a block, against gridlock */
+    this.released = new Map();
+    /** number of fleet trams let through so far */
+    this.releases = 0;
   }
 
   /**
@@ -284,10 +294,11 @@ export class BlockSystem {
 
   /**
    * The trams where they stand now: their blocks, then the next block of each, reserved by the nearest
-   * tram within its braking distance (plus the margin) of the signal, if no other tram is on it.
-   * @param {readonly BlockTram[]} trams
+   * tram within its braking distance (plus the margin) of the signal, if no other tram is on it; then the
+   * safeguard against gridlock.
+   * @param {readonly BlockTram[]} trams @param {number} [dt] time since the last update (s)
    */
-  update(trams) {
+  update(trams, dt = 0) {
     this.occupied = new Map();
     for (const tram of trams)
       for (const block of this.blocksUnder(tram.route, tram.front, tram.length)) this.occupy(block, tram.key);
@@ -314,6 +325,58 @@ export class BlockSystem {
     for (const { tram, entry } of requests)
       if (!this.holds.has(entry.block) && !this.takenBy(entry.block, tram.key))
         this.holds.set(entry.block, { key: tram.key, signal: entry.signal });
+    this.unlock(requests, byKey, dt);
+  }
+
+  /**
+   * One tram per block can lock the trams for good: a ring of trams standing still, each waiting for the
+   * block of the next one, or one held behind a tram that never leaves. A fleet tram in such a ring (the one held longest),
+   * or held longer than `deadlockTimeout`, goes through its closed signal like a ghost; the player's tram
+   * never does.
+   * @param {readonly {tram: BlockTram, entry: BlockEntry}[]} requests @param {Map<string, BlockTram>} byKey
+   * @param {number} dt
+   */
+  unlock(requests, byKey, dt) {
+    for (const [key, block] of this.released) {
+      const tram = byKey.get(key);
+      if (!tram || this.nextEntry(tram.route, tram.front)?.block !== block) this.released.delete(key);
+    }
+    /** @type {Map<string, string[]>} the trams each held tram waits for */
+    const waitFor = new Map();
+    const waits = new Map();
+    for (const { tram, entry } of requests) {
+      // a tram still moving is not locked: the tail of the one ahead may clear before it reaches the signal
+      if (tram.v !== 0) continue;
+      if (this.holds.get(entry.block)?.key === tram.key || this.released.get(tram.key) === entry.block)
+        continue;
+      const holder = this.holds.get(entry.block)?.key;
+      const on = [...(this.occupied.get(entry.block) ?? [])];
+      waitFor.set(
+        tram.key,
+        [...new Set([...(holder ? [holder] : []), ...on])].filter((other) => other !== tram.key),
+      );
+      waits.set(tram.key, (this.waits.get(tram.key) ?? 0) + dt);
+    }
+    this.waits = waits;
+    /** @param {string} key @param {number} block */
+    const release = (key, block) => {
+      this.released.set(key, block);
+      this.waits.delete(key);
+      this.releases++;
+    };
+    const blockOf = (/** @type {string} */ key) => {
+      const tram = /** @type {BlockTram} */ (byKey.get(key));
+      return /** @type {BlockEntry} */ (this.nextEntry(tram.route, tram.front)).block;
+    };
+    for (const ring of waitRings(waitFor)) {
+      const fleet = ring.filter((key) => byKey.get(key)?.fleet);
+      if (!fleet.length) continue;
+      const longest = fleet.reduce((a, b) => ((waits.get(b) ?? 0) > (waits.get(a) ?? 0) ? b : a));
+      release(longest, blockOf(longest));
+    }
+    for (const [key, wait] of waits)
+      if (wait > this.p.deadlockTimeout && byKey.get(key)?.fleet && !this.released.has(key))
+        release(key, blockOf(key));
   }
 
   /** Whether another tram than `key` is on a block. @param {number} block @param {string} key */
@@ -350,6 +413,7 @@ export class BlockSystem {
     const entry = this.nextEntry(route, front);
     if (!entry) return null;
     const hold = this.holds.get(entry.block);
+    if (this.released.get(key) === entry.block) return null;
     if (hold?.key === key || (!hold && !this.takenBy(entry.block, key))) return null;
     return entry.s - front;
   }
@@ -367,4 +431,31 @@ export class BlockSystem {
     if (free) for (const block of blocks) this.occupy(block, key);
     return free;
   }
+}
+
+/**
+ * The rings of the wait-for graph: trams that each wait for the next one, the last for the first.
+ * @param {Map<string, readonly string[]>} waitFor @returns {string[][]}
+ */
+export function waitRings(waitFor) {
+  /** @type {string[][]} */
+  const rings = [];
+  const done = new Set();
+  for (const start of waitFor.keys()) {
+    if (done.has(start)) continue;
+    /** @type {string[]} */
+    const path = [];
+    /** @param {string} key */
+    const walk = (key) => {
+      const at = path.indexOf(key);
+      if (at >= 0) return void rings.push(path.slice(at));
+      if (done.has(key) || !waitFor.has(key)) return;
+      path.push(key);
+      for (const next of waitFor.get(key) ?? []) walk(next);
+      path.pop();
+      done.add(key);
+    };
+    walk(start);
+  }
+  return rings;
 }

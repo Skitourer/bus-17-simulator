@@ -1,6 +1,6 @@
 # ADR 0020 : Cantons des lignes de tram
 
-_[English](0020-tram-block-sections.md)_ · Statut : proposée · Date : 2026-12-20
+_[English](0020-tram-block-sections.md)_ · Statut : acceptée · Date : 2026-12-20
 
 ## Contexte
 
@@ -27,12 +27,18 @@ devaient pas changer.
   aucun nouveau service n'apparaît sur un canton pris ; les trams des joueurs (écran partagé
   compris) occupent et réservent des cantons, et le joueur qui franchit un signal fermé le brûle
   (#139). En mode fantôme du debug, le joueur n'est pas compté.
+- Garde-fou contre l'interblocage : quand des trams à l'arrêt attendent chacun le canton du suivant en
+  boucle, le tram de la flotte de cette boucle qui attend depuis le plus longtemps franchit son signal
+  fermé ; un tram de la flotte retenu plus de `tramBlocks.deadlockTimeout` (180 s) passe aussi. Le
+  tram du joueur n'est jamais autorisé à passer.
 
 ## Conséquences
 
-- 332 cantons, 14 zones d'aiguillage et 350 signaux de canton sur le réseau grenoblois ; sur une
-  journée de service simulée, deux trams de la flotte ne partagent jamais un canton et la plus longue
+- 332 cantons, 14 zones d'aiguillage et 350 signaux de canton sur le réseau grenoblois ; sur un
+  jour de semaine simulé, deux trams de la flotte ne partagent jamais un canton et la plus longue
   attente à un signal de canton est inférieure à deux minutes.
+- Deux zones d'aiguillage voisines peuvent bloquer quatre trams en boucle (vu une fois sur un samedi
+  simulé) : le garde-fou en laisse passer un, deux trams partagent alors un canton un instant.
 - Les signaux de canton sont dessinés avec les signaux de carrefour et ont les mêmes têtes (barre
   blanche R17).
 - Un aiguillage cartographié dans OSM mais parcouru par aucun itinéraire n'est pas protégé, pas plus
