@@ -32,6 +32,9 @@ COVER_MARGIN = 2.0  # m of ground kept over an underpass beyond the sides of its
 # m of a tunnel from its mouth where the ground over it may be cut open (#175): the trench of an urban
 # underpass climbs to the cover over a few 5 m ground cells
 MOUTH_REACH = 25.0
+# m of ground over a tunnel floor that hides its vault: the 4.5 m vault (tunnels.clearance) less the 0.5 m
+# the game tolerates (tunnels.coverTolerance)
+VAULT_COVER = 4.0
 DECK_GAP = 0.1  # m of the 0.8 m deck slab (world.js) kept above the ground under it, hiding the ground
 
 
@@ -210,6 +213,44 @@ def join_bridge_ends(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) -> 
             t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
             out[k] = Profile(p.s, p.z + shift_a * (1 - t) + shift_b * t)
     return out
+
+
+def uncovered_tunnels(
+    edges: Sequence[RoadEdge], natural: dict[int, Profile], above: Sequence[LineString]
+) -> set[int]:
+    """Short tunnel edges with nothing over them (#219): shorter than MOUTH_REACH, so that the ground over
+    them is all cut open at their mouths; both ends join open roads; no ground-level road nor any line of
+    `above` (the tram tracks) crosses them; and the natural ground along them never rises VAULT_COVER over
+    their straight floor. They are the OSM tunnels under what the data does not hold (a railway, a footbridge,
+    a building) or under a bridge, drawn as a box standing on the ground: they are better drawn as open roads,
+    which also gives the bridges above them their headroom. `natural` holds the natural profile of every
+    tunnel edge."""
+    open_nodes = {n for e in edges if e.level != 'tunnel' for n in (e.a, e.b)}
+    lines = [LineString(e.coords) for e in edges]
+    tree = STRtree(lines)
+    tracks = STRtree(list(above))
+    found: set[int] = set()
+    for k, e in enumerate(edges):
+        if (
+            e.level != 'tunnel'
+            or e.a not in open_nodes
+            or e.b not in open_nodes
+            or lines[k].length >= MOUTH_REACH
+        ):
+            continue
+        crossed = any(
+            edges[int(r)].level == 'ground' and {edges[int(r)].a, edges[int(r)].b}.isdisjoint({e.a, e.b})
+            for r in tree.query(lines[k], predicate='intersects')
+            if int(r) != k
+        )
+        if crossed or len(tracks.query(lines[k], predicate='intersects')):
+            continue
+        p = natural[k]
+        t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
+        floor = p.z[0] + (p.z[-1] - p.z[0]) * t
+        if float(np.max(p.z - floor)) < VAULT_COVER:
+            found.add(k)
+    return found
 
 
 def underpass_crossings(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) -> list[Crossing]:
