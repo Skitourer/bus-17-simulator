@@ -1,7 +1,7 @@
 # Cahier des charges – Simulateur de bus « Bus World Tour »
 
 > Document de référence destiné à une IA de développement (et aux humains).
-> Langue du projet : français (interface, commentaires, documentation).
+> Langues : interface en français ; code, commentaires et documentation en anglais, la documentation avec un miroir français (ce fichier, source anglaise `requirements.md`).
 > Version : 2.0 – 22/11/2026 (redémarrage du projet).
 > **Dépôt public** : https://github.com/Skitourer/bus-17-simulator (code sous licence MIT, données sous ODbL / Licence Ouverte), depuis le 24/11/2026.
 
@@ -12,7 +12,7 @@
 - Statuts : `FAIT` (présent dans le prototype), `À FAIRE`, `À DÉCIDER` (question ouverte : ne pas trancher seul, demander).
 - En cas de doute ou de conflit entre deux exigences, **demander au propriétaire** plutôt que de choisir.
 - Ordre de travail imposé : **le rendu graphique d'abord** (section 3), le gameplay ensuite.
-- **Abandon de la pseudo-3D façon OutRun (24/11/2026)** : seul le moteur **HD-2D** (Three.js, conduite libre) est conservé. Les passages de ce document qui décrivent la pseudo-3D (§3.1, GFX-01, GFX-03, §7, §8, §9) sont **obsolètes** et seront réécrits lors de la traduction du document (issue #2).
+- **Abandon de la pseudo-3D façon OutRun (24/11/2026)** : seul le moteur **HD-2D** (Three.js, conduite libre) est conservé. Les passages de ce document qui décrivent la pseudo-3D (§3.1, GFX-01, GFX-03, §7, §8, §9) sont **obsolètes** : ils sont conservés pour mémoire jusqu'à leur réécriture.
 - **Redémarrage du 22/11/2026** : la réalisation précédente (faite avec une autre IA) est abandonnée. Les colonnes « Statut » des tableaux ci-dessous ne sont **plus fiables** : seul le §10 (suivi d'avancement) fait foi.
 
 ---

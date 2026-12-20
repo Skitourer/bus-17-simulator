@@ -242,8 +242,6 @@ approved. An approval covers the proposed action only.
 
 ## Project exceptions
 
-- Language (temporary): the comments and docstrings of `tools/` are still in French
-  (imported as is on 2026-11-24); their translation is under way in a dedicated PR (#2).
 - Coverage: the 80 % floor applies to the pure logic modules listed in
   `vitest.config.js` and to `tools/geo.py`; rendering, UI and network code are checked in
   the browser or by rebuilding the data (see ADR 0001).

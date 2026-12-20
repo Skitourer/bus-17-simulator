@@ -1,7 +1,7 @@
 # Requirements – Bus simulator "Bus World Tour"
 
 > Reference document for a development AI (and for humans).
-> Project language: French (interface, comments, documentation).
+> Languages: interface in French; code, comments and documentation in English, the documentation with a French mirror (`requirements.fr.md`).
 > Version: 2.0 – 22/11/2026 (project restart).
 > **Public repository**: https://github.com/Skitourer/bus-17-simulator (code under the MIT licence, data under ODbL / Licence Ouverte), since 24/11/2026.
 
@@ -12,7 +12,7 @@
 - Statuses: `DONE` (present in the prototype), `TO DO`, `TO DECIDE` (open question: do not decide alone, ask).
 - In case of doubt or conflict between two requirements, **ask the owner** rather than choose.
 - Mandatory work order: **graphics rendering first** (section 3), gameplay next.
-- **Pseudo-3D OutRun-style rendering dropped (24/11/2026)**: only the **HD-2D** engine (Three.js, free driving) is kept. The passages of this document that describe the pseudo-3D (§3.1, GFX-01, GFX-03, §7, §8, §9) are **outdated** and will be rewritten when the document is translated (issue #2).
+- **Pseudo-3D OutRun-style rendering dropped (24/11/2026)**: only the **HD-2D** engine (Three.js, free driving) is kept. The passages of this document that describe the pseudo-3D (§3.1, GFX-01, GFX-03, §7, §8, §9) are **outdated**: they are kept as a record until they are rewritten.
 - **Restart of 22/11/2026**: the previous implementation (made with another AI) is abandoned. The "Status" columns of the tables below are **no longer reliable**: only §10 (progress tracking) is authoritative.
 
 ---
