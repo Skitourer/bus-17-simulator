@@ -620,6 +620,12 @@ function renderSettings() {
     (quality) => changePreferences({ quality }),
   );
   chips(
+    $('phoneChips'),
+    CHOICES.phone.map((value) => ({ value, label: t('settings.phone_' + value) })),
+    preferences.phone,
+    (phone) => changePreferences({ phone }),
+  );
+  chips(
     $('viewDistanceChips'),
     CHOICES.viewDistance.map((value) => ({ value, label: t(labels.viewDistance[value]) })),
     preferences.viewDistance,

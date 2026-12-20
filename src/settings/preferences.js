@@ -20,6 +20,8 @@ export const CHOICES = Object.freeze(
     volume: ['off', 'low', 'medium', 'high'],
     // views of a split-screen game (#51): side by side or one above the other
     split: ['sideBySide', 'stacked'],
+    // phone preset (#281): on a touch-only device unless set, or always, or never
+    phone: ['auto', 'on', 'off'],
   }),
 );
 
@@ -54,6 +56,8 @@ export const REMAPPABLE = Object.freeze(
  * @property {'off' | 'low' | 'medium' | 'high'} volume of the sounds
  * @property {boolean} announcements spoken announcement of the next stop
  * @property {'sideBySide' | 'stacked'} split views of two players side by side or one above the other (#51)
+ * @property {'auto' | 'on' | 'off'} phone lighter graphics and fewer cars and people for a phone (#281); auto on
+ *   a touch-only device
  * @property {Partial<Record<import('../common/keys.js').Action, string>>} keys main key of an action, when changed
  * @property {Partial<Record<import('../common/gamepad.js').PadAction, number>>} pad gamepad button of an action,
  *   when changed (#51)
@@ -71,6 +75,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   volume: 'medium',
   announcements: true,
   split: 'sideBySide',
+  phone: 'auto',
   keys: {},
   pad: {},
   debug: false,
@@ -115,6 +120,7 @@ export function parsePreferences(raw, languages) {
     volume: pick(CHOICES.volume, data.volume, DEFAULT_PREFERENCES.volume),
     announcements: data.announcements !== false,
     split: pick(CHOICES.split, data.split, DEFAULT_PREFERENCES.split),
+    phone: pick(CHOICES.phone, data.phone, DEFAULT_PREFERENCES.phone),
     keys,
     pad,
     debug: data.debug === true,
@@ -180,10 +186,13 @@ export function keyConflict(bindings, action, code) {
 
 /**
  * Settings with the presets of the preferences applied; the result goes through `parseSettings` again
- * only in the tests, the presets being validated with game.json.
- * @param {Settings} settings @param {Preferences} preferences @returns {Settings}
+ * only in the tests, the presets being validated with game.json. The phone preset comes last and only
+ * caps the values, so that a lighter choice of the player (no traffic, low quality) stays lighter.
+ * @param {Settings} settings @param {Preferences} preferences
+ * @param {boolean} [touchOnly] the device has a touch screen and no mouse: a phone or a tablet
+ * @returns {Settings}
  */
-export function applyPreferences(settings, preferences) {
+export function applyPreferences(settings, preferences, touchOnly = false) {
   const { presets } = settings;
   const render = { ...settings.render },
     gameplay = { ...settings.gameplay },
@@ -201,5 +210,21 @@ export function applyPreferences(settings, preferences) {
   if (preferences.pedestrians === 'none') Object.assign(pedestrians, presets.pedestrians.none);
   if (preferences.pedestrians === 'low') Object.assign(pedestrians, presets.pedestrians.low);
   if (preferences.pedestrians === 'high') Object.assign(pedestrians, presets.pedestrians.high);
-  return { ...settings, render, gameplay, traffic, pedestrians };
+  const tiles = { ...settings.tiles };
+  if (preferences.phone === 'on' || (preferences.phone === 'auto' && touchOnly)) {
+    const { mobile } = presets;
+    capValues(render, mobile.render);
+    capValues(tiles, mobile.tiles);
+    capValues(traffic, mobile.traffic);
+    capValues(pedestrians, mobile.pedestrians);
+  }
+  return { ...settings, render, gameplay, traffic, pedestrians, tiles };
+}
+
+/**
+ * Lower each value of `group` to its cap.
+ * @param {Record<string, unknown>} group @param {Record<string, number>} caps
+ */
+function capValues(group, caps) {
+  for (const [key, cap] of Object.entries(caps)) group[key] = Math.min(Number(group[key]), cap);
 }
