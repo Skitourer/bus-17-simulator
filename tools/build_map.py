@@ -1,10 +1,10 @@
-"""Construit data/grenoble/map.json (fond de la mini-carte) depuis OpenStreetMap
-(extrait de tools/osm.py, ADR 0015).
+"""Builds data/grenoble/map.json (background of the minimap) from OpenStreetMap
+(extract of tools/osm.py, ADR 0015).
 
-Usage :  uv run python tools/build_map.py      (after build_line.py, which writes the lines and their extent)
-Donnees (c) contributeurs OpenStreetMap, licence ODbL : l'attribution est affichee sur la mini-carte.
+Usage:  uv run python tools/build_map.py      (after build_line.py, which writes the lines and their extent)
+Data (c) OpenStreetMap contributors, ODbL licence: the attribution is shown on the minimap.
 
-Sortie : coordonnees locales en metres (memes axes que lines/*.json), arrondies au metre,
+Output: local coordinates in metres (same axes as lines/*.json), rounded to the metre,
   { "polys": { "water": [[x,y,x,y,...], ...], "park": [...], "forest": [...] },
     "lines": { "river": [...], "primary": [...], "secondary": [...], "minor": [...], "tram": [...],
                "rail": [...] } }

@@ -53,7 +53,7 @@ export function buildLandmarks(scene, ground, data, p, materials) {
 function towerPerret(ground, t, p) {
   const group = new THREE.Group();
   const concrete = new THREE.MeshLambertMaterial({ color: p.towerColor, flatShading: true });
-  const dark = new THREE.MeshLambertMaterial({ color: '#2e3136' });
+  const dark = new THREE.MeshLambertMaterial({ color: p.towerOpeningColor });
   const base = t.radius,
     top = base * p.towerTaper,
     platform = p.towerPlatform;
@@ -155,7 +155,7 @@ function walls(ground, lines, p) {
 function cableCar(ground, data, p) {
   const group = new THREE.Group();
   const [low, high] = data.stations;
-  const steel = new THREE.MeshLambertMaterial({ color: '#5d6066' });
+  const steel = new THREE.MeshLambertMaterial({ color: p.pylonColor });
   /** @type {[number, number, number][]} */
   const supports = [
     [low[0], low[1], ground.h(low[0], low[1]) + p.lowerStationHeight],
@@ -174,7 +174,7 @@ function cableCar(ground, data, p) {
       p.cableSag,
     ),
   );
-  const lineMaterial = new THREE.LineBasicMaterial({ color: '#2b2d31' });
+  const lineMaterial = new THREE.LineBasicMaterial({ color: p.cableColor });
   for (const track of tracks) {
     const pts = [];
     for (let s = 0; s <= track.length; s += 5) {
@@ -199,17 +199,23 @@ function cableCar(ground, data, p) {
     mast.castShadow = arm.castShadow = true;
     group.add(mast, arm);
   }
-  // the cabins: glass spheres with a hanger, five per train
+  // the cabins: spheres of smoked glass on an opaque lower shell, under a red hanger, five per train
   const glass = new THREE.MeshLambertMaterial({ color: p.cabinColor, transparent: true, opacity: 0.85 });
-  const sphere = new THREE.SphereGeometry(p.cabinRadius, 10, 8);
+  const shell = new THREE.MeshLambertMaterial({ color: p.cabinShellColor });
+  const red = new THREE.MeshLambertMaterial({ color: p.cabinHangerColor });
+  // the polar angle where the shell starts: its height is cabinShell of the diameter, from the bottom
+  const rim = Math.acos(1 - 2 * (1 - p.cabinShell));
+  const sphere = new THREE.SphereGeometry(p.cabinRadius, 10, 8, 0, Math.PI * 2, 0, rim);
+  const bottom = new THREE.SphereGeometry(p.cabinRadius, 10, 4, 0, Math.PI * 2, rim, Math.PI - rim);
   const hanger = new THREE.CylinderGeometry(0.06, 0.06, p.cabinHang, 4).translate(0, p.cabinHang / 2, 0);
   /** @type {THREE.Group[][]} */
   const trains = tracks.map(() =>
     Array.from({ length: p.cabinsPerTrain }, () => {
       const cabin = new THREE.Group();
-      const ball = new THREE.Mesh(sphere, glass);
-      ball.castShadow = true;
-      cabin.add(ball, new THREE.Mesh(hanger, steel));
+      const ball = new THREE.Mesh(sphere, glass),
+        base = new THREE.Mesh(bottom, shell);
+      ball.castShadow = base.castShadow = true;
+      cabin.add(ball, base, new THREE.Mesh(hanger, red));
       group.add(cabin);
       return cabin;
     }),

@@ -36,6 +36,12 @@ at all; the tunnels had none either.
   deck height); an expressway deck is 1 m wider on each side so that the barriers stand in front
   of its parapet. Where carriageways overlap at a slip road, a barrier stops at the other
   carriageway, and the lines of a link stop at the expressway, whose lines go on.
+- Update (gores): a barrier stops before a junction only where a street (no expressway) leaves on
+  its side; at an exit or an entry, where only expressway carriageways and links meet, the barriers go
+  on until they reach the other carriageway, and the wall of the central reserve is never cut by a link
+  (slip roads leave and join on the right; OSM often draws them over the carriageway near the gore).
+  Where the deck of a link overlaps the expressway deck, the game leaves out the parapet pieces that
+  stand on the other deck at about its height.
 
 ## Rejected alternatives
 

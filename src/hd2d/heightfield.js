@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * Altitude reelle (IGN RGE ALTI) : grille fine (40 m) sur la ville, grille large (300 m) autour.
- * Repere local (metres) : x = est, y = nord. Dans Three.js : X = x, Y = altitude, Z = -y.
+ * Real altitude (IGN RGE ALTI): fine grid (40 m) over the city, wide grid (300 m) around it.
+ * Local frame (metres): x = east, y = north. In Three.js: X = x, Y = altitude, Z = -y.
  */
 export class Heightfield {
   /** @param {import('../common/types.js').TerrainData} terrain */
@@ -31,19 +31,19 @@ export class Heightfield {
     return x >= g.x0 && y >= g.y0 && x <= g.x0 + (g.nx - 1) * g.step && y <= g.y0 + (g.ny - 1) * g.step;
   }
 
-  /** altitude (m) en un point local @param {number} x @param {number} y */
+  /** altitude (m) at a local point @param {number} x @param {number} y */
   h(x, y) {
     return Heightfield._bilin(this.inFine(x, y) ? this.fine : this.coarse, x, y);
   }
 
-  /** pente le long d'un cap (m/m) @param {number} x @param {number} y @param {number} hd */
+  /** slope along a heading (m/m) @param {number} x @param {number} y @param {number} hd */
   slope(x, y, hd, span = 6) {
     const c = Math.cos(hd),
       s = Math.sin(hd);
     return (this.h(x + c * span, y + s * span) - this.h(x - c * span, y - s * span)) / (2 * span);
   }
 
-  /** emprise de la zone fine */
+  /** extent of the fine grid */
   get bounds() {
     const g = this.fine;
     return { x0: g.x0, y0: g.y0, x1: g.x0 + (g.nx - 1) * g.step, y1: g.y0 + (g.ny - 1) * g.step };

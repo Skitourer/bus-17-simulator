@@ -59,12 +59,12 @@ from lines import (
 from sources import CACHE, elevations, fetch, write_json
 
 GTFS_URL = 'https://data.mobilites-m.fr/api/gtfs/SEM'
-STEP = 2.0  # pas de reechantillonnage (m)
+STEP = 2.0  # resampling step (m)
 NETWORK_EVERY = 10  # one point in 10 of each route in network.json: 20 m, enough for the minimap
-SMOOTH_M = 12.0  # demi-fenetre du lissage gaussien du trace (arrondit les angles droits)
-ELEV_EVERY = 10.0  # un echantillon d'altitude tous les 10 m
-ELEV_SMOOTH_M = 40.0  # lissage de l'altitude
-BRIDGE_M = 60.0  # creux plus etroits que ca = pont (riviere sous la route) : comble
+SMOOTH_M = 12.0  # half-window of the Gaussian smoothing of the route (rounds the right angles)
+ELEV_EVERY = 10.0  # one elevation sample every 10 m
+ELEV_SMOOTH_M = 40.0  # smoothing of the elevation
+BRIDGE_M = 60.0  # dips narrower than this = bridge (river under the road): filled
 WEEKDAYS = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
 
 type Row = dict[str, str]
@@ -134,7 +134,7 @@ def route_stops(
                 'off': round(dist, 1),
                 'x': round(sx, 1),
                 'y': round(sy, 1),
-                't': clock_seconds(r['arrival_time']) - t0,  # horaire theorique (s depuis le depart)
+                't': clock_seconds(r['arrival_time']) - t0,  # theoretical time (s since the departure)
             }
         )
     return out

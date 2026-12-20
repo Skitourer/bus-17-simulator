@@ -1,8 +1,8 @@
 // @ts-check
 /**
- * Mini-carte : fond OSM vectoriel (eau, parcs, routes, tram), trace de la ligne, arrets, bus.
- * Nord en haut. Zoom molette / boutons (autour du curseur), glisser pour deplacer, suivi du bus.
- * Les chemins sont construits une fois (Path2D en metres) puis dessines avec une transformation.
+ * Minimap: vector OSM background (water, parks, roads, tram), route of the line, stops, buses.
+ * North up. Zoom with the wheel / buttons (around the cursor), drag to pan, follows the bus.
+ * The paths are built once (Path2D in metres), then drawn through a transform.
  */
 import { t } from '../i18n/i18n.js';
 import { mapFrame } from '../hd2d/split.js';
@@ -43,12 +43,17 @@ export class Minimap {
     this.busView = 'all';
     /** @type {{x: number, y: number}[]} stops of the other routes of the line */
     this.otherStops = [];
-    this.zoom = 0.6; // pixels CSS par metre
+    this.zoom = 0.6; // CSS pixels per metre
     this.cx = 0;
-    this.cy = 0; // centre de la vue (metres)
+    this.cy = 0; // centre of the view (metres)
     this.follow = true;
-    /** @type {((x: number, y: number) => void) | null} called with the world point of a click (debug mode) */
+    /**
+     * called with the world point of a click and the metres of one CSS pixel there (#218)
+     * @type {((x: number, y: number, perPixel: number) => void) | null}
+     */
     this.onPick = null;
+    /** the vehicles drawn at the last frame, that a click can pick (#218) @type {readonly {x: number, y: number, line: string, tram?: boolean}[]} */
+    this.shown = [];
     /** defects reported in debug mode (#193) @type {{x: number, y: number}[]} */
     this.marks = [];
     /** @type {import('../world/track.js').Track | null} */
@@ -161,6 +166,7 @@ export class Minimap {
         this.onPick(
           this.cx + (e.clientX - r.left - r.width / 2) / this.zoom,
           this.cy - (e.clientY - r.top - r.height / 2) / this.zoom,
+          1 / this.zoom,
         );
       }
       end();
@@ -174,7 +180,7 @@ export class Minimap {
   }
 
   /**
-   * zoom autour d'un point ecran (par defaut le centre)
+   * zoom around a screen point (the centre by default)
    * @param {number} f @param {number} [sx] @param {number} [sy]
    */
   zoomBy(f, sx, sy) {
@@ -186,7 +192,7 @@ export class Minimap {
     }
     const nz = Math.max(0.03, Math.min(12, this.zoom * f));
     if (!this.follow) {
-      // le point sous le curseur reste fixe
+      // the point under the cursor stays put
       const wx = this.cx + (sx - w / 2) / this.zoom,
         wy = this.cy - (sy - h / 2) / this.zoom;
       this.cx = wx - (sx - w / 2) / nz;
@@ -208,9 +214,9 @@ export class Minimap {
   }
 
   /**
-   * @param {{x:number, y:number, h:number}} bp position et cap du bus @param {number} nextStop
+   * @param {{x:number, y:number, h:number}} bp position and heading of the bus @param {number} nextStop
    * @param {readonly {x: number, y: number, line: string, tram?: boolean}[]} [buses] the other buses of every
-   * line (#48, #130) and the trams (#140)
+   * line (#48, #130) and the trams (#140); those drawn are kept in `shown`
    * @param {readonly {x: number, y: number, h: number}[]} [others] the other players of a split-screen game
    * (#51): their arrows, numbered, and the map keeps them all in sight
    */
@@ -245,7 +251,7 @@ export class Minimap {
     g.lineCap = 'round';
     const P = this.paths;
     /** @param {number} n */
-    const px = (n) => n / z; // epaisseur en pixels -> metres
+    const px = (n) => n / z; // thickness in pixels -> metres
     if (P.forest) {
       g.fillStyle = STYLE.forest;
       g.fill(P.forest, 'evenodd');
@@ -290,7 +296,7 @@ export class Minimap {
       g.stroke(P.l_tram);
     }
 
-    // trace de la ligne
+    // route of the line
     g.strokeStyle = '#ffffff';
     g.lineWidth = Math.max(px(7), 9);
     g.stroke(this.route);
@@ -298,7 +304,7 @@ export class Minimap {
     g.lineWidth = Math.max(px(4.5), 6);
     g.stroke(this.route);
 
-    // retour en pixels pour arrets et bus
+    // back to pixels for the stops and buses
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     /** @param {number} x @param {number} y */
     const toS = (x, y) => [w / 2 + (x - this.cx) * z, h / 2 - (y - this.cy) * z];
@@ -370,16 +376,20 @@ export class Minimap {
     };
     /** @param {{x: number, y: number, tram?: boolean}} o @param {number} half */
     const mark = (o, half) => (o.tram ? diamond(o.x, o.y, half * 1.4) : square(o.x, o.y, half));
+    this.shown = buses.filter((o) =>
+      o.line === this.lineId
+        ? this.busView !== 'none'
+        : this.busView === 'all' || (this.busView === 'buses' && !o.tram),
+    );
     g.lineWidth = 1;
-    if (this.busView === 'all' || this.busView === 'buses')
-      for (const o of buses)
-        if (o.line !== this.lineId && (this.busView === 'all' || !o.tram)) {
-          g.fillStyle = this.colours[o.line] ?? '#808080';
-          mark(o, 3.5);
-        }
+    for (const o of this.shown)
+      if (o.line !== this.lineId) {
+        g.fillStyle = this.colours[o.line] ?? '#808080';
+        mark(o, 3.5);
+      }
     g.fillStyle = this.color;
     g.lineWidth = 2;
-    if (this.busView !== 'none') for (const o of buses) if (o.line === this.lineId) mark(o, 5);
+    for (const o of this.shown) if (o.line === this.lineId) mark(o, 5);
     // the players' buses: oriented arrows, numbered when there are several
     const arrows = [bp, ...others];
     arrows.forEach((one, k) => {
@@ -408,7 +418,7 @@ export class Minimap {
         g.fillText(String(k + 1), bx + 9, by - 7);
       }
     });
-    // echelle
+    // scale bar
     const m = [20, 50, 100, 200, 500, 1000, 2000].find((v) => v * z > 50) || 5000;
     g.fillStyle = '#222';
     g.fillRect(8, h - 22, m * z, 3);

@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * Prototype HD-2D : Grenoble reelle (relief IGN, bati et arbres OSM) en 3D basse resolution + sprites,
- * conduite libre, suivi du parcours de la ligne choisie (17, 18, N62), desserte des arrets aux horaires reels.
+ * HD-2D prototype: the real Grenoble (IGN relief, OSM buildings and trees) in low-resolution 3D + sprites,
+ * free driving, progress along the route of the chosen line (17, 18, N62), stops served at the real times.
  */
 import * as THREE from 'three';
 import { Track } from '../world/track.js';
@@ -57,6 +57,7 @@ import {
   tramStopLines,
 } from './tramSignals.js';
 import { TramSignalLook } from './tramSignals3d.js';
+import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
 import { BillboardPool } from './instances.js';
@@ -67,12 +68,15 @@ import { Player } from './player.js';
 import { INTERIOR_LAYER } from './interior.js';
 import { eyePosition, lookTarget, steeringWheelAngle } from './views.js';
 import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
+import { PatrolLog, patrolText, sensorReadings, spotEye } from './patrol.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { nextService, terminusChoice } from '../common/nextService.js';
 import { gameQuery } from '../common/seats.js';
+import { alongStops, busRearAxle, nearestVehicle, takeOverQuery, timeParam } from './takeOver.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
+import { OVERRIDES_KEY } from '../settings/overrides.js';
 import { bodyTilt, slopeAlong } from './tilt.js';
 import {
   assignPads,
@@ -176,7 +180,7 @@ const sounds = players.map((one) => new SoundPlayer(S.audio, mixer, speech, one.
 const sound = () => sounds[players.indexOf(player)];
 for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => mixer.wake());
 
-// ------------------------------------------------------------------ rendu
+// ------------------------------------------------------------------ rendering
 const canvas = /** @type {HTMLCanvasElement} */ ($('view'));
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
@@ -190,7 +194,7 @@ scene.fog = new THREE.Fog(fogColor, S.render.fogNear, S.render.fogFar);
 scene.background = fogColor;
 const camera = new THREE.PerspectiveCamera(32, 16 / 9, 1, S.render.viewDistance);
 
-// ciel en degrade (dome qui suit la camera)
+// gradient sky (dome following the camera)
 const sky = new THREE.Mesh(
   // just inside the far plane, so it is never clipped
   new THREE.SphereGeometry((S.render.viewDistance * 8) / 9, 24, 12),
@@ -217,7 +221,7 @@ const sky = new THREE.Mesh(
 sky.renderOrder = -1;
 scene.add(sky);
 
-// lumieres : ciel et sol, soleil (ou lune) avec les ombres autour du bus
+// lights: sky and ground, sun (or moon) with the shadows around the bus
 const hemi = new THREE.HemisphereLight();
 scene.add(hemi);
 const sun = new THREE.DirectionalLight();
@@ -288,7 +292,7 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-// ------------------------------------------------------------------ etat de jeu
+// ------------------------------------------------------------------ game state
 /** driving input held by each driving action */
 const DRIVE_KEYS = /** @type {const} */ ([
   ['accelerate', 'up'],
@@ -333,6 +337,9 @@ let precipitation = null;
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
 // the game starts at the first departure of the players: the others wait for theirs (#51)
 const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0]);
+// a vehicle taken over mid-route goes on at the time of the game it was taken in (#218)
+const takenAt = timeParam(new URLSearchParams(location.search).get('time'));
+if (takenAt !== null && players.length === 1) clock.t = takenAt;
 // every player leaves at once, its own clock showing its departure (#51): nobody waits at a terminus
 for (const one of players) one.clockOffset = one.departure - clock.t0;
 /** date of the game "YYYYMMDD" (#55), from the URL or the service @type {string} */
@@ -387,7 +394,9 @@ let fleet;
 let otherBuses;
 /**
  * @typedef {import('./fleet.js').FleetDirection & {line: string, route: number,
- *   tramLines: import('./tramSignals.js').TramStopLine[]}} TramDirection a tram route of the fleet (#140)
+ *   tramLines: import('./tramSignals.js').TramStopLine[], blockLines?: import('./tramSignals.js').TramStopLine[],
+ *   gtfsStops: number[]}} TramDirection a tram route of the fleet (#140), with the places of its stops along
+ *   its line route (#218)
  */
 /** the other trams, on the tram lines through the loaded tiles (#140), set by load() @type {Fleet} */
 let trams;
@@ -404,6 +413,8 @@ let networkRoutes = [];
 let networkStep = 0;
 /** line of each direction of the fleet: the chosen line, then the lines through its tiles @type {string[]} */
 let fleetLines = [];
+/** route of each direction of the fleet in its line file, to take its buses over (#218) @type {number[]} */
+let fleetRoutes = [];
 /** cars and bikes around the bus (#49) @type {Traffic} */
 let traffic;
 /** @type {TrafficLook} */
@@ -416,6 +427,8 @@ let signalLook;
 let tramSignalLook = null;
 /** junctions the trams call for priority at the last step (#139) @type {Set<number>} */
 let tramCalls = new Set();
+/** the block sections of the tram tracks (#237), set by load() @type {BlockSystem | null} */
+let blocks = null;
 /** people walking in the streets (#50) @type {Pedestrians} */
 let walkers;
 /** @type {BillboardPool} */
@@ -444,7 +457,7 @@ function toast(text, kind = 'info') {
 }
 
 /**
- * abscisse du point du trace le plus proche (recherche locale autour de `hint`, ou globale)
+ * distance along the route of its nearest point (local search around `hint`, or global)
  * @param {number} x @param {number} y @param {number} hint @param {number} win 0 = global search
  */
 function nearest(x, y, hint, win) {
@@ -590,7 +603,7 @@ function streamTiles(points) {
   }
 }
 
-// ------------------------------------------------------------------ chargement
+// ------------------------------------------------------------------ loading
 /** Draw the loading percentage (#201). @param {number} percent */
 function showLoadPercent(percent) {
   $('loadFill').style.width = percent + '%';
@@ -797,9 +810,16 @@ async function load() {
         dir: tramDirections.findIndex((d) => d.line === one.line.id && d.route === one.seat.route),
         dep: one.departure,
       })),
-    { light: (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red'), ...lightRule },
+    {
+      light: (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red'),
+      ...lightRule,
+      // the block signals (#237): the trams of the fleet are routes 0.. of the block sections
+      blockGap: (dir, key, front) => blocks?.gap(dir, key, front) ?? null,
+      appear: (dir, key, front) => blocks?.appear(dir, key, front, TRAM_SHAPE.tram.length) ?? true,
+    },
   );
   const otherPlaces = placePlayerStops(kerbs, tracks);
+  if (tracks) blocks = tramBlocks(tracks);
   loadProgress.step('world', 0, 1);
   $('loadMsg').textContent = t('game.loadingStreets');
   // one frame to draw the bar before the long build below
@@ -860,7 +880,10 @@ async function load() {
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
   // the signals of every tram route, once each where routes share their tracks (#235)
   const signalHeads = distinctPoles(
-    [...players.flatMap((one) => one.tramLines), ...tramDirections.flatMap((d) => d.tramLines)],
+    [
+      ...players.flatMap((one) => [...one.tramLines, ...one.blockLines]),
+      ...tramDirections.flatMap((d) => [...d.tramLines, ...(d.blockLines ?? [])]),
+    ],
     S.tramSignals.poleMerge,
   );
   tramSignalLook = new TramSignalLook(scene, signalHeads, (x, y) => hf.h(x, y), {
@@ -881,6 +904,7 @@ async function load() {
   }));
   for (const one of players) addVehicle(one);
   minimap = new Minimap($('map'), map, first.line);
+  minimap.onPick = pickOnMap;
   minimap.setTrack(first.track);
   minimap.setOtherStops(otherPlaces);
   const lineIds = networkData
@@ -910,7 +934,7 @@ async function load() {
     world.tiles.update(viewers(), Infinity);
   }
   if (debug) showDebug(true);
-  // mode test : ?auto&ff=40 -> simule 40 s d'un coup (pilote automatique)
+  // test mode: ?auto&ff=40 -> simulates 40 s at once (autopilot)
   const ff = +(new URLSearchParams(location.search).get('ff') || 0);
   for (let i = 0; i < ff * S.simulation.stepsPerSecond; i++) update(STEP);
   // the tiles around the start (or the test position), before the first frame
@@ -1024,6 +1048,7 @@ function playerLineFleet(serviceDay, drivable) {
   /** @type {{dir: number, dep: number}[]} */
   const own = [];
   fleetLines = [];
+  fleetRoutes = [];
   const busPlayers = players.filter((one) => !one.isTram);
   for (const id of new Set(busPlayers.map((one) => one.line.id))) {
     const owners = busPlayers.filter((one) => one.line.id === id);
@@ -1037,6 +1062,7 @@ function playerLineFleet(serviceDay, drivable) {
         : drivable(owners[0], i);
       directions.push({ ...drive, departures, lane: () => 0 });
       fleetLines.push(id);
+      fleetRoutes.push(i);
       for (const one of owners)
         if (one.seat.route === i) own.push({ dir: directions.length - 1, dep: one.departure });
     });
@@ -1130,6 +1156,58 @@ function addVehicle(one) {
     return light;
   });
   if (one.bus.trailer) scene.add(one.bus.trailer.group);
+}
+
+// ------------------------------------------------------------------ taking over a vehicle (#218)
+/** @typedef {{x: number, y: number, line: string, tram?: boolean, take?: import('./takeOver.js').TakeOver}} MapVehicle */
+
+/** The bus driven after taking a bus over: the player's own, a standard one after a tram (#218). */
+const takeOverBus = P.bus === 'tram' ? 'std' : P.bus;
+/** Where the bus taken over stands, its door `door` m along its route (the drive route keeps the distances
+ * of the line route). @param {number} door */
+const busBack = (door) => busRearAxle(door, busGeometry(S, takeOverBus));
+
+/**
+ * A click on the minimap: the vehicle under it is offered to the player of a solo game; elsewhere the
+ * debug mode teleports there.
+ * @param {number} x @param {number} y @param {number} perPixel m of one CSS pixel
+ */
+function pickOnMap(x, y, perPixel) {
+  const shown = /** @type {readonly MapVehicle[]} */ (minimap.shown);
+  const vehicle = players.length === 1 ? nearestVehicle(shown, x, y, S.takeOver.pickPixels * perPixel) : null;
+  if (vehicle?.take) void offerTakeOver(vehicle.take);
+  else pickPlace(x, y);
+}
+
+/**
+ * Ask the player whether to take over a vehicle (its line, departure and terminus; the current service is
+ * lost), the game stopped meanwhile; then resume the game in it.
+ * @param {import('./takeOver.js').TakeOver} take
+ */
+async function offerTakeOver(take) {
+  const box = /** @type {HTMLDialogElement} */ ($('takeOverBox'));
+  if (box.open) return;
+  const wasPaused = paused;
+  paused = true;
+  const data = take.line === player.line.id ? player.line : await fetchLine(take.line);
+  const route = data?.routes[take.route];
+  const terminus = route?.stops[route.stops.length - 1]?.name ?? route?.headsign ?? '';
+  $('takeOverText').textContent = t('takeOver.question', { line: take.line, time: hm(take.dep), terminus });
+  box.onclose = () => {
+    if (box.returnValue === 'take') {
+      location.href =
+        'hd2d.html?' +
+        takeOverQuery(take, { day: timetableDay, date: P.date }, takeOverBus, player.time(clock.t));
+    } else paused = wasPaused;
+  };
+  box.returnValue = '';
+  box.showModal();
+}
+
+/** A line file, or null when it cannot be read. @param {string} id */
+async function fetchLine(id) {
+  const res = await fetch('data/grenoble/lines/' + encodeURIComponent(id) + '.json');
+  return res.ok ? /** @type {Promise<import('../common/types.js').LineData>} */ (res.json()) : null;
 }
 
 /**
@@ -1270,7 +1348,9 @@ function callJunctions() {
  */
 function tramRules(tram) {
   const p = S.tramSignals;
-  const run = runAtStop(player.tramLines, player.tramFront, tram.front, (group) => signals.tramLight(group));
+  const run = runAtStop(tramSignalsOf(player), player.tramFront, tram.front, (group) =>
+    tramLight(group, blockKey(player)),
+  );
   // the farthest point reached: a signal passed again after backing up is not run twice (#165)
   player.tramFront = Math.max(player.tramFront, tram.front);
   if (run && tram.v >= p.runMinSpeed) {
@@ -1385,6 +1465,98 @@ function tramAt(x, y) {
 }
 
 /**
+ * The block sections of the tram tracks (#237): built on the track graph for the routes of the fleet, then
+ * those of the players' trams, cut at the platforms where their fronts stop; gives each its block signals.
+ * @param {import('./tram.js').TracksData} tracks
+ */
+function tramBlocks(tracks) {
+  const tramPlayers = players.filter((one) => one.isTram);
+  const routes = [
+    ...tramDirections.map((d) => ({ edges: tracks.routes[d.line][d.route].edges, rail: d.track })),
+    ...tramPlayers.map((one) => ({
+      edges: tracks.routes[one.line.id][one.seat.route].edges,
+      rail: one.driveTrack,
+    })),
+  ];
+  const cuts = [
+    ...tramDirections.flatMap((d) => d.track.stops.map((stop) => d.track.pos(stop.s))),
+    ...tramPlayers.flatMap((one) => one.tramStopList.map((stop) => one.driveTrack.pos(stop.front))),
+  ];
+  const length = TRAM_SHAPE.tram.length;
+  const layout = buildBlocks(tracks, routes, cuts, S.tramBlocks, {
+    length,
+    setback: S.tramSignals.poleSetback,
+    tolerance: S.tramDrive.trackTolerance,
+  });
+  // block signals come after the junction groups in the tram signal groups
+  const base = signals.junctions.length;
+  /** @param {number} route @returns {import('./tramSignals.js').TramStopLine[]} */
+  const linesOf = (route) =>
+    layout.routes[route].entries.map((e) => ({
+      s: e.s,
+      clear: e.s,
+      group: base + e.signal,
+      ...layout.signals[e.signal],
+    }));
+  tramDirections.forEach((d, k) => (d.blockLines = linesOf(k)));
+  tramPlayers.forEach((one, k) => {
+    one.blockRoute = tramDirections.length + k;
+    one.blockLines = linesOf(one.blockRoute);
+    // the autopilot stops at the block signals too
+    one.ownStopLines = tramSignalsOf(one).map((l) => ({
+      s: l.s,
+      group: l.group,
+      phase: /** @type {0} */ (0),
+    }));
+  });
+  if (debug)
+    console.info(
+      `tram blocks: ${layout.count} (${layout.zones} junction areas), ${layout.signals.length} block signals`,
+    );
+  return new BlockSystem(layout, S.tramBlocks, S.tramDrive.braking);
+}
+
+/** The junction and block signals on the way of a player's tram, in order (#237). @param {Player} one */
+function tramSignalsOf(one) {
+  return [...one.tramLines, ...one.blockLines].sort((a, b) => a.s - b.s);
+}
+
+/**
+ * Light of a tram signal: a junction (#139), or a block signal after them (#237), as the tram `key` sees
+ * it (its own block does not close it); as drawn, without a key.
+ * @param {number} group @param {string} [key] @returns {import('./tramSignals.js').TramLight}
+ */
+function tramLight(group, key) {
+  const base = signals.junctions.length;
+  return group < base ? signals.tramLight(group) : blocks ? blocks.light(group - base, key) : 'go';
+}
+
+/** The key of a player's tram in the block sections. @param {Player} one */
+function blockKey(one) {
+  return 'player' + players.indexOf(one);
+}
+
+/** Every tram on the block sections: the players' (not through the others in ghost mode) and the fleet's. */
+function blockTrams() {
+  const length = TRAM_SHAPE.tram.length;
+  return [
+    ...players.flatMap((one) =>
+      one.rail && !ghost
+        ? [{ key: blockKey(one), route: one.blockRoute, front: one.rail.front, length, v: one.rail.v }]
+        : [],
+    ),
+    ...trams.buses.map((b) => ({
+      key: b.dir + ':' + b.dep,
+      route: b.dir,
+      front: b.s,
+      length,
+      v: b.v,
+      fleet: true,
+    })),
+  ];
+}
+
+/**
  * The middle of a player's tram, its whole length, for the other vehicles: its drive centre is the middle of
  * its front module only (#236).
  * @param {Player} one
@@ -1472,6 +1644,7 @@ function update(dt) {
     one.rail ? tramPlace(one) : { ...centres[k], h: one.drive.h, length: one.length },
   );
   fleet.update(clock.t, dt, places);
+  blocks?.update(blockTrams(), dt);
   trams.update(clock.t, dt, places);
   const busDiscs = trafficObstacles();
   signals.advance(dt);
@@ -1489,6 +1662,7 @@ function update(dt) {
     blocked: (x, y) => busDiscs.some((o) => Math.hypot(o.x - x, o.y - y) < o.r),
   });
   forEachPlayer(() => followService(dt));
+  if (patrolLog) withPlayer(0, patrolSense);
 }
 
 /**
@@ -1577,7 +1751,7 @@ function followService(dt) {
     toast(t('toast.redLight'), 'bad');
   }
 
-  // suivi du parcours
+  // progress along the route
   const c = player.drive.center;
   let n = nearest(c.x, c.y, player.progress, 60);
   if (n.d > 25) {
@@ -1651,12 +1825,12 @@ function tramHud(tram) {
       distance: Math.round(ahead.distance / 10) * 10,
     });
   }
-  const next = player.tramLines.find(
+  const next = tramSignalsOf(player).find(
     (l) => l.s >= tram.front - 1 && l.s - tram.front < S.tramSignals.callDistance,
   );
   for (const id of ['tramSignal', 'cabSignal']) {
     player.hud[id].hidden = !next;
-    player.hud[id].className = 'tramSignal ' + (next ? signals.tramLight(next.group) : '');
+    player.hud[id].className = 'tramSignal ' + (next ? tramLight(next.group, blockKey(player)) : '');
   }
 }
 
@@ -1679,7 +1853,7 @@ function autopilot() {
     player.ownStopLines,
     front,
     player.rail
-      ? (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red')
+      ? (group) => (tramLight(group, blockKey(player)) === 'go' ? 'green' : 'red')
       : (group, phase) => signals.light(group, phase),
     player.autopilotHolds ? 0 : player.drive.v,
     lightRule,
@@ -1768,7 +1942,7 @@ function busWaitAnchors(place, shelter) {
   return [{ x: place.x, y: place.y, h: place.h, front: -0.3, back: 0.8 }];
 }
 
-// ------------------------------------------------------------------ rendu
+// ------------------------------------------------------------------ rendering
 const tmpV = new THREE.Vector3();
 
 /**
@@ -1795,7 +1969,7 @@ function renderRearBody(dt, surface) {
  * @param {number} dt
  */
 function placeVehicle(dt) {
-  // bus : position, cap, assiette selon le relief
+  // bus: position, heading, attitude on the slope
   const g = player.bus.group,
     c = player.drive.center;
   /** @param {number} x @param {number} y */
@@ -1804,27 +1978,7 @@ function placeVehicle(dt) {
   const z = sh(c.x, c.y);
   g.position.set(player.drive.x, player.busZ, -player.drive.y);
   g.rotation.set(0, player.drive.h, 0);
-  /** surface height at a point of the bus frame (ahead, to the right), with its distance from the bus point */
-  const sample = (/** @type {number} */ ahead, /** @type {number} */ side) => {
-    const q = player.drive.point(ahead, side);
-    return { z: sh(q.x, q.y), distance: Math.hypot(ahead, side) };
-  };
-  const tilt = bodyTilt(
-    {
-      front: sample(player.shape.bodyLength - player.shape.rearOverhang, 0),
-      rear: sample(-player.shape.rearOverhang, 0),
-      left: sample(player.shape.wheelbase / 2, -1.2),
-      right: sample(player.shape.wheelbase / 2, 1.2),
-    },
-    player.busZ,
-    player.shape.bodyLength,
-    2.4,
-    S.drive,
-  );
-  const pitch = tilt.pitch;
-  const roll =
-    tilt.roll +
-    ((player.drive.v * player.drive.v * Math.tan(player.drive.delta)) / player.shape.wheelbase) * 0.012;
+  const { roll, pitch } = bodyPose();
   player.bus.body.rotation.set(roll, 0, pitch);
   player.bus.setBrake(player.drive.braking || !player.doors.closed);
   showIndicators();
@@ -1849,16 +2003,44 @@ function placeVehicle(dt) {
   );
 }
 
+/**
+ * Roll and pitch of the current player's body (rad): it follows the surface under its corners, and leans
+ * out of the bends.
+ */
+function bodyPose() {
+  /** surface height at a point of the bus frame (ahead, to the right), with its distance from the bus point */
+  const sample = (/** @type {number} */ ahead, /** @type {number} */ side) => {
+    const q = player.drive.point(ahead, side);
+    return { z: hf.surface(q.x, q.y, player.busZ), distance: Math.hypot(ahead, side) };
+  };
+  const tilt = bodyTilt(
+    {
+      front: sample(player.shape.bodyLength - player.shape.rearOverhang, 0),
+      rear: sample(-player.shape.rearOverhang, 0),
+      left: sample(player.shape.wheelbase / 2, -1.2),
+      right: sample(player.shape.wheelbase / 2, 1.2),
+    },
+    player.busZ,
+    player.shape.bodyLength,
+    2.4,
+    S.drive,
+  );
+  const lean =
+    ((player.drive.v * player.drive.v * Math.tan(player.drive.delta)) / player.shape.wheelbase) * 0.012;
+  return { roll: tilt.roll + lean, pitch: tilt.pitch };
+}
+
 /** @param {number} dt */
 function render(dt) {
   forEachPlayer(() => placeVehicle(dt));
+  if (patrolLog) patrolReport();
   world.water.uniforms.time.value += dt;
   world.landmarks?.update(clock.t);
   for (const one of players) one.crowd.update(dt, one.service.onBoard);
   streamTiles(viewers());
   world.tiles.update(viewers(), S.tiles.buildBudget);
   signalLook.update();
-  tramSignalLook?.update((group) => signals.tramLight(group));
+  tramSignalLook?.update(tramLight);
   if (stress) stress.update(dt, { ...players[0].drive.center, h: players[0].drive.h });
   renderer.info.reset(); // counted over the whole frame (post-processing and mirrors draw several passes)
   forEachPlayer((_, k) => renderView(dt, layout.views[k]));
@@ -1870,11 +2052,40 @@ function render(dt) {
   hud();
   // the simulated buses (the chosen line and the lines through its tiles), then the timetable of the others
   const simulated = [
-    ...fleet.buses.map((b) => ({ x: b.x, y: b.y, line: fleetLines[b.dir], tram: false })),
-    ...trams.buses.map((b) => ({ x: b.x, y: b.y, line: tramDirections[b.dir].line, tram: true })),
+    ...fleet.buses.map((b) => ({
+      x: b.x,
+      y: b.y,
+      line: fleetLines[b.dir],
+      tram: false,
+      take: { line: fleetLines[b.dir], route: fleetRoutes[b.dir], dep: b.dep, s: busBack(b.s), tram: false },
+    })),
+    ...trams.buses.map((b) => {
+      const d = tramDirections[b.dir];
+      const back = alongStops(
+        b.s - TRAM_SHAPE.bodyLength,
+        d.track.stops.map((stop) => stop.s),
+        d.gtfsStops,
+      );
+      return {
+        x: b.x,
+        y: b.y,
+        line: d.line,
+        tram: true,
+        take: { line: d.line, route: d.route, dep: b.dep, s: back, tram: true },
+      };
+    }),
   ];
   const skip = new Set([...fleetLines, ...tramDirections.map((d) => d.line)]);
-  const scheduled = networkBuses(networkRoutes, networkStep, clock.t, S.fleet, skip);
+  const scheduled = networkBuses(networkRoutes, networkStep, clock.t, S.fleet, skip).map((o) => ({
+    ...o,
+    take: {
+      line: o.line,
+      route: o.route,
+      dep: o.dep,
+      s: o.tram ? o.s - TRAM_SHAPE.bodyLength : busBack(o.s),
+      tram: o.tram,
+    },
+  }));
   const first = players[0];
   const c = first.drive.center;
   const others = players.slice(1).map((one) => ({ ...one.drive.center, h: one.drive.h }));
@@ -1926,7 +2137,7 @@ function renderView(dt, rect) {
   stress?.draw(cx, cy);
   lightView();
   followPrecipitation(inside !== null, rect.h);
-  // soleil et ombres centres sur le bus
+  // sun and shadows centred on the bus
   sun.target.position.set(c.x, z, -c.y);
   sun.position.copy(tmpV.copy(sunDir).multiplyScalar(400).add(sun.target.position));
   const post = player.post;
@@ -1965,6 +2176,7 @@ async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, 
       if (!departures.length) return;
       directions.push({ ...drivable(route, other.step), departures, lane: () => 0 });
       fleetLines.push(other.id);
+      fleetRoutes.push(i);
     });
     await lineDone(k + 1, others.length);
   }
@@ -2024,6 +2236,7 @@ async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
         tramLines,
         line: data.id,
         route: i,
+        gtfsStops: route.stops.map((stop) => stop.s),
       });
     });
   return out;
@@ -2304,6 +2517,7 @@ function teleport(x, y, h = player.drive.h) {
  * @param {number} x @param {number} y
  */
 function pickPlace(x, y) {
+  if (!debug) return;
   if (player.rail) return void teleport(x, y);
   const reach = S.debug.pickReach;
   const spot = laneSpot(pickLanes, x, y, reach, pickSizes);
@@ -2337,19 +2551,11 @@ function openReport() {
     route: P.route,
     vehicle: player.isTram ? 'tram' : P.bus,
   };
+  // a patrol report waiting for its screenshot gets it as well (#224)
+  const waiting = shotRequest;
   shotRequest = (source) => {
-    const width = Math.min(640, source.width);
-    const shot = document.createElement('canvas');
-    shot.width = width;
-    shot.height = Math.round((source.height * width) / source.width);
-    /** @type {CanvasRenderingContext2D} */ (shot.getContext('2d')).drawImage(
-      source,
-      0,
-      0,
-      shot.width,
-      shot.height,
-    );
-    if (reportDraft) reportDraft.shot = shot.toDataURL('image/jpeg', 0.7);
+    waiting?.(source);
+    if (reportDraft) reportDraft.shot = reportShot(source);
   };
   const kinds = /** @type {HTMLSelectElement} */ ($('reportKind'));
   if (!kinds.options.length)
@@ -2408,6 +2614,107 @@ function exportReports() {
   toast(t('report.exported', { count: list.length }), 'info');
 }
 
+/**
+ * Screenshot of a report: the frame just drawn, at most 640 px wide, as a JPEG data URL.
+ * @param {HTMLCanvasElement} source
+ */
+function reportShot(source) {
+  const width = Math.min(640, source.width);
+  const shot = document.createElement('canvas');
+  shot.width = width;
+  shot.height = Math.round((source.height * width) / source.width);
+  /** @type {CanvasRenderingContext2D} */ (shot.getContext('2d')).drawImage(
+    source,
+    0,
+    0,
+    shot.width,
+    shot.height,
+  );
+  return shot.toDataURL('image/jpeg', 0.7);
+}
+
+// ------------------------------------------------------------------ patrol mode (#224)
+/** the reports of the patrol (?auto&patrol): its sensors read the first player's vehicle at each step */
+const patrolLog = P.auto && P.patrol ? new PatrolLog(S.patrol) : null;
+/** what the sensors read at the step before @type {import('./patrol.js').PatrolSample | null} */
+let patrolBefore = null;
+/** new defects waiting for the next frame and its screenshot @type {{reading: import('./patrol.js').Reading, sample: import('./patrol.js').PatrolSample}[]} */
+const patrolPending = [];
+
+/**
+ * Read the sensors on the current player's vehicle at a simulation step, so that a fast-forward (`ff=`,
+ * `fast=`) is sensed as well, and keep each new defect for the next frame.
+ */
+function patrolSense() {
+  if (!patrolLog) return;
+  const { x, y, h } = player.drive;
+  const surfaces = [hf.h(x, y), hf.deckAt(x, y), hf.tunnelAt(x, y)].filter((z) => z !== null);
+  const sample = {
+    x,
+    y,
+    h,
+    z: player.busZ,
+    ...bodyPose(),
+    surfaces,
+    held: player.trafficWait,
+    offRoute: player.offT,
+    bumps: player.collisions,
+  };
+  for (const reading of sensorReadings(sample, patrolBefore, S.patrol))
+    if (patrolLog.accept(reading, x, y)) patrolPending.push({ reading, sample });
+  patrolBefore = sample;
+}
+
+/** Send the defects found since the last frame with the view of this one, and show where the patrol is. */
+function patrolReport() {
+  const one = players[0];
+  document.body.dataset.patrol = JSON.stringify({
+    progress: Math.round(one.progress),
+    length: Math.round(one.track.length),
+    reports: patrolLog?.spots.length ?? 0,
+    // the autopilot does not serve the terminus: the run ends where its route does
+    done: one.finished || one.progress >= one.track.length - S.patrol.arrivalMargin,
+  });
+  // a report window waiting for its screenshot keeps it
+  if (!patrolPending.length || shotRequest) return;
+  const found = patrolPending.splice(0);
+  shotRequest = (source) => void sendPatrolReports(found, one, reportShot(source));
+}
+
+/**
+ * Send the reports of the sensors that fired (or keep them in the browser). A defect still in view gets
+ * the screenshot and the eye of the frame just drawn, one left behind during a fast-forward a view from
+ * above its spot.
+ * @param {{reading: import('./patrol.js').Reading, sample: import('./patrol.js').PatrolSample}[]} found
+ * @param {Player} one @param {string} shot
+ */
+async function sendPatrolReports(found, one, shot) {
+  const eye = eyeOf(
+    camera.position,
+    camera.getWorldDirection(new THREE.Vector3()),
+    hf.h(camera.position.x, -camera.position.z),
+  );
+  const here = one.drive;
+  for (const { reading, sample } of found) {
+    const inView = Math.hypot(sample.x - here.x, sample.y - here.y) < S.patrol.shotReach;
+    /** @type {import('./reports.js').Report} */
+    const report = {
+      kind: 'other',
+      text: patrolText(reading),
+      x: sample.x,
+      y: sample.y,
+      z: sample.z,
+      eye: inView ? eye : spotEye(sample, S.patrol),
+      line: one.line.id,
+      route: one.seat.route,
+      vehicle: one.isTram ? 'tram' : one.seat.bus,
+      ...(inView ? { shot } : {}),
+    };
+    if (!(await sendReport((url, init) => fetch(url, init), report)))
+      keepReport(storage(), report, new Date());
+  }
+}
+
 $('reportBox').addEventListener('close', () => void closeReport());
 $('reportExport').addEventListener('click', exportReports);
 
@@ -2430,7 +2737,6 @@ function setFlying(on) {
 /** Show or hide what the debug mode adds to the screen. @param {boolean} on */
 function showDebug(on) {
   $('debug').hidden = !on;
-  minimap.onPick = on ? pickPlace : null;
   if (on) void loadReportMarks();
   else minimap.marks = [];
   toast(t(on ? 'debug.on' : 'debug.off'), 'info');
@@ -2523,7 +2829,7 @@ function debugPanel() {
   });
 }
 
-// ------------------------------------------------------------------ manettes (#51)
+// ------------------------------------------------------------------ gamepads (#51)
 /** state of each gamepad at the last frame, by browser index @type {Map<number, import('../common/gamepad.js').PadState>} */
 const padsBefore = new Map();
 /** player of each gamepad, by browser index @type {Map<number, number>} */
@@ -2588,9 +2894,9 @@ function usePad(before, pad, dt) {
   }
 }
 
-/** Whether the defect report box is open: it takes the controls (#193). */
+/** Whether the defect report box (#193) or the take-over question (#218) is open: it takes the controls. */
 function reportOpen() {
-  return /** @type {HTMLDialogElement} */ ($('reportBox')).open;
+  return ['reportBox', 'takeOverBox'].some((id) => /** @type {HTMLDialogElement} */ ($(id)).open);
 }
 
 /** Help bar of the keyboard, or of the gamepad while one is connected. */
@@ -2611,7 +2917,7 @@ function showHelp(pad) {
 }
 showHelp(false);
 
-// ------------------------------------------------------------------ boucle
+// ------------------------------------------------------------------ loop
 let last = performance.now(),
   acc = 0;
 const STEP = 1 / S.simulation.stepsPerSecond;
@@ -2624,7 +2930,8 @@ function frame(t) {
   if (!running) return;
   pollPads(el);
   if (!paused) {
-    acc += el;
+    // the autopilot may run the simulation faster than the clock (?auto&fast=4, #224)
+    acc += el * (P.auto ? P.fast : 1);
     while (acc >= STEP) {
       update(STEP);
       acc -= STEP;
@@ -2791,8 +3098,8 @@ function runAction(action, repeat) {
 const SHARED_ACTIONS = /** @type {const} */ (['map', 'pause', 'menu']);
 
 addEventListener('keydown', (e) => {
-  // typing a report drives nothing (#193)
-  if (/** @type {HTMLDialogElement} */ ($('reportBox')).open) return;
+  // typing a report drives nothing (#193), nor answering the take-over question (#218)
+  if (reportOpen()) return;
   if (holdDriveKey(e.code, true)) e.preventDefault();
   if (!running) return;
   for (const action of SEAT_ACTIONS) {
@@ -2816,7 +3123,7 @@ addEventListener('blur', () => {
   releaseKeys();
   for (const one of sounds) one.hornStop();
 });
-// camera libre : glisser avec le bouton gauche sur la vue 3D
+// free camera: drag with the left button on the 3D view
 /** where the drag is and the player whose view it turns (#51) @type {{x: number, y: number, seat: number} | null} */
 let orbitDrag = null;
 canvas.addEventListener('pointerdown', (e) => {
@@ -2878,7 +3185,7 @@ function storage() {
 async function boot() {
   try {
     await initI18n({ language: preferences.language, bindings, seats, pad: padBindings });
-    return applyPreferences(await loadSettings(), preferences);
+    return applyPreferences(await loadSettings(storage()), preferences);
   } catch (e) {
     showLoadError(e);
     throw e;
@@ -2891,6 +3198,8 @@ function showLoadError(e) {
   let text = message;
   try {
     text = t('game.loadError', { error: message });
+    // a parameter changed on the settings page (#238) may be the cause: say where to reset it
+    if (storage()?.getItem(OVERRIDES_KEY)) text += ' ' + t('game.overridesHint');
   } catch {
     // the language file itself is missing: show the raw error
   }

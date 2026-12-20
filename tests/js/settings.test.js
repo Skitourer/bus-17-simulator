@@ -134,4 +134,18 @@ describe('loadSettings', () => {
     vi.stubGlobal('fetch', async () => ({ ok: true, json }));
     await expect(loadSettings()).rejects.toThrow('settings: game.json is not valid JSON (Unexpected token)');
   });
+
+  it('lays the values changed on the settings page over the file, and ignores the refused ones (#238)', async () => {
+    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => structuredClone(game) }));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const stored = { 'bus.wheelbase': game.bus.wheelbase.min, 'bus.nothing': 1 };
+    const storage = { getItem: () => JSON.stringify(stored) };
+    const settings = await loadSettings(storage);
+    expect(settings.bus.wheelbase).toBe(game.bus.wheelbase.min);
+    expect(warn).toHaveBeenCalledWith('settings: changed values ignored: bus.nothing');
+    // without a storage (the menu), the file alone
+    expect((await loadSettings()).bus.wheelbase).toBe(game.bus.wheelbase.value);
+    expect((await loadSettings(null)).bus.wheelbase).toBe(game.bus.wheelbase.value);
+    warn.mockRestore();
+  });
 });
