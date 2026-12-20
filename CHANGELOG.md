@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.4.0...v0.5.0) (2026-12-20)
+
+
+### Features
+
+* **touch:** play a whole service on a phone, lot 2 ([#286](https://github.com/Skitourer/bus-17-simulator/issues/286)) ([cfaa86e](https://github.com/Skitourer/bus-17-simulator/commit/cfaa86e3566d715d889fd9b1cb4a004ce573a9f4)), refs [#281](https://github.com/Skitourer/bus-17-simulator/issues/281)
+
+
+### Bug Fixes
+
+* **streets:** paired carriageways level again, no cross slope counted under decks ([#284](https://github.com/Skitourer/bus-17-simulator/issues/284)) ([3ad7f2a](https://github.com/Skitourer/bus-17-simulator/commit/3ad7f2a5e2a4f54d1eacc4ed5c70198c453f9e40)), refs [#150](https://github.com/Skitourer/bus-17-simulator/issues/150)
+
+
+### Performance Improvements
+
+* phone preset for a smoother game on a phone ([#287](https://github.com/Skitourer/bus-17-simulator/issues/287)) ([bc6e605](https://github.com/Skitourer/bus-17-simulator/commit/bc6e6057e3b4f2ecd4b172302f702ad1486b1d47)), refs [#281](https://github.com/Skitourer/bus-17-simulator/issues/281)
+
 ## [0.4.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.3.0...v0.4.0) (2026-12-20)
 
 
