@@ -375,6 +375,7 @@ function makeInterior(geometry, S, line) {
   box([front - 0.12, HEADER - 0.1, -half + 0.1], [front - 0.04, HEADER, half - 0.1], '#2b2e35');
   // the seats of every module, each in the frame of its room, which follows its module through curves (#278)
   group.userData.roomSeats = rooms.map((room) => room.seats);
+  group.userData.roomStanding = rooms.map((room) => room.standing);
   group.userData.seatRooms = roomGroups;
   // no steering wheel in a tram: the game turns this empty group
   group.userData.wheel = new THREE.Group();
