@@ -4250,6 +4250,34 @@
       "min": 0,
       "max": 1,
       "doc": "Share of the gravity along the slope felt by the tram, like the bus."
+    },
+    "trackTolerance": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Another tram is on the same track when its body points lie within this distance of the track axis (#236): well below the 2.5 to 3.5 m between the two tracks of a Grenoble double track, above the resampling error."
+    },
+    "contactGap": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "The player's tram stops this far from another tram on its track, ahead or behind (#236)."
+    },
+    "bumpSpeed": {
+      "value": 1,
+      "unit": "m/s",
+      "min": 0,
+      "max": 5,
+      "doc": "Faster than this when the player's tram touches another tram, the contact counts as a collision (#236), like the bus against a building."
+    },
+    "bumpCooldown": {
+      "value": 0.6,
+      "unit": "s",
+      "min": 0,
+      "max": 5,
+      "doc": "Shortest time between two reported collisions of the tram, like the bus."
     }
   },
   "tramCar": {

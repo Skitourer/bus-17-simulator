@@ -6,6 +6,7 @@
  * Frame: x east, y north (m), heading h = math angle (0 = east, counter-clockwise).
  */
 import { Drive } from './drive.js';
+import { projectOnTrack } from './fleet.js';
 
 /** @typedef {import('../settings/settings.js').Settings} Settings */
 /** @typedef {import('../world/track.js').Track} Track */
@@ -272,6 +273,11 @@ export class RailDrive extends Drive {
     /** @type {Track | null} */
     this.rail = null;
     this.front = 0;
+    this.contact = params;
+    // time since the last collision (s), as for the bus: assigned here too for the type checker
+    this.bump = 0;
+    /** farthest and nearest place of the front, clear of the other trams on the track (#236) */
+    this.limits = NO_LIMITS;
   }
 
   /** @param {Track} rail */
@@ -323,7 +329,7 @@ export class RailDrive extends Drive {
 
   /**
    * Traction and brake only, backing up slowly on a new press of the brake (#165); the tram stops at either
-   * end of its track, its whole length on it.
+   * end of its track, its whole length on it, and against another tram on it: a collision when fast (#236).
    * @param {import('../common/types.js').DriveInput} inp @param {number} dt
    * @param {{slope: (x: number, y: number, hd: number) => number}} hf
    * @returns {'bump' | null}
@@ -331,7 +337,19 @@ export class RailDrive extends Drive {
   update(inp, dt, hf) {
     this.accelerate(inp, dt, hf);
     const rail = /** @type {Track} */ (this.rail);
+    /** @type {'bump' | null} */
+    let ev = null;
+    this.bump += dt;
     let front = this.front + this.v * dt;
+    // another tram on the track: the tram stops against it, never pushed back by it (#236)
+    const clear =
+      this.v > 0 ? Math.max(this.front, this.limits.ahead) : Math.min(this.front, this.limits.behind);
+    if (this.v > 0 ? front > clear : front < clear) {
+      if (this.bump > this.contact.bumpCooldown && Math.abs(this.v) > this.contact.bumpSpeed) ev = 'bump';
+      this.bump = 0;
+      front = clear;
+      this.hold();
+    }
     if (front >= rail.length) {
       front = rail.length;
       this.hold();
@@ -340,9 +358,63 @@ export class RailDrive extends Drive {
       this.hold();
     }
     this.moveTo(front);
-    this.bump += dt;
-    return null;
+    return ev;
   }
+}
+
+/** No other tram in the way. */
+export const NO_LIMITS = Object.freeze({ ahead: Infinity, behind: -Infinity });
+
+/**
+ * Points along the body of a tram whose front is `front` m along its track, every `step` m from its front
+ * to its back.
+ * @param {Track} track @param {number} front @param {number} length (m) @param {number} step (m)
+ * @returns {{x: number, y: number}[]}
+ */
+export function tramBody(track, front, length, step) {
+  const out = [];
+  for (let s = front; s > front - length; s -= step) out.push(track.pos(s));
+  out.push(track.pos(front - length));
+  return out;
+}
+
+/**
+ * The stretches of `rail` covered by other trams (#236): the points of each body within `tolerance` m of
+ * the track, searched within `window` m of `hint`, as [from, to] m along it. A tram on the other track of a
+ * double track covers nothing, a tram crossing it a short stretch.
+ * @param {Track} rail @param {readonly {x: number, y: number}[][]} bodies @param {number} hint
+ * @param {number} window @param {number} tolerance @returns {{from: number, to: number}[]}
+ */
+export function railSpans(rail, bodies, hint, window, tolerance) {
+  const out = [];
+  for (const body of bodies) {
+    let from = Infinity,
+      to = -Infinity;
+    for (const point of body) {
+      const p = projectOnTrack(rail, point.x, point.y, hint, window);
+      if (p.d >= tolerance) continue;
+      from = Math.min(from, p.s);
+      to = Math.max(to, p.s);
+    }
+    if (from <= to) out.push({ from, to });
+  }
+  return out;
+}
+
+/**
+ * Where the front of a tram `length` m long may go among the stretches covered by other trams (#236):
+ * `gap` m before the nearest one ahead of its middle, and with its back `gap` m after the nearest one
+ * behind. Judged by the middles, a tram that crept into the other one still knows which way is free.
+ * @param {readonly {from: number, to: number}[]} spans @param {number} front @param {number} length
+ * @param {number} gap @returns {{ahead: number, behind: number}}
+ */
+export function railLimits(spans, front, length, gap) {
+  let ahead = Infinity,
+    behind = -Infinity;
+  for (const { from, to } of spans)
+    if ((from + to) / 2 >= front - length / 2) ahead = Math.min(ahead, from - gap);
+    else behind = Math.max(behind, to + length + gap);
+  return { ahead, behind };
 }
 
 /**

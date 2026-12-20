@@ -87,13 +87,17 @@ import { doorSound, masterGain, menuMusicGain, reverseAlarm, stopBell, viewPan }
 import { createMusic, fadeOutMusic, playMusic } from '../common/music.js';
 import { blinkOn } from './indicators.js';
 import {
+  NO_LIMITS,
   RailDrive,
   doorOffsets,
   modulePoses,
   railChain,
   railGuide,
+  railLimits,
+  railSpans,
   resample,
   tramGeometry,
+  tramBody,
   tramHit,
   tramStops,
 } from './tram.js';
@@ -760,7 +764,8 @@ async function load() {
   // the trams stop at their own signals (#139), the front of the tram at its platforms
   trams = new Fleet(
     tramDirections,
-    S.fleet,
+    // on one track, the player's tram blocks them whichever way it heads; the other track does not (#236)
+    { ...S.fleet, laneTolerance: S.tramDrive.trackTolerance, headingTolerance: Infinity },
     { bodyLength: TRAM_SHAPE.tram.length, bodyWidth: TRAM_SHAPE.bodyWidth, frontDoorSetback: 0 },
     players
       .filter((one) => one.isTram)
@@ -1286,6 +1291,32 @@ function tramAt(x, y) {
 }
 
 /**
+ * The middle of a player's tram, its whole length, for the other vehicles: its drive centre is the middle of
+ * its front module only (#236).
+ * @param {Player} one
+ */
+function tramPlace(one) {
+  const pos = one.driveTrack.pos(/** @type {RailDrive} */ (one.rail).front - one.length / 2);
+  return { x: pos.x, y: pos.y, h: pos.h, length: one.length };
+}
+
+/**
+ * How far the front of a player's tram may go, clear of the trams of the fleet on its track (#236).
+ * @param {RailDrive} rail
+ */
+function tramLimits(rail) {
+  const track = /** @type {Track} */ (rail.rail),
+    length = TRAM_SHAPE.tram.length;
+  const middle = track.pos(rail.front - length / 2);
+  // two lengths apart at most, the middles of two trams on one track can touch
+  const bodies = trams.buses
+    .filter((b) => Math.hypot(b.x - middle.x, b.y - middle.y) < 2 * length)
+    .map((b) => tramBody(tramDirections[b.dir].track, b.s, length, track.step));
+  const spans = railSpans(track, bodies, rail.front - length / 2, 2 * length, S.tramDrive.trackTolerance);
+  return railLimits(spans, rail.front, length, S.tramDrive.contactGap);
+}
+
+/**
  * Whether a player's vehicle is about to drive over a point, by the rule of Traffic.approaching (#51).
  * @param {number} x @param {number} y @param {boolean} impatient only when very close
  */
@@ -1343,7 +1374,9 @@ function update(dt) {
     drivePlayer(dt);
   });
   const centres = players.map((one) => one.drive.center);
-  const places = players.map((one, k) => ({ ...centres[k], h: one.drive.h, length: one.length }));
+  const places = players.map((one, k) =>
+    one.rail ? tramPlace(one) : { ...centres[k], h: one.drive.h, length: one.length },
+  );
   fleet.update(clock.t, dt, places);
   trams.update(clock.t, dt, places);
   const busDiscs = trafficObstacles();
@@ -1398,6 +1431,7 @@ function drivePlayer(dt) {
     if (alarm.beep) sound().reverseBeep();
   }
   const walls = obstacles(solid, hf, () => player.busZ, ghost);
+  if (player.rail) player.rail.limits = ghost ? NO_LIMITS : tramLimits(player.rail);
   /** @param {number} x @param {number} y */
   const onSurface = (x, y) => hf.surface(x, y, player.busZ);
   const slope = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ hd) =>
