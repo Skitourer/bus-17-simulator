@@ -216,6 +216,9 @@ def test_tunnel_vaults_above_the_ground() -> None:
         ('tunnel_open', 27.5),
     ]
     assert round(found[0].value, 2) == round(TUNNEL_VAULT - 0.1, 2)
+    # 10 m at grade behind a mouth: two cells, longer than the ground grid needs to climb over a headwall
+    found = open_tunnels(*floor_under([0.0, 0.1, 0.2, cover, cover, cover, 0.0]))
+    assert [f.x for f in found] == [2.5, 7.5]
     # a floor at grade from end to end
     assert len(open_tunnels(*floor_under([0.0, 0.1, 0.0]))) == 2
 
