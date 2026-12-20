@@ -10,8 +10,8 @@ Pure logic: tools/build_streets.py reads tracks.json and applies it to the tiles
 """
 
 import math
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
 
 import numpy as np
 from shapely import LineString, union_all
@@ -36,6 +36,13 @@ from streets import (
 # m: width of the flat bed of one track: a 2.65 m wide tram and a margin (Grenoble trams, Citadis 402 and
 # TFS: 2.30 m to 2.65 m wide)
 BED_WIDTH = 3.0
+POLE_OFFSET = 2.0  # m from the track axis to its overhead-line poles
+# m: half a 0.25 m pole (trams.poleWidth) and a margin, as the middle line of a double track bends less than
+# its tracks
+POLE_HALF_WIDTH = 0.3
+# m of deck beyond the bed on each side of a bridge track: its poles stand on the deck, not beside it over
+# the river (#277)
+POLE_ROOM = POLE_OFFSET + POLE_HALF_WIDTH - BED_WIDTH / 2
 # m along a track over which its height eases from the road it leaves back to its own profile
 TIE_LENGTH = 30.0
 # a track on a road takes its height where it crosses the road (more than about 30 degrees) or runs in it at
@@ -289,7 +296,8 @@ class TramBridges:
 def bridge_edges(records: Sequence[Sequence[int]]) -> TramBridges:
     """The tram bridges of tracks.json (level 1) as bridge edges, their nodes offset by TRAM_NODE_OFFSET: the
     roads below them get their headroom like under a road bridge. The two tracks of a double track share one
-    deck along their middle line, as wide as both beds."""
+    deck along their middle line, as wide as both beds where they lie furthest apart; every deck holds the
+    poles beside its beds (POLE_ROOM)."""
     tracks = [
         RoadEdge(
             int(r[0]) + TRAM_NODE_OFFSET,
@@ -320,20 +328,34 @@ def bridge_edges(records: Sequence[Sequence[int]]) -> TramBridges:
             None,
         )
         if partner is None:
-            edges.append(e)
+            edges.append(replace(e, width=BED_WIDTH + 2 * POLE_ROOM))
             continue
         used.add(partner)
         other, pair = lines[partner], tracks[partner]
         feet = [other.interpolate(other.project(ShapelyPoint(x, y))) for x, y in e.coords]
         middle = [((x + f.x) / 2, (y + f.y) / 2) for (x, y), f in zip(e.coords, feet, strict=True)]
-        gap = float(np.mean([math.hypot(x - f.x, y - f.y) for (x, y), f in zip(e.coords, feet, strict=True)]))
+        gap = float(np.max([math.hypot(x - f.x, y - f.y) for (x, y), f in zip(e.coords, feet, strict=True)]))
         start = ShapelyPoint(e.coords[0])
         a_first = start.distance(ShapelyPoint(pair.coords[0])) <= start.distance(
             ShapelyPoint(pair.coords[-1])
         )
         ends[pair.a], ends[pair.b] = (deck, a_first), (deck, not a_first)
-        edges.append(RoadEdge(e.a, e.b, gap + BED_WIDTH, e.flags, middle))
+        edges.append(RoadEdge(e.a, e.b, gap + BED_WIDTH + 2 * POLE_ROOM, e.flags, middle))
     return TramBridges(edges, ends)
+
+
+def poles_off_decks(poles: Iterable[Sequence[float]], decks: Sequence[RoadEdge]) -> int:
+    """How many bridge poles ([x, y, heading, level] in m, level 1) stand beyond the width of every deck:
+    the game puts them at ground level, in the river (#277)."""
+    lines = [LineString(e.coords) for e in decks]
+    return sum(
+        1
+        for x, y, _, level in poles
+        if level == 1
+        and not any(
+            line.distance(ShapelyPoint(x, y)) <= e.width / 2 for line, e in zip(lines, decks, strict=True)
+        )
+    )
 
 
 def deck_profiles(

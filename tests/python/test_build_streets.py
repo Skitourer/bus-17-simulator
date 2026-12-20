@@ -1,6 +1,8 @@
 """Unit tests of the tile choice of the parallel tile build (#151)."""
 
-from build_streets import around, lines_by_tile, parse_tiles
+from build_streets import around, lines_by_tile, parse_tiles, tram_details
+from shapely import LineString, Point
+from trackbed import bridge_edges
 
 
 def test_parse_tiles_reads_a_list_and_a_rectangle() -> None:
@@ -26,3 +28,18 @@ def test_long_lines_are_cut_at_the_tile_edges_and_keep_their_dashes_going() -> N
     assert lines_by_tile([(0, 0, [(10.0, 10.0), (20.0, 10.0)], 5.0)], 0.0, 0.0) == {
         (0, 0): [(0, 0, [(10.0, 10.0), (20.0, 10.0)], 5.0)]
     }
+
+
+def test_poles_of_a_bridge_track_stand_on_its_deck_at_level_1() -> None:
+    # a single track on a bridge over a river (tram B over the Isère, #277), then on the ground
+    bridge = [0, 1, 1, 1, 0, 0, 1000, 0]
+    ground = [1, 2, 1, 0, 1000, 0, 2000, 0]
+    tracks = {'edges': [bridge, ground], 'platforms': []}
+    *_, poles = tram_details(tracks, 0.0, 0.0)
+    placed = [p for tile in poles.values() for p in tile]
+    on_bridge = [p for p in placed if p[0] < 100]
+    assert on_bridge and all(p[3] == 1 for p in on_bridge)
+    assert all(p[3] == 0 for p in placed if p[0] > 100)
+    [deck] = bridge_edges([bridge]).edges
+    line = LineString(deck.coords)
+    assert all(line.distance(Point(p[0], p[1])) < deck.width / 2 for p in on_bridge)

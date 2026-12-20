@@ -8,6 +8,8 @@ from trackbed import (
     BED_WIDTH,
     BESIDE_GAP,
     BESIDE_STEP,
+    POLE_OFFSET,
+    POLE_ROOM,
     TILT_MAX,
     TRACK_GRADE_MAX,
     TRAM_NODE_OFFSET,
@@ -16,6 +18,7 @@ from trackbed import (
     deck_ends,
     deck_profiles,
     grid_height,
+    poles_off_decks,
     report_tilts,
     tied_to_roads,
     track_edges,
@@ -139,7 +142,7 @@ def test_double_track_bridge_shares_one_deck_between_the_track_heights() -> None
     assert len(bridges.edges) == 2
     deck = bridges.edges[0]
     assert deck.level == 'bridge' and 'tram' in deck.flags
-    assert deck.width == pytest.approx(3.5 + BED_WIDTH)
+    assert deck.width == pytest.approx(3.5 + BED_WIDTH + 2 * POLE_ROOM)
     assert deck.coords[0] == pytest.approx((0, 1.75))
     assert deck.a == TRAM_NODE_OFFSET
     # the other track runs the other way: its node 3 is at the end of the deck, its node 2 at the start
@@ -226,3 +229,13 @@ def test_a_track_tied_to_a_road_climbs_gently() -> None:
     edges = track_edges([record(0, 1, 0, [(-200, 0), (200, 0)])])
     p = track_profiles(edges, terrain, roads, LineString(crossing.coords).buffer(3.0))[0]
     assert np.max(np.abs(np.diff(p.z) / np.diff(p.s))) <= TRACK_GRADE_MAX + 1e-9
+
+
+def test_poles_off_decks_counts_the_bridge_poles_beyond_every_deck() -> None:
+    [deck] = bridge_edges([record(0, 1, 1, [(0, 0), (100, 0)])]).edges
+    poles = [
+        [50.0, -POLE_OFFSET, 0.0, 1],  # beside the bed, on the deck
+        [50.0, -6.0, 0.0, 1],  # beyond the deck: in the river
+        [50.0, -6.0, 0.0, 0],  # a ground pole is not counted
+    ]
+    assert poles_off_decks(poles, [deck]) == 1
