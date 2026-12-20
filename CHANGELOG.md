@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.3.0...v0.4.0) (2026-12-20)
+
+
+### Features
+
+* scored end-of-service report in a one-player game ([#283](https://github.com/Skitourer/bus-17-simulator/issues/283)) ([0d6c587](https://github.com/Skitourer/bus-17-simulator/commit/0d6c5877f9879e42464012d2a7235d207a7a7a28)), refs [#280](https://github.com/Skitourer/bus-17-simulator/issues/280)
+* **touch:** drive a bus by touch on a phone, lot 1 ([#282](https://github.com/Skitourer/bus-17-simulator/issues/282)) ([daf6581](https://github.com/Skitourer/bus-17-simulator/commit/daf658133527a99201ae0b8da4dd9554ed47cd35)), refs [#281](https://github.com/Skitourer/bus-17-simulator/issues/281)
+* **trams:** passengers sit in every module, in a random order per service ([#279](https://github.com/Skitourer/bus-17-simulator/issues/279)) ([ebc9fc8](https://github.com/Skitourer/bus-17-simulator/commit/ebc9fc8092f2400628ee129b1014a440b6c428bf)), refs [#278](https://github.com/Skitourer/bus-17-simulator/issues/278)
+
+
+### Bug Fixes
+
+* **tunnels:** short open tunnels drawn as roads, no headwall on the road above ([#275](https://github.com/Skitourer/bus-17-simulator/issues/275)) ([c8a8ba0](https://github.com/Skitourer/bus-17-simulator/commit/c8a8ba068b5bff1371761bac177060bbc6fd7294)), refs [#219](https://github.com/Skitourer/bus-17-simulator/issues/219)
+
 ## [0.3.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.2.0...v0.3.0) (2026-12-20)
 
 

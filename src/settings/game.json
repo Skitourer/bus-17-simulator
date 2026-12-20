@@ -514,6 +514,20 @@
       "min": 0,
       "max": 1000,
       "doc": "Points taken each time the bus or the tram counts as speeding (#266). First proposal, to be tuned by playing."
+    },
+    "twoStars": {
+      "value": 0.65,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "One-player game (#280): share of the most points a service could earn (every stop that counted served on time, no fault) from which it wins two stars; any service driven to its terminus wins one. First proposal: on 20 stops (most 3000), 1950 points, e.g. half the stops on time and the others 1 to 2 min off, or every stop on time with three red lights; every stop served but none on time stays at one star."
+    },
+    "threeStars": {
+      "value": 0.9,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Share of the most points from which a service wins three stars. First proposal: a margin of 10 % of the most, e.g. on 20 stops one missed stop, or five stops a minute off, or two red lights."
     }
   },
   "busLimits": {
@@ -3630,6 +3644,14 @@
       "integer": true,
       "doc": "Most people on board a tram at the start of a service."
     },
+    "tramStandingMax": {
+      "value": 60,
+      "unit": "people",
+      "min": 0,
+      "max": 120,
+      "integer": true,
+      "doc": "Most people shown standing in the door areas of a tram once its seats are taken (#278); each one is a sprite drawn in the cab and passenger views, so the cap bounds their cost. The others on board are counted but not drawn."
+    },
     "tramAlightMax": {
       "value": 8,
       "unit": "people",
@@ -5527,6 +5549,71 @@
       "min": 50,
       "max": 2000,
       "doc": "Right stick at full travel turns the view like a mouse drag of this many pixels per second (see camera.orbit)."
+    }
+  },
+  "touch": {
+    "steerWidth": {
+      "value": 0.45,
+      "unit": "share",
+      "min": 0.2,
+      "max": 0.6,
+      "doc": "Share of the screen width taken by the steering area of a touch screen (#281), from the left edge: the left thumb can come down anywhere in it."
+    },
+    "steerHeight": {
+      "value": 0.6,
+      "unit": "share",
+      "min": 0.2,
+      "max": 1,
+      "doc": "Share of the screen height taken by the steering area, from the bottom edge: the top of the screen stays free for the camera."
+    },
+    "pedalWidth": {
+      "value": 0.26,
+      "unit": "share of the screen height",
+      "min": 0.1,
+      "max": 0.5,
+      "doc": "Width of the brake and accelerator pedals of a touch screen; about 100 px on a phone 390 px high in landscape, wider than a thumb (Apple and Material guidelines ask at least 44 to 48 px for a touch target)."
+    },
+    "pedalHeight": {
+      "value": 0.42,
+      "unit": "share of the screen height",
+      "min": 0.15,
+      "max": 0.8,
+      "doc": "Height of the pedals of a touch screen."
+    },
+    "margin": {
+      "value": 16,
+      "unit": "px",
+      "min": 0,
+      "max": 100,
+      "doc": "Space between the pedals and the edges of the screen, clear of the rounded corners and the gesture bars of phones."
+    },
+    "gap": {
+      "value": 14,
+      "unit": "px",
+      "min": 0,
+      "max": 100,
+      "doc": "Space between the brake and the accelerator, so that one thumb does not press both."
+    },
+    "steerTravel": {
+      "value": 90,
+      "unit": "px",
+      "min": 30,
+      "max": 300,
+      "doc": "Distance the thumb slides sideways from where it came down to turn the wheel fully; shorter steers faster but less finely. The wheel then turns at drive.steerRate like with a gamepad."
+    },
+    "steerDeadZone": {
+      "value": 0.08,
+      "unit": "share",
+      "min": 0,
+      "max": 0.5,
+      "doc": "Share of the steering travel ignored around where the thumb came down, so that a thumb at rest keeps the wheel straight."
+    },
+    "steerCurve": {
+      "value": 1.3,
+      "unit": "exponent",
+      "min": 1,
+      "max": 3,
+      "doc": "Steering response to the slide: wheel = slide^steerCurve; 1 is linear, above 1 gives finer control near the centre (like gamepad.steerCurve)."
     }
   },
   "terminus": {

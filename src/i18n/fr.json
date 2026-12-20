@@ -55,7 +55,9 @@
     "weatherDry": "Sec",
     "weatherRain": "Pluie",
     "weatherSnow": "Neige",
-    "weatherDrawn": "Tirée au sort pour cette date : {weather}. Sous la pluie et la neige, le bus freine moins fort et patine au démarrage."
+    "weatherDrawn": "Tirée au sort pour cette date : {weather}. Sous la pluie et la neige, le bus freine moins fort et patine au démarrage.",
+    "bestStars": "Meilleur résultat sur cette ligne : {stars}",
+    "directionRecord": "record {points} pts {stars}"
   },
   "settings": {
     "title": "Réglages",
@@ -207,7 +209,18 @@
     "rankingPoints": "Points",
     "quit": "Quitter le service",
     "terminusPoints": "Terminus ! {points} points",
-    "terminusOverSpeeds": "{count} excès de vitesse",
+    "reportServed": "Arrêts desservis",
+    "reportOnTime": "Dont à l'heure (bonus)",
+    "reportMinutesOff": "Minutes d'écart à l'horaire",
+    "reportMissed": "Arrêts oubliés",
+    "reportRedLights": "Feux rouges grillés",
+    "reportBumps": "Chocs",
+    "reportOverSpeeds": "Excès de vitesse",
+    "reportStars": "{stars} · {points} / {best} points possibles",
+    "reportNewRecord": "Nouveau record pour {line} vers {stop} ! (ancien : {previous} points)",
+    "reportFirstRecord": "Premier service terminé pour {line} vers {stop} : c'est le record à battre.",
+    "reportRecord": "Record pour {line} vers {stop} : {points} points {stars}",
+    "reportNoRecord": "Mode debug ou pilote automatique : aucun record enregistré.",
     "nextService": "Repartir vers {stop} à {time} ?",
     "nextServiceGo": "Repartir",
     "noNextService": "Plus aucun départ de {stop} dans l'autre sens aujourd'hui.",
@@ -234,6 +247,11 @@
     "tramSignal": "Prochain signal tram : barre horizontale à l'arrêt, verticale pour passer",
     "onBoard": "{count} voyageurs à bord",
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
+  },
+  "touch": {
+    "steer": "Volant : glisse le pouce à gauche ou à droite",
+    "brake": "Frein",
+    "accelerate": "Accélérateur"
   },
   "toast": {
     "serviceStart": "Service de {time} vers {stop}",

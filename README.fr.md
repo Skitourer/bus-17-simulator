@@ -25,7 +25,8 @@ librement dans les rues.
 - Une page de réglages complète pour tous les paramètres du jeu, avec remises à zéro et export / import
   JSON (#246).
 - Prendre le volant de n'importe quel bus ou tram en service en cliquant dessus sur la carte (#251).
-- Au terminus, le jeu propose le prochain départ dans l'autre sens (#243).
+- Au terminus d'une partie à un joueur, un bilan noté (points détaillés, 1 à 3 étoiles, record de chaque
+  ligne et sens, affiché dans le menu), puis le prochain départ dans l'autre sens (#243, #280).
 - Mode patrouille : le pilote automatique roule et signale les défauts qu'il rencontre, jusqu'à une
   tournée de toutes les lignes (#249, #253).
 

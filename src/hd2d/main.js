@@ -35,7 +35,16 @@ import { busGeometry } from './trailer.js';
 import { obstacles } from './drive.js';
 import { Post } from './post.js';
 import { splitRender, splitScreen, viewAt } from './split.js';
-import { points, ranking, recordStop } from './score.js';
+import { TouchControls } from './touchControls.js';
+import { breakdown, maxPoints, points, ranking, recordStop, stars } from './score.js';
+import {
+  keepRecord,
+  readRecords,
+  recordAllowed,
+  recordKey,
+  saveRecords,
+  starText,
+} from '../common/records.js';
 import { FreeFly, findStop, stepStop, turboDrive } from './debug.js';
 import { StopService, drawService, serviceSeed } from './stops.js';
 import { Crowd } from './crowd.js';
@@ -146,12 +155,19 @@ const padBindings = padBindingsWith(preferences.pad);
 const seats = seatBindings(bindings, P.players.length);
 /** debug mode: forced by `?debug`, or chosen in the settings and switched in game (#67) */
 let debug = P.debug || preferences.debug;
+/** the debug mode was on at some time of this game: no record can be kept (#280) */
+let debugUsed = debug;
 const S = await boot();
 // the menu music goes on while the game loads, and fades out when the service starts
 const music = createMusic();
 playMusic(music, menuMusicGain(preferences.volume, S.audio));
 /** every player of the game, one per seat of the address; the world lives around all of them (#51) */
 const players = P.players.map((seat) => new Player(S, seat));
+/** touch controls for a single bus driver (#281); trams and split screens come with lot 2 */
+const touch =
+  players.length === 1 && !players[0].isTram
+    ? new TouchControls(/** @type {HTMLElement} */ (document.getElementById('touch')), S.touch)
+    : null;
 // three or four views draw the city three or four times: a nearer horizon, mirrors drawn less often (#51)
 const { mirrorInterval, ...viewRange } = splitRender(S.render, S.splitScreen, players.length);
 Object.assign(S.render, viewRange);
@@ -1761,7 +1777,8 @@ function tramFlash(tram) {
 function playerInput(k) {
   if (P.auto) return autopilot();
   if (flying) return { up: false, down: false, left: false, right: false };
-  return combineInput(players[k].keys, players[k].padInput);
+  const keysAndPad = combineInput(players[k].keys, players[k].padInput);
+  return k === 0 ? combineInput(keysAndPad, touch?.input() ?? null) : keysAndPad;
 }
 
 /**
@@ -2589,6 +2606,7 @@ const doorAhead = () => player.shape.bodyLength - player.shape.rearOverhang - pl
 
 /** Place the bus with its front door at stop `i`. @param {number} i */
 function placeAtStop(i) {
+  player.jumped = true;
   if (player.isTram) placeTram(player.tramStopList[i].front);
   else placeOnRoute(Math.max(0, player.track.stops[i].s - doorAhead()));
   player.service.reset(player.progress);
@@ -2612,6 +2630,7 @@ function teleport(x, y, h = player.drive.h) {
     toast(t('debug.blocked'), 'bad');
     return false;
   }
+  player.jumped = true;
   player.progress = nearest(x, y, 0, 0).s;
   player.camYaw = player.drive.h;
   player.service.reset(player.progress);
@@ -2859,6 +2878,7 @@ function showDebug(on) {
  */
 function setDebug(on) {
   debug = on;
+  if (on) debugUsed = true;
   if (!on) {
     if (flying) setFlying(false);
     ghost = false;
@@ -3101,9 +3121,8 @@ function offerNextService() {
   player.finalPoints = playerPoints();
   const now = player.time(clock.t);
   const next = nextService(player.line, player.seat.route, timetableDay, now, S.terminus.returnGap);
-  $('pauseTitle').textContent =
-    t('game.terminusPoints', { points: player.finalPoints }) +
-    (player.overSpeeds ? ' · ' + t('game.terminusOverSpeeds', { count: player.overSpeeds }) : '');
+  $('pauseTitle').textContent = t('game.terminusPoints', { points: player.finalPoints });
+  showReport(player.finalPoints);
   const offer = $('nextService');
   offer.textContent = next
     ? t('game.nextService', { stop: next.terminus, time: next.time })
@@ -3125,6 +3144,56 @@ function offerNextService() {
   gameOver = true;
   setPause(true);
   (next ? go : $('quit')).focus();
+}
+
+/**
+ * The end-of-service report of a solo game (#280): the points line by line, the stars, and the record of the
+ * line and direction, kept in the browser when beaten.
+ * @param {number} earned points of the service
+ */
+function showReport(earned) {
+  const faults = { redLights: player.redLightsRun, bumps: player.collisions, overSpeeds: player.overSpeeds };
+  const best = maxPoints(player.record, S.score);
+  const won = stars(earned, best, S.score);
+  $('reportStars').textContent = t('game.reportStars', { stars: starText(won), points: earned, best });
+  const table = $('reportLines');
+  table.replaceChildren(
+    ...breakdown(player.record, faults, S.score).map((line) => {
+      const row = document.createElement('tr');
+      for (const text of [
+        t(`game.report${line.key[0].toUpperCase()}${line.key.slice(1)}`),
+        String(line.count),
+        (line.points > 0 ? '+' : '') + line.points,
+      ]) {
+        const cell = document.createElement('td');
+        cell.textContent = text;
+        row.append(cell);
+      }
+      row.className = line.points < 0 ? 'lost' : 'won';
+      return row;
+    }),
+  );
+  const direction = player.line.routes[player.seat.route].direction;
+  const where = { line: player.line.id, stop: player.track.stops[player.track.stops.length - 1].name };
+  const allowed = recordAllowed({ debug: debugUsed, autopilot: P.auto, jumped: player.jumped });
+  const kept = keepRecord(readRecords(storage()), recordKey(player.line.id, direction), {
+    points: earned,
+    stars: won,
+    date: gameDate,
+  });
+  if (allowed && kept.beaten) saveRecords(storage(), kept.records);
+  $('reportRecord').textContent = !allowed
+    ? t('game.reportNoRecord')
+    : !kept.previous
+      ? t('game.reportFirstRecord', where)
+      : kept.beaten
+        ? t('game.reportNewRecord', { ...where, previous: kept.previous.points })
+        : t('game.reportRecord', {
+            ...where,
+            points: kept.previous.points,
+            stars: starText(kept.previous.stars),
+          });
+  $('report').hidden = false;
 }
 
 /** Table of the players of a split-screen game on the pause screen, best first (#51). */
