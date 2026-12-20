@@ -72,7 +72,7 @@ import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './rep
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { nextService, terminusChoice } from '../common/nextService.js';
 import { gameQuery } from '../common/seats.js';
-import { alongStops, nearestVehicle, takeOverQuery, timeParam } from './takeOver.js';
+import { alongStops, busRearAxle, nearestVehicle, takeOverQuery, timeParam } from './takeOver.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
 import { OVERRIDES_KEY } from '../settings/overrides.js';
@@ -1082,14 +1082,11 @@ function addVehicle(one) {
 // ------------------------------------------------------------------ taking over a vehicle (#218)
 /** @typedef {{x: number, y: number, line: string, tram?: boolean, take?: import('./takeOver.js').TakeOver}} MapVehicle */
 
-/**
- * Where the game puts a bus taken over (`?s=`, its rear axle) for a fleet bus `front` m along its route
- * (its front door): the drive route keeps the distances of the line route.
- * @param {number} front
- */
-function busBack(front) {
-  return front + S.bus.frontDoorSetback - (S.bus.bodyLength - S.bus.rearOverhang);
-}
+/** The bus driven after taking a bus over: the player's own, a standard one after a tram (#218). */
+const takeOverBus = P.bus === 'tram' ? 'std' : P.bus;
+/** Where the bus taken over stands, its door `door` m along its route (the drive route keeps the distances
+ * of the line route). @param {number} door */
+const busBack = (door) => busRearAxle(door, busGeometry(S, takeOverBus));
 
 /**
  * A click on the minimap: the vehicle under it is offered to the player of a solo game; elsewhere the
@@ -1119,9 +1116,9 @@ async function offerTakeOver(take) {
   $('takeOverText').textContent = t('takeOver.question', { line: take.line, time: hm(take.dep), terminus });
   box.onclose = () => {
     if (box.returnValue === 'take') {
-      const bus = P.bus === 'tram' ? 'std' : P.bus;
       location.href =
-        'hd2d.html?' + takeOverQuery(take, { day: timetableDay, date: P.date }, bus, player.time(clock.t));
+        'hd2d.html?' +
+        takeOverQuery(take, { day: timetableDay, date: P.date }, takeOverBus, player.time(clock.t));
     } else paused = wasPaused;
   };
   box.returnValue = '';

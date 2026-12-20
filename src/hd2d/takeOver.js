@@ -57,6 +57,18 @@ export function timeParam(value) {
 }
 
 /**
+ * Where the game puts a bus taken over (`?s=`, the rear axle of the player's bus, m along the route) for a
+ * bus whose front door is `door` m along it: the fleet buses and the scheduled network buses stand by
+ * their front door at the stops. The front of both buses lines up, so does the door, whatever the length of
+ * the bus driven (standard or articulated).
+ * @param {number} door @param {{bodyLength: number, rearOverhang: number, frontDoorSetback: number}} shape of
+ * the bus driven
+ */
+export function busRearAxle(door, shape) {
+  return door + shape.frontDoorSetback - (shape.bodyLength - shape.rearOverhang);
+}
+
+/**
  * Distance along a route of a point given along another track of the same stops (a rail track, #139):
  * the same share of the way between the two stops around it.
  * @param {number} s along the other track (m) @param {readonly number[]} from its stops (m)

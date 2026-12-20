@@ -1,6 +1,13 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { alongStops, nearestVehicle, takeOverQuery, timeParam, timeText } from '../../src/hd2d/takeOver.js';
+import {
+  alongStops,
+  busRearAxle,
+  nearestVehicle,
+  takeOverQuery,
+  timeParam,
+  timeText,
+} from '../../src/hd2d/takeOver.js';
 
 describe('nearestVehicle (#218)', () => {
   const vehicles = [
@@ -78,5 +85,25 @@ describe('takeOverQuery (#218)', () => {
     );
     expect(q.get('bus')).toBe('tram');
     expect(q.get('dep')).toBe('08:00:30');
+  });
+});
+
+describe('busRearAxle (#218)', () => {
+  // a standard bus and the front body of an articulated one: the same front door setback
+  const standard = { bodyLength: 12, rearOverhang: 3, frontDoorSetback: 1.5 };
+  const articulated = { bodyLength: 6.5, rearOverhang: 1, frontDoorSetback: 1.5 };
+
+  it('puts the rear axle of the bus driven so that its door stands where the door of the bus taken was', () => {
+    // a fleet bus 500 m along its route: the door at 500, the front at 501.5, the rear axle 9 m behind
+    expect(busRearAxle(500, standard)).toBeCloseTo(492.5);
+    // a network bus dwelling at a stop 1234 m along its route, taken over with an articulated bus
+    expect(busRearAxle(1234, articulated)).toBeCloseTo(1230);
+  });
+
+  it('keeps the door at the same place along the route', () => {
+    for (const shape of [standard, articulated]) {
+      const axle = busRearAxle(800, shape);
+      expect(axle + shape.bodyLength - shape.rearOverhang - shape.frontDoorSetback).toBeCloseTo(800);
+    }
   });
 });
