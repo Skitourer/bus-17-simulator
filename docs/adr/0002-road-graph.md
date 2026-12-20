@@ -21,6 +21,9 @@ the Lycée du Grésivaudan terminus are absent (the route leaves the drawn roads
   car-park aisles are not.
 - Compact arrays (class and flag tables in the file header, decimetre coordinates) keep
   the file under the 1 MB pre-commit limit (840 kB for the current area).
+- Update (#212): `roads.json` gains `crossings`, the pedestrian crossings mapped in OSM
+  (`highway=crossing` nodes on a road, and where a `footway=crossing` way meets one), as flat
+  decimetre coordinates; the tiles draw their zebra stripes there.
 - The build checks that every metre of both directions of the line is within 8 m of a
   road and lists the gaps.
 - **shapely** (BSD-3-Clause) is the geometry library of the data scripts only; the game
