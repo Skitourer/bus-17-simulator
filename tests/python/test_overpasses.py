@@ -17,10 +17,11 @@ from overpasses import (
     plateau,
     separate_levels,
     tunnel_openings,
+    uncovered_tunnels,
     under_decks,
     underpass_crossings,
 )
-from shapely import Polygon
+from shapely import LineString, Polygon
 from shapes import polygons
 from streets import Profile, RoadEdge
 
@@ -243,3 +244,45 @@ def test_the_ground_over_a_long_tunnel_opens_only_near_its_mouths() -> None:
     assert not openings.intersects(Polygon([(-1, 200), (1, 200), (1, 202), (-1, 202)]))
     # the end at node 4 goes on into another tunnel edge: no mouth there
     assert not openings.intersects(Polygon([(-1, 395), (1, 395), (1, 397), (-1, 397)]))
+
+
+def test_short_tunnels_with_nothing_over_them_become_open_roads() -> None:
+    def tunnel(a: int, b: int, y: float, length: float = 20.0) -> RoadEdge:
+        return RoadEdge(a, b, 6.0, frozenset({'tunnel'}), [(0.0, y), (length, y)])
+
+    def road(a: int, b: int, y: float, length: float = 20.0) -> RoadEdge:
+        return RoadEdge(a, b, 6.0, frozenset(), [(-50.0, y), (0.0, y)] if a < b else [(length, y), (70.0, y)])
+
+    edges = [
+        # tunnel 1: nothing over it, at grade
+        road(1, 2, 0.0),
+        tunnel(2, 3, 0.0),
+        road(4, 3, 0.0),
+        # 3: a ground road crosses its tunnel 4
+        road(11, 12, 100.0),
+        tunnel(12, 13, 100.0),
+        road(14, 13, 100.0),
+        RoadEdge(15, 16, 6.0, frozenset(), [(10.0, 90.0), (10.0, 110.0)]),
+        # 7: a tram track crosses its tunnel 8
+        road(21, 22, 200.0),
+        tunnel(22, 23, 200.0),
+        road(24, 23, 200.0),
+        # 10: its tunnel 11 under a hill
+        road(31, 32, 300.0),
+        tunnel(32, 33, 300.0),
+        road(34, 33, 300.0),
+        # 13: its tunnel 14 too long
+        road(41, 42, 400.0),
+        tunnel(42, 43, 400.0, 40.0),
+        road(44, 43, 400.0, 40.0),
+        # 16: its tunnel 17 under a bridge only
+        road(51, 52, 500.0),
+        tunnel(52, 53, 500.0),
+        road(54, 53, 500.0),
+        RoadEdge(55, 56, 6.0, frozenset({'bridge'}), [(10.0, 490.0), (10.0, 510.0)]),
+    ]
+    level = {k: flat(edges[k], 200.0) for k in (1, 4, 8, 14, 17)}
+    s = np.linspace(0.0, 20.0, 5)
+    level[11] = Profile(s, np.array([200.0, 204.0, 208.0, 204.0, 200.0]))
+    track = LineString([(10.0, 190.0), (10.0, 210.0)])
+    assert uncovered_tunnels(edges, level, [track]) == {1, 17}

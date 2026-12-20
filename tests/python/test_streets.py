@@ -393,6 +393,17 @@ def test_tunnel_portals_stand_where_a_tunnel_meets_an_open_road() -> None:
     assert [round(h, 3) for _, _, h, _ in ends] == [round(np.pi / 2, 3), round(-np.pi / 2, 3)]
 
 
+def test_no_portal_on_the_carriageway_of_the_road_the_tunnel_passes_under() -> None:
+    # a short underpass (Venon slip road, #219): its mouths are within the expressway it passes under
+    ramp_in = RoadEdge(1, 2, 4.0, frozenset(), [(-50.0, -4.0), (0.0, -4.0)])
+    tunnel = RoadEdge(2, 3, 4.0, frozenset({'tunnel'}), [(0.0, -4.0), (0.0, 4.0)])
+    ramp_out = RoadEdge(3, 4, 4.0, frozenset(), [(0.0, 4.0), (50.0, 4.0)])
+    expressway = RoadEdge(5, 6, 10.0, frozenset(), [(-100.0, 0.0), (100.0, 0.0)])
+    assert tunnel_portals([ramp_in, tunnel, ramp_out, expressway]) == []
+    narrow = RoadEdge(5, 6, 2.0, frozenset(), [(-100.0, 0.0), (100.0, 0.0)])
+    assert len(tunnel_portals([ramp_in, tunnel, ramp_out, narrow])) == 2
+
+
 def test_triangle_gradients_follow_the_grid_triangles() -> None:
     # z = 0.1 x + 0.3 y on a 3 x 3 grid with 10 m cells: every triangle has the same slope
     xs, ys = np.meshgrid(np.arange(3) * 10.0, np.arange(3) * 10.0)

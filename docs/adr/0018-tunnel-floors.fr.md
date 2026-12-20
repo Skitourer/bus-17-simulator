@@ -22,6 +22,10 @@ donc passait par-dessus la colline.
   couverture.
 - La circulation traverse tous les tunnels ; les piétons et les voies de guidage les évitent
   toujours.
+- Mise à jour (#219) : un tronçon de tunnel de moins de 25 m, entre deux routes ouvertes, sans route
+  au sol ni voie de tram au-dessus et sans colline, est dessiné en route ouverte (tunnels OSM sous une
+  voie ferrée, un bâtiment ou un pont que les données n'ont pas comme tels). Une sortie de tunnel
+  dans la chaussée de la route qu'il passe dessous n'a pas de tête.
 
 ## Conséquences
 

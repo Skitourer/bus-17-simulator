@@ -739,15 +739,31 @@ def lintels(ring: Sequence[Point], zone: BaseGeometry, height: float) -> list[li
 
 
 def tunnel_portals(edges: Sequence[RoadEdge]) -> list[tuple[float, float, float, float]]:
-    """Mouths of the tunnels (x, y, heading into the tunnel, width): tunnel ends joining an open road."""
+    """Mouths of the tunnels (x, y, heading into the tunnel, width): tunnel ends joining an open road, except
+    the ends whose road overlaps the carriageway of another ground-level road: an OSM underpass shorter than
+    the road it passes under (Venon slip road, #219) put its headwall on top of that road."""
     open_nodes = {n for e in edges if e.level != 'tunnel' for n in (e.a, e.b)}
+    grounds = [e for e in edges if e.level == 'ground']
+    tree = STRtree([LineString(e.coords) for e in grounds])
+    widest = max((g.width for g in grounds), default=0.0)
     out: list[tuple[float, float, float, float]] = []
     for e in edges:
         if e.level != 'tunnel' or len(e.coords) < 2:
             continue
         for node, (x0, y0), (x1, y1) in ((e.a, e.coords[0], e.coords[1]), (e.b, e.coords[-1], e.coords[-2])):
-            if node in open_nodes:
-                out.append((x0, y0, math.atan2(y1 - y0, x1 - x0), e.width))
+            if node not in open_nodes:
+                continue
+            mouth = shapely.Point(x0, y0)
+            near = (
+                grounds[int(k)]
+                for k in tree.query(mouth, predicate='dwithin', distance=(e.width + widest) / 2)
+            )
+            if any(
+                node not in (g.a, g.b) and LineString(g.coords).distance(mouth) < (g.width + e.width) / 2
+                for g in near
+            ):
+                continue
+            out.append((x0, y0, math.atan2(y1 - y0, x1 - x0), e.width))
     return out
 
 

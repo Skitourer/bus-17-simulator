@@ -62,7 +62,7 @@ import os
 from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -76,6 +76,7 @@ from overpasses import (
     opened_triangles,
     separate_levels,
     tunnel_openings,
+    uncovered_tunnels,
     under_decks,
     underpass_crossings,
 )
@@ -113,6 +114,7 @@ from streets import (
     lane_lines,
     lintels,
     load_edges,
+    natural_profiles,
     passage_zone,
     rings_of,
     road_cross_slopes,
@@ -498,6 +500,13 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     tram_bridges = bridge_edges(tracks['edges'])
     beds = track_edges(tracks['edges'])
     _, tram_nodes = track_nodes(beds, terrain)
+    # a tunnel under a ground-level track is not open (#219)
+    track_lines = [LineString(e.coords) for e in beds]
+    tunnels = [k for k, e in enumerate(edges) if e.level == 'tunnel']
+    natural = dict(zip(tunnels, natural_profiles([edges[k] for k in tunnels], terrain), strict=True))
+    opened = uncovered_tunnels(edges, natural, track_lines)
+    edges = [replace(e, flags=e.flags - {'tunnel'}) if k in opened else e for k, e in enumerate(edges)]
+    print(f'  {len(opened)} tunnels sans rien au-dessus, en route ouverte')
     roads_count = len(edges)
     edges = edges + tram_bridges.edges
     print(f'{roads_count} troncons et {len(tram_bridges.edges)} ponts de tram : profils en long...')

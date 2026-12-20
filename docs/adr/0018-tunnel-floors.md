@@ -19,6 +19,10 @@ edges, 3.8 km, the longest about 560 m) ended in a dark 10 m mouth and no vehicl
   the first 25 m from each mouth, where the trench climbs to the cover.
 - The road traffic drives through every tunnel; pedestrians and the guidance lanes still leave them
   out.
+- Update (#219): a tunnel edge shorter than 25 m, between two open roads, with no ground road nor
+  tram track over it and no hill above, is drawn as an open road (OSM tunnels under a railway, a
+  building or a bridge the data does not hold as such). A tunnel end within the carriageway of the
+  road it passes under gets no headwall.
 
 ## Consequences
 
