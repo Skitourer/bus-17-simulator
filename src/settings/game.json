@@ -1975,6 +1975,13 @@
       "max": 5,
       "doc": "Gap kept between a bridge pier and the edge of a carriageway below the deck: a pier that would stand on a road moves on along the deck, to the central reserve or the verge."
     },
+    "parapetStep": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.25,
+      "max": 5,
+      "doc": "Length of the pieces of a bridge parapet checked one by one: a piece that stands on another deck at about its height (the deck of a slip road over the expressway deck at a gore) is left out."
+    },
     "concreteBarrierTop": {
       "value": 0.25,
       "unit": "m",
