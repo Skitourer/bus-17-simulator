@@ -121,7 +121,16 @@ import { LoadProgress } from './loading.js';
 import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { makeTram } from './tram3d.js';
 import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
-import { cabinBoxes, gameWeather, overcast, weatherDrive } from './weather.js';
+import {
+  cabinBoxes,
+  cloudySky,
+  gameWeather,
+  overcast,
+  snowySeason,
+  surfaceLook,
+  weatherDrive,
+} from './weather.js';
+import { setSurfaceLook } from './surfaces.js';
 import { createPrecipitation } from './precipitation.js';
 
 /** @param {string} id */
@@ -826,8 +835,8 @@ async function load() {
   await new Promise((r) => setTimeout(r, 30));
   // the date only sets the light and the season; the timetable stays the one of the chosen day (#70)
   gameDate = P.date ? alignDate(P.date, weekdaysOn(first.line.calendar, serviceDay)) : serviceDay;
-  const season = seasonLook(dayOfYear(gameDate), S.seasons);
   setWeather(gameWeather(P.weather, gameDate, S.weather));
+  const season = snowySeason(seasonLook(dayOfYear(gameDate), S.seasons), weather, S.weather);
   const streets = new BuiltUpStreets(roads, S.lights.lampReach);
   // the stops of the bus players, then those of the other routes of their lines
   let drawn = 0;
@@ -969,7 +978,8 @@ async function load() {
 
 /**
  * Weather of the game (#78): the buses grip less on a wet or snowy road (the trams keep their rail
- * adhesion), the clouds dim the light, and rain or snow falls around the camera.
+ * adhesion), the clouds dim the light, rain or snow falls around the camera, and the streets of the world
+ * about to be built are wet or white.
  * @param {import('./weather.js').Weather} chosen
  */
 function setWeather(chosen) {
@@ -981,6 +991,7 @@ function setWeather(chosen) {
       one.drive.tune(one.driveParams);
     }
   precipitation = createPrecipitation(scene, weather, S.weather.precipitation);
+  setSurfaceLook(surfaceLook(weather, S.weather));
 }
 
 /** The bodies of the current player's vehicle, kept dry inside in the cab and passenger views. */
@@ -2364,7 +2375,7 @@ function inTunnel(x, y, z) {
 function updateDaylight() {
   const [latitude, longitude] = player.lineIndex.origin;
   const now = skyAt(parisToUtc(gameDate, clock.t + lightShift), latitude, longitude);
-  const look = skyLook(now.sun, now.moon, now.moonLit, S.daylight);
+  const look = cloudySky(skyLook(now.sun, now.moon, now.moonLit, S.daylight), weather, S.weather);
   sunElevation = now.sun.elevation;
   const srgb = THREE.SRGBColorSpace;
   fogColor.setRGB(...look.horizon, srgb);
