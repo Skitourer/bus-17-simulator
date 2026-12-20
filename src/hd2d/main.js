@@ -47,7 +47,15 @@ import { RoadNetwork, Traffic, nearestTo } from './traffic.js';
 import { TrafficLook } from './traffic3d.js';
 import { RedLightWatch, SignalMap, approachSpeed, routeStopLines, stopLineAhead } from './signals.js';
 import { SignalLook } from './signals3d.js';
-import { calledGroups, limitAt, nextLimit, runAtStop, speedLimits, tramStopLines } from './tramSignals.js';
+import {
+  calledGroups,
+  distinctPoles,
+  limitAt,
+  nextLimit,
+  runAtStop,
+  speedLimits,
+  tramStopLines,
+} from './tramSignals.js';
 import { TramSignalLook } from './tramSignals3d.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
@@ -686,7 +694,9 @@ async function load() {
       rails ?? new Track(drivingRoute(one.line.routes[one.seat.route], one.guide), one.line.step);
     one.rail?.setTrack(one.driveTrack);
     // the tram stops at its own signals, not at the road lights (#139)
-    one.tramLines = rails ? tramStopLines(rails, signals.junctions, S.tramSignals.poleSetback) : [];
+    one.tramLines = rails
+      ? tramStopLines(rails, signals.junctions, S.tramSignals.poleSetback, S.tramSignals.rejoinGap)
+      : [];
     one.ownStopLines = rails
       ? one.tramLines.map((l) => ({ s: l.s, group: l.group, phase: /** @type {0} */ (0) }))
       : stopLinesOf(one.guide);
@@ -818,17 +828,11 @@ async function load() {
   scene.add(walkerSprites.mesh);
   trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators);
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
-  // the signals of every tram route, once each (the routes of a line share their tracks)
-  const seen = new Set();
-  const signalHeads = [
-    ...players.flatMap((one) => one.tramLines),
-    ...tramDirections.flatMap((d) => d.tramLines),
-  ].filter((l) => {
-    const key = Math.round(l.x) + '_' + Math.round(l.y);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  // the signals of every tram route, once each where routes share their tracks (#235)
+  const signalHeads = distinctPoles(
+    [...players.flatMap((one) => one.tramLines), ...tramDirections.flatMap((d) => d.tramLines)],
+    S.tramSignals.poleMerge,
+  );
   tramSignalLook = new TramSignalLook(scene, signalHeads, (x, y) => hf.h(x, y), {
     poleHeight: S.signals.poleHeight,
     headSize: S.tramSignals.headSize,
@@ -1872,7 +1876,12 @@ async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
       // the timetable of each stop, at the place where the front of the tram stops
       const stops = route.stops.map((stop, k) => ({ ...stop, s: fronts[k].front }));
       const rail = new Track({ ...route, pts: trackPoints(bare.track), stops }, data.step);
-      const tramLines = tramStopLines(rail, signals.junctions, S.tramSignals.poleSetback);
+      const tramLines = tramStopLines(
+        rail,
+        signals.junctions,
+        S.tramSignals.poleSetback,
+        S.tramSignals.rejoinGap,
+      );
       out.push({
         track: rail,
         departures,

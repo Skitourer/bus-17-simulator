@@ -4397,6 +4397,20 @@
       "max": 5,
       "doc": "Distance of a tram signal pole to the right of the track axis: clear of a 2.4 m wide tram."
     },
+    "rejoinGap": {
+      "value": 40,
+      "unit": "m",
+      "min": 0,
+      "max": 200,
+      "doc": "A tram track that leaves a signalised junction and enters it again within this distance (between two nodes of one signal group) keeps a single tram signal, called until it leaves the junction for good (#235). Every such re-entry on the Grenoble routes is under 25 m."
+    },
+    "poleMerge": {
+      "value": 5,
+      "unit": "m",
+      "min": 0,
+      "max": 20,
+      "doc": "Tram signals of the same junction and direction closer than this, placed by routes that share a trunk (B and C, A and E…), are drawn as one pole (#235); the routes place theirs a sample or two apart."
+    },
     "headSize": {
       "value": 0.36,
       "unit": "m",
