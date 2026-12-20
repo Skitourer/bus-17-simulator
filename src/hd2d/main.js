@@ -117,7 +117,7 @@ import { LoadProgress } from './loading.js';
 import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { makeTram } from './tram3d.js';
 import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
-import { gameWeather, overcast, weatherDrive } from './weather.js';
+import { cabinBoxes, gameWeather, overcast, weatherDrive } from './weather.js';
 import { createPrecipitation } from './precipitation.js';
 
 /** @param {string} id */
@@ -959,6 +959,42 @@ function setWeather(chosen) {
   precipitation = createPrecipitation(scene, weather, S.weather.precipitation);
 }
 
+/** The bodies of the current player's vehicle, kept dry inside in the cab and passenger views. */
+function playerCabin() {
+  /** @type {{x: number, y: number, h: number, length: number}[]} */
+  let bodies;
+  if (player.rail) {
+    const lengths = player.rail.tram.modules;
+    bodies = player.rail.modules().map((pose, k) => ({ ...pose, length: lengths[k] }));
+  } else {
+    const shape = player.shape,
+      drive = player.drive;
+    const front = drive.point(shape.bodyLength - shape.rearOverhang, 0);
+    const trailer = drive.trailer;
+    const frontLength = trailer ? shape.bodyLength : player.length;
+    bodies = [
+      {
+        x: front.x - Math.cos(drive.h) * frontLength,
+        y: front.y - Math.sin(drive.h) * frontLength,
+        h: drive.h,
+        length: frontLength,
+      },
+    ];
+    if (trailer && shape.trailer) {
+      const t = shape.trailer,
+        axle = trailer.state;
+      const back = trailer.point(-t.trailerRearOverhang);
+      bodies.push({ x: back.x, y: back.y, h: axle.h, length: t.trailerWheelbase + t.trailerRearOverhang });
+    }
+  }
+  return cabinBoxes(bodies, {
+    halfWidth: player.shape.bodyWidth / 2,
+    ground: player.busZ,
+    height: player.shape.bodyHeight,
+    margin: S.weather.precipitation.cabinMargin,
+  });
+}
+
 /**
  * The falling rain or snow around the camera of the current view, dimmed at night, out of the tunnels and
  * kept out of the vehicle in the cab views.
@@ -969,7 +1005,7 @@ function followPrecipitation(inside, viewHeight) {
   const night = daylight?.night ?? 0;
   precipitation.follow(camera, performance.now() / 1000, {
     light: 1 - night * (1 - S.weather.precipitation.nightLight),
-    clear: inside ? S.weather.precipitation.cabinClear : 0,
+    cabin: inside ? playerCabin() : [],
     shown: player.tunnelDark < 0.5,
     viewHeight,
   });

@@ -51,6 +51,7 @@ describe('game.json', () => {
     // layout and the half-travel that counts as a press, the four views of a split screen (#51), gravity
     const allowed = [
       'GRAVITY',
+      'CABIN_BOXES',
       'MAX_PLAYERS',
       'PAD_BUTTON_COUNT',
       'PRESSED',
