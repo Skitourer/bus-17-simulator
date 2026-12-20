@@ -24,6 +24,7 @@ import {
 } from './common/lines.js';
 import { loadSettings } from './settings/settings.js';
 import { dateOfDay } from './hd2d/season.js';
+import { WEATHERS, drawWeather, weatherParam } from './hd2d/weather.js';
 import { menuMusicGain } from './hd2d/sounds.js';
 import { createMusic, playMusic } from './common/music.js';
 import { LANGUAGES, initI18n, keyLabelParams, t } from './i18n/i18n.js';
@@ -67,11 +68,11 @@ let sel = seats[0];
 const save = () => {
   try {
     const kept = seats.map(({ line, direction, bus }) => ({ line, direction, bus }));
-    const { season, customDate } = shared;
+    const { season, customDate, weather } = shared;
     // the first player's choice also at the top level, as a solo menu kept it
     localStorage.setItem(
       KEY,
-      JSON.stringify({ ...kept[0], season, customDate, count: playerCount, seats: kept }),
+      JSON.stringify({ ...kept[0], season, customDate, weather, count: playerCount, seats: kept }),
     );
   } catch (e) {
     /* stockage indisponible */
@@ -87,11 +88,15 @@ const shared = {
   // '' the service date, a season, or 'custom' for the date field (#70)
   season: SEASONS.includes(menuState.season) || menuState.season === 'custom' ? menuState.season : '',
   customDate: menuState.customDate,
+  // '' drawn for the date of the game, else dry, rain or snow (#78)
+  weather: weatherParam(menuState.weather),
 };
 /** departures the other players may take around the first one's (s), from game.json */
 let departureWindow = 1800;
 /** @type {import('./settings/settings.js').Settings['seasons']} */
 let seasons;
+/** @type {import('./settings/settings.js').Settings['weather']} */
+let weatherSettings;
 /** @type {import('./common/types.js').LineIndex | null} */
 let lineIndex = null;
 /** line files already read, by line id @type {Map<string, import('./common/types.js').LineData>} */
@@ -376,6 +381,28 @@ function renderDay(line, routes) {
     },
   );
   renderSeason(line);
+  renderWeather();
+}
+
+/** Weather of the game (#78): chosen, or drawn for the date of the game (shown under the choices). */
+function renderWeather() {
+  const label = (/** @type {string} */ value) => t('menu.weather' + value[0].toUpperCase() + value.slice(1));
+  chips(
+    $('weatherChips'),
+    [
+      { value: '', label: t('menu.weatherAuto') },
+      ...WEATHERS.map((value) => ({ value, label: label(value) })),
+    ],
+    shared.weather,
+    (value) => {
+      shared.weather = weatherParam(value);
+      render();
+    },
+  );
+  $('weatherNote').textContent =
+    shared.weather || !shared.date
+      ? ''
+      : t('menu.weatherDrawn', { weather: label(drawWeather(shared.date, weatherSettings)).toLowerCase() });
 }
 
 /**
@@ -776,6 +803,7 @@ async function start() {
   try {
     const settings = await loadSettings();
     seasons = settings.seasons;
+    weatherSettings = settings.weather;
     departureWindow = settings.gameplay.seatDepartureWindow;
     audioSettings = settings.audio;
     playMenuMusic();

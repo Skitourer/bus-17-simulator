@@ -53,6 +53,7 @@ export default defineConfig({
         'src/hd2d/daylight.js',
         'src/hd2d/lamps.js',
         'src/hd2d/season.js',
+        'src/hd2d/weather.js',
         'src/hd2d/traffic.js',
         'src/hd2d/signals.js',
         'src/hd2d/pedestrians.js',

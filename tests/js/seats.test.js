@@ -62,6 +62,15 @@ describe('gameQuery (#51)', () => {
     );
     expect(query).toBe('line=17&route=0&day=20261218&date=&dep=07%3A32&bus=std');
   });
+
+  it('passes the weather chosen in the menu, none when drawn for the date (#78)', () => {
+    const seat = [{ line: '17', route: 0, dep: '07:32', bus: 'std' }];
+    const q = new URLSearchParams(
+      gameQuery({ day: '20261218', date: '', weather: 'snow' }, seat, () => false),
+    );
+    expect(q.get('weather')).toBe('snow');
+    expect(gameQuery({ day: '20261218', date: '', weather: '' }, seat, () => false)).not.toContain('weather');
+  });
 });
 
 describe('parseMenuState (#51)', () => {
@@ -71,6 +80,8 @@ describe('parseMenuState (#51)', () => {
     expect(state.seats[0]).toEqual({ line: 'C1', direction: 0, bus: 'art', dep: '', route: -1 });
     expect(state.seats[3].line).toBe('C1');
     expect(state.season).toBe('winter');
+    expect(parseMenuState({ weather: 'rain' }).weather).toBe('rain');
+    expect(parseMenuState({ weather: 3 }).weather).toBe('');
   });
 
   it('reads the players of a split-screen menu and clamps their number', () => {
