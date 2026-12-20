@@ -138,10 +138,12 @@ from terraces import (
 )
 from trackbed import (
     BESIDE_GAP,
+    POLE_OFFSET,
     bed_zone,
     bridge_edges,
     deck_ends,
     deck_profiles,
+    poles_off_decks,
     report_tilts,
     track_edges,
     track_ground,
@@ -165,7 +167,6 @@ RAIL_PIECE = 50.0  # m: tram tracks are cut into pieces of this length, each sto
 # overhead-line poles: about every 30 m on French tramways (masts carry the contact wire and the feeders),
 # outside the track, clear of the 2.65 m wide trams
 POLE_SPACING = 30.0
-POLE_OFFSET = 2.0  # m from the track axis
 POLE_CLEARANCE = 1.6  # m from any other track axis: half a 2.65 m tram and half a 0.25 m pole (#179)
 TRACK_CLEARANCE = 2.0  # m from a track axis kept free of buildings and trees: half a 2.65 m tram and a margin
 TERRACE_JUNCTION_MARGIN = 2.0  # m around a junction surface kept free of terraces (#108)
@@ -550,7 +551,8 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         portals[tile_of(portal[0], portal[1], bx0, by0)].append(portal)
     print(f'  {sum(len(v) for v in portals.values())} entrees de tunnel')
     rails, bridge_rails, platforms, poles = tram_details(tracks, bx0, by0)
-    print(f'  {sum(len(v) for v in poles.values())} poteaux de ligne aerienne de tram')
+    stray = poles_off_decks([p for tile in poles.values() for p in tile], tram_bridges.edges)
+    print(f'  {sum(len(v) for v in poles.values())} poteaux de ligne aerienne de tram, {stray} hors tablier')
     heights = RoadHeights(edges, profiles)
     print('plateformes des voies de tram...')
     bed_area = bed_zone(beds)
