@@ -25,6 +25,11 @@ n'y a pas de place entre les routes.
   bus, la circulation, le marquage et la chaussée s'y posent. Un mur de soutènement en pierre avec
   un muret se dresse le long de ses côtés là où le sol est plus bas (réglages
   `world.retainingWall*`).
+- Mise à jour (#150) : après les liaisons aux nœuds et les limites de pente, les deux chaussées
+  d'une route reprennent leur hauteur moyenne (`paired_carriageways`, en douceur sur 30 m depuis
+  chaque bout) : chacune était décalée seule, jusqu'à 0,5 m d'écart le long de l'A41 à Venon. Le
+  contrôle du build ne compte plus les triangles de sol sous un tablier de pont ou un sol de tunnel
+  (`deck_area`) : les véhicules roulent sur le tablier, qui les cache.
 
 ## Conséquences
 

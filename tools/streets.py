@@ -54,6 +54,10 @@ BANK = 8.0  # m over which the ground blends from the road height back to the na
 # tram tracks), heading the same way or opposite within about 37 degrees
 DUAL_MEDIAN = 8.0  # m
 DUAL_PARALLEL = 0.8  # cosine of the angle between the two carriageways
+# m from each end of a carriageway over which the final pairing eases in: the ends keep the height of their
+# nodes, where the junctions and the bridge ends tie them
+PAIR_TAPER = 30.0
+PAIR_PASSES = 2
 # at a junction the road of the higher class keeps its surface and the others start on it (#92), then ease
 # into their own profile over this length
 APPROACH = 15.0  # m
@@ -276,6 +280,32 @@ def dual_carriageways(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) ->
     return out
 
 
+def paired_carriageways(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) -> list[Profile]:
+    """Profiles where the two carriageways of a road, made level with each other on the natural ground
+    (dual_carriageways), take their mean height again after the node ties and the grade limits, which shift
+    each carriageway on its own (#150: 0.3 to 0.5 m apart along the A41 at Venon, a step across the median).
+    The correction eases in over PAIR_TAPER from each end, so the nodes keep their heights."""
+    kept = [k for k, e in enumerate(edges) if e.level == 'ground' and 'oneway' in e.flags]
+    out = list(profiles)
+    if len(kept) < 2:
+        return out
+    i, j = facing_samples([edges[k] for k in kept], [profiles[k] for k in kept])
+    z = np.concatenate([profiles[k].z for k in kept])
+    total = np.bincount(i, weights=z[j], minlength=len(z))
+    count = np.bincount(i, minlength=len(z))
+    correction = np.where(count > 0, (total / np.maximum(count, 1) - z) / 2, 0.0)
+    start = 0
+    for k in kept:
+        s = profiles[k].s
+        size = len(s)
+        smooth = np.asarray(gauss_smooth(correction[start : start + size].tolist(), PROFILE_SMOOTH))
+        taper = np.clip(np.minimum(s, s[-1] - s) / PAIR_TAPER, 0.0, 1.0)
+        if np.any(smooth):
+            out[k] = Profile(s, profiles[k].z + smooth * taper)
+        start += size
+    return out
+
+
 def facing_samples(edges: Sequence[RoadEdge], profiles: Sequence[Profile]) -> tuple[IntArray, IntArray]:
     """Pairs (i, j) of profile samples, numbered across the edges in order, that face each other on two
     parallel edges side by side (the two carriageways of a road, the two tracks of a double track)."""
@@ -396,7 +426,11 @@ def road_profiles(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> list[Profi
         else:
             level = level_hairpins(Profile(p.s, tied), turn_samples(LineString(e.coords), p.s))
             out.append(limit_grade(level, GRADE_MAX))
-    return junction_approaches(edges, out)
+    paired = junction_approaches(edges, out)
+    # the facing samples of a carriageway may lie on several edges of the other one: twice comes close
+    for _ in range(PAIR_PASSES):
+        paired = paired_carriageways(edges, paired)
+    return paired
 
 
 def carriageway(edges: Sequence[RoadEdge]) -> Polygon | MultiPolygon:
@@ -1065,6 +1099,15 @@ def right_sign(e: RoadEdge) -> float:
 def hard_shoulder(e: RoadEdge) -> BaseGeometry:
     """The strip of a carriageway and its hard shoulder on the right of the traffic."""
     return LineString(e.coords).buffer(right_sign(e) * (e.width / 2 + SHOULDER), single_sided=True)
+
+
+def deck_area(decks: Sequence[RoadEdge]) -> BaseGeometry:
+    """Footprint of bridge decks and tunnel floors: their carriageway, cut square at their ends."""
+    parts: list[BaseGeometry] = []
+    for e in decks:
+        line, half = deck_line(e)
+        parts.append(line.buffer(half, cap_style='flat'))
+    return shapely.union_all(parts)
 
 
 def deck_line(e: RoadEdge) -> tuple[LineString, float]:
