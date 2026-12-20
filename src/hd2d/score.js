@@ -101,7 +101,11 @@ export function breakdown(record, faults, p) {
   const lines = [
     { key: 'served', count: record.served, points: record.served * p.servedStop },
     { key: 'onTime', count: record.onTime, points: record.onTime * p.onTimeBonus },
-    { key: 'minutesOff', count: Math.round(minutes), points: -Math.round(minutes * p.perMinuteOff) },
+    {
+      key: 'minutesOff',
+      count: Math.round(minutes * 10) / 10,
+      points: -Math.round(minutes * p.perMinuteOff),
+    },
     { key: 'missed', count: record.missed, points: -record.missed * p.missedStop },
     { key: 'redLights', count: faults.redLights, points: -faults.redLights * p.redLight },
     { key: 'bumps', count: faults.bumps, points: -faults.bumps * p.bump },

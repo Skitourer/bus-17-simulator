@@ -98,7 +98,7 @@ describe('breakdown (#280)', () => {
       'bumps',
       'overSpeeds',
     ]);
-    expect(lines.find((l) => l.key === 'minutesOff')).toEqual({ key: 'minutesOff', count: 4, points: -35 });
+    expect(lines.find((l) => l.key === 'minutesOff')).toEqual({ key: 'minutesOff', count: 3.5, points: -35 });
     // 300 + 50 - 35 - 100 - 150 - 50 - 50, floored at zero by points()
     expect(lines.reduce((sum, l) => sum + l.points, 0)).toBe(-35);
     expect(points(r, faults, P)).toBe(0);

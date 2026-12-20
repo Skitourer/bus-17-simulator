@@ -24,7 +24,9 @@ the streets.
 - Weather chosen in the menu or drawn for the date: dry, rain or snow, with less grip, wet streets and snow on the ground (#250, #254).
 - A full settings page for every game parameter, with resets and a JSON export / import (#246).
 - Take over any bus or tram in service by clicking it on the map (#251).
-- At the terminus, the game offers the next service in the other direction (#243).
+- At the terminus of a one-player game, a scored report (points line by line, 1 to 3 stars, best score
+  of each line and direction, shown in the menu), then the next service in the other direction (#243,
+  #280).
 - Patrol mode: the autopilot drives and reports the defects it meets, up to a tour of every line (#249,
   #253).
 
