@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/Skitourer/bus-17-simulator/compare/v0.5.0...v0.5.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **touch:** whole cab on a phone, the driver's view framed again ([#288](https://github.com/Skitourer/bus-17-simulator/issues/288)) ([2e5c864](https://github.com/Skitourer/bus-17-simulator/commit/2e5c864d46338200be5cc658105b199f79f05a5b)), refs [#281](https://github.com/Skitourer/bus-17-simulator/issues/281)
+
 ## [0.5.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.4.0...v0.5.0) (2026-12-20)
 
 
