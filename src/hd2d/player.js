@@ -5,6 +5,7 @@
  * main.js. Only state lives here; main.js still holds the code that drives it.
  */
 import { Doors } from './stops.js';
+import { newOverSpeed } from './speedLimits.js';
 import { Drive } from './drive.js';
 import { IndicatorSwitch } from './indicators.js';
 import { OrbitCamera } from './orbit.js';
@@ -122,6 +123,11 @@ export class Player {
     this.tramFront = 0;
     this.tramSignalsRun = 0;
     this.speeding = false;
+    /** speed limit of every sample of the bus drive route (m/s) (#266) @type {Float64Array} */
+    this.busLimits = new Float64Array(0);
+    /** the over-speed rule of the bus, and the over-speeds of the bus or the tram (#266) */
+    this.overSpeed = newOverSpeed();
+    this.overSpeeds = 0;
     /** where each stop of the tram route is served @type {import('./tram.js').TramStop[]} */
     this.tramStopList = [];
     /** the 3D tram @type {ReturnType<typeof import('./tram3d.js').makeTram> | null} */
