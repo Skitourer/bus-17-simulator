@@ -66,7 +66,7 @@ import { drivingRoute, guidanceLanes, guidanceLine, laneSpot, offRoadStretches }
 import { Mirrors } from './mirrors.js';
 import { Player } from './player.js';
 import { INTERIOR_LAYER } from './interior.js';
-import { eyePosition, lookTarget, steeringWheelAngle } from './views.js';
+import { eyePosition, lookTarget, showsInsideMirror, steeringWheelAngle } from './views.js';
 import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
 import { PatrolLog, patrolText, sensorReadings, spotEye } from './patrol.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
@@ -370,11 +370,10 @@ const CAMS = /** @type {const} */ (['hd2d', 'chase', 'sky']).map((id) => ({
 /** Views from inside the bus, after the exterior cameras in the C cycle. */
 const INTERIOR = /** @type {const} */ (['cabin', 'passenger']);
 const VIEW_COUNT = CAMS.length + INTERIOR.length;
-/** several players share the screen: no interior mirror, it would hide too much of a smaller view (#51) */
 const splitView = players.length > 1;
 for (const one of players) {
   one.mirrors = new Mirrors(renderer, S.camera.mirrors, one.shape);
-  one.hud.mirrorC.hidden = splitView;
+  one.hud.mirrorC.hidden = !showsInsideMirror(one.isTram, splitView);
   one.camMode = +(new URLSearchParams(location.search).get('cam') || 0) % VIEW_COUNT;
 }
 /**
@@ -2157,7 +2156,14 @@ function renderView(dt, rect) {
   post.mat.uniforms.blur.value = inside ? 0 : m.blur;
   post.render(scene, camera, inside ? player.bus.interior : null, rect, innerHeight);
   if (inside === 'cabin') {
-    player.mirrors.render(scene, player.bus.body, player.bus.interior, rect, innerHeight, !splitView);
+    player.mirrors.render(
+      scene,
+      player.bus.body,
+      player.bus.interior,
+      rect,
+      innerHeight,
+      showsInsideMirror(player.isTram, splitView),
+    );
     const rects = player.mirrors.rects(rect.w, rect.h);
     placeFrame(player.hud.mirrorL, rects.left);
     placeFrame(player.hud.mirrorR, rects.right);

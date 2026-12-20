@@ -35,6 +35,16 @@ export function steeringWheelAngle(wheelAngle, ratio) {
 }
 
 /**
+ * Whether the cab view shows the interior mirror (#42): not in a tram, whose driver sits in a closed cab
+ * with no view down the passenger room (asked by the owner), nor in a split screen, where it would hide too
+ * much of a smaller view (#51).
+ * @param {boolean} tram the vehicle driven is a tram @param {boolean} splitView several players share the screen
+ */
+export function showsInsideMirror(tram, splitView) {
+  return !tram && !splitView;
+}
+
+/**
  * Screen rectangles of the mirrors (CSS pixels, origin at the top left): the two exterior ones on the left
  * and right edges of the windscreen, the interior one (#42) in the middle at the top of the windscreen.
  * @param {number} width @param {number} height screen size @param {Settings['camera']['mirrors']} mirrors
