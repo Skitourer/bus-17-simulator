@@ -20,6 +20,7 @@ export default defineConfig({
         'src/common/seats.js',
         'src/common/nextService.js',
         'src/hd2d/score.js',
+        'src/common/records.js',
         'src/i18n/i18n.js',
         'src/world/track.js',
         'src/hd2d/heightfield.js',

@@ -35,7 +35,8 @@ import { busGeometry } from './trailer.js';
 import { obstacles } from './drive.js';
 import { Post } from './post.js';
 import { splitRender, splitScreen, viewAt } from './split.js';
-import { points, ranking, recordStop } from './score.js';
+import { breakdown, maxPoints, points, ranking, recordStop, stars } from './score.js';
+import { keepRecord, readRecords, recordKey, saveRecords, starText } from '../common/records.js';
 import { FreeFly, findStop, stepStop, turboDrive } from './debug.js';
 import { StopService, drawService, serviceSeed } from './stops.js';
 import { Crowd } from './crowd.js';
@@ -3101,9 +3102,8 @@ function offerNextService() {
   player.finalPoints = playerPoints();
   const now = player.time(clock.t);
   const next = nextService(player.line, player.seat.route, timetableDay, now, S.terminus.returnGap);
-  $('pauseTitle').textContent =
-    t('game.terminusPoints', { points: player.finalPoints }) +
-    (player.overSpeeds ? ' · ' + t('game.terminusOverSpeeds', { count: player.overSpeeds }) : '');
+  $('pauseTitle').textContent = t('game.terminusPoints', { points: player.finalPoints });
+  showReport(player.finalPoints);
   const offer = $('nextService');
   offer.textContent = next
     ? t('game.nextService', { stop: next.terminus, time: next.time })
@@ -3125,6 +3125,53 @@ function offerNextService() {
   gameOver = true;
   setPause(true);
   (next ? go : $('quit')).focus();
+}
+
+/**
+ * The end-of-service report of a solo game (#280): the points line by line, the stars, and the record of the
+ * line and direction, kept in the browser when beaten.
+ * @param {number} earned points of the service
+ */
+function showReport(earned) {
+  const faults = { redLights: player.redLightsRun, bumps: player.collisions, overSpeeds: player.overSpeeds };
+  const best = maxPoints(player.record, S.score);
+  const won = stars(earned, best, S.score);
+  $('reportStars').textContent = t('game.reportStars', { stars: starText(won), points: earned, best });
+  const table = $('reportLines');
+  table.replaceChildren(
+    ...breakdown(player.record, faults, S.score).map((line) => {
+      const row = document.createElement('tr');
+      for (const text of [
+        t(`game.report${line.key[0].toUpperCase()}${line.key.slice(1)}`),
+        String(line.count),
+        (line.points > 0 ? '+' : '') + line.points,
+      ]) {
+        const cell = document.createElement('td');
+        cell.textContent = text;
+        row.append(cell);
+      }
+      row.className = line.points < 0 ? 'lost' : 'won';
+      return row;
+    }),
+  );
+  const direction = player.line.routes[player.seat.route].direction;
+  const where = { line: player.line.id, stop: player.track.stops[player.track.stops.length - 1].name };
+  const kept = keepRecord(readRecords(storage()), recordKey(player.line.id, direction), {
+    points: earned,
+    stars: won,
+    date: gameDate,
+  });
+  if (kept.beaten) saveRecords(storage(), kept.records);
+  $('reportRecord').textContent = !kept.previous
+    ? t('game.reportFirstRecord', where)
+    : kept.beaten
+      ? t('game.reportNewRecord', { ...where, previous: kept.previous.points })
+      : t('game.reportRecord', {
+          ...where,
+          points: kept.previous.points,
+          stars: starText(kept.previous.stars),
+        });
+  $('report').hidden = false;
 }
 
 /** Table of the players of a split-screen game on the pause screen, best first (#51). */

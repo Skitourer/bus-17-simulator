@@ -61,3 +61,51 @@ export function ranking(results) {
     .sort((a, b) => b.points - a.points || a.missed - b.missed || a.k - b.k)
     .map((r) => r.k);
 }
+
+/**
+ * Most points a service could have earned: each stop that counted (served or missed) served on time, and no
+ * fault. The stars compare the points with it, so a long line and a short one are scored alike (#280).
+ * @param {ServiceRecord} record @param {ScoreSettings} p
+ */
+export function maxPoints(record, p) {
+  return (record.served + record.missed) * (p.servedStop + p.onTimeBonus);
+}
+
+/**
+ * Stars of a finished service, 1 to 3: one for reaching the terminus, two and three from a share of the
+ * most points it could have earned (#280).
+ * @param {number} earned points @param {number} best `maxPoints` of the service @param {ScoreSettings} p
+ * @returns {1 | 2 | 3}
+ */
+export function stars(earned, best, p) {
+  if (best <= 0) return 1;
+  const share = earned / best;
+  return share >= p.threeStars ? 3 : share >= p.twoStars ? 2 : 1;
+}
+
+/**
+ * @typedef {object} ScoreLine one line of the end-of-service report
+ * @property {'served' | 'onTime' | 'minutesOff' | 'missed' | 'redLights' | 'bumps' | 'overSpeeds'} key
+ * @property {number} count stops, minutes or faults @property {number} points earned (> 0) or taken (< 0)
+ */
+
+/**
+ * The points of a service line by line, in the order of the report; lines with nothing to count are left
+ * out. Their sum is `points` before the rounding and the floor at zero.
+ * @param {ServiceRecord} record @param {{redLights: number, bumps: number, overSpeeds?: number}} faults
+ * @param {ScoreSettings} p @returns {ScoreLine[]}
+ */
+export function breakdown(record, faults, p) {
+  const minutes = record.late / 60;
+  /** @type {ScoreLine[]} */
+  const lines = [
+    { key: 'served', count: record.served, points: record.served * p.servedStop },
+    { key: 'onTime', count: record.onTime, points: record.onTime * p.onTimeBonus },
+    { key: 'minutesOff', count: Math.round(minutes), points: -Math.round(minutes * p.perMinuteOff) },
+    { key: 'missed', count: record.missed, points: -record.missed * p.missedStop },
+    { key: 'redLights', count: faults.redLights, points: -faults.redLights * p.redLight },
+    { key: 'bumps', count: faults.bumps, points: -faults.bumps * p.bump },
+    { key: 'overSpeeds', count: faults.overSpeeds ?? 0, points: -(faults.overSpeeds ?? 0) * p.overSpeed },
+  ];
+  return lines.filter((line) => line.points !== 0);
+}

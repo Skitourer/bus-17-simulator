@@ -514,6 +514,20 @@
       "min": 0,
       "max": 1000,
       "doc": "Points taken each time the bus or the tram counts as speeding (#266). First proposal, to be tuned by playing."
+    },
+    "twoStars": {
+      "value": 0.65,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "One-player game (#280): share of the most points a service could earn (every stop that counted served on time, no fault) from which it wins two stars; any service driven to its terminus wins one. First proposal: about two stops in three on time, or a few minutes late with a fault or two."
+    },
+    "threeStars": {
+      "value": 0.9,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Share of the most points from which a service wins three stars. First proposal: a clean service, with room for one stop a little off time or one bump."
     }
   },
   "busLimits": {

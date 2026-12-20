@@ -562,6 +562,38 @@ body {
   font-size: 20px;
   font-weight: 600;
 }
+/* end-of-service report of a solo game (#280) */
+#report {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+#report[hidden] {
+  display: none;
+}
+#reportStars {
+  font-size: 22px;
+  color: #ffd34d;
+}
+#reportLines {
+  border-collapse: collapse;
+}
+#reportLines td {
+  padding: 3px 12px;
+  border-bottom: 1px solid var(--line);
+}
+#reportLines td:nth-child(n + 2) {
+  text-align: right;
+}
+#reportLines .won td:last-child {
+  color: #7ee08a;
+}
+#reportLines .lost td:last-child {
+  color: #ff8a7a;
+}
 /* ranking of a split-screen game (#51) */
 #ranking {
   border-collapse: collapse;
