@@ -20,7 +20,7 @@ function rng(seed) {
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
-// ---------------------------------------------------------------- police 3x5 pour les girouettes
+// ---------------------------------------------------------------- 3x5 font for the destination signs
 /** 3x5 glyphs of the destination signs: digits and the letters of the line numbers (C1, N62, NAVD…). @type {Record<string, string>} */
 export const DIG = {
   0: '111101101101111',
@@ -52,7 +52,7 @@ export function digits(g, str, x, y, color) {
   }
 }
 
-// ---------------------------------------------------------------- decor
+// ---------------------------------------------------------------- scenery
 /** @param {number} seed */
 /**
  * A street tree with the foliage of the season (#70): bare branches show through as the leaves thin out.
@@ -95,21 +95,21 @@ export function tree(seed, foliage) {
 export function shelter() {
   const [c, g] = cv(64, 44);
   g.fillStyle = '#2c3038';
-  g.fillRect(2, 6, 60, 4); // toit
+  g.fillRect(2, 6, 60, 4); // roof
   g.fillStyle = '#33a457';
   g.fillRect(2, 4, 60, 2);
   g.fillStyle = 'rgba(170,210,230,0.55)';
-  g.fillRect(4, 10, 56, 30); // vitres
+  g.fillRect(4, 10, 56, 30); // glazing
   g.fillStyle = 'rgba(255,255,255,0.7)';
   for (let i = 0; i < 8; i++) g.fillRect(10 + i, 12 + i * 2, 1, 2);
   g.fillStyle = '#4a4f58';
   for (const x of [3, 22, 41, 60]) g.fillRect(x, 6, 2, 38);
   g.fillStyle = '#e8e2cf';
-  g.fillRect(44, 14, 14, 22); // affiche
+  g.fillRect(44, 14, 14, 22); // poster
   g.fillStyle = '#c0392b';
   g.fillRect(46, 16, 10, 6);
   g.fillStyle = '#5a5e66';
-  g.fillRect(8, 32, 24, 3); // banc
+  g.fillRect(8, 32, 24, 3); // bench
   return c;
 }
 

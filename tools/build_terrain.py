@@ -1,11 +1,11 @@
-"""Construit data/grenoble/terrain.json : grilles d'altitude reelles (IGN RGE ALTI) pour le prototype HD-2D.
+"""Builds data/grenoble/terrain.json: real elevation grids (IGN RGE ALTI) for the HD-2D prototype.
 
-Usage :  uv run python tools/build_terrain.py      (apres build_line.py et build_map.py)
-  - grille fine (40 m) sur l'emprise de la carte (ligne + 1,5 km) : la ville ou l'on conduit ; seuls ses
-    noeuds sur les tuiles du couloir des lignes sont demandes a l'IGN, les autres viennent de la grille large
-    (#131 : le reseau entier couvrirait des millions de points) ;
-  - grille large (300 m) sur au moins 36 km : Belledonne, Vercors, Chartreuse en vrai relief a l'horizon.
-Altitudes en decimetres (entiers), ligne par ligne du sud au nord, d'ouest en est.
+Usage:  uv run python tools/build_terrain.py      (after build_line.py and build_map.py)
+  - fine grid (40 m) over the extent of the map (line + 1.5 km): the town where one drives; only its
+    nodes on the tiles of the line corridor are asked of the IGN, the others come from the coarse grid
+    (#131: the whole network would cover millions of points);
+  - coarse grid (300 m) over at least 36 km: Belledonne, Vercors, Chartreuse in real relief on the horizon.
+Elevations in decimetres (integers), row by row from south to north, from west to east.
 """
 
 import math

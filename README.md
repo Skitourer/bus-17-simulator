@@ -91,7 +91,7 @@ uv run poe audit --top 30 --json audit.json   # more, and every place in a JSON 
 
 ## Documentation
 
-- Requirements (French): [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md)
+- Requirements: [docs/requirements.md](docs/requirements.md)
 - Decisions: [docs/adr/](docs/adr/)
 - Game parameters (units, meaning, sources): [src/settings/game.json](src/settings/game.json); each can be
   changed in the game, Settings → All game parameters (`settings.html`)

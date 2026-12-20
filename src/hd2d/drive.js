@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * Conduite libre : modele bicyclette (essieu arriere = reference), pente reelle, collisions avec le bati OSM.
- * Repere local : x est, y nord, cap h = angle math (0 = est, sens trigo).
+ * Free driving: bicycle model (rear axle = reference), real slope, collisions with the OSM buildings.
+ * Local frame: x east, y north, heading h = math angle (0 = east, counter-clockwise).
  */
 
 import { Trailer } from './trailer.js';
@@ -23,14 +23,14 @@ export class Drive {
     this.tune(params);
     this.x = 0;
     this.y = 0;
-    this.h = 0; // essieu arriere
+    this.h = 0; // rear axle
     this.v = 0;
     this.delta = 0;
     this.braking = false;
     this.brakeHeld = 0; // time the brake key has been held while moving forward (s)
     // the brake stopped the bus and its key is still held: stay stopped, reverse only on a new press
     this.stopHeld = false;
-    this.bump = 0; // temps depuis le dernier accrochage
+    this.bump = 0; // time since the last bump
   }
 
   /**
@@ -66,7 +66,7 @@ export class Drive {
     return brakingStart + (braking - brakingStart) * ramp;
   }
 
-  /** point du bus a `f` m devant l'essieu arriere et `r` m a droite @param {number} f */
+  /** point of the bus `f` m ahead of the rear axle and `r` m to the right @param {number} f */
   point(f, r = 0) {
     const c = Math.cos(this.h),
       s = Math.sin(this.h);
@@ -125,7 +125,7 @@ export class Drive {
   /**
    * @param {import('../common/types.js').DriveInput} inp @param {number} dt
    * @param {{slope: (x: number, y: number, hd: number) => number}} hf surface slope along a heading @param {{hit:(x:number,y:number)=>boolean}} walls
-   * @returns {'bump'|null} evenement eventuel (cle de traduction toast.bump)
+   * @returns {'bump'|null} event, if any (translation key toast.bump)
    */
   update(inp, dt, hf, walls) {
     /** @type {'bump'|null} */
@@ -133,7 +133,7 @@ export class Drive {
     const { p, bus } = this;
     this.accelerate(inp, dt, hf);
 
-    // volant : on braque en maintenant, il revient seul au centre ; moins de braquage a haute vitesse
+    // steering wheel: held to steer, it comes back to the centre by itself; less steering at high speed
     const lim = p.maxSteer * (1 - p.steerReductionAtMaxSpeed * Math.min(1, Math.abs(this.v) / this.maxSpeed));
     const target = (Number(inp.left) - Number(inp.right)) * lim;
     const rate = target === 0 ? p.steerReturnRate : p.steerRate;
@@ -146,7 +146,7 @@ export class Drive {
     this.x += Math.cos(this.h) * this.v * dt;
     this.y += Math.sin(this.h) * this.v * dt;
 
-    // collision : contour du bus contre les emprises des batiments
+    // collision: outline of the bus against the building footprints
     const trailerState = this.trailer?.follow(this.x, this.y, this.h);
     this.bump += dt;
     let hit = false;
