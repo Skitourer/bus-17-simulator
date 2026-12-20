@@ -95,6 +95,12 @@
       <div id="debugInfo"></div>
       <div data-i18n-html="debug.keys"></div>
     </section>
+    <!-- after the debug panel, so that the pedals stay usable while measuring with it (#281) -->
+    <div id="touch" hidden>
+      <div class="steer" data-zone="steer" data-i18n-title="touch.steer"><div class="knob"></div></div>
+      <div class="pedal" data-zone="brake" data-i18n="touch.brake"></div>
+      <div class="pedal" data-zone="accelerate" data-i18n="touch.accelerate"></div>
+    </div>
 
     <div id="loading">
       <div class="badge">17</div>
