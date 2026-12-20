@@ -98,7 +98,7 @@ export function buildMonuments(ground, blocks, p) {
     render: p.render,
   };
   /** @type {Record<string, string>} */
-  const roofColours = { slate: p.slate, tile: p.tile, flatRoof: p.flatRoof };
+  const roofColours = { slate: p.slate, tile: p.tile, brickSpire: p.brickSpire, flatRoof: p.flatRoof };
   /** @type {Record<string, {P: number[], U: number[]}>} wall triangles by material */
   const walls = {};
   /** @type {Record<string, number[]>} roof triangles by colour */
@@ -133,7 +133,8 @@ export function buildMonuments(ground, blocks, p) {
             else (w.P.push(x, top + z, -y), w.U.push(0, 0));
       }
     else flatTop(roofs, b.style === 'shelter' ? 'flatRoof' : roofColour, ring, top, b.roof === 'gabled');
-    if (b.spire > 0) spire(roofs, b.style === 'brick' ? 'tile' : 'slate', ring, top, b.spire);
+    // the spire of the brick bell tower of Saint-André is of grey stone, not of tile (#127)
+    if (b.spire > 0) spire(roofs, b.style === 'brick' ? 'brickSpire' : 'slate', ring, top, b.spire);
   }
   for (const [style, { P, U }] of Object.entries(walls)) {
     const geo = new THREE.BufferGeometry();

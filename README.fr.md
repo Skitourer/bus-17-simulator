@@ -51,6 +51,10 @@ ZQSD, Espace / X pour monter et descendre, souris pour regarder, Entrée pose le
 caméra) · I : signaler le défaut en vue (type, texte, capture). Avec `uv run poe serve`, les
 signalements vont dans `reports/defects.json` (ignoré par git) et `uv run poe audit` les liste avec la
 vue qui rouvre chacun ; ailleurs ils restent dans le navigateur (bouton Exporter).
+Mode patrouille (#224) : `hd2d.html?line=17&auto&patrol` laisse le pilote automatique rouler et signaler seul,
+avec sa capture et sa vue, chaque endroit où un capteur se déclenche : caisse penchée, saut de hauteur, loin du
+sol, du tablier ou du fond de tunnel, bloqué par la circulation, choc, hors parcours (seuils dans le groupe
+`patrol` de `src/settings/game.json`).
 
 Les fichiers JSON de `data/grenoble/` sont produits par les scripts de `tools/` (accès
 réseau nécessaire ; les téléchargements sont mis en cache dans `tools/cache/`) :
