@@ -139,6 +139,34 @@ describe('Fleet', () => {
     expect(other.buses[0].s).toBeGreaterThan(beside.x);
   });
 
+  it('stops at a closed block signal and does not appear on a taken block (#237)', () => {
+    const track = straightTrack(2000);
+    track.stops = [
+      { name: 'A', commune: 'V', s: 0, off: 0, x: 0, y: 0, t: 0 },
+      { name: 'B', commune: 'V', s: 1800, off: 0, x: 1800, y: 0, t: 300 },
+    ];
+    const light = /** @type {() => 'green'} */ () => 'green';
+    const blocked = new Fleet([{ track, departures: [0], lane: () => 0 }], params, bus, [], {
+      light,
+      braking: 2,
+      maxBraking: 7,
+      atLine: 2,
+      blockGap: (_dir, _key, front) => Math.max(0, 300 - front),
+    });
+    for (let t = 0; t < 200; t += 0.1) blocked.update(t, 0.1, [far]);
+    expect(blocked.buses[0].s).toBeGreaterThan(298);
+    expect(blocked.buses[0].s).toBeLessThanOrEqual(300);
+    const refused = new Fleet([{ track, departures: [0], lane: () => 0 }], params, bus, [], {
+      light,
+      braking: 2,
+      maxBraking: 7,
+      atLine: 2,
+      appear: () => false,
+    });
+    refused.update(10, 0.1, [far]);
+    expect(refused.buses).toEqual([]);
+  });
+
   it('never appears on top of a player, whichever it is (#51)', () => {
     const fleet = fleetOf([0]);
     fleet.update(5, 0.1, [far, { x: -5, y: 0, h: 0, length: 12 }]);
