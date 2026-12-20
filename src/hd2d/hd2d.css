@@ -1013,8 +1013,13 @@ body.compact .sae .lights span {
   font-size: 11px;
 }
 body.compact .speed {
-  width: 130px;
-  padding: 4px 10px;
+  width: 160px;
+  padding: 4px 50px 4px 10px;
+}
+body.compact .speed > .limit {
+  top: 50%;
+  margin-top: -20px;
+  right: 6px;
 }
 body.compact .speed .v {
   font-size: 30px;
