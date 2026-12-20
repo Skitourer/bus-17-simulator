@@ -1,14 +1,14 @@
 // @ts-check
 /**
  * Sounds of the game with the Web Audio API: the engine and the doors from recordings of a MAN SG 220 city
- * bus (Work With Sounds, Wikimedia Commons, CC BY 4.0, see assets/audio/CREDITS.md), the warning beeps and
+ * bus (Work With Sounds, Wikimedia Commons, CC BY 4.0, see assets/audio/CREDITS.md), the door warning chime (#233) and
  * the stop request bell and the reversing alarm synthesised, and the spoken announcement of the next stop (Web Speech API, the voice
  * of the browser). The tram (#139) is synthesised: whine of the traction motors, rolling on the rails, brake
  * squeal, door beeps and the warning gong; the bus horn too. Browsers start audio only after a key press or
  * a click on the page: `wake()` is called on each of them. In a split-screen game (#51) each player has its own
  * sounds, panned towards its view, all through one `Mixer`.
  */
-import { engineTone, tramTone } from './sounds.js';
+import { doorChimeNotes, engineTone, tramTone } from './sounds.js';
 
 /** @typedef {import('../settings/settings.js').Settings['audio']} AudioSettings */
 
@@ -216,16 +216,16 @@ export class SoundPlayer {
     const ctx = this.context,
       p = this.p,
       at = ctx.currentTime;
-    if (kind === 'close')
-      for (let k = 0; k < 3; k++) this.tone(p.doorBeepHz, at + k * 0.3, 0.15, p.doorBeepGain);
-    // the air of the doors, after the beeps when they close
+    const chime = kind === 'close' ? doorChimeNotes(p) : null;
+    for (const note of chime ?? []) this.strike(note, at, p.doorChimeAttack, p.doorChimeDecay);
+    // the air of the doors, a little after the chime starts when they close
     const [from, to] = kind === 'open' ? [p.doorOpenFrom, p.doorOpenTo] : [p.doorCloseFrom, p.doorCloseTo];
     const air = ctx.createBufferSource();
     air.buffer = this.doorRecording;
     const level = ctx.createGain();
     level.gain.value = p.doorGain;
     air.connect(level).connect(this.master);
-    air.start(kind === 'close' ? at + 0.9 : at, from, to - from);
+    air.start(chime ? at + p.doorCloseAirDelay : at, from, to - from);
   }
 
   /**
@@ -277,6 +277,27 @@ export class SoundPlayer {
     const at = this.context.currentTime;
     this.tone(this.p.bellHz, at, 0.6, this.p.bellGain);
     this.tone(this.p.bellHz * 1.5, at + 0.25, 0.8, this.p.bellGain);
+  }
+
+  /**
+   * One struck note of a chime: its partials rise fast, then fade out exponentially.
+   * @param {import('./sounds.js').ChimeNote} note @param {number} start s (audio clock) when the chime starts
+   * @param {number} attack s @param {number} decay s
+   */
+  strike(note, start, attack, decay) {
+    if (!this.context || !this.master) return;
+    const at = start + note.at;
+    for (const { frequency, gain } of note.partials) {
+      const o = this.context.createOscillator();
+      o.frequency.value = frequency;
+      const level = this.context.createGain();
+      level.gain.setValueAtTime(0, at);
+      level.gain.linearRampToValueAtTime(gain, at + attack);
+      level.gain.exponentialRampToValueAtTime(gain * 0.001, at + attack + decay);
+      o.connect(level).connect(this.master);
+      o.start(at);
+      o.stop(at + attack + decay);
+    }
   }
 
   /**

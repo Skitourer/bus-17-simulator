@@ -83,7 +83,15 @@ import {
 } from '../common/gamepad.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { Mixer, SoundPlayer } from './audio.js';
-import { doorSound, masterGain, menuMusicGain, reverseAlarm, stopBell, viewPan } from './sounds.js';
+import {
+  announcesDirection,
+  doorSound,
+  masterGain,
+  menuMusicGain,
+  reverseAlarm,
+  stopBell,
+  viewPan,
+} from './sounds.js';
 import { createMusic, fadeOutMusic, playMusic } from '../common/music.js';
 import { blinkOn } from './indicators.js';
 import {
@@ -1655,10 +1663,13 @@ function announceNextStop() {
     toast(t('toast.endOfService'), 'good');
     finishService();
   }
-  // like the on-board announcements, the line and its direction (its last stop) at every stop
+  // like the on-board announcements, the line and its direction (its last stop) on leaving the first stop
+  // and every few stops after it (#233), the next stop at every stop
   const terminus = player.track.stops[player.track.stops.length - 1]?.name ?? '';
-  const direction = t('speech.direction', { line: player.line.id, terminus });
-  sound().say(st ? `${direction} ${t('speech.nextStop', { stop: st.name })}` : t('speech.terminus'));
+  const direction = announcesDirection(player.service.next, S.announcements.directionEvery)
+    ? t('speech.direction', { line: player.line.id, terminus }) + ' '
+    : '';
+  sound().say(st ? direction + t('speech.nextStop', { stop: st.name }) : t('speech.terminus'));
 }
 
 /**
