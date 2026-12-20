@@ -9,6 +9,7 @@ import {
   railGuide,
   railLimits,
   railSpans,
+  roomAhead,
   tramBody,
   resample,
   tramGeometry,
@@ -16,6 +17,7 @@ import {
   tramStops,
 } from '../../src/hd2d/tram.js';
 import { NO_INPUT, SETTINGS, straightTrack, trackFromPoints } from './fixtures.js';
+import { approachSpeed } from '../../src/hd2d/signals.js';
 
 const S = SETTINGS;
 const flat = { slope: () => 0 };
@@ -401,5 +403,19 @@ describe('trams in contact (#236)', () => {
     d.limits = railLimits([{ from: 120, to: 150 }], d.front, length, S.tramDrive.contactGap);
     for (let k = 0; k < 4000; k++) d.update(brake, 0.05, flat);
     expect(d.front).toBeCloseTo(150 + length + S.tramDrive.contactGap);
+  });
+
+  it('lets the autopilot brake for the tram ahead and stop behind it without a collision', () => {
+    const d = behindOf(400);
+    /** @type {('bump' | null)[]} */
+    const events = [];
+    for (let k = 0; k < 2400; k++) {
+      // the rule of the autopilot (main.js): the speed that still stops in the room left
+      const speed = Math.min(20, approachSpeed(roomAhead(d.limits, d.front, S.fleet.gap), S.traffic.braking));
+      events.push(d.update({ ...go, up: d.v < speed, down: d.v > speed + 0.5 && d.v > 0.3 }, 0.05, flat));
+    }
+    expect(events).not.toContain('bump');
+    expect(d.front).toBeGreaterThan(400 - S.fleet.gap - 1);
+    expect(d.front).toBeLessThan(400 - S.tramDrive.contactGap);
   });
 });

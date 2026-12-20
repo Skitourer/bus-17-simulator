@@ -96,6 +96,7 @@ import {
   railLimits,
   railSpans,
   resample,
+  roomAhead,
   tramGeometry,
   tramBody,
   tramHit,
@@ -1597,6 +1598,8 @@ function autopilot() {
     const p = player.driveTrack.pos(front + d);
     if (traffic.hit(p.x, p.y) || fleet.hit(p.x, p.y)) clear = d - S.fleet.gap;
   }
+  // a tram brakes for the tram ahead on its track, which it may no longer run through (#236)
+  if (player.rail) clear = Math.min(clear, roomAhead(player.rail.limits, front, S.fleet.gap));
   // aim a metre before the line: the bus brakes progressively
   const room = Math.min(gap === null ? Infinity : gap - 1, clear);
   const top = player.rail

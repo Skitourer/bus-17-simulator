@@ -402,6 +402,15 @@ export function railSpans(rail, bodies, hint, window, tolerance) {
 }
 
 /**
+ * Room left to the front of a tram before the tram ahead, keeping `gap` m (#236): what the autopilot brakes
+ * for, so that it stops behind it instead of running into it.
+ * @param {{ahead: number}} limits from railLimits @param {number} front @param {number} gap m
+ */
+export function roomAhead(limits, front, gap) {
+  return Math.max(0, limits.ahead - gap - front);
+}
+
+/**
  * Where the front of a tram `length` m long may go among the stretches covered by other trams (#236):
  * `gap` m before the nearest one ahead of its middle, and with its back `gap` m after the nearest one
  * behind. Judged by the middles, a tram that crept into the other one still knows which way is free.
