@@ -5537,6 +5537,71 @@
       "doc": "Right stick at full travel turns the view like a mouse drag of this many pixels per second (see camera.orbit)."
     }
   },
+  "touch": {
+    "steerWidth": {
+      "value": 0.45,
+      "unit": "share",
+      "min": 0.2,
+      "max": 0.6,
+      "doc": "Share of the screen width taken by the steering area of a touch screen (#281), from the left edge: the left thumb can come down anywhere in it."
+    },
+    "steerHeight": {
+      "value": 0.6,
+      "unit": "share",
+      "min": 0.2,
+      "max": 1,
+      "doc": "Share of the screen height taken by the steering area, from the bottom edge: the top of the screen stays free for the camera."
+    },
+    "pedalWidth": {
+      "value": 0.26,
+      "unit": "share of the screen height",
+      "min": 0.1,
+      "max": 0.5,
+      "doc": "Width of the brake and accelerator pedals of a touch screen; about 100 px on a phone 390 px high in landscape, wider than a thumb (Apple and Material guidelines ask at least 44 to 48 px for a touch target)."
+    },
+    "pedalHeight": {
+      "value": 0.42,
+      "unit": "share of the screen height",
+      "min": 0.15,
+      "max": 0.8,
+      "doc": "Height of the pedals of a touch screen."
+    },
+    "margin": {
+      "value": 16,
+      "unit": "px",
+      "min": 0,
+      "max": 100,
+      "doc": "Space between the pedals and the edges of the screen, clear of the rounded corners and the gesture bars of phones."
+    },
+    "gap": {
+      "value": 14,
+      "unit": "px",
+      "min": 0,
+      "max": 100,
+      "doc": "Space between the brake and the accelerator, so that one thumb does not press both."
+    },
+    "steerTravel": {
+      "value": 90,
+      "unit": "px",
+      "min": 30,
+      "max": 300,
+      "doc": "Distance the thumb slides sideways from where it came down to turn the wheel fully; shorter steers faster but less finely. The wheel then turns at drive.steerRate like with a gamepad."
+    },
+    "steerDeadZone": {
+      "value": 0.08,
+      "unit": "share",
+      "min": 0,
+      "max": 0.5,
+      "doc": "Share of the steering travel ignored around where the thumb came down, so that a thumb at rest keeps the wheel straight."
+    },
+    "steerCurve": {
+      "value": 1.3,
+      "unit": "exponent",
+      "min": 1,
+      "max": 3,
+      "doc": "Steering response to the slide: wheel = slide^steerCurve; 1 is linear, above 1 gives finer control near the centre (like gamepad.steerCurve)."
+    }
+  },
   "terminus": {
     "returnGap": {
       "value": 300,
