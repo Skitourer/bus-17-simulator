@@ -1,0 +1,83 @@
+// @ts-check
+import { describe, expect, it } from 'vitest';
+import {
+  flashLength,
+  flashLevel,
+  greetingGain,
+  headOn,
+  newGreetings,
+  newGreetingState,
+} from '../../src/hd2d/greeting.js';
+import { SETTINGS } from './fixtures.js';
+
+const P = SETTINGS.tramGreeting;
+// the player heads east from the origin
+const ME = { x: 0, y: 0, h: 0 };
+/** A tram at (x, y) with heading h, running. @param {number} x @param {number} y @param {number} h */
+const tram = (x, y, h, v = 8) => ({ x, y, h, v });
+
+describe('headOn', () => {
+  it('greets a tram coming the other way ahead, on the next track', () => {
+    expect(headOn(ME, tram(60, 3.5, Math.PI), P)).toBe(true);
+    expect(headOn(ME, tram(60, -3, Math.PI - 0.3), P)).toBe(true);
+  });
+
+  it('greets a tram coming round a curve, further off the line ahead the further it is', () => {
+    expect(headOn(ME, tram(70, 12, Math.PI + 0.3), P)).toBe(true);
+    expect(headOn(ME, tram(20, 15, Math.PI), P)).toBe(false);
+    expect(headOn(ME, tram(70, 25, Math.PI), P)).toBe(false);
+  });
+
+  it('ignores a tram going the same way, beside, behind or already passed', () => {
+    expect(headOn(ME, tram(80, 3.5, 0), P)).toBe(false);
+    expect(headOn(ME, tram(80, 40, Math.PI), P)).toBe(false);
+    expect(headOn(ME, tram(-30, 3.5, Math.PI), P)).toBe(false);
+    // heading west, the player meets a tram heading east
+    expect(headOn({ x: 0, y: 0, h: Math.PI }, tram(-10, 3, 0), P)).toBe(true);
+    expect(headOn(ME, tram(10, 3, -Math.PI / 2), P)).toBe(false);
+  });
+
+  it('ignores a far tram and a standing one', () => {
+    expect(headOn(ME, tram(P.distance + 5, 0, Math.PI), P)).toBe(false);
+    expect(headOn(ME, tram(50, 0, Math.PI, 0), P)).toBe(false);
+  });
+});
+
+describe('newGreetings', () => {
+  it('greets once per encounter, again after the cooldown', () => {
+    const state = newGreetingState();
+    expect(newGreetings(state, ['a'], 0, P)).toEqual(['a']);
+    expect(newGreetings(state, ['a'], 1, P)).toEqual([]);
+    // the tram has passed, then it meets the player again too soon
+    expect(newGreetings(state, [], 2, P)).toEqual([]);
+    expect(newGreetings(state, ['a'], 3, P)).toEqual([]);
+    expect(newGreetings(state, [], 4, P)).toEqual([]);
+    expect(newGreetings(state, ['a'], P.tramCooldown + 1, P)).toEqual(['a']);
+  });
+
+  it('lets a convoy greet once, and stays quiet when switched off', () => {
+    const state = newGreetingState();
+    expect(newGreetings(state, ['a', 'b'], 0, P)).toEqual(['a']);
+    expect(newGreetings(state, ['a', 'b', 'c'], 1, P)).toEqual([]);
+    expect(newGreetings(state, ['d'], P.playerCooldown + 1, P)).toEqual(['d']);
+    const off = newGreetingState();
+    expect(newGreetings(off, ['a'], 0, { ...P, enabled: 0 })).toEqual([]);
+  });
+});
+
+describe('flashLevel', () => {
+  it('blinks the headlights twice, then stops', () => {
+    const p = { ...P, blinks: 2, blinkOn: 0.2, blinkOff: 0.15 };
+    expect([0, 0.1, 0.25, 0.4, 0.5, 0.6].map((t) => flashLevel(t, p))).toEqual([1, 1, 0, 1, 1, 0]);
+    expect(flashLevel(-0.1, p)).toBe(0);
+    // the pause between the blinks belongs to the flash: it must not be forgotten there
+    expect(flashLength(p)).toBeCloseTo(0.55);
+  });
+});
+
+describe('greetingGain', () => {
+  it('is full near the tram and falls with the distance', () => {
+    expect(greetingGain(10, P)).toBe(P.gongGain);
+    expect(greetingGain(P.fullVolumeDistance * 2, P)).toBeCloseTo(P.gongGain / 2);
+  });
+});

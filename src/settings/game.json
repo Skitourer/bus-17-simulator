@@ -4707,6 +4707,103 @@
       }
     }
   },
+  "tramGreeting": {
+    "enabled": {
+      "value": 1,
+      "unit": "switch",
+      "doc": "1: the oncoming trams greet the player with a headlight flash and the gong; 0: they do not.",
+      "min": 0,
+      "max": 1,
+      "integer": true
+    },
+    "distance": {
+      "value": 80,
+      "unit": "m",
+      "doc": "Distance from the player at which an oncoming tram greets it.",
+      "min": 10,
+      "max": 500
+    },
+    "lateralReach": {
+      "value": 6,
+      "unit": "m",
+      "doc": "Largest offset of the tram from the line ahead of the player: about one track and a lane, so a tram on a parallel street does not greet.",
+      "min": 1,
+      "max": 30
+    },
+    "lateralSpread": {
+      "value": 0.12,
+      "unit": "m/m",
+      "doc": "Growth of that offset with the distance ahead, for a tram coming round a curve (0.12: 6 + 9.6 m at 80 m).",
+      "min": 0,
+      "max": 1
+    },
+    "headingTolerance": {
+      "value": 0.5,
+      "unit": "rad",
+      "doc": "Largest gap between the heading of the tram and the opposite of the player's heading (0.5 rad: about 30°).",
+      "min": 0.05,
+      "max": 1.5
+    },
+    "minSpeed": {
+      "value": 2,
+      "unit": "m/s",
+      "doc": "A tram greets only when running: not while it stands at a stop.",
+      "min": 0,
+      "max": 20
+    },
+    "tramCooldown": {
+      "value": 120,
+      "unit": "s",
+      "doc": "Time before the same tram greets the same player again.",
+      "min": 0,
+      "max": 3600
+    },
+    "playerCooldown": {
+      "value": 15,
+      "unit": "s",
+      "doc": "Time before any tram greets the same player again (a convoy of trams greets once).",
+      "min": 0,
+      "max": 600
+    },
+    "blinks": {
+      "value": 2,
+      "unit": "count",
+      "doc": "Number of headlight blinks of a greeting.",
+      "min": 1,
+      "max": 6,
+      "integer": true
+    },
+    "blinkOn": { "value": 0.2, "unit": "s", "doc": "Length of a headlight blink.", "min": 0.05, "max": 2 },
+    "blinkOff": {
+      "value": 0.15,
+      "unit": "s",
+      "doc": "Pause between two headlight blinks.",
+      "min": 0.05,
+      "max": 2
+    },
+    "haloSize": {
+      "value": 1.6,
+      "unit": "m",
+      "doc": "Size of the glow of each headlight while it flashes, large enough to read by day.",
+      "min": 0.2,
+      "max": 5
+    },
+    "haloColor": { "value": "#fff6d8", "unit": "colour", "doc": "Colour of the headlight flash." },
+    "gongGain": {
+      "value": 0.22,
+      "unit": "ratio",
+      "doc": "Volume of the greeting gong at full volume (the player's own warning gong is audio.gongGain).",
+      "min": 0,
+      "max": 1
+    },
+    "fullVolumeDistance": {
+      "value": 30,
+      "unit": "m",
+      "doc": "Distance up to which the greeting gong is heard at full volume; beyond, it falls with the distance.",
+      "min": 1,
+      "max": 500
+    }
+  },
   "trams": {
     "otherTramsDrawn": {
       "value": 8,

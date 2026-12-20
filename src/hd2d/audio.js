@@ -162,8 +162,12 @@ export class SoundPlayer {
     v.squealLevel.gain.setTargetAtTime(paused ? 0 : tone.squealGain, at, glide);
   }
 
-  /** The tram warning gong: two strokes of a bell, its overtones fading faster than its note. */
-  gong() {
+  /**
+   * The tram warning gong: two strokes of a bell, its overtones fading faster than its note. Also the greeting
+   * of an oncoming tram, quieter with its distance.
+   * @param {number} [gain] of the stroke, the player's own gong by default
+   */
+  gong(gain = this.p.gongGain) {
     if (!this.context) return;
     const at = this.context.currentTime;
     // partials of a struck bell (ratios of a circular plate): [ratio, share of the gain, length in s]
@@ -175,7 +179,7 @@ export class SoundPlayer {
     ];
     for (const start of [at, at + 0.32])
       for (const [ratio, share, length] of partials)
-        this.tone(this.p.gongHz * ratio, start, length, this.p.gongGain * share);
+        this.tone(this.p.gongHz * ratio, start, length, gain * share);
   }
 
   /** Start the two-tone bus horn; it sounds until `hornStop`. */
