@@ -1,7 +1,8 @@
 // @ts-check
 /**
  * Sound rules of the game: engine rate from the speed and the throttle, master volume from the player's
- * choice, and which events ring (doors, stop request). Pure logic; src/hd2d/audio.js plays them.
+ * choice, which events ring (doors, stop request), the notes of the bus door chime and when the direction
+ * is announced. Pure logic; src/hd2d/audio.js plays them.
  */
 
 /** @typedef {import('../settings/settings.js').Settings['audio']} AudioSettings */
@@ -61,6 +62,43 @@ export function doorSound(before, now) {
   if (now === 'opening') return 'open';
   if (now === 'closing') return 'close';
   return null;
+}
+
+/**
+ * @typedef {object} ChimeNote one struck note of the bus door chime
+ * @property {number} at start, s after the chime starts
+ * @property {{frequency: number, gain: number}[]} partials the fundamental and its harmonics (Hz, ratio)
+ */
+
+/**
+ * Notes of the warning chime before the bus doors close (#233): pairs of a high then a low note, each with
+ * its second and third harmonics, like the ding-dong of city bus doors.
+ * @param {AudioSettings} p @returns {ChimeNote[]}
+ */
+export function doorChimeNotes(p) {
+  /** @param {number} frequency @param {number} at @returns {ChimeNote} */
+  const note = (frequency, at) => ({
+    at,
+    partials: [
+      { frequency, gain: p.doorChimeGain },
+      { frequency: frequency * 2, gain: p.doorChimeGain * p.doorChimeOvertone2 },
+      { frequency: frequency * 3, gain: p.doorChimeGain * p.doorChimeOvertone3 },
+    ].filter((partial) => partial.gain > 0),
+  });
+  return Array.from({ length: p.doorChimePairs }, (_, k) => [
+    note(p.doorChimeHighHz, k * p.doorChimePairSpacing),
+    note(p.doorChimeLowHz, k * p.doorChimePairSpacing + p.doorChimeNoteSpacing),
+  ]).flat();
+}
+
+/**
+ * Whether the line and its direction are announced with the next stop (#233): on leaving the first stop,
+ * then every `every` stops, as on board the buses of Grenoble.
+ * @param {number} next index of the next stop of the service @param {number} every period (stops)
+ */
+export function announcesDirection(next, every) {
+  const left = next - 1;
+  return left >= 0 && left % Math.max(1, Math.round(every)) === 0;
 }
 
 /**

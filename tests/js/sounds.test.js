@@ -1,6 +1,8 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import {
+  announcesDirection,
+  doorChimeNotes,
   viewPan,
   doorSound,
   engineTone,
@@ -135,5 +137,55 @@ describe('viewPan (#51)', () => {
   it('keeps views across the whole width in the middle', () => {
     expect(viewPan({ x: 0, w: 1000 }, 1000, 0.7)).toBeCloseTo(0);
     expect(viewPan({ x: 0, w: 0 }, 0, 0.7)).toBe(0);
+  });
+});
+
+describe('doorChimeNotes', () => {
+  it('rings pairs of a high then a low note', () => {
+    const notes = doorChimeNotes(A);
+    expect(notes.length).toBe(2 * A.doorChimePairs);
+    notes.forEach((note, k) => {
+      expect(note.partials[0].frequency).toBe(k % 2 ? A.doorChimeLowHz : A.doorChimeHighHz);
+      const pair = Math.floor(k / 2);
+      expect(note.at).toBeCloseTo(pair * A.doorChimePairSpacing + (k % 2) * A.doorChimeNoteSpacing);
+    });
+    expect(A.doorChimeHighHz).toBeGreaterThan(A.doorChimeLowHz);
+  });
+
+  it('gives each note its second and third harmonics, softer than the fundamental', () => {
+    const [first] = doorChimeNotes(A);
+    expect(first.partials.map((partial) => partial.frequency)).toEqual(
+      [1, 2, 3].map((n) => n * A.doorChimeHighHz),
+    );
+    expect(first.partials.map((partial) => partial.gain)).toEqual([
+      A.doorChimeGain,
+      A.doorChimeGain * A.doorChimeOvertone2,
+      A.doorChimeGain * A.doorChimeOvertone3,
+    ]);
+  });
+
+  it('leaves out a harmonic turned off', () => {
+    const [first] = doorChimeNotes({ ...A, doorChimeOvertone2: 0, doorChimeOvertone3: 0 });
+    expect(first.partials.length).toBe(1);
+  });
+});
+
+describe('announcesDirection', () => {
+  it('announces the direction on leaving the first stop, then every 3 stops (#233)', () => {
+    // next = 1: the first stop (index 0) has just been left
+    const said = Array.from({ length: 11 }, (_, next) => next).filter((next) => announcesDirection(next, 3));
+    expect(said).toEqual([1, 4, 7, 10]);
+  });
+
+  it('says nothing before the first stop is left', () => {
+    expect(announcesDirection(0, 3)).toBe(false);
+  });
+
+  it('announces it at every stop with a period of 1', () => {
+    expect([1, 2, 3].every((next) => announcesDirection(next, 1))).toBe(true);
+  });
+
+  it('follows the period of the settings', () => {
+    expect(SETTINGS.announcements.directionEvery).toBe(3);
   });
 });
