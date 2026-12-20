@@ -175,6 +175,12 @@ export class Ground {
     this.terraces = [];
     /** @type {Map<string, Deck[]>} terraces by the tiles their box touches */
     this.terracesByTile = new Map();
+    // decks and tunnel floors by the tiles their box touches: `surface` is asked for every vehicle and
+    // walker drawn in every view, and looking through all of them took a large part of a split screen (#51)
+    /** @type {Map<string, Deck[]>} */
+    this.decksByTile = new Map();
+    /** @type {Map<string, Deck[]>} */
+    this.tunnelsByTile = new Map();
     /** tile range [i0, j0, i1, j1] of the tiles loaded at the start */
     this.range = [Infinity, Infinity, -Infinity, -Infinity];
     /** @type {Map<string, {decks: Deck[], tunnels: Deck[], terraces: Deck[]}>} what each tile brought */
@@ -218,6 +224,8 @@ export class Ground {
     const tunnels = (tile.tunnels ?? []).map(([, ...rec]) => deckFromRecord(rec, ox, oy));
     this.decks.push(...decks);
     this.tunnels.push(...tunnels);
+    for (const deck of decks) this.byTiles(this.decksByTile, deck);
+    for (const floor of tunnels) this.byTiles(this.tunnelsByTile, floor);
     for (const terrace of terraces) this.addTerrace(terrace);
     this.parts.set(key, { decks, tunnels, terraces });
   }
@@ -238,26 +246,44 @@ export class Ground {
     this.decks = this.decks.filter((d) => !gone.has(d));
     this.tunnels = this.tunnels.filter((d) => !gone.has(d));
     this.terraces = this.terraces.filter((d) => !gone.has(d));
-    for (const [tileKey, list] of this.terracesByTile) {
-      const kept = list.filter((d) => !gone.has(d));
-      if (kept.length) this.terracesByTile.set(tileKey, kept);
-      else this.terracesByTile.delete(tileKey);
-    }
+    for (const byTile of [this.terracesByTile, this.decksByTile, this.tunnelsByTile])
+      for (const [tileKey, list] of byTile) {
+        const kept = list.filter((d) => !gone.has(d));
+        if (kept.length) byTile.set(tileKey, kept);
+        else byTile.delete(tileKey);
+      }
     this.parts.delete(key);
   }
 
   /** @param {Deck} terrace */
   addTerrace(terrace) {
     this.terraces.push(terrace);
+    this.byTiles(this.terracesByTile, terrace);
+  }
+
+  /**
+   * File a deck under every tile its box touches.
+   * @param {Map<string, Deck[]>} byTile @param {Deck} deck
+   */
+  byTiles(byTile, deck) {
     const ix = this.index,
-      [x0, y0, x1, y1] = terrace.box;
+      [x0, y0, x1, y1] = deck.box;
     for (let j = Math.floor((y0 - ix.y0) / ix.size); j <= Math.floor((y1 - ix.y0) / ix.size); j++)
       for (let i = Math.floor((x0 - ix.x0) / ix.size); i <= Math.floor((x1 - ix.x0) / ix.size); i++) {
         const key = i + '_' + j,
-          list = this.terracesByTile.get(key);
-        if (list) list.push(terrace);
-        else this.terracesByTile.set(key, [terrace]);
+          list = byTile.get(key);
+        if (list) list.push(deck);
+        else byTile.set(key, [deck]);
       }
+  }
+
+  /**
+   * The decks filed under the tile of (x, y), none outside them.
+   * @param {Map<string, Deck[]>} byTile @param {number} x @param {number} y @returns {readonly Deck[]}
+   */
+  tileDecks(byTile, x, y) {
+    const ix = this.index;
+    return byTile.get(Math.floor((x - ix.x0) / ix.size) + '_' + Math.floor((y - ix.y0) / ix.size)) ?? [];
   }
 
   /**
@@ -265,12 +291,7 @@ export class Ground {
    * @param {number} x @param {number} y
    */
   terraceHeight(x, y) {
-    const ix = this.index;
-    const list = this.terracesByTile.get(
-      Math.floor((x - ix.x0) / ix.size) + '_' + Math.floor((y - ix.y0) / ix.size),
-    );
-    if (!list) return null;
-    for (const terrace of list) {
+    for (const terrace of this.tileDecks(this.terracesByTile, x, y)) {
       const z = deckHeight(terrace, x, y);
       if (z !== null) return z;
     }
@@ -501,15 +522,16 @@ export class Ground {
     // slopes down gently towards the river and would otherwise pull the vehicle off the deck
     /** @type {number | null} */
     let best = null;
-    for (const deck of [...this.decks, ...this.tunnels]) {
-      const z = deckHeight(deck, x, y);
-      if (
-        z !== null &&
-        Math.abs(z - zRef) < this.deckCatch &&
-        (best === null || Math.abs(z - zRef) < Math.abs(best - zRef))
-      )
-        best = z;
-    }
+    for (const byTile of [this.decksByTile, this.tunnelsByTile])
+      for (const deck of this.tileDecks(byTile, x, y)) {
+        const z = deckHeight(deck, x, y);
+        if (
+          z !== null &&
+          Math.abs(z - zRef) < this.deckCatch &&
+          (best === null || Math.abs(z - zRef) < Math.abs(best - zRef))
+        )
+          best = z;
+      }
     return best ?? this.h(x, y);
   }
 
