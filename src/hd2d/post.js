@@ -1,8 +1,8 @@
 // @ts-check
 /**
- * Rendu HD-2D : la scene est rendue en basse resolution (pixels visibles), puis recomposee a l'ecran
- * avec un flou de mise au point en haut et en bas de l'image (effet maquette / tilt-shift),
- * un vignettage et un leger etalonnage chaud.
+ * HD-2D rendering: the scene is rendered at low resolution (visible pixels), then composed on screen
+ * with a focus blur at the top and bottom of the image (miniature / tilt-shift effect),
+ * a vignette and a light warm grading.
  */
 import * as THREE from 'three';
 import { renderFromInside } from './interior.js';
@@ -45,7 +45,7 @@ export class Post {
             }
             c = acc / n;
           }
-          // etalonnage : un peu de chaleur et de saturation, vignettage doux
+          // grading: a little warmth and saturation, soft vignette
           float l = dot(c, vec3(0.299, 0.587, 0.114));
           c = mix(vec3(l), c, 1.12) * vec3(1.03, 1.0, 0.96);
           vec2 q = vUv - 0.5;
@@ -63,7 +63,7 @@ export class Post {
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   }
 
-  /** taille de l'ecran (pixels CSS) -> resolution interne @param {number} w @param {number} h */
+  /** screen size (CSS pixels) -> internal resolution @param {number} w @param {number} h */
   resize(w, h) {
     const ih = this.lines,
       iw = Math.round((ih * w) / h);

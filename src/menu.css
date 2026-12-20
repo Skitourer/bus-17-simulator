@@ -353,3 +353,112 @@ button {
 #screen-play .group h2::before {
   content: counter(step) ' · ';
 }
+/* settings page (#238): every parameter of game.json */
+a.menu-button {
+  text-decoration: none;
+  text-align: center;
+}
+.danger {
+  border: 2px solid var(--yellow);
+}
+.danger h2 {
+  color: var(--yellow);
+}
+.tools input[type='search'] {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--line);
+  background: var(--dark);
+  color: var(--txt);
+  font-size: 15px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.param-group {
+  gap: 8px;
+}
+.param-group .param-group {
+  background: var(--dark);
+}
+.param-group > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+.group-count {
+  color: var(--yellow);
+  font-size: 14px;
+}
+.group-reset {
+  margin-left: auto;
+}
+.param {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.param.changed {
+  border-left: 4px solid var(--yellow);
+  padding-left: 8px;
+}
+.param.refused input {
+  outline: 2px solid #e5484d;
+}
+.param-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+.param-name {
+  font-weight: 600;
+}
+.param-path {
+  color: var(--muted);
+  font-size: 12px;
+}
+.param-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.param-field input[type='number'] {
+  width: 140px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 2px solid var(--line);
+  background: var(--dark);
+  color: var(--txt);
+  font-size: 15px;
+}
+.param-unit,
+.param-bounds {
+  color: var(--muted);
+  font-size: 14px;
+}
+.param-reset {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--txt);
+  border-radius: 8px;
+  padding: 4px 10px;
+  cursor: pointer;
+  visibility: hidden;
+}
+.param.changed .param-reset,
+.param-group.changed > summary .group-reset {
+  visibility: visible;
+}
+.param-source {
+  font-size: 12px;
+}

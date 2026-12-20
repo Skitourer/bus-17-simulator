@@ -1,11 +1,11 @@
 // @ts-check
 /**
- * Construction du monde HD-2D a partir des donnees reelles :
- *  - relief IGN (grille fine texturee par la carte OSM peinte en pixel art + grille large pour les massifs) ;
- *  - rues OSM en rubans (chaussee, trottoirs, marquage) poses sur le relief ;
- *  - batiments OSM extrudes (facades a fenetres pixel art), arbres OSM en sprites, abris aux arrets ;
- *  - trace de la ligne surligne au sol (guidage).
- * Conversion de repere : local (x est, y nord, z altitude) -> Three (X = x, Y = z, Z = -y).
+ * Building of the HD-2D world from the real data:
+ *  - IGN relief (fine grid textured with the OSM map painted in pixel art + wide grid for the mountains);
+ *  - OSM streets as ribbons (roadway, sidewalks, markings) laid on the relief;
+ *  - extruded OSM buildings (pixel-art facades with windows), OSM trees as sprites, shelters at the stops;
+ *  - route of the line highlighted on the ground (guidance).
+ * Frame conversion: local (x east, y north, z altitude) -> Three (X = x, Y = z, Z = -y).
  */
 import * as THREE from 'three';
 import { tramway, worldPoints } from './tramway.js';
@@ -14,7 +14,7 @@ import { gabledRoof, hippedRoof, isGable } from './roofs.js';
 import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
 import { quayWalls, waterSurface } from './water.js';
-import { deckFromRecord } from './ground.js';
+import { deckFromRecord, parapetOnOtherDeck } from './ground.js';
 import { coveredSegments, headwallShown, tunnelTriangles } from './tunnel.js';
 import { dashPattern, dashSegments } from './markings.js';
 import { BillboardPool } from './instances.js';
@@ -77,7 +77,7 @@ const GROUND = {
 /** CSS colour of an sRGB [r, g, b] in 0..1. @param {number[]} c */
 const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`;
 
-/** carte OSM peinte en texture de sol (1 pixel ~ 1,7 m) */
+/** OSM map painted as the ground texture (1 pixel ~ 1.7 m) */
 /**
  * @param {import('../common/types.js').MapData | null} map @param {{x0: number, y0: number, x1: number, y1: number}} b
  * @param {SeasonLook} season colours of the ground for the date of the game
@@ -124,7 +124,7 @@ function groundTexture(map, b, season) {
     lines(map.lines.river, GROUND.water, 30);
     lines(map.lines.rail, GROUND.tram, 5);
   }
-  // grain pixel art : legeres variations aleatoires par pixel
+  // pixel-art grain: slight random variations per pixel
   g.setTransform(1, 0, 0, 1, 0, 0);
   const img = g.getImageData(0, 0, W, H),
     d = img.data,
@@ -284,7 +284,7 @@ function terrainCoarse(ground, season, seasons, sink) {
   };
 }
 
-// ------------------------------------------------------------------ rues
+// ------------------------------------------------------------------ streets
 /** @typedef {import('../settings/settings.js').Settings['world']} WorldSettings */
 
 /** asphalt texture, mapped in world metres (4 m per repeat) */
@@ -602,12 +602,12 @@ function pierOnRoad(ground, x, y, s, clearance) {
 }
 
 /**
- * Bridge decks (flat across, straight between their ends) with parapets and piers; no pier on a road.
+ * Bridge decks (flat across, straight between their ends) with parapets and piers; no pier on a road, no
+ * parapet on another deck.
  * @param {Ground} ground @param {import('./ground.js').Deck[]} decks
- * @param {number} pierClearance gap kept between a pier and a carriageway below (m)
-
+ * @param {WorldSettings} street pier clearance and parapet step
  */
-function bridges(ground, decks, pierClearance) {
+function bridges(ground, decks, street) {
   /** @type {number[]} */
   const P = [];
   /** @type {number[]} */
@@ -632,10 +632,25 @@ function bridges(ground, decks, pierClearance) {
       /** @param {number} k @param {number} side @param {number} dz */
       const p = (k, side, dz) => [deck.x[k] + nx * w * side, deck.z[k] + dz, -(deck.y[k] + ny * w * side)];
       quad([p(i, -1, 0.05), p(i, 1, 0.05), p(i + 1, 1, 0.05), p(i + 1, -1, 0.05)], deckCol);
-      for (const side of [-1, 1]) {
-        // parapet (0.9 m above the deck) and deck edge (0.8 m deep); double-sided material
-        quad([p(i, side, -0.8), p(i + 1, side, -0.8), p(i + 1, side, 0.95), p(i, side, 0.95)], sideCol);
-      }
+      const pieces = Math.max(1, Math.round(L / street.parapetStep));
+      for (const side of [-1, 1])
+        for (let k = 0; k < pieces; k++) {
+          const t0 = k / pieces,
+            t1 = (k + 1) / pieces,
+            tm = (t0 + t1) / 2;
+          const x = deck.x[i] + dx * tm + nx * w * side,
+            y = deck.y[i] + dy * tm + ny * w * side,
+            z = deck.z[i] + (deck.z[i + 1] - deck.z[i]) * tm;
+          if (parapetOnOtherDeck(ground.decks, deck, x, y, z, ground.deckCatch)) continue;
+          /** @param {number} t @param {number} dz */
+          const at = (t, dz) => [
+            deck.x[i] + dx * t + nx * w * side,
+            deck.z[i] + (deck.z[i + 1] - deck.z[i]) * t + dz,
+            -(deck.y[i] + dy * t + ny * w * side),
+          ];
+          // parapet (0.9 m above the deck) and deck edge (0.8 m deep); double-sided material
+          quad([at(t0, -0.8), at(t1, -0.8), at(t1, 0.95), at(t0, 0.95)], sideCol);
+        }
       sinceLastPier += L;
       const groundZ = ground.h(deck.x[i], deck.y[i]);
       // in a river the pier stands on the bed, below the water surface
@@ -643,7 +658,11 @@ function bridges(ground, decks, pierClearance) {
       const s = 0.6,
         cx = deck.x[i],
         cy = deck.y[i];
-      if (sinceLastPier >= 25 && deck.z[i] - below > 2.5 && !pierOnRoad(ground, cx, cy, s, pierClearance)) {
+      if (
+        sinceLastPier >= 25 &&
+        deck.z[i] - below > 2.5 &&
+        !pierOnRoad(ground, cx, cy, s, street.pierClearance)
+      ) {
         // pier: a square column from the river bed or the ground up to the deck
         sinceLastPier = 0;
         const top = deck.z[i] - 0.8,
@@ -1028,7 +1047,7 @@ function tunnelCover(hf, floor, p) {
   );
 }
 
-// ------------------------------------------------------------------ batiments
+// ------------------------------------------------------------------ buildings
 /**
  * Facade families (#56), in the order of tools/buildings.py: old-town and faubourg blocks, post-war
  * slabs, modern offices and shops, houses, sheds, public buildings. Each has its wall colours (tinting
@@ -1336,7 +1355,7 @@ function buildings(hf, data, seed, wallMaterial, street, lifts) {
       const L = Math.hypot(x1 - x0, y1 - y0);
       const u0 = u / bay,
         u1 = (u + L) / bay;
-      // deux triangles par quad (ordre anti-horaire vu de l'exterieur : l'anneau est anti-horaire)
+      // two triangles per quad (counter-clockwise seen from outside: the ring is counter-clockwise)
       // plinth below the lowest corner: it hides the ground dipping between the corners
       if (!lift) {
         WP.push(x0, base, -y0, x1, base, -y1, x1, floor, -y1, x0, base, -y0, x1, floor, -y1, x0, floor, -y0);
@@ -1344,7 +1363,7 @@ function buildings(hf, data, seed, wallMaterial, street, lifts) {
         for (let k = 0; k < 6; k++) WC.push(plinth.r, plinth.g, plinth.b);
         for (let k = 0; k < 6; k++) WF.push(0);
       }
-      // facade du rez-de-chaussee au toit
+      // facade from the ground floor to the roof
       WP.push(x0, floor, -y0, x1, floor, -y1, x1, top, -y1, x0, floor, -y0, x1, top, -y1, x0, top, -y0);
       const vf = (floor - top) / 3;
       WU.push(u0, vf, u1, vf, u1, 0, u0, vf, u1, 0, u0, 0);
@@ -1383,7 +1402,7 @@ function buildings(hf, data, seed, wallMaterial, street, lifts) {
       }
       return;
     }
-    // toit plat triangule
+    // flat roof, triangulated
     const contour = ring.map(([x, y]) => new THREE.Vector2(x, y));
     const tris = THREE.ShapeUtils.triangulateShape(contour, []);
     const rc = new THREE.Color().setRGB(
@@ -1392,7 +1411,7 @@ function buildings(hf, data, seed, wallMaterial, street, lifts) {
     );
     for (const t of tris) {
       for (const k of [t[0], t[2], t[1]]) {
-        // normale vers le haut apres conversion Z = -y
+        // normal pointing up after the Z = -y conversion
         RP.push(ring[k][0], top, -ring[k][1]);
         RC.push(rc.r, rc.g, rc.b);
       }
@@ -1441,7 +1460,7 @@ function footprintsOf(data) {
   });
 }
 
-/** distance d'un point au contour d'un anneau */
+/** distance from a point to the outline of a ring */
 /** @param {number[][]} p @param {number} x @param {number} y */
 function edgeDist(p, x, y) {
   let best = 1e18;
@@ -1470,10 +1489,10 @@ function inside(p, x, y) {
 }
 
 /**
- * Grille spatiale des emprises pour les collisions bus / batiments.
- * Les emprises OSM debordent parfois sur la chaussee (passages couverts, traces imprecis) :
- *  - les batiments a moins de 3 m du parcours de la ligne sont ignores ;
- *  - un batiment ne bloque le bus que s'il y penetre de plus de 1 m.
+ * Spatial grid of the footprints for the bus / building collisions.
+ * OSM footprints sometimes spill over the roadway (covered passages, imprecise outlines):
+ *  - buildings less than 3 m from the route of the line are ignored;
+ *  - a building blocks the bus only if the bus goes more than 1 m into it.
  */
 export class FootprintIndex {
   /** @param {Footprint[]} fps @param {import('../world/track.js').Track[]} tracks the routes of the players (#51) */
@@ -1550,7 +1569,7 @@ export class FootprintIndex {
   }
 }
 
-// ------------------------------------------------------------------ arbres (sprites en billboard, un seul appel de dessin)
+// ------------------------------------------------------------------ trees (billboard sprites, a single draw call)
 /** @param {Ground} hf @param {number[]} positions flat [x, y, ...] @param {SeasonLook} season */
 function treeBillboards(hf, positions, season) {
   const VAR = 4,
@@ -1582,7 +1601,7 @@ function treeBillboards(hf, positions, season) {
   return pool.mesh;
 }
 
-// ------------------------------------------------------------------ lampadaires
+// ------------------------------------------------------------------ street lamps
 /**
  * Kerb lines of tiles in world metres, flat [x0, y0, x1, y1, ...].
  * @param {Ground} ground @param {Map<string, TileData>} tiles
@@ -1708,7 +1727,7 @@ function streetLamps(ground, places, lights) {
   return group;
 }
 
-// ------------------------------------------------------------------ arrets
+// ------------------------------------------------------------------ stops
 /**
  * True when a building stands where the shelter would go: some streets of the route have a sidewalk too
  * narrow for it (or none in OSM), and the stop then only gets its pole.
@@ -1763,12 +1782,12 @@ function stops(hf, places, blocked, line) {
     const g = new THREE.Group();
     g.position.set(x, z, -y);
     g.rotation.y = h; // local frame: +X = direction of travel, +Z = right (away from the kerb), origin mid-shelter
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.1), shMat); // paroi du fond, cote exterieur
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.1), shMat); // back wall, outer side
     back.position.set(0, 1.55, 0.9);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.15, 2.0), roofMat);
     roof.position.set(0, 3.05, 0);
     roof.castShadow = true;
-    const pole = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 3.4), poMat); // poteau, face au bus qui arrive
+    const pole = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 3.4), poMat); // pole, facing the incoming bus
     pole.position.set(3.2, 1.7, -0.7); // near the kerb
     pole.rotation.y = Math.PI / 2;
     if (blocked[i]) g.add(pole);
@@ -1876,7 +1895,7 @@ function tileObjects(ground, tiles, landmarks = null) {
   return { buildings: out, trees, over, lifts };
 }
 
-// ------------------------------------------------------------------ assemblage
+// ------------------------------------------------------------------ assembly
 /**
  * @param {THREE.Scene} scene @param {Ground} hf
  * @param {{map: import('../common/types.js').MapData | null, tiles: Map<string, TileData>, stops: import('./kerb.js').StopPlace[], guides: import('./guidance.js').GuidanceLine[], line: import('../common/types.js').LineData, streets: import('./lamps.js').BuiltUpStreets, landmarks: import('./landmarks.js').LandmarksData | null}} data
@@ -1964,7 +1983,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
     },
     settings.tiles,
   );
-  scene.add(bridges(hf, hf.decks, street.pierClearance));
+  scene.add(bridges(hf, hf.decks, street));
   const water = waterSurface(hf, data.tiles, settings.water);
   scene.add(water, quayWalls(hf, data.tiles, settings.water));
   const routes = tracks.map((track, k) => routeStrip(hf, track, data.guides[k]));
@@ -2016,7 +2035,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       const one = new Map([[key, tile]]);
       const group = new THREE.Group();
       const decks = hf.parts.get(key)?.decks ?? [];
-      if (decks.length) group.add(bridges(hf, decks, street.pierClearance));
+      if (decks.length) group.add(bridges(hf, decks, street));
       if (tile.water.length) {
         const surface = waterSurface(hf, one, settings.water);
         surface.material.dispose();

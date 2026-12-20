@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   WEATHERS,
+  cabinBoxes,
+  insideCabin,
   dateDraws,
   drawWeather,
   gameWeather,
@@ -131,5 +133,36 @@ describe('cloudySky', () => {
     const sum = (/** @type {number[]} */ c) => c.reduce((a, b) => a + b, 0);
     expect(sum(cloudy.horizon)).toBeCloseTo(sum(look.horizon));
     expect(cloudy.night).toBe(0);
+  });
+});
+
+describe('cabinBoxes', () => {
+  const size = { halfWidth: 1.25, ground: 200, height: 3, margin: 0.3 };
+  it('keeps the whole length of a tram dry inside, not only round the cab (#250 review)', () => {
+    // three modules heading north, back ends 0, 12 and 24 m up the line
+    const tram = cabinBoxes(
+      [0, 12, 24].map((y) => ({ x: 10, y, h: Math.PI / 2, length: 12 })),
+      size,
+    );
+    expect(insideCabin(tram, 10, 1, 201)).toBe(true);
+    expect(insideCabin(tram, 10.8, 30, 202)).toBe(true);
+    expect(insideCabin(tram, 10, 36.2, 202)).toBe(true);
+    expect(insideCabin(tram, 10, 37, 202)).toBe(false);
+    expect(insideCabin(tram, 12, 20, 201)).toBe(false);
+    expect(insideCabin(tram, 10, 20, 203.5)).toBe(false);
+  });
+
+  it('follows each body of an articulated bus in a bend', () => {
+    const bus = cabinBoxes(
+      [
+        { x: 0, y: 0, h: 0, length: 12 },
+        { x: -6, y: -5, h: Math.PI / 4, length: 7 },
+      ],
+      size,
+    );
+    expect(insideCabin(bus, 11, 0, 201)).toBe(true);
+    expect(insideCabin(bus, -3, -2, 201)).toBe(true);
+    expect(insideCabin(bus, -6, 0, 201)).toBe(false);
+    expect(insideCabin([], 0, 0, 0)).toBe(false);
   });
 });

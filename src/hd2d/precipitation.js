@@ -8,6 +8,9 @@ import * as THREE from 'three';
 
 /** @typedef {import('../settings/settings.js').Settings['weather']['precipitation']} PrecipitationSettings */
 
+// bodies of a vehicle kept dry inside, one uniform slot each: a tram has at most seven modules
+const CABIN_BOXES = 8;
+
 const VERTEX = /* glsl */ `
 uniform vec3 eye;
 uniform float time;
@@ -20,7 +23,9 @@ uniform float sway;
 uniform float pointSize;
 uniform float maxPixels;
 uniform float pixels;
-uniform float clear;
+uniform int boxCount;
+uniform vec4 boxPlace[CABIN_BOXES];
+uniform vec3 boxSize[CABIN_BOXES];
 attribute float tip;
 varying float fade;
 
@@ -37,9 +42,18 @@ void main() {
   // the top of a streak, up the slant
   world += vec3(-slant, 1.0, 0.0) * streak * tip;
   vec3 away = world - eye;
-  // nothing inside the vehicle in the cab views, and the drops fade at the sides of the box
+  // the drops fade at the sides of the box, and none falls inside the vehicle seen from the cab (the same
+  // rule as insideCabin in weather.js); the game plane is (x, -z)
   float edge = max(abs(away.x), abs(away.z)) / (width * 0.5);
-  fade = (1.0 - smoothstep(0.7, 1.0, edge)) * step(clear, length(away));
+  fade = 1.0 - smoothstep(0.7, 1.0, edge);
+  for (int k = 0; k < CABIN_BOXES; k++) {
+    if (k >= boxCount) break;
+    vec2 d = vec2(world.x, -world.z) - boxPlace[k].xy;
+    float along = dot(d, boxPlace[k].zw);
+    float across = boxPlace[k].z * d.y - boxPlace[k].w * d.x;
+    if (along >= 0.0 && along <= boxSize[k].x && abs(across) <= boxSize[k].y && world.y <= boxSize[k].z)
+      fade = 0.0;
+  }
   vec4 view = modelViewMatrix * vec4(world, 1.0);
   gl_Position = projectionMatrix * view;
   gl_PointSize = clamp(pointSize * pixels / max(0.1, -view.z), 1.0, maxPixels);
@@ -98,13 +112,16 @@ export function createPrecipitation(scene, weather, p, random = Math.random) {
     maxPixels: { value: p.snowMaxPixels },
     roundDot: { value: rain ? 0 : 1 },
     pixels: { value: 1 },
-    clear: { value: 0 },
+    boxCount: { value: 0 },
+    boxPlace: { value: Array.from({ length: CABIN_BOXES }, () => new THREE.Vector4()) },
+    boxSize: { value: Array.from({ length: CABIN_BOXES }, () => new THREE.Vector3()) },
     colour: { value: new THREE.Color(rain ? p.rainColor : p.snowColor) },
     opacity: { value: rain ? p.rainOpacity : p.snowOpacity },
     light: { value: 1 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
+    defines: { CABIN_BOXES },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     transparent: true,
@@ -118,16 +135,21 @@ export function createPrecipitation(scene, weather, p, random = Math.random) {
     /**
      * Before drawing a view: the drops around its camera, at the time of the game.
      * @param {THREE.PerspectiveCamera} camera @param {number} time (s)
-     * @param {{light: number, clear: number, shown: boolean, viewHeight: number}} view brightness of the
-     * drops (0..1), radius kept clear around the camera (m), whether to draw them (not in a tunnel) and the
-     * height of the view (px)
+     * @param {{light: number, cabin: import('./weather.js').CabinBox[], shown: boolean, viewHeight: number}} view
+     * brightness of the drops (0..1), bodies of the vehicle the view is inside, whether to draw the drops
+     * (not in a tunnel) and the height of the view (px)
      */
     follow(camera, time, view) {
       mesh.visible = view.shown;
       uniforms.eye.value.copy(camera.position);
       uniforms.time.value = time;
       uniforms.light.value = view.light;
-      uniforms.clear.value = view.clear;
+      const boxes = view.cabin.slice(0, CABIN_BOXES);
+      uniforms.boxCount.value = boxes.length;
+      boxes.forEach((box, k) => {
+        uniforms.boxPlace.value[k].set(box.x, box.y, Math.cos(box.h), Math.sin(box.h));
+        uniforms.boxSize.value[k].set(box.length, box.halfWidth, box.top);
+      });
       // a world size at 1 m in pixels: half the view height over the tangent of half the field of view
       uniforms.pixels.value = view.viewHeight / 2 / Math.tan((camera.fov * Math.PI) / 360);
     },

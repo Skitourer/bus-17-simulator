@@ -1,8 +1,8 @@
 // @ts-check
 /**
- * Bus standard 12 m en volume, habille de textures pixel art (8 px par metre), et bus articule 18 m (#54) :
- * caisse avant, soufflet et caisse arriere qui suit l'articulation.
- * Repere du modele : +X = avant, +Y = haut, +Z = cote droit (portes). Origine = essieu arriere, au sol.
+ * 12 m standard bus as a solid, dressed with pixel-art textures (8 px per metre), and 18 m articulated bus
+ * (#54): front body, bellows and rear body following the joint.
+ * Model frame: +X = front, +Y = up, +Z = right-hand side (doors). Origin = rear axle, on the ground.
  */
 import * as THREE from 'three';
 import { digits } from './sprites.js';
@@ -68,19 +68,19 @@ function side(bus, spec) {
     g.fillRect(0, 0, w, h);
     g.fillStyle = C.shade;
     g.fillRect(0, 0, w, 2);
-    // vitres
+    // windows
     g.fillStyle = C.glass;
     g.fillRect(2, 4, w - 4, 9);
     g.fillStyle = C.dark;
     for (let x = 2; x < w; x += 13) g.fillRect(x, 4, 1, 9);
     g.fillStyle = C.glassHi;
     for (let x = 6; x < w; x += 13) g.fillRect(x, 5, 3, 1);
-    // bandeau de livree
+    // livery band
     g.fillStyle = C.green;
     g.fillRect(0, 14, w, 3);
     g.fillStyle = C.dgreen;
     g.fillRect(0, 17, w, 1);
-    // portes (cote droit) : x en metres depuis l'avant -> la texture va de l'arriere (u=0) vers l'avant (u=1)
+    // doors (right-hand side): x in metres from the front -> the texture runs from the rear (u=0) to the front (u=1)
     if (doors) {
       for (const xm of spec.doors) {
         const x = Math.round((spec.length - xm) * PPM) - 9;
@@ -99,9 +99,9 @@ function side(bus, spec) {
       }
     } else {
       g.fillStyle = C.amber;
-      g.fillRect(w - 3, 18, 2, 1); // repetiteur de clignotant
+      g.fillRect(w - 3, 18, 2, 1); // side turn-signal repeater
     }
-    // passages de roues
+    // wheel arches
     g.fillStyle = C.dark;
     for (const xm of spec.arches) {
       const x = Math.round(xm * PPM);
@@ -287,10 +287,10 @@ function front(bus, lineNumber) {
     g.fillStyle = C.white;
     g.fillRect(0, 0, w, h);
     g.fillStyle = '#111';
-    g.fillRect(6, 3, w - 12, 7); // girouette
+    g.fillRect(6, 3, w - 12, 7); // destination sign
     frontSign(g, w, lineNumber);
     g.fillStyle = C.glass;
-    g.fillRect(2, 11, w - 4, 22); // pare-brise
+    g.fillRect(2, 11, w - 4, 22); // windscreen
     g.fillStyle = C.glassHi;
     for (let i = 0; i < 8; i++) g.fillRect(8 + i, 13 + i * 2, 2, 2);
     g.fillStyle = C.dark;
@@ -343,7 +343,7 @@ export function makeBus(bus, lights, camera, indicators, lineNumber) {
   tailColour = tailGlow(lights);
   const PPM = bus.texturePixelsPerMetre;
   const grp = new THREE.Group();
-  const body = new THREE.Group(); // caisse (inclinee selon le relief et le roulis)
+  const body = new THREE.Group(); // body (tilted by the slope and the roll)
   grp.add(body);
   const interior = makeInterior(bus, { eye: eyePosition(camera.cabin, bus), dash: camera.dashboard });
   body.add(interior);
@@ -351,20 +351,20 @@ export function makeBus(bus, lights, camera, indicators, lineNumber) {
     g.fillStyle = '#e4e6ea';
     g.fillRect(0, 0, w, h);
     g.fillStyle = '#b9bdc4';
-    g.fillRect(Math.round(w * 0.55), 3, 22, h - 6); // climatisation
+    g.fillRect(Math.round(w * 0.55), 3, 22, h - 6); // air conditioning
     g.fillStyle = '#c9ccd2';
-    g.fillRect(8, 4, 14, h - 8); // moteur/batteries
+    g.fillRect(8, 4, 14, h - 8); // engine/batteries
   });
   const arches = [bus.rearOverhang, bus.rearOverhang + bus.wheelbase];
   const doors = bus.trailer ? FRONT_BODY_DOORS : STANDARD_DOORS;
   const rearMat = lightedFace(rear(bus, lineNumber), glow(bus, true, lineNumber));
   const joint = new THREE.MeshLambertMaterial({ color: C.bumper });
   const mats = [
-    lightedFace(front(bus, lineNumber), glow(bus, false, lineNumber)), // +X avant
-    bus.trailer ? joint : rearMat, // -X arriere (soufflet pour un bus articule)
-    new THREE.MeshLambertMaterial({ map: roofTex }), // +Y toit
-    new THREE.MeshLambertMaterial({ color: '#222' }), // -Y dessous
-    new THREE.MeshLambertMaterial({ map: side(bus, { length: bus.bodyLength, doors, arches }) }), // +Z droit
+    lightedFace(front(bus, lineNumber), glow(bus, false, lineNumber)), // +X front
+    bus.trailer ? joint : rearMat, // -X rear (bellows on an articulated bus)
+    new THREE.MeshLambertMaterial({ map: roofTex }), // +Y roof
+    new THREE.MeshLambertMaterial({ color: '#222' }), // -Y underside
+    new THREE.MeshLambertMaterial({ map: side(bus, { length: bus.bodyLength, doors, arches }) }), // +Z right
     new THREE.MeshLambertMaterial({ map: leftSide(bus, { length: bus.bodyLength, doors: [], arches }) }), // -Z
   ];
   const geo = new THREE.BoxGeometry(bus.bodyLength, bus.bodyHeight - 0.35, bus.bodyWidth);
@@ -375,7 +375,7 @@ export function makeBus(bus, lights, camera, indicators, lineNumber) {
   // brake lights at the back, lit while braking (on the rear body of an articulated bus)
   const brakes = new THREE.Mesh(brakeLampGeometry(bus), brakeMaterial(lights));
   brakes.visible = false;
-  // roues
+  // wheels
   const wg = new THREE.CylinderGeometry(0.5, 0.5, 0.35, 10);
   wg.rotateX(Math.PI / 2);
   const wm = new THREE.MeshLambertMaterial({ color: '#151515' });
@@ -457,11 +457,11 @@ function makeRearBody(bus, t, rearMat, joint, wheelGeometry, wheelMaterial) {
     g.fillStyle = '#e4e6ea';
     g.fillRect(0, 0, w, h);
     g.fillStyle = '#c9ccd2';
-    g.fillRect(6, 4, 18, h - 8); // moteur (a l'arriere sur un articule pousseur)
+    g.fillRect(6, 4, 18, h - 8); // engine (at the rear on a pusher articulated bus)
   });
   const mats = [
-    joint, // +X soufflet
-    rearMat, // -X arriere
+    joint, // +X bellows
+    rearMat, // -X rear
     new THREE.MeshLambertMaterial({ map: roof }),
     new THREE.MeshLambertMaterial({ color: '#222' }),
     new THREE.MeshLambertMaterial({ map: side(bus, { length, doors: REAR_BODY_DOORS, arches }) }),
@@ -471,7 +471,7 @@ function makeRearBody(bus, t, rearMat, joint, wheelGeometry, wheelMaterial) {
   const box = new THREE.Mesh(new THREE.BoxGeometry(length, height, bus.bodyWidth), mats);
   box.position.set(-t.bellowsLength / 2 - length / 2, 0.35 + height / 2, 0);
   box.castShadow = true;
-  // soufflet : un peu plus etroit et plus bas que les caisses
+  // bellows: a little narrower and lower than the bodies
   const bellows = new THREE.Mesh(
     new THREE.BoxGeometry(t.bellowsLength + 0.2, height - 0.3, bus.bodyWidth - 0.2),
     new THREE.MeshLambertMaterial({ color: '#30343c' }),

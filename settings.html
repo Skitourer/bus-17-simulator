@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bus Grenoble</title>
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="src/menu.css" />
+  </head>
+  <body>
+    <main class="card all-settings">
+      <header class="title">
+        <div class="badge">17</div>
+        <h1 data-i18n="allSettings.title"></h1>
+      </header>
+      <section class="group danger" role="alert">
+        <h2 data-i18n="allSettings.warningTitle"></h2>
+        <p class="note" data-i18n="allSettings.warning"></p>
+      </section>
+      <section class="group tools">
+        <input type="search" id="search" />
+        <label class="check">
+          <input type="checkbox" id="onlyChanged" />
+          <span data-i18n="allSettings.onlyChanged"></span>
+        </label>
+        <p class="note" id="summary" role="status"></p>
+        <div class="row">
+          <a class="menu-button back" href="index.html" data-i18n="allSettings.back"></a>
+          <button class="menu-button" id="exportBtn" data-i18n="allSettings.export"></button>
+          <button class="menu-button" id="importBtn" data-i18n="allSettings.import"></button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden />
+          <button class="menu-button" id="resetAllBtn" data-i18n="allSettings.resetAll"></button>
+        </div>
+        <p class="note warn" id="message" role="status"></p>
+      </section>
+      <div id="groups"></div>
+      <p class="note" id="noMatch" data-i18n="allSettings.noMatch" hidden></p>
+    </main>
+    <script type="module" src="src/settingsPage.js"></script>
+  </body>
+</html>

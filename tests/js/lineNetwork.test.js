@@ -64,6 +64,9 @@ describe('networkBuses', () => {
     expect(buses[0].x).toBeGreaterThan(0);
     expect(buses[0].x).toBeLessThan(300);
     expect(buses[0]).toMatchObject({ y: 0, color: '#ff0000', line: '19', tram: false });
+    // what taking it over needs (#218): its route, its departure and its place along the route
+    expect(buses[0]).toMatchObject({ route: 0, dep: at('08:00') });
+    expect(buses[0].s).toBeCloseTo(buses[0].x);
   });
   it('tells the trams from the buses (#140)', () => {
     const trams = daySchedule(

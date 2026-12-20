@@ -143,3 +143,43 @@ export function cloudySky(look, weather, settings) {
   };
   return { ...look, skyTop: grey(look.skyTop), skyMiddle: grey(look.skyMiddle), horizon: grey(look.horizon) };
 }
+
+/**
+ * @typedef {object} CabinBox a body of the player's vehicle seen from inside, where no rain falls
+ * @property {number} x @property {number} y back end of the body, on its centre line (m)
+ * @property {number} h heading (rad, 0 = east) @property {number} length (m) @property {number} halfWidth (m)
+ * @property {number} top height of its roof (m)
+ */
+
+/**
+ * Boxes of the bodies of a vehicle from its poses: each pose is the back end of a body (a bus body, the rear
+ * body of an articulated bus, a tram module) with its length, all grown by a margin.
+ * @param {{x: number, y: number, h: number, length: number}[]} bodies
+ * @param {{halfWidth: number, ground: number, height: number, margin: number}} size
+ * @returns {CabinBox[]}
+ */
+export function cabinBoxes(bodies, size) {
+  const { halfWidth, ground, height, margin } = size;
+  return bodies.map((body) => ({
+    x: body.x - Math.cos(body.h) * margin,
+    y: body.y - Math.sin(body.h) * margin,
+    h: body.h,
+    length: body.length + 2 * margin,
+    halfWidth: halfWidth + margin,
+    top: ground + height + margin,
+  }));
+}
+
+/**
+ * Whether a point is inside one of the boxes: the rule the rain shader applies to each drop.
+ * @param {CabinBox[]} boxes @param {number} x @param {number} y @param {number} z height (m)
+ */
+export function insideCabin(boxes, x, y, z) {
+  return boxes.some((box) => {
+    const dx = x - box.x,
+      dy = y - box.y;
+    const along = dx * Math.cos(box.h) + dy * Math.sin(box.h),
+      across = -dx * Math.sin(box.h) + dy * Math.cos(box.h);
+    return along >= 0 && along <= box.length && Math.abs(across) <= box.halfWidth && z <= box.top;
+  });
+}
