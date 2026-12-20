@@ -619,3 +619,66 @@ def test_link_markings_stop_at_the_main_carriageway() -> None:
     assert link
     for pts in link:
         assert all(y < -3.5 - SHOULDER + 0.01 for _, y in pts)
+
+
+def wall_cover(walls: list[list[tuple[float, float]]], x0: float, x1: float) -> float:
+    """Length of the stretch from x0 to x1 (along an eastward expressway) left without a wall."""
+    covered = sorted((min(x for x, _ in pts), max(x for x, _ in pts)) for pts in walls)
+    gap, reach = 0.0, x0
+    for start, end in covered:
+        if start > reach:
+            gap += min(start, x1) - reach
+        reach = max(reach, end)
+    return gap + max(0.0, x1 - reach)
+
+
+def test_the_reserve_wall_goes_on_where_a_slip_road_leaves() -> None:
+    flags = frozenset({'oneway', 'expressway'})
+    before = RoadEdge(1, 2, 7.0, flags, [(0.0, 0.0), (100.0, 0.0)], 'primary')
+    after = RoadEdge(2, 3, 7.0, flags, [(100.0, 0.0), (200.0, 0.0)], 'primary')
+    # an exit drawn on top of the carriageway at first, as OSM often does, then leaving on the right
+    exit_ = RoadEdge(2, 4, 4.0, flags | {'link'}, [(100.0, 0.0), (150.0, -2.0), (200.0, -30.0)], 'primary')
+    edges = [before, after, exit_]
+    found = barriers(edges, junction_radii(edges))
+    walls = [pts for kind, _, pts in found if kind == BarrierKind.CONCRETE]
+    # the diverge is no junction with a street: no gap in the wall of the central reserve
+    assert wall_cover(walls, 0.0, 200.0) < 0.01
+
+
+def test_a_wide_entry_does_not_cut_the_reserve_wall() -> None:
+    flags = frozenset({'oneway', 'expressway'})
+    before = RoadEdge(1, 2, 6.5, flags, [(0.0, 0.0), (100.0, 0.0)], 'primary')
+    after = RoadEdge(2, 3, 6.5, flags, [(100.0, 0.0), (200.0, 0.0)], 'primary')
+    # an entry wider than the carriageway, drawn over it up to the merge: it reaches over the wall line
+    entry = RoadEdge(4, 2, 8.4, flags | {'link'}, [(0.0, -30.0), (60.0, -1.0), (100.0, 0.0)], 'primary')
+    edges = [before, after, entry]
+    found = barriers(edges, junction_radii(edges))
+    walls = [pts for kind, _, pts in found if kind == BarrierKind.CONCRETE]
+    assert wall_cover(walls, 0.0, 200.0) < 0.01
+    # the outer rail still stops where the entry joins
+    rails = [pts for kind, _, pts in found if kind == BarrierKind.STEEL and abs(pts[0][1] + 6.25) < 0.01]
+    assert wall_cover(rails, 0.0, 200.0) > 10
+
+
+def test_barriers_stop_at_a_junction_with_a_street() -> None:
+    flags = frozenset({'oneway', 'expressway'})
+    before = RoadEdge(1, 2, 7.0, flags, [(0.0, 0.0), (100.0, 0.0)], 'primary')
+    after = RoadEdge(2, 3, 7.0, flags, [(100.0, 0.0), (200.0, 0.0)], 'primary')
+    street = RoadEdge(2, 4, 7.0, frozenset(), [(100.0, 0.0), (100.0, 100.0)], 'primary')
+    edges = [before, after, street]
+    walls = [pts for kind, _, pts in barriers(edges, junction_radii(edges)) if kind == BarrierKind.CONCRETE]
+    assert wall_cover(walls, 0.0, 200.0) > 2 * junction_radii(edges)[2] - 0.01
+
+
+def test_the_reserve_wall_goes_on_past_a_service_road_on_the_right() -> None:
+    flags = frozenset({'oneway', 'expressway'})
+    before = RoadEdge(1, 2, 7.0, flags, [(0.0, 0.0), (100.0, 0.0)], 'primary')
+    after = RoadEdge(2, 3, 7.0, flags, [(100.0, 0.0), (200.0, 0.0)], 'primary')
+    # a service road leaving beyond the hard shoulder, on the right of the traffic going east
+    service = RoadEdge(2, 4, 4.0, frozenset(), [(100.0, 0.0), (120.0, -30.0)], 'service')
+    edges = [before, after, service]
+    found = barriers(edges, junction_radii(edges))
+    walls = [pts for kind, _, pts in found if kind == BarrierKind.CONCRETE]
+    assert wall_cover(walls, 0.0, 200.0) < 0.01
+    rails = [pts for kind, _, pts in found if kind == BarrierKind.STEEL]
+    assert wall_cover(rails, 0.0, 200.0) > 2 * junction_radii(edges)[2] - 0.01

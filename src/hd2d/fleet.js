@@ -17,6 +17,10 @@ import { approachSpeed, stopLineAhead } from './signals.js';
  * @property {(group: number, phase: 0 | 1) => import('./signals.js').Light} light
  * @property {number} braking @property {number} maxBraking decelerations (m/s²)
  * @property {number} atLine reach of a stop line (m)
+ * @property {(dir: number, key: string, front: number) => number | null} [blockGap] distance to the block
+ * signal where a tram must stop, or null (#237)
+ * @property {(dir: number, key: string, front: number) => boolean} [appear] whether a new service may
+ * appear there, its blocks free (#237)
  */
 
 /**
@@ -166,8 +170,12 @@ export class Fleet {
           : target.s;
         const wasFront = (previous ? previous.s : s) + setback;
         const signals = this.signals;
-        if (previous && signals && direction.lines) {
-          const gap = stopLineAhead(direction.lines, wasFront, signals.light, previous.v, signals);
+        if (previous && signals) {
+          const light = direction.lines
+            ? stopLineAhead(direction.lines, wasFront, signals.light, previous.v, signals)
+            : null;
+          const block = signals.blockGap?.(dir, key, wasFront) ?? null;
+          const gap = light === null ? block : block === null ? light : Math.min(light, block);
           // a comfortable stop at the line: never faster than what still stops there
           if (gap !== null)
             s = Math.min(s, previous.s + Math.min(gap, approachSpeed(gap, signals.braking) * dt));
@@ -184,7 +192,7 @@ export class Fleet {
             Math.hypot(pos.x - player.x, pos.y - player.y) <
             (this.bus.bodyLength + player.length) / 2 + this.p.gap,
         );
-        if (!previous && onPlayer) continue;
+        if (!previous && (onPlayer || this.signals?.appear?.(dir, key, s + setback) === false)) continue;
         const dwelling = target.dwelling && Math.abs(target.s - s) < 1;
         const v = previous && dt > 0 ? (s - previous.s) / dt : 0;
         const braking = v < this.p.brakeSpeed || (previous !== undefined && v < previous.v - 1e-6);

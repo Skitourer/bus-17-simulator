@@ -113,6 +113,9 @@ export class Player {
     this.ownStopLines = [];
     /** the tram signals on the way of the tram (#139) @type {import('./tramSignals.js').TramStopLine[]} */
     this.tramLines = [];
+    /** the block signals on its way (#237), and its route in the block sections @type {import('./tramSignals.js').TramStopLine[]} */
+    this.blockLines = [];
+    this.blockRoute = -1;
     /** speed limit of every sample of the rail track (m/s) (#139) */
     this.tramLimits = new Float64Array(0);
     /** the front of the tram at the last step, signals run, speeding */
