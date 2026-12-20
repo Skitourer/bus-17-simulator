@@ -2,17 +2,29 @@
 
 _[Français](README.fr.md)_
 
-A bus-driving game in the browser, on the real routes of Grenoble bus lines 17
-(Verdun – Préfecture ⇄ Meylan, Lycée du Grésivaudan), 18 (Poisat ⇄ Meylan) and N62
-(Grenoble ⇄ Col de Porte, in the Chartreuse mountains): real streets, real elevation,
-real stops and timetables. Made first for a 12-year-old bus fan, then for anyone.
+A bus and tram driving game in the browser, on the real network of Grenoble: about fifty bus lines of
+the M réso area (17, 18, N62, the Chrono lines…) and the five tram lines A to E, in one shared world
+(ADR 0010, ADR 0016). Real streets, real elevation, real stops and timetables. Made first for a
+12-year-old bus fan, then for anyone.
 
-It is an early prototype in **HD-2D**: a low-resolution 3D city with a pixel-art look,
-where you drive freely in the streets.
+The city is drawn in **HD-2D**, a low-resolution 3D world with a pixel-art look, where you drive freely in
+the streets.
 
-![HD-2D prototype: the bus at Verdun – Préfecture, with the next-stop panel and the minimap](docs/screenshot-hd2d.png)
+![Tram A in the rain towards Polesud – Alpexpo, with the next-stop panel and the minimap](docs/screenshot-hd2d.png)
 
 **Play online: <https://skitourer.github.io/bus-17-simulator/>** (desktop browser).
+
+## Features
+
+- Pick a line, a direction, a day and a departure of the real timetable, then serve the stops on time.
+- Split screen for 1 to 4 players: two on the keyboard, the others with a gamepad.
+- Trams that run on block sections, with the signals at the switches (#247).
+- Weather chosen in the menu or drawn for the date: dry, rain or snow, with less grip, wet streets and snow on the ground (#250, #254).
+- A full settings page for every game parameter, with resets and a JSON export / import (#246).
+- Take over any bus or tram in service by clicking it on the map (#251).
+- At the terminus, the game offers the next service in the other direction (#243).
+- Patrol mode: the autopilot drives and reports the defects it meets, up to a tour of every line (#249,
+  #253).
 
 ## Quick start
 
@@ -21,14 +33,17 @@ Needs Python 3 (any recent version) and a recent desktop browser.
 ```sh
 git clone https://github.com/Skitourer/bus-17-simulator.git
 cd bus-17-simulator
-python -m http.server 8017
+python tools/serve.py
 ```
 
 Then open <http://localhost:8017/>, pick a line, a direction, a day and a departure, and drive.
-Keys: Z/↑ accelerate · S/↓ brake, press again at a stop to reverse · Q D/← → steer · M map · P pause.
-Up to four players on a split screen: choose their number at the top of the menu; two players share
-the keyboard (the first one on ZQSD, the second one on the arrows), the others drive with a gamepad. Each player hears its own bus on the side of
-its view, and the map shows every player.
+`tools/serve.py` only needs the standard library and turns off browser caching; with
+[uv](https://docs.astral.sh/uv/), `uv run poe serve` does the same. Avoid `python -m http.server`: the
+browser may mix cached and new modules after an update.
+
+Keys (AZERTY labels; the keys keep their place on any layout): Z/↑ accelerate · S/↓ brake, press
+again at a stop to reverse · Q D/← → steer · Space doors · P pause. The bar at the bottom of the
+game lists every key.
 
 ## Development
 
@@ -42,22 +57,35 @@ uv run poe check     # ruff, pyright, Python tests
 uv run poe serve     # http://localhost:8017/ without browser caching
 ```
 
-Debug mode, to test the map: switch it on in Settings, or press F9 during the game, or open
-`http://localhost:8017/hd2d.html?debug&stop=saint-laurent` (any stop name of the line;
-`line=18&route=2` for another line and route, numbered as in `data/grenoble/lines/<line>.json`). Shift: turbo · N / B: next / previous stop (every player) · click on the
-mini-map: puts the bus on the nearest road · K: collisions on/off · F: free flight (arrows or ZQSD, Space / X up and
-down, mouse to look, Enter puts the bus below the camera) · I: report the defect in view (kind, text, screenshot).
-With `uv run poe serve` the reports go to `reports/defects.json` (git-ignored) and `uv run poe audit`
-lists them with the view that reopens each one; elsewhere they stay in the browser (Export button).
-Patrol mode (#224): `hd2d.html?line=17&auto&patrol` lets the autopilot drive and report by itself, with its
-screenshot and view, each spot where a sensor fires: body tilted, height jump, off the ground, deck or tunnel
-floor, held by the traffic, bump, off the route (thresholds in the `patrol` group of `src/settings/game.json`).
-`&fast=4` runs the simulation 4 times faster (1 to 16). Tour of every line in both directions, in Microsoft
-Edge (headed, so that the GPU draws it): `uv run --with playwright python tools/patrol_tour.py` (`--line 17`
-for one line, `--help` for the options; not during a data rebuild). It saves a screenshot every 200 m and
-writes `reports/patrol/<date>/summary.md`: the runs, the reports per sensor and per line, and each report with
-its screenshot and a link that reopens its view. Review that file, set aside the false alarms, group the
-defects that share a cause, then open the issues by hand.
+### Debug mode
+
+- Switch it on in Settings, press F9 during the game, or open
+  `http://localhost:8017/hd2d.html?debug&stop=saint-laurent` (any stop name of the line;
+  `line=18&route=2` for another line and route, numbered as in `data/grenoble/lines/<line>.json`).
+- Shift: turbo · N / B: next / previous stop (every player) · K: collisions on/off.
+- Click on the minimap: puts the bus on the nearest road.
+- F: free flight (arrows or ZQSD, Space / X up and down, mouse to look, Enter puts the bus below the
+  camera).
+- I: report the defect in view (kind, text, screenshot). With `uv run poe serve` the reports go to
+  `reports/defects.json` (git-ignored) and `uv run poe audit` lists them with the view that reopens each
+  one; elsewhere they stay in the browser (Export button).
+
+### Patrol mode (#224)
+
+- `hd2d.html?line=17&auto&patrol` lets the autopilot drive and report by itself, with its screenshot and
+  view, each spot where a sensor fires: body tilted, height jump, off the ground, deck or tunnel floor,
+  held by the traffic, bump, off the route. The thresholds are in the `patrol` group of
+  `src/settings/game.json`.
+- `&fast=4` runs the simulation 4 times faster (1 to 16).
+- Tour of every line in both directions, in Microsoft Edge (headed, so that the GPU draws it):
+  `uv run --with playwright python tools/patrol_tour.py` (`--line 17` for one line, `--help` for the
+  options; not during a data rebuild). It saves a screenshot every 200 m and writes
+  `reports/patrol/<date>/summary.md`: the runs, the reports per sensor and per line, and each report with
+  its screenshot and a link that reopens its view.
+- Review that file, set aside the false alarms, group the defects that share a cause, then open the
+  issues by hand.
+
+### Data
 
 The JSON files in `data/grenoble/` are generated by the scripts in `tools/` (network
 access needed; downloads are cached in `tools/cache/`):
@@ -91,10 +119,11 @@ uv run poe audit --top 30 --json audit.json   # more, and every place in a JSON 
 
 ## Documentation
 
-- Requirements (French): [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md)
+- Requirements: [docs/requirements.md](docs/requirements.md)
 - Decisions: [docs/adr/](docs/adr/)
 - Game parameters (units, meaning, sources): [src/settings/game.json](src/settings/game.json); each can be
   changed in the game, Settings → All game parameters (`settings.html`)
+- Releases and CHANGELOG (release-please): [docs/operations/releases.md](docs/operations/releases.md)
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Security: [SECURITY.md](SECURITY.md)
 
 ## Licence and data

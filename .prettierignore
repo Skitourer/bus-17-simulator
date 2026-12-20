@@ -7,9 +7,8 @@ package-lock.json
 uv.lock
 # Single-file proof of concept kept as a frozen reference (see AGENTS.md)
 bus17-simulateur-v2.html
-# Shared with the agent-conventions template; French requirements moved in #2
+# Shared with the agent-conventions template
 AGENTS.md
-CAHIER_DES_CHARGES.md
 .venv/
 .pytest_cache/
 .ruff_cache/

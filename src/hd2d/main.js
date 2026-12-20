@@ -121,6 +121,17 @@ import { LoadProgress } from './loading.js';
 import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { makeTram } from './tram3d.js';
 import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
+import {
+  cabinBoxes,
+  cloudySky,
+  gameWeather,
+  overcast,
+  snowySeason,
+  surfaceLook,
+  weatherDrive,
+} from './weather.js';
+import { setSurfaceLook } from './surfaces.js';
+import { createPrecipitation } from './precipitation.js';
 
 /** @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -325,6 +336,12 @@ let hf;
 let world;
 /** @type {Minimap} */
 let minimap;
+/** weather of the game (#78), its light under the clouds and its falling rain or snow (null when dry) */
+/** @type {import('./weather.js').Weather} */
+let weather = 'dry';
+let clouds = { sun: 1, sky: 1 };
+/** @type {ReturnType<typeof createPrecipitation>} */
+let precipitation = null;
 /** the traffic light rule of the buses: the decelerations of the traffic (#85) */
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
 // the game starts at the first departure of the players: the others wait for theirs (#51)
@@ -818,7 +835,8 @@ async function load() {
   await new Promise((r) => setTimeout(r, 30));
   // the date only sets the light and the season; the timetable stays the one of the chosen day (#70)
   gameDate = P.date ? alignDate(P.date, weekdaysOn(first.line.calendar, serviceDay)) : serviceDay;
-  const season = seasonLook(dayOfYear(gameDate), S.seasons);
+  setWeather(gameWeather(P.weather, gameDate, S.weather));
+  const season = snowySeason(seasonLook(dayOfYear(gameDate), S.seasons), weather, S.weather);
   const streets = new BuiltUpStreets(roads, S.lights.lampReach);
   // the stops of the bus players, then those of the other routes of their lines
   let drawn = 0;
@@ -955,6 +973,77 @@ async function load() {
     t('toast.serviceStart', { time: P.dep, stop: player.track.stops[player.track.stops.length - 1].name }),
     'info',
   );
+  if (weather !== 'dry') toast(t(`toast.weather_${weather}`), 'info');
+}
+
+/**
+ * Weather of the game (#78): the buses grip less on a wet or snowy road (the trams keep their rail
+ * adhesion), the clouds dim the light, rain or snow falls around the camera, and the streets of the world
+ * about to be built are wet or white.
+ * @param {import('./weather.js').Weather} chosen
+ */
+function setWeather(chosen) {
+  weather = chosen;
+  clouds = overcast(weather, S.weather);
+  for (const one of players)
+    if (!one.isTram) {
+      one.driveParams = weatherDrive(one.driveParams, weather, S.weather);
+      one.drive.tune(one.driveParams);
+    }
+  precipitation = createPrecipitation(scene, weather, S.weather.precipitation);
+  setSurfaceLook(surfaceLook(weather, S.weather));
+}
+
+/** The bodies of the current player's vehicle, kept dry inside in the cab and passenger views. */
+function playerCabin() {
+  /** @type {{x: number, y: number, h: number, length: number}[]} */
+  let bodies;
+  if (player.rail) {
+    const lengths = player.rail.tram.modules;
+    bodies = player.rail.modules().map((pose, k) => ({ ...pose, length: lengths[k] }));
+  } else {
+    const shape = player.shape,
+      drive = player.drive;
+    const front = drive.point(shape.bodyLength - shape.rearOverhang, 0);
+    const trailer = drive.trailer;
+    const frontLength = trailer ? shape.bodyLength : player.length;
+    bodies = [
+      {
+        x: front.x - Math.cos(drive.h) * frontLength,
+        y: front.y - Math.sin(drive.h) * frontLength,
+        h: drive.h,
+        length: frontLength,
+      },
+    ];
+    if (trailer && shape.trailer) {
+      const t = shape.trailer,
+        axle = trailer.state;
+      const back = trailer.point(-t.trailerRearOverhang);
+      bodies.push({ x: back.x, y: back.y, h: axle.h, length: t.trailerWheelbase + t.trailerRearOverhang });
+    }
+  }
+  return cabinBoxes(bodies, {
+    halfWidth: player.shape.bodyWidth / 2,
+    ground: player.busZ,
+    height: player.shape.bodyHeight,
+    margin: S.weather.precipitation.cabinMargin,
+  });
+}
+
+/**
+ * The falling rain or snow around the camera of the current view, dimmed at night, out of the tunnels and
+ * kept out of the vehicle in the cab views.
+ * @param {boolean} inside cab or passenger view @param {number} viewHeight (px)
+ */
+function followPrecipitation(inside, viewHeight) {
+  if (!precipitation) return;
+  const night = daylight?.night ?? 0;
+  precipitation.follow(camera, performance.now() / 1000, {
+    light: 1 - night * (1 - S.weather.precipitation.nightLight),
+    cabin: inside ? playerCabin() : [],
+    shown: player.tunnelDark < 0.5,
+    viewHeight,
+  });
 }
 
 /**
@@ -2058,6 +2147,7 @@ function renderView(dt, rect) {
   trafficLook.draw(traffic.vehicles, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef ?? hf.h(x, y)), clock.t);
   stress?.draw(cx, cy);
   lightView();
+  followPrecipitation(inside !== null, rect.h);
   // sun and shadows centred on the bus
   sun.target.position.set(c.x, z, -c.y);
   sun.position.copy(tmpV.copy(sunDir).multiplyScalar(400).add(sun.target.position));
@@ -2285,7 +2375,7 @@ function inTunnel(x, y, z) {
 function updateDaylight() {
   const [latitude, longitude] = player.lineIndex.origin;
   const now = skyAt(parisToUtc(gameDate, clock.t + lightShift), latitude, longitude);
-  const look = skyLook(now.sun, now.moon, now.moonLit, S.daylight);
+  const look = cloudySky(skyLook(now.sun, now.moon, now.moonLit, S.daylight), weather, S.weather);
   sunElevation = now.sun.elevation;
   const srgb = THREE.SRGBColorSpace;
   fogColor.setRGB(...look.horizon, srgb);
@@ -2317,8 +2407,8 @@ let daylight = null;
 function lightView() {
   const look = daylight;
   if (!look) return;
-  hemi.intensity = look.ambientIntensity * daylightShare(player.tunnelDark, S.tunnels);
-  sun.intensity = look.light.intensity * (1 - player.tunnelDark);
+  hemi.intensity = look.ambientIntensity * clouds.sky * daylightShare(player.tunnelDark, S.tunnels);
+  sun.intensity = look.light.intensity * clouds.sun * (1 - player.tunnelDark);
   const c = player.drive.center;
   const near = world.lamps.nearest(c.x, c.y, lampLights.length);
   lampLights.forEach((light, i) => {

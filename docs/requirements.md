@@ -1,0 +1,333 @@
+# Requirements – Bus simulator "Bus World Tour"
+
+> Reference document for a development AI (and for humans).
+> Languages: interface in French; code, comments and documentation in English, the documentation with a French mirror (`requirements.fr.md`).
+> Version: 2.0 – 22/11/2026 (project restart).
+> **Public repository**: https://github.com/Skitourer/bus-17-simulator (code under the MIT licence, data under ODbL / Licence Ouverte), since 24/11/2026.
+
+## 0. How to read this document
+
+- Requirements carry an identifier (`GFX-01`, `GAME-03`…). Cite them in commits and PRs.
+- Priorities: **P0** = essential for the next version; **P1** = the version after; **P2** = later.
+- Statuses: `DONE` (present in the prototype), `TO DO`, `TO DECIDE` (open question: do not decide alone, ask).
+- In case of doubt or conflict between two requirements, **ask the owner** rather than choose.
+- Mandatory work order: **graphics rendering first** (section 3), gameplay next.
+- **Pseudo-3D OutRun-style rendering dropped (24/11/2026)**: only the **HD-2D** engine (Three.js, free driving) is kept. The passages of this document that describe the pseudo-3D (§3.1, GFX-01, GFX-03, §7, §8, §9) are **outdated**: they are kept as a record until they are rewritten.
+- **Restart of 22/11/2026**: the previous implementation (made with another AI) is abandoned. The "Status" columns of the tables below are **no longer reliable**: only §10 (progress tracking) is authoritative.
+
+---
+
+## 1. Vision
+
+Browser game of driving a line bus, with an **OutRun-style pseudo-3D** rendering (road made of segments, parallax) and a **16-bit pixel-art art direction** in the spirit of the Street Fighter 2 backgrounds.
+
+- **Audience**: a 12-year-old boy who loves buses, then any player. Readable and fun without a manual.
+- **Content**: the player chooses a **city** among cities of the world, then a **real bus line** of that city.
+- **World**: the **whole city** (or at least an area around the line) is represented. The player **is not stuck on their line**: they drive freely in the streets, but must **follow the right route** of the line (deviation reported, penalty).
+- **Scenery**: **iconic drawn backgrounds** of each city (monuments, panoramas), the rest generated **procedurally** from the map data (OSM: buildings, parks, water, tram…).
+- **Reference line**: Grenoble line **17** (M réso network), _Verdun – Préfecture ⇄ Lycée du Grésivaudan_. The bus is imaginary (no official livery).
+- **Two modes**: **Simulation** (realistic, real timetables) and **Arcade** (short, punchy, score).
+- **Open-source project** (MIT licence), published on GitHub on 24/11/2026.
+
+## 2. General constraints
+
+| ID     | Requirement                                                                                                                                                                                        | Priority | Status                 |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------- |
+| GEN-01 | Runs in a recent browser, on **PC only for now** (phone/landscape planned later).                                                                                                                  | P0       | DONE (PC)              |
+| GEN-02 | Works offline once loaded (no external resource required at run time, apart from the font).                                                                                                        | P1       | TO DO                  |
+| GEN-03 | 60 frames/s targeted on an average PC and a recent phone.                                                                                                                                          | P0       | TO DO (to be measured) |
+| GEN-04 | No heavy dependency: native 2D canvas, no 3D engine.                                                                                                                                               | P0       | DONE                   |
+| GEN-05 | Interface and texts in French; stop names in the local language of the city.                                                                                                                       | P0       | DONE                   |
+| GEN-06 | Published on GitHub on 24/11/2026 (conventions: `AGENTS.md`). **Engine restarted from scratch as ES modules** (§7) on 22/11/2026; `bus17-outrun.html` kept as the reference proof of concept (§9). | P0       | IN PROGRESS            |
+
+---
+
+## 3. Graphics engine (current priority)
+
+### 3.1 Rendering principle
+
+Pseudo-3D road made of **segments** (OutRun / "Javascript Racer" technique):
+
+- The road is a list of fixed-length segments. Each segment has a **curvature** (`curve`) and an end **altitude** (`y`).
+- Bends come from accumulating the curvature (growing lateral offset `dx`); hills from projecting the altitude.
+- The road is rendered front to back (with `maxy` clipping), then sprites and vehicles back to front (painter's algorithm, clipping per segment).
+- Distance fog per segment.
+
+### 3.2 Reference parameters (prototype)
+
+| Parameter           | Value                                                                                                                                                                      | Comment                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Internal resolution | 960 × 540 px (decided 22/11/2026; 480×270 in the PoC was too pixelated). Scaled ×2 without smoothing (`image-rendering: pixelated`), adaptive 16:9 canvas up to 1920×1080. |
+| Horizon line        | 40 % of the height                                                                                                                                                         |                                             |
+| Scale               | 1 m ≈ 570 world units                                                                                                                                                      | One lane = 2000 u ≈ 3.5 m.                  |
+| Segment length      | 200 u (≈ 0.35 m)                                                                                                                                                           |                                             |
+| Draw distance       | 420 segments                                                                                                                                                               |                                             |
+| Field of view       | 100°                                                                                                                                                                       |                                             |
+| External camera     | height 2600 u (≈ 4.5 m), 3800 u (≈ 6.7 m) back from the front of the bus                                                                                                   |                                             |
+| Top speed           | 50 km/h                                                                                                                                                                    | Simulation value; the arcade may go faster. |
+| Standard bus        | 12 m × 2.55 m × 3 m                                                                                                                                                        |                                             |
+| Car                 | 4.3 m × 1.8 m × 1.45 m                                                                                                                                                     |                                             |
+| Articulated bus     | ≈ 18 m                                                                                                                                                                     | TO DO                                       |
+
+### 3.3 Graphics requirements
+
+| ID     | Requirement                                                                                                                                                                        | Priority | Status                                                                                                                                                                                                                                      |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GFX-01 | Pseudo-3D road with bends and hills, 2 lanes, sidewalks, dashed markings, alternating stripes.                                                                                     | P0       | IN PROGRESS (straight road delivered in Phase 0; bends/hills in Phase 1)                                                                                                                                                                    |
+| GFX-02 | **Parallax on two axes**: 3 scenery planes that slide sideways in bends and vertically with the relief (different coefficients per plane).                                         | P0       | DONE (offset tied to the renderer's xSum → turns in bends; vertical = camera altitude × py)                                                                                                                                                 |
+| GFX-03 | **Solid vehicles**: each vehicle is a box that follows the road (roof, side visible from the camera, front or rear face). The buses have windows and a livery band on their sides. | P0       | DONE — **OutRun-style 2D sprites** (decision of 22/11/2026: the 3D box projection of the bus had failed). Player bus = pixel-art sprite (rear, window, livery band, lights, wheels) leaning in bends; traffic in Phase 3 as scaled sprites. |
+| GFX-04 | **External view**: high camera behind the bus, following lane changes with a slight delay (the side of the bus shows when turning).                                                | P0       | DONE (smoothed camX, exponential delay)                                                                                                                                                                                                     |
+| GFX-05 | **Internal view (cab)**: driver's station (steering wheel, dashboard, windscreen), road seen at the driver's height.                                                               | P0       | TO DO                                                                                                                                                                                                                                       |
+| GFX-06 | **Camera switch** button / key, external ⇄ cab.                                                                                                                                    | P0       | TO DO                                                                                                                                                                                                                                       |
+| GFX-07 | **Inset rear-view mirror** in one of the two views, showing the door and the passengers getting on and off.                                                                        | P1       | TO DO                                                                                                                                                                                                                                       |
+| GFX-08 | Roadside scenery: trees (species by city), street lamps, buildings, bus shelters with a stop pole.                                                                                 | P0       | DONE                                                                                                                                                                                                                                        |
+| GFX-09 | Time of day: dawn, day, evening, night (sky, colours, street lamps and headlights on at night).                                                                                    | P1       | Partial (one fixed mood per city)                                                                                                                                                                                                           |
+| GFX-10 | Crossroads and traffic lights.                                                                                                                                                     | P1       | TO DO                                                                                                                                                                                                                                       |
+| GFX-11 | Vehicle shadows, scenery variety by district.                                                                                                                                      | P2       | TO DO                                                                                                                                                                                                                                       |
+| GFX-12 | Visual landmark of the terminus: turning loop, "Terminus 17" sign, platform, drivers' shelter, parked buses.                                                                       | P1       | TO DO                                                                                                                                                                                                                                       |
+| GFX-13 | Monuments repeated often enough to stay visible in bends.                                                                                                                          | P1       | TO DO                                                                                                                                                                                                                                       |
+| GFX-14 | Small animated background elements (passers-by, pigeons, flags).                                                                                                                   | P2       | TO DO                                                                                                                                                                                                                                       |
+
+### 3.4 Art direction
+
+- **Style**: 16-bit pixel art, in the spirit of the Street Fighter 2 backgrounds. Flat colours, no smooth gradients: skies in **dithered horizontal bands**, limited palettes per city.
+- **Font**: pixel ("Press Start 2P" in the prototype).
+- **Identity per city**: each city has a **theme** (sky, time of day, ground/road palette, monuments, architecture, vegetation, bus livery, traffic).
+- **Monuments** drawn procedurally in pixels (no external images in the prototype). For the final version, hand-drawn sprites are possible (`TO DECIDE`).
+
+### 3.5 Existing city themes (prototype)
+
+| City     | Mood                    | Background (far → near)                                  | Foreground                                        | Vegetation           | Bus livery    | Traffic                  |
+| -------- | ----------------------- | -------------------------------------------------------- | ------------------------------------------------- | -------------------- | ------------- | ------------------------ |
+| Paris    | Sunset, pink-orange sky | Butte + Sacré-Cœur → Eiffel Tower + roofs                | Haussmann facades, zinc roofs, dormers, balconies | Plane trees          | White + green | Sober colours            |
+| München  | Broad daylight, clouds  | Snowy Alps → Frauenkirche, Alter Peter, red roofs        | Pastel houses with stepped gables                 | Broadleaf trees      | White + blue  | Neutral colours          |
+| Roma     | Golden hour             | St Peter's dome + umbrella pines → Colosseum + cypresses | Ochre / terracotta buildings, green shutters      | Umbrella pines       | White + red   | Bright colours           |
+| New York | Starry night            | Skyline + Empire State + Art Deco tower → water towers   | Brownstones, fire escapes, neon signs             | Dark broadleaf trees | White + blue  | Yellow cabs, yellow line |
+
+Demonstration stops (fictitious, in order):
+
+- Paris: Hôtel de Ville, Châtelet, Louvre, Concorde, Alma, Trocadéro, Tour Eiffel.
+- München: Hauptbahnhof, Karlsplatz, Marienplatz, Odeonsplatz, Universität, Englischer Garten, Olympiapark.
+- Roma: Termini, Piazza Venezia, Colosseo, Circo Massimo, Trastevere, San Pietro, Vaticano.
+- New York: Battery Park, Wall Street, SoHo, Union Square, Empire State, Times Square, Central Park.
+
+Structure of a theme (to be kept in the code):
+
+```js
+{
+  name, term: [7 stop names],
+  sky: [band colours, top → bottom], sun|moon: [colour, x, y, radius], stars?, clouds?, night?,
+  fog, grass: [2], side: [2], road: [2], curb: [2], lane,
+  tree: { k: 'round'|'pine', trunk, dark, light }, lamp,
+  bld: { cols: [], roof, win, lit? },
+  livery: [body, band], traffic: [car colours],
+  layers: [[parallaxX, parallaxY, width, drawFunction], ...]  // 3 planes
+}
+```
+
+---
+
+## 4. Gameplay
+
+### 4.1 Service and stops
+
+| ID      | Requirement                                                                                                                                                          | Priority | Status                                                                                                                                                                                                                                                                                         |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GAME-01 | Service selection menu: **city → line → direction → day → departure time**.                                                                                          | P0       | Partial (city choice only)                                                                                                                                                                                                                                                                     |
+| GAME-02 | To serve a stop: stop (speed < 0.7 km/h) **along the kerb** (right-hand lane) **level with the shelter**. The doors open for ≈ 2.4 s, the passengers get on and off. | P0       | DONE (without visible passengers)                                                                                                                                                                                                                                                              |
+| GAME-03 | Display: next stop, distance, speed in km/h, stops served.                                                                                                           | P0       | DONE                                                                                                                                                                                                                                                                                           |
+| GAME-04 | **Line diagram of the stops** (list of the line with the position of the bus) and **minimap**.                                                                       | P0       | Partial — minimap OK: **OpenStreetMap background** (roads, Isère, parks, boundaries; `lines/grenoble/map.json`, © OSM ODbL, attribution shown), route of the line, stops, **bus in the centre**, initial auto-fit (the whole area visible), zoom +/- and wheel, M to hide. Line diagram to do. |
+| GAME-05 | Real timetables and realistic time (simulation).                                                                                                                     | P1       | TO DO                                                                                                                                                                                                                                                                                          |
+| GAME-06 | Terminus: end of service, summary, back to the menu or return service.                                                                                               | P0       | Partial                                                                                                                                                                                                                                                                                        |
+
+### 4.2 Traffic
+
+| ID      | Requirement                                                                                             | Priority | Status                               |
+| ------- | ------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------ |
+| TRAF-01 | Buses of the same line **in the opposite direction**, set on the real timetables if possible.           | P0       | DONE (without timetables)            |
+| TRAF-02 | Buses of the same line **ahead and behind**, also on the real timetables.                               | P0       | DONE (without timetables)            |
+| TRAF-03 | Cars in both directions; a vehicle behind the player does not drive through them, it waits.             | P0       | DONE                                 |
+| TRAF-04 | After a bump, **the bus never stays stuck**: reverse available + "put the bus back on the road" button. | P0       | Partial (reverse done, button to do) |
+
+### 4.3 Vehicles and progression
+
+| ID      | Requirement                                                                                                          | Priority | Status    |
+| ------- | -------------------------------------------------------------------------------------------------------------------- | -------- | --------- |
+| VEH-01  | Choice between a **standard bus** (12 m) and an **articulated bus** (accordion, ≈ 18 m), an idea of the owner's son. | P1       | TO DO     |
+| PROG-01 | Points accumulated over the services, from beginner to very experienced driver. Rank scale to be proposed.           | P1       | TO DECIDE |
+| PROG-02 | Ranks unlock content, notably **new lines** (in Grenoble: C1 and 18 considered).                                     | P1       | TO DO     |
+
+### 4.4 Controls and sound
+
+| ID      | Requirement                                                                                                            | Priority | Status                      |
+| ------- | ---------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
+| CTRL-01 | PC: ZQSD or arrows. Up = accelerate; Down = brake then, after a new press when stopped, reverse; Left/Right = turn.    | P0       | DONE (ZQSD + WASD + arrows) |
+| CTRL-02 | Phone: **touch steering wheel** (instead of the arrows) + accelerator / brake pedals. **Postponed — PC only for now.** | P2       | TO DO                       |
+| CTRL-03 | C key / "City" button: change city (prototype only).                                                                   | —        | DONE                        |
+| CTRL-04 | Camera switch key / button (see GFX-06).                                                                               | P0       | TO DO                       |
+| SND-01  | Simple sound: engine, brakes, doors, stop announcement. Audio starts after a user interaction.                         | P1       | TO DO                       |
+
+### 4.5 Physics (prototype, indicative values)
+
+- Acceleration: 0 → 50 km/h in ≈ 7 s; braking ≈ 1.1 s from 50 km/h; coasting deceleration ≈ 6 s.
+- Reverse limited to ≈ 8 km/h.
+- Off the road (|x| > 1.05 road width): strong deceleration above 12 km/h.
+- Centrifugal force in bends: the player must steer against it.
+- Collision with a vehicle ahead (same direction): slowdown + "Distance de sécurité !" message.
+- Collision with an oncoming vehicle: pushed back + "Accrochage !" message.
+
+---
+
+## 5. Game modes
+
+|                  | Simulation                              | Arcade                               |
+| ---------------- | --------------------------------------- | ------------------------------------ |
+| Goal             | Keep to the timetable, serve every stop | Best score before the timer runs out |
+| Time             | Real, network timetables                | Countdown with time bonuses          |
+| Top speed        | Realistic (50 km/h in town)             | Higher, with turbo                   |
+| Bumps            | Penalty, incident report                | Slowdown, combo lost                 |
+| Passengers       | Comfort, complaints on harsh braking    | Bonuses, combos                      |
+| Length of a game | A full service (20 to 40 min)           | 3 to 5 min                           |
+
+### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
+
+1. **Timer and checkpoints** OutRun-style: each stop served well adds seconds.
+2. **Forks**: at some crossroads, choice of the branch (17, C1, 18…) leading to termini of different difficulty.
+3. **Perfect stop**: precision gauge; chained perfect stops raise a multiplier.
+4. **Late passengers** running and waving: stopping earns a bonus.
+5. **Comfort gauge**: standing passengers stagger; a smooth ride = "zen driver" bonus.
+6. **Bus-lane turbo**: staying in the bus lane fills a turbo gauge.
+7. **Events**: parked delivery truck, roadworks, cyclists, snow, night.
+8. **Ghost**: race against the best recorded run (translucent bus).
+9. **Daily challenges**: "The crowded 7:32", "Zero bumps", "Only perfect stops".
+
+---
+
+## 6. Real cities and lines
+
+A line is playable only if its **route**, its **relief** and its **timetables** are available. The data are converted outside the game into a compact **line file** (see §7).
+
+| Data                                       | Considered source                                                                         | Note                                                                                  |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Timetables, stops, line route              | GTFS of the network (`stops.txt`, `trips.txt`, `stop_times.txt`, `shapes.txt`)            | Thousands of published networks                                                       |
+| Detailed street layout, base map, land use | OpenStreetMap (Geofabrik extract, ADR 0015)                                               | `tools/build_map.py` → `data/grenoble/map.json`. **ODbL** licence, attribution shown. |
+| Altitude                                   | IGN Géoplateforme, RGE ALTI (`ign_rge_alti_wld`); Open-Meteo as a fallback (rate-limited) | Used by `tools/build_line.py` (local cache `tools/cache/elevation_ign.json`).         |
+| Scenery                                    | OpenStreetMap (buildings, parks) → district "moods"                                       |                                                                                       |
+
+> These sources are quoted from memory: **check licences, formats and access terms** before coding.
+
+Open questions (`TO DECIDE`):
+
+- Lines prepared in advance (one file per line, shipped with the game) or generated on the fly?
+- List of cities at launch (Grenoble first, then Paris, Munich, Rome, New York?).
+- Simplification of complex crossroads and roundabouts in pseudo-3D.
+- Scenery specific to each city: global theme (as in the prototype) or per district?
+
+---
+
+## 7. Technical architecture (restart of 22/11/2026)
+
+- **Game**: vanilla JavaScript as **ES modules**, 2D canvas, **no build tool**, `// @ts-check` + JSDoc for type checking in VS Code. Run: `python -m http.server 8000` then http://localhost:8000 (modules require http).
+- **Data**: **Python** scripts outside the game (standard library only), JSON results in `data/`, download cache in `tools/cache/`.
+- **Central principle**: the **distance along the route `s`** (metres along the route) is the only reference; pseudo-3D road, scenery, stops and minimap derive from it. Local frame in metres (x = east, y = north), origin = first point of the line.
+
+```
+index.html             shared home page (direction, bus, day, real GTFS departure, engine) — inspired by the v2 prototype
+outrun.html            prototype 1: OutRun-style pseudo-3D (on the route)
+hd2d.html              prototype 2: HD-2D (Three.js, free driving in the city)
+vendor/three.module.min.js   Three.js r170 (local, works offline)
+src/
+  menu.js, menu.css    home page
+  common/service.js    GTFS services (labels, service of the day), service clock, URL parameters
+  world/track.js       real route: points every 2 m, heading, curvature, altitude; pos(s, offset)  [shared]
+  ui/minimap.js        vector OSM map, zoomable / pannable, route, stops, bus                     [shared]
+  outrun_main.js       prototype 1: loop, stop service
+  world/road_geom.js, world/scenery.js, render/*, sim/bus.js, ui/hud.js   prototype 1
+  hd2d/main.js         prototype 2: loop, cameras (HD-2D, chase, sky), progress along the route, stop service, SAE-style HUD
+  hd2d/heightfield.js  IGN relief (fine 40 m grid + wide 300 m grid)
+  hd2d/world.js        ground = OSM map painted in pixel art, streets as ribbons, extruded OSM buildings, OSM trees as sprites, shelters
+  hd2d/bus3d.js        solid 12 m bus, pixel-art textures
+  hd2d/drive.js        free driving (bicycle model), slope, collisions with the buildings
+  hd2d/post.js         low-resolution rendering (300 lines) + focus blur, grading, vignette
+tools/
+  build_line.py        M réso GTFS + IGN altitudes → data/grenoble/17.json (route, stops + timetables, skylines)
+  build_map.py         OSM (Geofabrik extract) → data/grenoble/map.json (water, parks, woods, roads, tram, rail)
+  build_terrain.py     IGN → data/grenoble/terrain.json (fine 40 m grid over the city, wide 300 m grid over 36 km)
+  build_buildings.py   OSM → data/grenoble/buildings.json (5,598 buildings within 450 m of the line, 8,698 trees)
+data/grenoble/
+```
+
+### 7.1 Rendering alternatives considered
+
+The prototype keeps the **OutRun-style pseudo-3D**. Leads for later (the "classic" 3D tried before was not satisfying):
+
+| Technique                                                                                     | For                                                             | Against                                                          |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Pseudo-3D by segments (OutRun) — **current prototype**                                        | Retro look, drawn scenery as parallax/sprites, light            | Approximate crossroads, roundabouts and 90° bends                |
+| "Mode 7" (flat textured ground, SNES Mario Kart)                                              | The pixel-art OSM map _is_ the ground; real crossroads          | Flat ground: relief lost or faked                                |
+| "HD-2D" (light low-resolution 3D + drawn 2D sprites, Octopath-style)                          | Exact geometry (relief, crossroads) + drawn art direction       | More work, Three.js needed — **chosen for the second prototype** |
+| Voxel space / raycasting (Comanche, Wolfenstein)                                              | Spectacular real relief                                         | Poorly suited to a dense city                                    |
+| Top-down / isometric view (GTA 1, SimCity 2000) — considered, then dropped in favour of HD-2D | Free driving across the whole network, tiles generated from OSM | Less driving feel                                                |
+| Photorealistic 3D (Google tiles, Cesium)                                                      | —                                                               | Licences, no art direction, heavy                                |
+
+## 8. Roadmap (restart)
+
+1. **Line 17 base in pseudo-3D**: real route and altitude, zoomable OSM minimap, buses as sprites, generated scenery, stop service. _(delivered, see §10)_
+2. **Street graph**: `build_map.py` keeps the OSM topology (streets + crossroads); free driving, choice of branch at crossroads (turn signal / steering wheel, like the OutRun forks); check that the route is followed ("Hors parcours !"), route recalculation on the minimap.
+3. **Second "HD-2D" prototype** (decided 22/11/2026, instead of the GTA 1 view): light low-resolution 3D (Three.js) + drawn 2D sprites, on the same data (`data/`). Free driving in the city, real geometry of the crossroads and the relief. _(first version delivered, see §10)_
+4. **Scenery**: real OSM buildings along the streets, drawn monuments (Bastille and cable car, Isère, Belledonne…), crossroads and lights, traffic.
+5. **Gameplay** (§4, ideas §12): service menu (direction, day, time), real timetables, cab view, rear-view mirror, doors, announcements.
+6. Arcade, progression, other lines and cities.
+
+## 9. Archive: proof of concept
+
+- `bus17-outrun.html`: single-file proof of concept (Paris / München / Roma / New York themes, fictitious road). Serves as a **mood reference** only.
+- `bus17-simulateur-v2.html`: older prototype (cab view, SAE, rear-view mirror, ranks, articulated bus, timetables). **Interface reference**: the home page and the SAE panel of the HD-2D draw on it; its features (cab, mirror, doors, turn signals, ranks) are to be carried over.
+
+## 10. Progress tracking (authoritative)
+
+- **22/11/2026 — Restart, step 1 delivered**:
+  - Data: SMMAG/M réso GTFS (`data.mobilites-m.fr/api/gtfs/SEM`, ODbL) → 2 directions of the 17 (~7.2 km, 20–21 stops, departures by service and calendar). Route smoothed (12 m Gaussian) and resampled every 2 m. **IGN RGE ALTI** altitudes (Géoplateforme API, 1 m DTM) every 10 m, bridges filled (60 m morphological closing), smoothed over 40 m: 210–289 m, steepest grade 9.4 %. Real skyline in 2 planes: distant mountains (7–31 km, from the centre) and nearby relief (< 6.4 km) recomputed from 19 viewpoints along the route, interpolated by the camera position.
+  - Minimap: vector OSM background (Geofabrik extract, ODbL, attribution shown), north up, wheel/buttons, drag, follows the bus, 3 sizes (M).
+  - Rendering: true perspective projection of each route point (heading + altitude), chase camera pitching with the slope, road as nested bands, fog, dithered sky, sprites (bus in 5 views + brake lights, buildings, trees, street lamps, shelters + "17" poles).
+  - Minimal gameplay: stop service (front of the bus within ±7 m of the pole, right-hand lane, full stop), missed stop, terminus, pause, R to put the bus back.
+  - Test: `index.html?dir=0&s=1500&auto` starts straight away with an autopilot.
+
+- **22/11/2026 — Home page + HD-2D prototype (v0)**:
+  - Shared home page (`index.html`) inspired by the v2 prototype: direction ("ça monte / ça descend"), bus (articulated: soon), day (GTFS services, service of the day preselected), grid of the real departures (next departure highlighted), choice of engine. Choices remembered locally.
+  - Service clock in both prototypes: real departure time, scheduled time at each stop (GTFS stop_times), early / late.
+  - HD-2D: Three.js rendering in 300 pixelated lines + focus blur; real IGN relief (city + mountains up to 18 km: snowy Belledonne); ground = painted OSM map; OSM streets as ribbons (sidewalks, markings); 5,598 extruded OSM buildings (OSM heights, otherwise estimated); 8,698 OSM trees + scattered trees in the parks; shelters at the real positions of the stops; solid 12 m bus (doors on the right, brake lights); sun + shadows.
+  - Free driving (bicycle model, steering by speed, real slope), collisions with the buildings (buildings touching the route ignored, penetration > 1 m), progress along the route ("HORS PARCOURS"), ground guidance (green chevrons, G), line diagram of the stops, SAE panel, 3 cameras (C), wheel zoom, R to put the bus back.
+  - Tests: `hd2d.html?dir=1&day=x&dep=07:32&s=2900&auto&ff=60` (start at 2,900 m, 60 s simulated at once). Full run of both directions on autopilot without getting stuck.
+  - Known limits: streets = overlapping ribbons (crossroads not handled), no lights or traffic, basic shelters, OSM buildings sometimes spilling over the roadway.
+
+## 11. Glossary
+
+- **Service**: a full trip from one terminus to the other at a given time.
+- **Line diagram** (synoptique): linear diagram of the stops of the line with the position of the bus.
+- **Segment**: elementary slice of road in the pseudo-3D engine.
+- **Parallax**: scenery planes scrolling at different speeds depending on their distance.
+- **GTFS**: standard format for transit data (stops, timetables, routes).
+- **DTM** (MNT): digital terrain model (altitude).
+
+## 12. Ideas noted (idees.txt, 22/11/2026)
+
+| Idea                                                                                                               | Requirement equivalent                            |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| Home page: bus type (accordion / normal)                                                                           | VEH-01                                            |
+| Home page: time, direction of travel, day type (holidays, weekday, Saturday, Sunday, public holidays)              | GAME-01 + services (GTFS calendar/calendar_dates) |
+| Day/night handling                                                                                                 | GFX-09                                            |
+| Cab view                                                                                                           | GFX-05                                            |
+| Passenger view                                                                                                     | to be created (P2)                                |
+| Rear-view mirror (passengers getting on/off)                                                                       | GFX-07                                            |
+| Door button                                                                                                        | GAME-02                                           |
+| Cockpit: "stop requested" sign, expected arrival time at the next stop, name of the next stop, audio announcements | GAME-03, SND-01                                   |
+| Linear passenger information panel (previous / next / following)                                                   | GAME-04 (line diagram)                            |
+| Bus shelters                                                                                                       | GFX-08                                            |
+
+## 13. Wishlist
+
+Ideas of the owner's wishlist (`idees.txt`, merged here on 20/12/2026) that no requirement covers yet. The detailed follow-up is in the GitHub issues (#n).
+
+- Richer buildings and hand-drawn monuments (#16).
+- Two-player co-operative mode, screen split vertically or horizontally (#51).

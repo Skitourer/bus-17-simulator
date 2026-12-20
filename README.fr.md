@@ -2,17 +2,30 @@
 
 _[English](README.md)_
 
-Un jeu de conduite de bus dans le navigateur, sur les vrais parcours des lignes de bus 17
-(Verdun – Préfecture ⇄ Meylan, Lycée du Grésivaudan), 18 (Poisat ⇄ Meylan) et N62
-(Grenoble ⇄ Col de Porte, en Chartreuse) de Grenoble : vraies rues, vrai relief,
-vrais arrêts et horaires. Pensé d'abord pour un passionné de bus de 12 ans, puis pour tous.
+Un jeu de conduite de bus et de tram dans le navigateur, sur le vrai réseau de Grenoble : une
+cinquantaine de lignes de bus de l'agglomération M réso (17, 18, N62, les lignes Chrono…) et les cinq
+lignes de tram A à E, dans un même monde (ADR 0010, ADR 0016). Vraies rues, vrai relief, vrais arrêts et
+horaires. Pensé d'abord pour un passionné de bus de 12 ans, puis pour tous.
 
-C'est un prototype en **HD-2D** : une ville en 3D basse résolution au rendu pixel art,
-où l'on conduit librement dans les rues.
+La ville est dessinée en **HD-2D**, un monde en 3D basse résolution au rendu pixel art, où l'on conduit
+librement dans les rues.
 
-![Prototype HD-2D : le bus à Verdun – Préfecture, avec le panneau du prochain arrêt et la mini-carte](docs/screenshot-hd2d.png)
+![Le tram A sous la pluie vers Polesud – Alpexpo, avec le panneau du prochain arrêt et la mini-carte](docs/screenshot-hd2d.png)
 
 **Jouer en ligne : <https://skitourer.github.io/bus-17-simulator/>** (navigateur sur PC).
+
+## Fonctionnalités
+
+- Choisir une ligne, un sens, un jour et un départ de l'horaire réel, puis desservir les arrêts à l'heure.
+- Écran partagé de 1 à 4 joueurs : deux au clavier, les autres à la manette.
+- Des trams qui roulent par cantons, avec les signaux aux aiguillages (#247).
+- Météo choisie dans le menu ou tirée selon la date : sec, pluie ou neige, avec moins d'adhérence, chaussée mouillée et neige au sol (#250, #254).
+- Une page de réglages complète pour tous les paramètres du jeu, avec remises à zéro et export / import
+  JSON (#246).
+- Prendre le volant de n'importe quel bus ou tram en service en cliquant dessus sur la carte (#251).
+- Au terminus, le jeu propose le prochain départ dans l'autre sens (#243).
+- Mode patrouille : le pilote automatique roule et signale les défauts qu'il rencontre, jusqu'à une
+  tournée de toutes les lignes (#249, #253).
 
 ## Démarrage rapide
 
@@ -21,14 +34,17 @@ Il faut Python 3 (une version récente) et un navigateur récent sur PC.
 ```sh
 git clone https://github.com/Skitourer/bus-17-simulator.git
 cd bus-17-simulator
-python -m http.server 8017
+python tools/serve.py
 ```
 
 Puis ouvrir <http://localhost:8017/>, choisir une ligne, un sens, un jour et un départ, et conduire.
-Touches : Z/↑ accélérer · S/↓ freiner, rappuyer à l'arrêt pour reculer · Q D/← → tourner · M carte · P pause.
-Jusqu'à quatre joueurs en écran partagé : choisir leur nombre en haut du menu ; deux joueurs se
-partagent le clavier (le premier sur ZQSD, le second sur les flèches), les autres conduisent à la manette. Chacun entend son bus du côté de sa vue,
-et la carte montre tous les joueurs.
+`tools/serve.py` n'a besoin que de la bibliothèque standard et désactive le cache du navigateur ; avec
+[uv](https://docs.astral.sh/uv/), `uv run poe serve` fait de même. Éviter `python -m http.server` : le
+navigateur peut mélanger des modules en cache et des modules neufs après une mise à jour.
+
+Touches (libellés AZERTY ; les touches gardent leur place quelle que soit la disposition) : Z/↑
+accélérer · S/↓ freiner, rappuyer à l'arrêt pour reculer · Q D/← → tourner · Espace portes ·
+P pause. La barre en bas du jeu liste toutes les touches.
 
 ## Développement
 
@@ -42,26 +58,36 @@ uv run poe check     # ruff, pyright, tests Python
 uv run poe serve     # http://localhost:8017/ sans cache navigateur
 ```
 
-Mode debug, pour tester la carte : l'activer dans Réglages, ou appuyer sur F9 en jeu, ou ouvrir
-`http://localhost:8017/hd2d.html?debug&stop=saint-laurent` (n'importe quel nom d'arrêt de
-la ligne ; `line=18&route=2` pour une autre ligne et un autre parcours, numérotés comme dans
-`data/grenoble/lines/<ligne>.json`). Maj : turbo · N / B : arrêt suivant / précédent (tous les joueurs) ·
-clic sur la mini-carte : poser le bus sur la route la plus proche · K : collisions oui/non · F : vol libre (flèches ou
-ZQSD, Espace / X pour monter et descendre, souris pour regarder, Entrée pose le bus sous la
-caméra) · I : signaler le défaut en vue (type, texte, capture). Avec `uv run poe serve`, les
-signalements vont dans `reports/defects.json` (ignoré par git) et `uv run poe audit` les liste avec la
-vue qui rouvre chacun ; ailleurs ils restent dans le navigateur (bouton Exporter).
-Mode patrouille (#224) : `hd2d.html?line=17&auto&patrol` laisse le pilote automatique rouler et signaler seul,
-avec sa capture et sa vue, chaque endroit où un capteur se déclenche : caisse penchée, saut de hauteur, loin du
-sol, du tablier ou du fond de tunnel, bloqué par la circulation, choc, hors parcours (seuils dans le groupe
-`patrol` de `src/settings/game.json`).
-`&fast=4` fait tourner la simulation 4 fois plus vite (1 à 16). Tournée de toutes les lignes dans les deux sens,
-dans Microsoft Edge (avec fenêtre, pour que la carte graphique dessine) :
-`uv run --with playwright python tools/patrol_tour.py` (`--line 17` pour une ligne, `--help` pour les
-options ; pas pendant une génération des données). Elle enregistre une capture tous les 200 m et écrit
-`reports/patrol/<date>/summary.md` : les trajets, les signalements par capteur et par ligne, et chaque
-signalement avec sa capture et un lien qui rouvre sa vue. Relire ce fichier, écarter les fausses alertes,
-regrouper les défauts de même cause, puis ouvrir les tickets à la main.
+### Mode debug
+
+- L'activer dans Réglages, appuyer sur F9 en jeu, ou ouvrir
+  `http://localhost:8017/hd2d.html?debug&stop=saint-laurent` (n'importe quel nom d'arrêt de la ligne ;
+  `line=18&route=2` pour une autre ligne et un autre parcours, numérotés comme dans
+  `data/grenoble/lines/<ligne>.json`).
+- Maj : turbo · N / B : arrêt suivant / précédent (tous les joueurs) · K : collisions oui/non.
+- Clic sur la mini-carte : poser le bus sur la route la plus proche.
+- F : vol libre (flèches ou ZQSD, Espace / X pour monter et descendre, souris pour regarder, Entrée pose
+  le bus sous la caméra).
+- I : signaler le défaut en vue (type, texte, capture). Avec `uv run poe serve`, les signalements vont
+  dans `reports/defects.json` (ignoré par git) et `uv run poe audit` les liste avec la vue qui rouvre
+  chacun ; ailleurs ils restent dans le navigateur (bouton Exporter).
+
+### Mode patrouille (#224)
+
+- `hd2d.html?line=17&auto&patrol` laisse le pilote automatique rouler et signaler seul, avec sa capture
+  et sa vue, chaque endroit où un capteur se déclenche : caisse penchée, saut de hauteur, loin du sol, du
+  tablier ou du fond de tunnel, bloqué par la circulation, choc, hors parcours. Les seuils sont dans le
+  groupe `patrol` de `src/settings/game.json`.
+- `&fast=4` fait tourner la simulation 4 fois plus vite (1 à 16).
+- Tournée de toutes les lignes dans les deux sens, dans Microsoft Edge (avec fenêtre, pour que la carte
+  graphique dessine) : `uv run --with playwright python tools/patrol_tour.py` (`--line 17` pour une
+  ligne, `--help` pour les options ; pas pendant une génération des données). Elle enregistre une
+  capture tous les 200 m et écrit `reports/patrol/<date>/summary.md` : les trajets, les signalements par
+  capteur et par ligne, et chaque signalement avec sa capture et un lien qui rouvre sa vue.
+- Relire ce fichier, écarter les fausses alertes, regrouper les défauts de même cause, puis ouvrir les
+  tickets à la main.
+
+### Données
 
 Les fichiers JSON de `data/grenoble/` sont produits par les scripts de `tools/` (accès
 réseau nécessaire ; les téléchargements sont mis en cache dans `tools/cache/`) :
@@ -98,10 +124,11 @@ uv run poe audit --top 30 --json audit.json   # davantage, et tous les endroits 
 
 ## Documentation
 
-- Cahier des charges : [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md)
+- Cahier des charges : [docs/requirements.fr.md](docs/requirements.fr.md)
 - Décisions : [docs/adr/](docs/adr/)
 - Paramètres du jeu (unités, sens, sources) : [src/settings/game.json](src/settings/game.json) ; chacun
   se change dans le jeu, Réglages → Tous les paramètres du jeu (`settings.html`)
+- Versions et CHANGELOG (release-please) : [docs/operations/releases.fr.md](docs/operations/releases.fr.md)
 - Contribuer : [CONTRIBUTING.md](CONTRIBUTING.md) · Sécurité : [SECURITY.md](SECURITY.md)
 
 ## Licence et données
