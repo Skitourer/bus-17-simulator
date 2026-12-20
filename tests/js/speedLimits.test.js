@@ -19,7 +19,9 @@ describe('defaultLimit (#266)', () => {
     expect(defaultLimit('minor', town, P)).toBe(P.minor);
     expect(defaultLimit('service', town, P)).toBe(P.service);
     expect(defaultLimit('busway', town, P)).toBe(P.busway);
-    expect(defaultLimit('primary', { ...town, builtUp: false }, P)).toBe(P.rural);
+    // a main road with no limit is taken as urban, a minor one outside the built-up areas as rural
+    expect(defaultLimit('primary', { ...town, builtUp: false }, P)).toBe(P.urban);
+    expect(defaultLimit('minor', { ...town, builtUp: false }, P)).toBe(P.rural);
     expect(defaultLimit('primary', { ...town, expressway: true }, P)).toBe(P.expressway);
     expect(defaultLimit('primary', { ...town, link: true }, P)).toBe(P.link);
   });
@@ -38,11 +40,11 @@ describe('edgeLimits (#266)', () => {
   };
 
   it('falls back on the class defaults on the data of today, with no maxspeed', () => {
-    expect([...edgeLimits(roads, P)]).toEqual([P.minor, P.expressway, P.rural]);
+    expect([...edgeLimits(roads, P)]).toEqual([P.minor, P.expressway, P.urban]);
   });
 
   it('takes the OSM limit of an edge that has one, the default where it is 0', () => {
-    expect([...edgeLimits({ ...roads, maxspeed: [20, 70, 0] }, P)]).toEqual([20, 70, P.rural]);
+    expect([...edgeLimits({ ...roads, maxspeed: [20, 70, 0] }, P)]).toEqual([20, 70, P.urban]);
   });
 });
 
