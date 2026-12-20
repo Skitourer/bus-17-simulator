@@ -11,7 +11,9 @@ Output (local frame, coordinates in decimetres, compact arrays to keep the file 
                                                           # in a town, village or hamlet (#94)
     "nodes": [x0, y0, x1, y1, ...],                       # graph node i at (x[2i], y[2i+1])
     "edges": [ [a, b, class, width_dm, layer, flag_mask, x, y, x, y, ...], ... ],
-    "signals": [ [node, node, ...], ... ] }   # junctions with traffic lights, one cycle per group
+    "signals": [ [node, node, ...], ... ],    # junctions with traffic lights, one cycle per group
+    "crossings": [x0, y0, x1, y1, ...],       # pedestrian crossings mapped in OSM, on the roads (#212)
+    "maxspeed": [km/h, ...] }                 # speed limit of each edge from OSM, 0 unknown (#266)
 """
 
 import os
@@ -26,10 +28,13 @@ from roads import (
     Edge,
     Way,
     built_up_edges,
+    carried_limits,
     coverage_gaps,
+    crossing_points,
     has_bus_lane,
     highway_base,
     is_expressway,
+    parse_maxspeed,
     road_width,
     route_edges,
     signal_groups,
@@ -58,6 +63,9 @@ ROUTE_SHARE = 0.6  # share of an edge length along the route for the edge to car
 # OSM signals stand on the junction node or a few metres before the stop line of each approach
 SIGNAL_REACH = 25.0  # m from a signal to the junction it controls
 SIGNAL_GATHER = 30.0  # m: signalised junctions this close (dual carriageways crossing) share one cycle
+# a `highway=crossing` node stands on the road way, so on its centre line (a few dm off once simplified)
+CROSSING_SNAP = 2.0  # m
+CROSSING_MERGE = 4.0  # m: a crossing way and its tagged node, or the two halves of a crossing, are one
 
 
 def edge_flags(tags: dict[str, str]) -> list[str]:
@@ -151,12 +159,36 @@ def main() -> None:
     groups = signal_groups(signals, nodes, edges, SIGNAL_REACH, SIGNAL_GATHER)
     print(f'{len(signals)} feux, {len(groups)} carrefours a feux')
 
+    print('Passages pietons OSM...')
+    crossing_nodes = [
+        to_xy(el['lat'], el['lon'])
+        for el in elements([Selector('node', 'highway', '^crossing$')], area, to_xy)
+    ]
+    crossing_ways = [
+        [to_xy(g['lat'], g['lon']) for g in el['geometry']]
+        for el in elements([Selector('way', 'footway', '^crossing$')], area, to_xy)
+        if 'geometry' in el
+    ]
+    crossings = crossing_points(crossing_nodes, crossing_ways, edges, CROSSING_SNAP, CROSSING_MERGE)
+    print(f'{len(crossing_nodes)} noeuds et {len(crossing_ways)} voies de passage, {len(crossings)} passages')
+
     on_route = route_edges(edges, routes, ROUTE_TOLERANCE, ROUTE_SHARE)
     print(f'{len(on_route)} troncons parcourus par les lignes')
     footprints = [footprint_summary(b[RECORD_HEAD:]) for b in read_json(BUILDINGS)['b']]
     built_up = built_up_edges(
         edges, footprints, BUILT_UP_RADIUS, BUILT_UP_COUNT, BUILT_UP_COVER, BUILT_UP_STEP, BUILT_UP_SHARE
     )
+    tagged = [parse_maxspeed(e.tags) for e in edges]
+    limits = carried_limits(edges, tagged)
+    mapped = sum(1 for v in limits if v > 0)
+    print(f'{sum(1 for v in tagged if v > 0)} troncons avec maxspeed, {mapped} avec ceux de la meme route')
+    print(f'{mapped} troncons avec une vitesse limite OSM, {len(edges) - mapped} sans (defaut du jeu)')
+    for base in ROAD_CLASSES:
+        of_class = [k for k, e in enumerate(edges) if highway_base(e.tags) == base]
+        if of_class:
+            known = sum(1 for k in of_class if limits[k] > 0)
+            rural = sum(1 for k in of_class if not limits[k] and k not in built_up)
+            print(f'  {base:14s} {known:6d} / {len(of_class):6d}, {rural} inconnus hors zone batie')
     length = sum(LineString(e.coords).length for e in edges)
     urban = sum(LineString(edges[i].coords).length for i in built_up)
     print(f'{len(built_up)} troncons en zone batie ({urban / length:.0%} de la longueur)')
@@ -177,6 +209,8 @@ def main() -> None:
             'nodes': [round(v * 10) for xy in nodes.values() for v in xy],
             'edges': [edge_record(e, index, i in on_route, i in built_up) for i, e in enumerate(edges)],
             'signals': [[index[n] for n in group] for group in groups],
+            'crossings': [round(v * 10) for xy in crossings for v in xy],
+            'maxspeed': limits,
         },
     )
 

@@ -7,6 +7,7 @@
  */
 
 import { approachSpeed, stopLineAhead } from './signals.js';
+import { limitAt } from './tramSignals.js';
 
 /** @typedef {import('../settings/settings.js').Settings['fleet']} FleetSettings */
 /** @typedef {import('../world/track.js').Track} Track */
@@ -102,6 +103,7 @@ function wrapAngle(a) {
  * @property {Track} track @property {number[]} departures departure times (s since midnight)
  * @property {(s: number) => number} lane offset of the bus lane at `s` (m to the right)
  * @property {RouteStopLine[]} [lines] stop lines of the traffic lights along the route
+ * @property {Float64Array} [limits] speed limit at each point of the track (m/s, #266)
  */
 
 /** @typedef {{x: number, y: number, h: number, length: number}} FleetPlayer a player's vehicle */
@@ -169,6 +171,12 @@ export class Fleet {
           ? previous.s + Math.max(0, Math.min(target.s - previous.s, this.p.catchUpSpeed * dt))
           : target.s;
         const wasFront = (previous ? previous.s : s) + setback;
+        // never above the speed limit of the road under it, even to catch up with the timetable (#266)
+        if (previous && direction.limits)
+          s = Math.min(
+            s,
+            previous.s + limitAt(direction.limits, direction.track.step, wasFront, this.bus.bodyLength) * dt,
+          );
         const signals = this.signals;
         if (previous && signals) {
           const light = direction.lines

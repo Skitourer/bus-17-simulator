@@ -10,6 +10,7 @@ const P = {
   missedStop: 100,
   redLight: 150,
   bump: 25,
+  overSpeed: 50,
 };
 const clean = { redLights: 0, bumps: 0 };
 
@@ -37,6 +38,8 @@ describe('points (#51)', () => {
     // 300 + 50 - 35 - 100
     expect(points(r, clean, P)).toBe(215);
     expect(points(r, { redLights: 1, bumps: 2 }, P)).toBe(15);
+    // each over-speed costs its points too (#266)
+    expect(points(r, { redLights: 0, bumps: 0, overSpeeds: 2 }, P)).toBe(115);
   });
 
   it('never goes below zero', () => {

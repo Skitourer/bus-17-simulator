@@ -1,6 +1,13 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { eyePosition, lookTarget, mirrorRects, steeringWheelAngle, wheelPose } from '../../src/hd2d/views.js';
+import {
+  eyePosition,
+  lookTarget,
+  mirrorRects,
+  showsInsideMirror,
+  steeringWheelAngle,
+  wheelPose,
+} from '../../src/hd2d/views.js';
 import { SETTINGS } from './fixtures.js';
 
 describe('views from inside the bus', () => {
@@ -55,5 +62,17 @@ describe('views from inside the bus', () => {
     // the wheel stays inside the bus, behind the windscreen
     const front = SETTINGS.bus.bodyLength - SETTINGS.bus.rearOverhang;
     expect(wheel.x + dash.wheelRadius).toBeLessThan(front);
+  });
+});
+
+describe('showsInsideMirror', () => {
+  it('keeps the interior mirror in the cab of a bus, in a solo game only (#42, #51)', () => {
+    expect(showsInsideMirror(false, false)).toBe(true);
+    expect(showsInsideMirror(false, true)).toBe(false);
+  });
+
+  it('shows no interior mirror in the cab of a tram, solo or split screen', () => {
+    expect(showsInsideMirror(true, false)).toBe(false);
+    expect(showsInsideMirror(true, true)).toBe(false);
   });
 });
