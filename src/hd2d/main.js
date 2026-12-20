@@ -56,6 +56,7 @@ import {
   speedLimits,
   tramStopLines,
 } from './tramSignals.js';
+import { edgeLimits, overSpeedStep, routeLimits } from './speedLimits.js';
 import { TramSignalLook } from './tramSignals3d.js';
 import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
@@ -721,6 +722,10 @@ async function load() {
     kerbMargin: S.gameplay.kerbMargin,
   });
   const roadLanes = guidanceLanes(roads);
+  // the speed limit of every road edge, from OSM where the graph has it (#266)
+  const roadLimits = edgeLimits(roads, S.busLimits);
+  /** @param {import('./guidance.js').GuidanceLine} g */
+  const limitsOf = (g) => routeLimits(g.lane, roadLanes, roadLimits, S.busLimits.urban);
   pickLanes = roadLanes;
   pickSizes = guideParamsOf(first);
   // the buses drive the guidance line and stop at the traffic lights on their way (#85)
@@ -740,6 +745,7 @@ async function load() {
       : guidanceLine(one.track, roadLanes, one.lane, guideParamsOf(one));
     one.driveTrack =
       rails ?? new Track(drivingRoute(one.line.routes[one.seat.route], one.guide), one.line.step);
+    if (!rails) one.busLimits = limitsOf(one.guide);
     one.rail?.setTrack(one.driveTrack);
     // the tram stops at its own signals, not at the road lights (#139)
     one.tramLines = rails
@@ -774,6 +780,7 @@ async function load() {
     return {
       track: new Track(drivingRoute(owner.line.routes[i], g), owner.line.step),
       lines: stopLinesOf(g),
+      limits: limitsOf(g),
     };
   });
   if (networkData)
@@ -791,7 +798,7 @@ async function load() {
           laneOffsets(routeTrack, kerbs, laneParamsOf(first)),
           guideParamsOf(first),
         );
-        return { track: new Track(drivingRoute(route, g), step), lines: stopLinesOf(g) };
+        return { track: new Track(drivingRoute(route, g), step), lines: stopLinesOf(g), limits: limitsOf(g) };
       },
       get,
       // the trams take the last part of the stage; a task break draws the bar
@@ -1050,7 +1057,7 @@ function followPrecipitation(inside, viewHeight) {
  * players' own routes always, with the services the players drive set apart. A player's route is driven along
  * its own guidance line; `drivable` makes the line of another route of a player's line.
  * @param {string} serviceDay
- * @param {(owner: Player, route: number) => {track: Track, lines: import('./signals.js').RouteStopLine[]}} drivable
+ * @param {(owner: Player, route: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array}} drivable
  */
 function playerLineFleet(serviceDay, drivable) {
   /** @type {import('./fleet.js').FleetDirection[]} */
@@ -1068,7 +1075,7 @@ function playerLineFleet(serviceDay, drivable) {
       const driver = owners.find((one) => one.seat.route === i);
       if (!driver && !departures.length) return;
       const drive = driver
-        ? { track: driver.driveTrack, lines: driver.ownStopLines }
+        ? { track: driver.driveTrack, lines: driver.ownStopLines, limits: driver.busLimits }
         : drivable(owners[0], i);
       directions.push({ ...drive, departures, lane: () => 0 });
       fleetLines.push(id);
@@ -1370,8 +1377,33 @@ function tramRules(tram) {
   const limit = currentLimit(tram);
   if (!player.speeding && tram.v > limit + p.overspeedTolerance / 3.6) {
     player.speeding = true;
+    player.overSpeeds++;
     toast(t('toast.tramSpeeding', { limit: Math.round(limit * 3.6) }), 'bad');
   } else if (tram.v <= limit) player.speeding = false;
+}
+
+/**
+ * The speed rule of the player's bus (#266): above its limit plus the tolerance for a while, it is told and
+ * the over-speed is counted.
+ * @param {number} dt
+ */
+function busRules(dt) {
+  const limit = busLimit();
+  if (overSpeedStep(player.overSpeed, Math.abs(player.drive.v), limit, dt, S.busLimits)) {
+    player.overSpeeds++;
+    toast(t('toast.busSpeeding', { limit: Math.round(limit * 3.6) }), 'bad');
+  }
+  player.speeding = player.overSpeed.speeding;
+}
+
+/** Where the front of the player's bus is along its drive route (m). */
+function busFront() {
+  return player.progress + player.shape.bodyLength - player.shape.rearOverhang;
+}
+
+/** Speed limit of the player's bus now (m/s): the lowest under its whole body (#266). */
+function busLimit() {
+  return limitAt(player.busLimits, player.driveTrack.step, busFront(), player.shape.bodyLength);
 }
 
 /** Speed limit of the tram now (m/s). @param {RailDrive} tram */
@@ -1661,6 +1693,7 @@ function update(dt) {
   callJunctions();
   forEachPlayer((one) => {
     if (one.rail) tramRules(one.rail);
+    else busRules(dt);
   });
   traffic.update(dt, centres, [...busDiscs, ...walkers.obstacles()]);
   forEachPlayer(() => pushTraffic(dt));
@@ -1810,20 +1843,38 @@ function followService(dt) {
  */
 function tramHud(tram) {
   const now = currentLimit(tram);
+  // the next lower limit, so that the driver brakes before it (#190)
+  limitHud(
+    now,
+    nextLimit(player.tramLimits, player.driveTrack.step, tram.front, now, S.tramSignals.limitLookAhead),
+  );
+  const next = tramSignalsOf(player).find(
+    (l) => l.s >= tram.front - 1 && l.s - tram.front < S.tramSignals.callDistance,
+  );
+  for (const id of ['tramSignal', 'cabSignal']) {
+    player.hud[id].hidden = !next;
+    player.hud[id].className = 'tramSignal ' + (next ? tramLight(next.group, blockKey(player)) : '');
+  }
+}
+
+/** The speed limit sign of the bus and the next lower limit ahead, as for the tram (#266). */
+function busHud() {
+  const now = busLimit();
+  limitHud(now, nextLimit(player.busLimits, player.driveTrack.step, busFront(), now, S.busLimits.lookAhead));
+}
+
+/**
+ * The speed limit sign on the dashboards, red while speeding, and the next lower limit with the distance
+ * left to it.
+ * @param {number} now m/s @param {{limit: number, distance: number} | null} ahead
+ */
+function limitHud(now, ahead) {
   const limit = String(Math.round(now * 3.6));
   for (const id of ['limitSign', 'cabLimit']) {
     player.hud[id].hidden = false;
     player.hud[id].textContent = limit;
     player.hud[id].classList.toggle('over', player.speeding);
   }
-  // the next lower limit, so that the driver brakes before it (#190)
-  const ahead = nextLimit(
-    player.tramLimits,
-    player.driveTrack.step,
-    tram.front,
-    now,
-    S.tramSignals.limitLookAhead,
-  );
   for (const id of ['nextLimit', 'cabNextLimit']) {
     const box = player.hud[id];
     box.hidden = !ahead;
@@ -1834,13 +1885,6 @@ function tramHud(tram) {
     /** @type {HTMLElement} */ (box.querySelector('.distance')).textContent = t('game.nextLimitDistance', {
       distance: Math.round(ahead.distance / 10) * 10,
     });
-  }
-  const next = tramSignalsOf(player).find(
-    (l) => l.s >= tram.front - 1 && l.s - tram.front < S.tramSignals.callDistance,
-  );
-  for (const id of ['tramSignal', 'cabSignal']) {
-    player.hud[id].hidden = !next;
-    player.hud[id].className = 'tramSignal ' + (next ? tramLight(next.group, blockKey(player)) : '');
   }
 }
 
@@ -1879,9 +1923,7 @@ function autopilot() {
   if (player.rail) clear = Math.min(clear, roomAhead(player.rail.limits, front, S.fleet.gap));
   // aim a metre before the line: the bus brakes progressively
   const room = Math.min(gap === null ? Infinity : gap - 1, clear);
-  const top = player.rail
-    ? Math.min(S.simulation.autopilotSpeed, currentLimit(player.rail))
-    : S.simulation.autopilotSpeed;
+  const top = Math.min(S.simulation.autopilotSpeed, player.rail ? currentLimit(player.rail) : busLimit());
   const speed = Math.min(top, approachSpeed(room, S.traffic.braking));
   // held by the traffic: waiting for a vehicle ahead, or wanting to go and not moving (pushed back)
   const held = (clear < 3 || speed > 1) && player.drive.v < S.traffic.stuckSpeed;
@@ -2177,7 +2219,7 @@ function renderView(dt, rect) {
  * @param {import('./lineNetwork.js').NetworkData} network @param {{x0: number, y0: number, size: number}} tileIndex
  * @param {Map<string, unknown>} tiles loaded tiles @param {string} serviceDay "YYYYMMDD"
  * @param {import('./fleet.js').FleetDirection[]} directions completed in place
- * @param {(route: import('../common/types.js').Route, step: number) => {track: Track, lines: import('./signals.js').RouteStopLine[]}} drivable
+ * @param {(route: import('../common/types.js').Route, step: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array}} drivable
  * @param {(file: string) => Promise<import('../common/types.js').LineData>} get
  * @param {(done: number, count: number) => Promise<void>} lineDone after each line: the loading goes on (#201)
  */
@@ -2443,6 +2485,7 @@ function playerHud() {
   player.hud.clk.textContent = hms(player.time(clock.t));
   player.hud.spd.textContent = String(Math.round(Math.abs(player.drive.v) * 3.6));
   if (player.rail) tramHud(player.rail);
+  else busHud();
   const c = player.drive.center;
   player.hud.alt.textContent = Math.round(player.busZ) + ' m';
   const sl =
@@ -2973,7 +3016,11 @@ function setPause(p) {
 /** Points of the current player, kept as they were at its terminus. */
 function playerPoints() {
   if (player.finalPoints !== null) return player.finalPoints;
-  return points(player.record, { redLights: player.redLightsRun, bumps: player.collisions }, S.score);
+  return points(
+    player.record,
+    { redLights: player.redLightsRun, bumps: player.collisions, overSpeeds: player.overSpeeds },
+    S.score,
+  );
 }
 
 /**
@@ -3004,7 +3051,9 @@ function offerNextService() {
   player.finalPoints = playerPoints();
   const now = player.time(clock.t);
   const next = nextService(player.line, player.seat.route, timetableDay, now, S.terminus.returnGap);
-  $('pauseTitle').textContent = t('game.terminusPoints', { points: player.finalPoints });
+  $('pauseTitle').textContent =
+    t('game.terminusPoints', { points: player.finalPoints }) +
+    (player.overSpeeds ? ' · ' + t('game.terminusOverSpeeds', { count: player.overSpeeds }) : '');
   const offer = $('nextService');
   offer.textContent = next
     ? t('game.nextService', { stop: next.terminus, time: next.time })
@@ -3045,6 +3094,7 @@ function showRanking() {
         String(one.record.missed),
         String(one.redLightsRun),
         String(one.collisions),
+        String(one.overSpeeds),
         t(one.finished ? 'game.finished' : 'game.driving'),
       ],
     })),
@@ -3057,6 +3107,7 @@ function showRanking() {
     'rankingMissed',
     'rankingRedLights',
     'rankingBumps',
+    'rankingOverSpeeds',
     'rankingState',
   ];
   const line = (/** @type {string[]} */ cells, tag = 'td') => {
