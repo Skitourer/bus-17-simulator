@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * Prototype HD-2D : Grenoble reelle (relief IGN, bati et arbres OSM) en 3D basse resolution + sprites,
- * conduite libre, suivi du parcours de la ligne choisie (17, 18, N62), desserte des arrets aux horaires reels.
+ * HD-2D prototype: the real Grenoble (IGN relief, OSM buildings and trees) in low-resolution 3D + sprites,
+ * free driving, progress along the route of the chosen line (17, 18, N62), stops served at the real times.
  */
 import * as THREE from 'three';
 import { Track } from '../world/track.js';
@@ -178,7 +178,7 @@ const sounds = players.map((one) => new SoundPlayer(S.audio, mixer, speech, one.
 const sound = () => sounds[players.indexOf(player)];
 for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => mixer.wake());
 
-// ------------------------------------------------------------------ rendu
+// ------------------------------------------------------------------ rendering
 const canvas = /** @type {HTMLCanvasElement} */ ($('view'));
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
@@ -192,7 +192,7 @@ scene.fog = new THREE.Fog(fogColor, S.render.fogNear, S.render.fogFar);
 scene.background = fogColor;
 const camera = new THREE.PerspectiveCamera(32, 16 / 9, 1, S.render.viewDistance);
 
-// ciel en degrade (dome qui suit la camera)
+// gradient sky (dome following the camera)
 const sky = new THREE.Mesh(
   // just inside the far plane, so it is never clipped
   new THREE.SphereGeometry((S.render.viewDistance * 8) / 9, 24, 12),
@@ -219,7 +219,7 @@ const sky = new THREE.Mesh(
 sky.renderOrder = -1;
 scene.add(sky);
 
-// lumieres : ciel et sol, soleil (ou lune) avec les ombres autour du bus
+// lights: sky and ground, sun (or moon) with the shadows around the bus
 const hemi = new THREE.HemisphereLight();
 scene.add(hemi);
 const sun = new THREE.DirectionalLight();
@@ -290,7 +290,7 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-// ------------------------------------------------------------------ etat de jeu
+// ------------------------------------------------------------------ game state
 /** driving input held by each driving action */
 const DRIVE_KEYS = /** @type {const} */ ([
   ['accelerate', 'up'],
@@ -449,7 +449,7 @@ function toast(text, kind = 'info') {
 }
 
 /**
- * abscisse du point du trace le plus proche (recherche locale autour de `hint`, ou globale)
+ * distance along the route of its nearest point (local search around `hint`, or global)
  * @param {number} x @param {number} y @param {number} hint @param {number} win 0 = global search
  */
 function nearest(x, y, hint, win) {
@@ -595,7 +595,7 @@ function streamTiles(points) {
   }
 }
 
-// ------------------------------------------------------------------ chargement
+// ------------------------------------------------------------------ loading
 /** Draw the loading percentage (#201). @param {number} percent */
 function showLoadPercent(percent) {
   $('loadFill').style.width = percent + '%';
@@ -925,7 +925,7 @@ async function load() {
     world.tiles.update(viewers(), Infinity);
   }
   if (debug) showDebug(true);
-  // mode test : ?auto&ff=40 -> simule 40 s d'un coup (pilote automatique)
+  // test mode: ?auto&ff=40 -> simulates 40 s at once (autopilot)
   const ff = +(new URLSearchParams(location.search).get('ff') || 0);
   for (let i = 0; i < ff * S.simulation.stepsPerSecond; i++) update(STEP);
   // the tiles around the start (or the test position), before the first frame
@@ -1672,7 +1672,7 @@ function followService(dt) {
     toast(t('toast.redLight'), 'bad');
   }
 
-  // suivi du parcours
+  // progress along the route
   const c = player.drive.center;
   let n = nearest(c.x, c.y, player.progress, 60);
   if (n.d > 25) {
@@ -1863,7 +1863,7 @@ function busWaitAnchors(place, shelter) {
   return [{ x: place.x, y: place.y, h: place.h, front: -0.3, back: 0.8 }];
 }
 
-// ------------------------------------------------------------------ rendu
+// ------------------------------------------------------------------ rendering
 const tmpV = new THREE.Vector3();
 
 /**
@@ -1890,7 +1890,7 @@ function renderRearBody(dt, surface) {
  * @param {number} dt
  */
 function placeVehicle(dt) {
-  // bus : position, cap, assiette selon le relief
+  // bus: position, heading, attitude on the slope
   const g = player.bus.group,
     c = player.drive.center;
   /** @param {number} x @param {number} y */
@@ -2050,7 +2050,7 @@ function renderView(dt, rect) {
   trafficLook.draw(traffic.vehicles, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef ?? hf.h(x, y)), clock.t);
   stress?.draw(cx, cy);
   lightView();
-  // soleil et ombres centres sur le bus
+  // sun and shadows centred on the bus
   sun.target.position.set(c.x, z, -c.y);
   sun.position.copy(tmpV.copy(sunDir).multiplyScalar(400).add(sun.target.position));
   const post = player.post;
@@ -2719,7 +2719,7 @@ function debugPanel() {
   });
 }
 
-// ------------------------------------------------------------------ manettes (#51)
+// ------------------------------------------------------------------ gamepads (#51)
 /** state of each gamepad at the last frame, by browser index @type {Map<number, import('../common/gamepad.js').PadState>} */
 const padsBefore = new Map();
 /** player of each gamepad, by browser index @type {Map<number, number>} */
@@ -2807,7 +2807,7 @@ function showHelp(pad) {
 }
 showHelp(false);
 
-// ------------------------------------------------------------------ boucle
+// ------------------------------------------------------------------ loop
 let last = performance.now(),
   acc = 0;
 const STEP = 1 / S.simulation.stepsPerSecond;
@@ -3012,7 +3012,7 @@ addEventListener('blur', () => {
   releaseKeys();
   for (const one of sounds) one.hornStop();
 });
-// camera libre : glisser avec le bouton gauche sur la vue 3D
+// free camera: drag with the left button on the 3D view
 /** where the drag is and the player whose view it turns (#51) @type {{x: number, y: number, seat: number} | null} */
 let orbitDrag = null;
 canvas.addEventListener('pointerdown', (e) => {
