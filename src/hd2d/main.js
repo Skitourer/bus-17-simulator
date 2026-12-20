@@ -57,6 +57,7 @@ import {
   tramStopLines,
 } from './tramSignals.js';
 import { TramSignalLook } from './tramSignals3d.js';
+import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
 import { BillboardPool } from './instances.js';
@@ -380,7 +381,8 @@ let fleet;
 let otherBuses;
 /**
  * @typedef {import('./fleet.js').FleetDirection & {line: string, route: number,
- *   tramLines: import('./tramSignals.js').TramStopLine[]}} TramDirection a tram route of the fleet (#140)
+ *   tramLines: import('./tramSignals.js').TramStopLine[], blockLines?: import('./tramSignals.js').TramStopLine[]}}
+ *   TramDirection a tram route of the fleet (#140)
  */
 /** the other trams, on the tram lines through the loaded tiles (#140), set by load() @type {Fleet} */
 let trams;
@@ -409,6 +411,8 @@ let signalLook;
 let tramSignalLook = null;
 /** junctions the trams call for priority at the last step (#139) @type {Set<number>} */
 let tramCalls = new Set();
+/** the block sections of the tram tracks (#237), set by load() @type {BlockSystem | null} */
+let blocks = null;
 /** people walking in the streets (#50) @type {Pedestrians} */
 let walkers;
 /** @type {BillboardPool} */
@@ -790,9 +794,16 @@ async function load() {
         dir: tramDirections.findIndex((d) => d.line === one.line.id && d.route === one.seat.route),
         dep: one.departure,
       })),
-    { light: (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red'), ...lightRule },
+    {
+      light: (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red'),
+      ...lightRule,
+      // the block signals (#237): the trams of the fleet are routes 0.. of the block sections
+      blockGap: (dir, key, front) => blocks?.gap(dir, key, front) ?? null,
+      appear: (dir, key, front) => blocks?.appear(dir, key, front, TRAM_SHAPE.tram.length) ?? true,
+    },
   );
   const otherPlaces = placePlayerStops(kerbs, tracks);
+  if (tracks) blocks = tramBlocks(tracks);
   loadProgress.step('world', 0, 1);
   $('loadMsg').textContent = t('game.loadingStreets');
   // one frame to draw the bar before the long build below
@@ -852,7 +863,10 @@ async function load() {
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
   // the signals of every tram route, once each where routes share their tracks (#235)
   const signalHeads = distinctPoles(
-    [...players.flatMap((one) => one.tramLines), ...tramDirections.flatMap((d) => d.tramLines)],
+    [
+      ...players.flatMap((one) => [...one.tramLines, ...one.blockLines]),
+      ...tramDirections.flatMap((d) => [...d.tramLines, ...(d.blockLines ?? [])]),
+    ],
     S.tramSignals.poleMerge,
   );
   tramSignalLook = new TramSignalLook(scene, signalHeads, (x, y) => hf.h(x, y), {
@@ -1193,7 +1207,7 @@ function callJunctions() {
  */
 function tramRules(tram) {
   const p = S.tramSignals;
-  const run = runAtStop(player.tramLines, player.tramFront, tram.front, (group) => signals.tramLight(group));
+  const run = runAtStop(tramSignalsOf(player), player.tramFront, tram.front, tramLight);
   // the farthest point reached: a signal passed again after backing up is not run twice (#165)
   player.tramFront = Math.max(player.tramFront, tram.front);
   if (run && tram.v >= p.runMinSpeed) {
@@ -1308,6 +1322,85 @@ function tramAt(x, y) {
 }
 
 /**
+ * The block sections of the tram tracks (#237): built on the track graph for the routes of the fleet, then
+ * those of the players' trams, cut at the platforms where their fronts stop; gives each its block signals.
+ * @param {import('./tram.js').TracksData} tracks
+ */
+function tramBlocks(tracks) {
+  const tramPlayers = players.filter((one) => one.isTram);
+  const routes = [
+    ...tramDirections.map((d) => ({ edges: tracks.routes[d.line][d.route].edges, rail: d.track })),
+    ...tramPlayers.map((one) => ({
+      edges: tracks.routes[one.line.id][one.seat.route].edges,
+      rail: one.driveTrack,
+    })),
+  ];
+  const cuts = [
+    ...tramDirections.flatMap((d) => d.track.stops.map((stop) => d.track.pos(stop.s))),
+    ...tramPlayers.flatMap((one) => one.tramStopList.map((stop) => one.driveTrack.pos(stop.front))),
+  ];
+  const length = TRAM_SHAPE.tram.length;
+  const layout = buildBlocks(tracks, routes, cuts, S.tramBlocks, {
+    length,
+    setback: S.tramSignals.poleSetback,
+    tolerance: S.tramDrive.trackTolerance,
+  });
+  // block signals come after the junction groups in the tram signal groups
+  const base = signals.junctions.length;
+  /** @param {number} route @returns {import('./tramSignals.js').TramStopLine[]} */
+  const linesOf = (route) =>
+    layout.routes[route].entries.map((e) => ({
+      s: e.s,
+      clear: e.s,
+      group: base + e.signal,
+      ...layout.signals[e.signal],
+    }));
+  tramDirections.forEach((d, k) => (d.blockLines = linesOf(k)));
+  tramPlayers.forEach((one, k) => {
+    one.blockRoute = tramDirections.length + k;
+    one.blockLines = linesOf(one.blockRoute);
+    // the autopilot stops at the block signals too
+    one.ownStopLines = tramSignalsOf(one).map((l) => ({
+      s: l.s,
+      group: l.group,
+      phase: /** @type {0} */ (0),
+    }));
+  });
+  if (debug)
+    console.info(
+      `tram blocks: ${layout.count} (${layout.zones} junction areas), ${layout.signals.length} block signals`,
+    );
+  return new BlockSystem(layout, S.tramBlocks, S.tramDrive.braking);
+}
+
+/** The junction and block signals on the way of a player's tram, in order (#237). @param {Player} one */
+function tramSignalsOf(one) {
+  return [...one.tramLines, ...one.blockLines].sort((a, b) => a.s - b.s);
+}
+
+/**
+ * Light of a tram signal: a junction (#139), or a block signal after them (#237).
+ * @param {number} group @returns {import('./tramSignals.js').TramLight}
+ */
+function tramLight(group) {
+  const base = signals.junctions.length;
+  return group < base ? signals.tramLight(group) : blocks ? blocks.light(group - base) : 'go';
+}
+
+/** Every tram on the block sections: the players' (not through the others in ghost mode) and the fleet's. */
+function blockTrams() {
+  const length = TRAM_SHAPE.tram.length;
+  return [
+    ...players.flatMap((one, k) =>
+      one.rail && !ghost
+        ? [{ key: 'player' + k, route: one.blockRoute, front: one.rail.front, length, v: one.rail.v }]
+        : [],
+    ),
+    ...trams.buses.map((b) => ({ key: b.dir + ':' + b.dep, route: b.dir, front: b.s, length, v: b.v })),
+  ];
+}
+
+/**
  * The middle of a player's tram, its whole length, for the other vehicles: its drive centre is the middle of
  * its front module only (#236).
  * @param {Player} one
@@ -1395,6 +1488,7 @@ function update(dt) {
     one.rail ? tramPlace(one) : { ...centres[k], h: one.drive.h, length: one.length },
   );
   fleet.update(clock.t, dt, places);
+  blocks?.update(blockTrams());
   trams.update(clock.t, dt, places);
   const busDiscs = trafficObstacles();
   signals.advance(dt);
@@ -1574,12 +1668,12 @@ function tramHud(tram) {
       distance: Math.round(ahead.distance / 10) * 10,
     });
   }
-  const next = player.tramLines.find(
+  const next = tramSignalsOf(player).find(
     (l) => l.s >= tram.front - 1 && l.s - tram.front < S.tramSignals.callDistance,
   );
   for (const id of ['tramSignal', 'cabSignal']) {
     player.hud[id].hidden = !next;
-    player.hud[id].className = 'tramSignal ' + (next ? signals.tramLight(next.group) : '');
+    player.hud[id].className = 'tramSignal ' + (next ? tramLight(next.group) : '');
   }
 }
 
@@ -1602,7 +1696,7 @@ function autopilot() {
     player.ownStopLines,
     front,
     player.rail
-      ? (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red')
+      ? (group) => (tramLight(group) === 'go' ? 'green' : 'red')
       : (group, phase) => signals.light(group, phase),
     player.autopilotHolds ? 0 : player.drive.v,
     lightRule,
@@ -1781,7 +1875,7 @@ function render(dt) {
   streamTiles(viewers());
   world.tiles.update(viewers(), S.tiles.buildBudget);
   signalLook.update();
-  tramSignalLook?.update((group) => signals.tramLight(group));
+  tramSignalLook?.update(tramLight);
   if (stress) stress.update(dt, { ...players[0].drive.center, h: players[0].drive.h });
   renderer.info.reset(); // counted over the whole frame (post-processing and mirrors draw several passes)
   forEachPlayer((_, k) => renderView(dt, layout.views[k]));

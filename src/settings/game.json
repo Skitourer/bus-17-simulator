@@ -4536,6 +4536,30 @@
       "doc": "Slower than this when its front passes a tram signal at stop, the tram is not counted as running it (it is being placed)."
     }
   },
+  "tramBlocks": {
+    "blockLength": {
+      "value": 400,
+      "unit": "m",
+      "min": 100,
+      "max": 2000,
+      "doc": "Longest block section of the tram tracks between two junction areas (#237): each stretch between the platforms is cut evenly into blocks no longer than this; one tram at a time on a block.",
+      "source": "Owner's choice for the game (#237)"
+    },
+    "zoneReach": {
+      "value": 20,
+      "unit": "m",
+      "min": 5,
+      "max": 60,
+      "doc": "A junction area (switches and crossings where the tram routes split, join or cross) reaches this far along each track from its outer switches; it is one block, guarded by the signals before the switches (#237). Junctions closer than twice this plus a tram length form one area."
+    },
+    "reserveMargin": {
+      "value": 30,
+      "unit": "m",
+      "min": 0,
+      "max": 200,
+      "doc": "A tram reserves the next block, and its signal goes for it, once its front comes within its service braking distance plus this margin of the signal (#237)."
+    }
+  },
   "tunnels": {
     "clearance": {
       "value": 4.5,
