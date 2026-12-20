@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   cameraInTunnel,
+  coveredSegments,
   daylightShare,
+  headwallShown,
   mitredSides,
   tunnelShade,
   tunnelTriangles,
@@ -30,6 +32,71 @@ describe('tunnelTriangles', () => {
     expect(parts.lamp).toHaveLength(Math.floor(100 / P.lampSpacing + 0.5) * 18);
     expect(Math.min(...heights(parts.lamp))).toBeGreaterThan(50 + P.haunch);
     expect(Math.min(...heights(parts.top))).toBeCloseTo(50 + P.clearance + P.slab);
+  });
+});
+
+describe('tunnelTriangles over a floor partly in the open (#219)', () => {
+  it('draws only the floor of the segments left uncovered', () => {
+    const parts = tunnelTriangles(floor, P, [true, false]);
+    expect(parts.floor).toHaveLength(2 * 18);
+    expect(parts.skirt).toHaveLength(2 * 18);
+    expect(parts.top).toHaveLength(18);
+    // walls, vault and lights stay over the first 50 m
+    const along = [...parts.wall, ...parts.vault, ...parts.lamp, ...parts.top].filter((_, k) => k % 3 === 0);
+    expect(Math.max(...along)).toBeLessThanOrEqual(50);
+    expect(parts.lamp).toHaveLength(Math.floor(50 / P.lampSpacing + 0.5) * 18);
+  });
+});
+
+/** A straight floor at 50 m along x, one point every 5 m up to `length`. @param {number} length */
+const line = (length) => {
+  const x = Array.from({ length: length / 5 + 1 }, (_, k) => k * 5);
+  return { halfWidth: 3, x, y: x.map(() => 0), z: x.map(() => 50), box: [0, -3, length, 3] };
+};
+const cover = 50 + P.clearance + 1;
+
+describe('coveredSegments', () => {
+  it('keeps every segment of a tunnel under a hill, the ramp of the ground at its mouths included', () => {
+    const ground = [50, 50.5, cover, cover, cover, cover, 51, 50];
+    expect(coveredSegments(line(35), ground, P)).toEqual(Array(7).fill(true));
+  });
+
+  it('keeps no segment of a floor at grade', () => {
+    expect(coveredSegments(line(20), [50, 50, 50.1, 50, 50], P)).toEqual(Array(4).fill(false));
+  });
+
+  it('drops a long stretch at grade between the cover and a mouth', () => {
+    // under a road at the start, then 20 m at grade to the far mouth (Champ Roman, edge 7593)
+    const ground = [50, cover, cover, 50.1, 50.1, 50.1, 50];
+    expect(coveredSegments(line(30), ground, P)).toEqual([true, true, true, false, false, false]);
+  });
+
+  it('counts the ground within coverTolerance under the vault as a cover', () => {
+    const low = 50 + P.clearance - P.coverTolerance / 2;
+    expect(coveredSegments(line(30), [50, low, low, 50, 50, 50, 50], P)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+});
+
+describe('headwallShown', () => {
+  const tunnel = { floor: line(30), covered: [true, true, true, false, false, false] };
+
+  it('keeps the headwall of a mouth that opens on a covered stretch', () => {
+    expect(headwallShown([tunnel], 0.3, 0.2)).toBe(true);
+  });
+
+  it('drops the headwall of a mouth whose floor runs in the open', () => {
+    expect(headwallShown([tunnel], 30, 0)).toBe(false);
+  });
+
+  it('keeps a headwall away from every floor end', () => {
+    expect(headwallShown([tunnel], 15, 0)).toBe(true);
   });
 });
 

@@ -89,7 +89,8 @@ uv run poe audit --top 30 --json audit.json   # davantage, et tous les endroits 
 
 - Cahier des charges : [CAHIER_DES_CHARGES.md](CAHIER_DES_CHARGES.md)
 - Décisions : [docs/adr/](docs/adr/)
-- Paramètres du jeu (unités, sens, sources) : [src/settings/game.json](src/settings/game.json)
+- Paramètres du jeu (unités, sens, sources) : [src/settings/game.json](src/settings/game.json) ; chacun
+  se change dans le jeu, Réglages → Tous les paramètres du jeu (`settings.html`)
 - Contribuer : [CONTRIBUTING.md](CONTRIBUTING.md) · Sécurité : [SECURITY.md](SECURITY.md)
 
 ## Licence et données

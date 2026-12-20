@@ -37,6 +37,12 @@ DECK_BURIED = 0.5  # m of ground over a deck before it shows as buried
 END_MARGIN = 10.0  # m from a deck end where a crossing road joins the ramp rather than passing under it
 BUS_HEADROOM = 3.9  # m from a road to the deck surface above it: a 3.1 m bus and the 0.8 m deck (world.js)
 RAIL_ON_DECK = 0.5  # m a bridge track may stray beyond the edge of its deck
+# the tunnel vault of the game (#219, tunnels in game.json) and the ground over it
+TUNNEL_VAULT = 4.5  # m over the floor (tunnels.clearance)
+COVER_TOLERANCE = 0.5  # m (tunnels.coverTolerance)
+# m behind a mouth where the 5 m ground grid may still be climbing over the headwall: one cell. The game
+# keeps the walls over a longer ramp (tunnels.mouthRamp, 11 m), the vault shows above the ground there
+MOUTH_CELL = 6.0
 PLACE_RADIUS = 30.0  # m: findings of one kind this close are the same place
 
 KINDS: dict[str, tuple[str, str]] = {
@@ -46,6 +52,7 @@ KINDS: dict[str, tuple[str, str]] = {
     'coarse_above': ('m', 'coarse far terrain above the tile ground (#167)'),
     'deck_end': ('m', 'bridge or underpass end that meets neither the ground nor another deck'),
     'deck_buried': ('m', 'bridge deck under the ground'),
+    'tunnel_open': ('m', 'tunnel vault above the ground (#219)'),
     'deck_narrow': ('m', 'bridge deck narrower than the road it leads to (#222)'),
     'low_clearance': ('m', 'road or track under a bridge without room for a bus (missing headroom)'),
     'rail_off_deck': ('m', 'tram track on a bridge beyond the edge of its deck'),
@@ -439,6 +446,35 @@ def buried_decks(bridges: list[Deck], heights: HeightLookup) -> list[Finding]:
             ground = heights.at(float(x), float(y))
             if ground is not None and ground - z > DECK_BURIED:
                 found.append(Finding('deck_buried', float(x), float(y), ground - float(z)))
+    return found
+
+
+def open_tunnels(tunnels: list[Deck], heights: HeightLookup) -> list[Finding]:
+    """Segments of the tunnel floors whose vault rises above the ground (#219): the ground over both ends
+    lies below the vault, beyond one cell behind a mouth. Like tunnel.js coveredSegments, which the game
+    uses to leave out the walls and vault there, but with a shorter ramp: the game keeps the walls behind a
+    mouth up to tunnels.mouthRamp, where they still show. The value is how far the vault rises above the
+    ground, at the middle of the segment."""
+    found: list[Finding] = []
+    for tunnel in tunnels:
+        xyz = tunnel.xyz
+        ground = np.array([heights.at(float(x), float(y)) for x, y, _ in xyz], dtype=np.float64)
+        if np.isnan(ground).any():
+            continue  # a floor running off the loaded tiles: its ground is unknown
+        rise = xyz[:, 2] + TUNNEL_VAULT - ground
+        under = rise <= COVER_TOLERANCE
+        if not under.any():
+            kept = np.zeros(len(xyz) - 1, dtype=np.bool_)
+        else:
+            kept = under[:-1] | under[1:]
+            lengths = np.hypot(*np.diff(xyz[:, :2], axis=0).T)
+            for order in (np.arange(len(kept)), np.arange(len(kept))[::-1]):
+                run = [int(i) for i in order[: int(np.argmax(kept[order]))]]
+                if lengths[run].sum() <= MOUTH_CELL:
+                    kept[run] = True
+        for i in np.flatnonzero(~kept):
+            x, y = (xyz[i, :2] + xyz[i + 1, :2]) / 2
+            found.append(Finding('tunnel_open', float(x), float(y), float(rise[i : i + 2].mean())))
     return found
 
 

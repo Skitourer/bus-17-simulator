@@ -6,6 +6,7 @@ from audit import (
     COARSE_MARGIN,
     COARSE_SINK,
     DECOR_CLEARANCE,
+    TUNNEL_VAULT,
     Deck,
     Finding,
     Grid,
@@ -19,6 +20,7 @@ from audit import (
     invalid_heights,
     low_clearances,
     narrow_decks,
+    open_tunnels,
     places,
     rails_off_decks,
     reports_found,
@@ -190,6 +192,35 @@ def test_decks_under_the_ground() -> None:
         ('deck_buried', 20.0, 0.6),
     ]
     assert buried_decks([deck(205.0, 205.0)], lookup(flat(200.0))) == []
+
+
+def floor_under(ground: list[float]) -> tuple[list[Deck], HeightLookup]:
+    """A tunnel floor at 200 m along y = 52.5, one point every 5 m, and a ground grid rising to `ground`
+    (one height per point, in m over the floor) along that row of the grid."""
+    xs = np.arange(len(ground), dtype=np.float64) * 5.0
+    tunnel = Deck(3.0, np.stack([xs, np.full(len(xs), 52.5), np.full(len(xs), 200.0)], axis=1))
+    heights = np.full((N, N), 200.0)
+    heights[10, : len(ground)] = heights[11, : len(ground)] = 200.0 + np.asarray(ground)
+    return [tunnel], lookup(Grid(0.0, 0.0, 5.0, heights))
+
+
+def test_tunnel_vaults_above_the_ground() -> None:
+    cover = TUNNEL_VAULT + 1.0
+    # under the hill from mouth to mouth, the ramp of the ground behind each mouth included
+    assert open_tunnels(*floor_under([0.0, 0.5, cover, cover, cover, 1.0, 0.0])) == []
+    # under a road, then 15 m at grade to the far mouth (Champ Roman, edge 7593)
+    found = open_tunnels(*floor_under([0.0, cover, cover, 0.1, 0.1, 0.1, 0.0]))
+    assert [(f.kind, f.x) for f in found] == [
+        ('tunnel_open', 17.5),
+        ('tunnel_open', 22.5),
+        ('tunnel_open', 27.5),
+    ]
+    assert round(found[0].value, 2) == round(TUNNEL_VAULT - 0.1, 2)
+    # 10 m at grade behind a mouth: two cells, longer than the ground grid needs to climb over a headwall
+    found = open_tunnels(*floor_under([0.0, 0.1, 0.2, cover, cover, cover, 0.0]))
+    assert [f.x for f in found] == [2.5, 7.5]
+    # a floor at grade from end to end
+    assert len(open_tunnels(*floor_under([0.0, 0.1, 0.0]))) == 2
 
 
 def test_roads_under_a_bridge_need_room_for_a_bus() -> None:

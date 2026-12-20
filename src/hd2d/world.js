@@ -15,7 +15,7 @@ import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
 import { quayWalls, waterSurface } from './water.js';
 import { deckFromRecord, parapetOnOtherDeck } from './ground.js';
-import { tunnelTriangles } from './tunnel.js';
+import { coveredSegments, headwallShown, tunnelTriangles } from './tunnel.js';
 import { dashPattern, dashSegments } from './markings.js';
 import { BillboardPool } from './instances.js';
 import { TileSet } from './tileset.js';
@@ -911,11 +911,18 @@ function concreteWall(quad, x0, y0, z0, x1, y1, z1, street, colour) {
 /**
  * Tunnel mouths (#14): a concrete box over the first metres of each tunnel, open towards the road, dark
  * inside, except at the underpasses (#86), whose floor goes on inside.
+ * A mouth whose floor runs in the open from it (#219) gets none.
  * @param {Ground} hf @param {string} key tile @param {number[][]} portals [x, y, heading (mrad), width] (dm)
- * @param {number} clearance height of the tunnel vault above the road (m)
+ * @param {import('./tunnel.js').TunnelSettings} p
  */
-function tunnelMouths(hf, key, portals, clearance) {
+function tunnelMouths(hf, key, portals, p) {
+  const clearance = p.clearance;
   const [ox, oy] = tileOrigin(hf, key);
+  const size = hf.index.size;
+  // the floors that may end on this tile
+  const tunnels = hf.tunnels
+    .filter(({ box }) => box[0] <= ox + size && box[2] >= ox && box[1] <= oy + size && box[3] >= oy)
+    .map((floor) => ({ floor, covered: tunnelCover(hf, floor, p) }));
   /** @type {number[]} */
   const P = [];
   /** @type {number[]} */
@@ -936,6 +943,7 @@ function tunnelMouths(hf, key, portals, clearance) {
     const x = ox + xd / 10,
       y = oy + yd / 10,
       w = widthDm / 10 + 1;
+    if (!headwallShown(tunnels, x, y)) continue;
     m.makeRotationY(mrad / 1000).setPosition(x, hf.h(x, y), -y);
     // an underpass (#86) goes on under the ground: only its headwall shows, the ground covers the rest
     const inside = hf.tunnelAt(x + Math.cos(mrad / 1000) * 2, y + Math.sin(mrad / 1000) * 2);
@@ -994,7 +1002,8 @@ function tunnelInteriors(hf, key, records, p) {
   /** @type {number[]} */
   const top = [];
   for (const [, ...rec] of records) {
-    const parts = tunnelTriangles(deckFromRecord(rec, ox, oy), p);
+    const floor = deckFromRecord(rec, ox, oy);
+    const parts = tunnelTriangles(floor, p, tunnelCover(hf, floor, p));
     top.push(...parts.top);
     for (const part of /** @type {const} */ (['floor', 'skirt', 'wall', 'vault', 'lamp'])) {
       const colour = new THREE.Color(colours[part]);
@@ -1017,6 +1026,18 @@ function tunnelInteriors(hf, key, records, p) {
   roof.receiveShadow = true;
   group.add(roof);
   return group;
+}
+
+/**
+ * The segments of a tunnel floor under the ground drawn over it (#219).
+ * @param {Ground} hf @param {import('./ground.js').Deck} floor @param {import('./tunnel.js').TunnelSettings} p
+ */
+function tunnelCover(hf, floor, p) {
+  return coveredSegments(
+    floor,
+    floor.x.map((x, k) => hf.h(x, floor.y[k])),
+    p,
+  );
 }
 
 // ------------------------------------------------------------------ batiments
@@ -1938,7 +1959,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
         const above = buildings(hf, objects.over, seedOf(key), walls(lights), street, objects.lifts);
         block.add(above.walls, above.roofs);
       }
-      if (tile.portals?.length) streets.add(tunnelMouths(hf, key, tile.portals, settings.tunnels.clearance));
+      if (tile.portals?.length) streets.add(tunnelMouths(hf, key, tile.portals, settings.tunnels));
       if (tile.tunnels?.length) streets.add(tunnelInteriors(hf, key, tile.tunnels, settings.tunnels));
       if (tile.terraces?.length) streets.add(retainingWalls(hf, key, tile.terraces, street));
       if (tile.barriers?.length) streets.add(crashBarriers(hf, key, tile.barriers, street));

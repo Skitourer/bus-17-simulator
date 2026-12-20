@@ -194,6 +194,7 @@ def world_checks(results: list[TileResult], data: str, coarse: Grid) -> list[Fin
         ],
         lambda: audit.deck_ends(bridges + tunnels, heights, tunnel_mouths(data)),
         lambda: audit.buried_decks(bridges, heights),
+        lambda: audit.open_tunnels(tunnels, heights),
         lambda: audit.low_clearances(bridges, ground_lines(data), heights),
         lambda: audit.rails_off_decks([line for r in results for line in r.bridge_rails], bridges),
         # every tile loaded: the coarse terrain as the game draws it around them

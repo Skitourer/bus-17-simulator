@@ -117,6 +117,28 @@ describe('Fleet', () => {
     );
   });
 
+  it('waits for a player tram on its track whichever way it heads, not for one on the other track (#236)', () => {
+    // the trams: same track within the track tolerance, either way
+    const trams = { ...params, laneTolerance: SETTINGS.tramDrive.trackTolerance, headingTolerance: Infinity };
+    const track = straightTrack(2000);
+    track.stops = [
+      { name: 'A', commune: 'V', s: 0, off: 0, x: 0, y: 0, t: 0 },
+      { name: 'B', commune: 'V', s: 1800, off: 0, x: 1800, y: 0, t: 300 },
+    ];
+    const tramsOf = () => new Fleet([{ track, departures: [0], lane: () => 0 }], trams, bus, []);
+    const fleet = tramsOf();
+    fleet.update(30, 0.1, [far]);
+    const start = fleet.buses[0].s;
+    const coming = { x: start + 80, y: 0, h: Math.PI, length: 40 };
+    for (let t = 30; t < 90; t += 0.1) fleet.update(t, 0.1, [coming]);
+    expect(fleet.buses[0].s).toBeLessThanOrEqual(coming.x - 20 - params.gap + 2);
+    const other = tramsOf();
+    other.update(30, 0.1, [far]);
+    const beside = { x: start + 80, y: 3, h: Math.PI, length: 40 };
+    for (let t = 30; t < 90; t += 0.1) other.update(t, 0.1, [beside]);
+    expect(other.buses[0].s).toBeGreaterThan(beside.x);
+  });
+
   it('never appears on top of a player, whichever it is (#51)', () => {
     const fleet = fleetOf([0]);
     fleet.update(5, 0.1, [far, { x: -5, y: 0, h: 0, length: 12 }]);

@@ -7,12 +7,17 @@ import {
   nearestAlong,
   railChain,
   railGuide,
+  railLimits,
+  railSpans,
+  roomAhead,
+  tramBody,
   resample,
   tramGeometry,
   tramHit,
   tramStops,
 } from '../../src/hd2d/tram.js';
 import { NO_INPUT, SETTINGS, straightTrack, trackFromPoints } from './fixtures.js';
+import { approachSpeed } from '../../src/hd2d/signals.js';
 
 const S = SETTINGS;
 const flat = { slope: () => 0 };
@@ -322,5 +327,95 @@ describe('tramHit', () => {
     expect(tramHit(poses, [8, 8], 1.2, 4, -1)).toBe(true);
     expect(tramHit(poses, [8, 8], 1.2, 9, 0)).toBe(false);
     expect(tramHit(poses, [8, 8], 1.2, 14, 2)).toBe(false);
+  });
+});
+
+describe('trams in contact (#236)', () => {
+  const rail = railOf(500);
+  const length = tramGeometry(S.tramCar, S.bus).tram.length;
+  const tolerance = S.tramDrive.trackTolerance;
+  /** A straight track of 200 points 2 m apart from (x, y) along heading h. @param {number} x @param {number} y @param {number} h */
+  const lineFrom = (x, y, h) =>
+    trackFromPoints(
+      Array.from({ length: 200 }, (_, k) => [x + 2 * k * Math.cos(h), y + 2 * k * Math.sin(h), 0]).flat(),
+      2,
+    );
+
+  it('find the stretch of the track covered by another tram on it', () => {
+    const [span] = railSpans(rail, [tramBody(railOf(500), 300, length, 2)], 200, 200, tolerance);
+    expect(span.from).toBeCloseTo(300 - length);
+    expect(span.to).toBeCloseTo(300);
+  });
+
+  it('ignore a tram on the other track of a double track, and see a short stretch where one crosses', () => {
+    const parallel = tramBody(lineFrom(0, 3, 0), 300, length, 2);
+    expect(railSpans(rail, [parallel], 200, 200, tolerance)).toEqual([]);
+    const crossing = tramBody(lineFrom(250, -100, Math.PI / 2), 100 + length / 2, length, 2);
+    const [span] = railSpans(rail, [crossing], 200, 200, tolerance);
+    expect(span.to - span.from).toBeLessThan(2 * tolerance + 1e-9);
+  });
+
+  it('keep the front a gap before the tram ahead and after the tram behind', () => {
+    const spans = [
+      { from: 250, to: 290 },
+      { from: 20, to: 60 },
+    ];
+    expect(railLimits(spans, 200, length, 1)).toEqual({ ahead: 249, behind: 61 + length });
+  });
+
+  it('tell ahead from behind by the middle, even overlapping a little', () => {
+    // the other tram crept 0.5 m into the front: still ahead, the tram can only back off
+    const limits = railLimits([{ from: 199.5, to: 240 }], 200, length, 1);
+    expect(limits).toEqual({ ahead: 198.5, behind: -Infinity });
+  });
+
+  /** A tram on a straight 500 m track, its front at 100 m, a tram ahead from `from` m. @param {number} from */
+  function behindOf(from) {
+    const d = new RailDrive(S.tramDrive, tramGeometry(S.tramCar, S.bus));
+    d.setTrack(railOf(500));
+    d.placeAt(100);
+    d.limits = railLimits([{ from, to: from + length }], d.front, length, S.tramDrive.contactGap);
+    return d;
+  }
+
+  it('stops the tram against the one ahead, counted as a collision above the bump speed', () => {
+    const d = behindOf(170);
+    /** @type {('bump' | null)[]} */
+    const events = [];
+    for (let k = 0; k < 400; k++) events.push(d.update(go, 0.05, flat));
+    expect(d.front).toBeCloseTo(170 - S.tramDrive.contactGap);
+    expect(events.filter((e) => e === 'bump')).toHaveLength(1);
+    expect(d.v).toBeLessThan(1);
+  });
+
+  it('stops without a collision when it touches at a crawl', () => {
+    const d = behindOf(100.5);
+    const events = [];
+    for (let k = 0; k < 100; k++) events.push(d.update(go, 0.05, flat));
+    expect(events).not.toContain('bump');
+    expect(d.front).toBeLessThanOrEqual(100.5 - S.tramDrive.contactGap + 1e-9);
+  });
+
+  it('backs up no further than the tram behind', () => {
+    const d = new RailDrive(S.tramDrive, tramGeometry(S.tramCar, S.bus));
+    d.setTrack(railOf(500));
+    d.placeAt(200);
+    d.limits = railLimits([{ from: 120, to: 150 }], d.front, length, S.tramDrive.contactGap);
+    for (let k = 0; k < 4000; k++) d.update(brake, 0.05, flat);
+    expect(d.front).toBeCloseTo(150 + length + S.tramDrive.contactGap);
+  });
+
+  it('lets the autopilot brake for the tram ahead and stop behind it without a collision', () => {
+    const d = behindOf(400);
+    /** @type {('bump' | null)[]} */
+    const events = [];
+    for (let k = 0; k < 2400; k++) {
+      // the rule of the autopilot (main.js): the speed that still stops in the room left
+      const speed = Math.min(20, approachSpeed(roomAhead(d.limits, d.front, S.fleet.gap), S.traffic.braking));
+      events.push(d.update({ ...go, up: d.v < speed, down: d.v > speed + 0.5 && d.v > 0.3 }, 0.05, flat));
+    }
+    expect(events).not.toContain('bump');
+    expect(d.front).toBeGreaterThan(400 - S.fleet.gap - 1);
+    expect(d.front).toBeLessThan(400 - S.tramDrive.contactGap);
   });
 });

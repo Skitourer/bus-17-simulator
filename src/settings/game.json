@@ -2495,19 +2495,90 @@
       "max": 2,
       "doc": "Loudness of the door recordings."
     },
-    "doorBeepHz": {
-      "value": 1800,
+    "doorChimeHighHz": {
+      "value": 1175,
       "unit": "Hz",
       "min": 200,
       "max": 5000,
-      "doc": "Pitch of the three warning beeps before the doors close."
+      "doc": "Bus doors closing (#233): pitch of the first, higher note of each two-tone chime (D6, as the ding-dong warning of city buses)."
+    },
+    "doorChimeLowHz": {
+      "value": 880,
+      "unit": "Hz",
+      "min": 200,
+      "max": 5000,
+      "doc": "Bus doors closing: pitch of the second, lower note of each chime (A5, a fourth below)."
+    },
+    "doorChimePairs": {
+      "value": 3,
+      "unit": "count",
+      "min": 1,
+      "max": 6,
+      "integer": true,
+      "doc": "Bus doors closing: number of two-tone chimes before the doors move."
+    },
+    "doorChimeNoteSpacing": {
+      "value": 0.22,
+      "unit": "s",
+      "min": 0.05,
+      "max": 1,
+      "doc": "Bus doors closing: time from the high note to the low note of a chime."
+    },
+    "doorChimePairSpacing": {
+      "value": 0.55,
+      "unit": "s",
+      "min": 0.1,
+      "max": 2,
+      "doc": "Bus doors closing: time from one chime to the next."
+    },
+    "doorChimeAttack": {
+      "value": 0.006,
+      "unit": "s",
+      "min": 0.001,
+      "max": 0.1,
+      "doc": "Bus doors closing: rise time of each note, short like a struck bar but long enough not to click."
+    },
+    "doorChimeDecay": {
+      "value": 0.5,
+      "unit": "s",
+      "min": 0.05,
+      "max": 2,
+      "doc": "Bus doors closing: time for a note to fade to a thousandth of its level."
+    },
+    "doorChimeOvertone2": {
+      "value": 0.3,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Bus doors closing: level of the second harmonic of each note, relative to the fundamental."
+    },
+    "doorChimeOvertone3": {
+      "value": 0.12,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Bus doors closing: level of the third harmonic of each note, relative to the fundamental."
+    },
+    "doorCloseAirDelay": {
+      "value": 0.9,
+      "unit": "s",
+      "min": 0,
+      "max": 5,
+      "doc": "Bus doors closing: delay from the start of the chime to the air of the doors; the chime goes on while they move, as on a city bus."
+    },
+    "doorChimeGain": {
+      "value": 0.12,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Bus doors closing: loudness of the chime."
     },
     "doorBeepGain": {
       "value": 0.12,
       "unit": "ratio",
       "min": 0,
       "max": 1,
-      "doc": "Loudness of the door warning beeps."
+      "doc": "Loudness of the tram door beeps and chimes."
     },
     "bellHz": {
       "value": 880,
@@ -2670,6 +2741,16 @@
       "min": 0,
       "max": 1,
       "doc": "Loudness of the bus horn."
+    }
+  },
+  "announcements": {
+    "directionEvery": {
+      "value": 3,
+      "unit": "stops",
+      "min": 1,
+      "max": 20,
+      "integer": true,
+      "doc": "Spoken announcements (#233): the line and its direction are said on leaving the first stop, then on leaving every this many stops; the next stop is said at every stop."
     }
   },
   "loadingBus": {
@@ -4257,6 +4338,34 @@
       "min": 0,
       "max": 1,
       "doc": "Share of the gravity along the slope felt by the tram, like the bus."
+    },
+    "trackTolerance": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Another tram is on the same track when its body points lie within this distance of the track axis (#236): well below the 2.5 to 3.5 m between the two tracks of a Grenoble double track, above the resampling error."
+    },
+    "contactGap": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "The player's tram stops this far from another tram on its track, ahead or behind (#236)."
+    },
+    "bumpSpeed": {
+      "value": 1,
+      "unit": "m/s",
+      "min": 0,
+      "max": 5,
+      "doc": "Faster than this when the player's tram touches another tram, the contact counts as a collision (#236), like the bus against a building."
+    },
+    "bumpCooldown": {
+      "value": 0.6,
+      "unit": "s",
+      "min": 0,
+      "max": 5,
+      "doc": "Shortest time between two reported collisions of the tram, like the bus."
     }
   },
   "tramCar": {
@@ -4404,6 +4513,20 @@
       "max": 5,
       "doc": "Distance of a tram signal pole to the right of the track axis: clear of a 2.4 m wide tram."
     },
+    "rejoinGap": {
+      "value": 40,
+      "unit": "m",
+      "min": 0,
+      "max": 200,
+      "doc": "A tram track that leaves a signalised junction and enters it again within this distance (between two nodes of one signal group) keeps a single tram signal, called until it leaves the junction for good (#235). Every such re-entry on the Grenoble routes is under 25 m."
+    },
+    "poleMerge": {
+      "value": 5,
+      "unit": "m",
+      "min": 0,
+      "max": 20,
+      "doc": "Tram signals of the same junction and direction closer than this, placed by routes that share a trunk (B and C, A and E…), are drawn as one pole (#235); the routes place theirs a sample or two apart."
+    },
     "headSize": {
       "value": 0.36,
       "unit": "m",
@@ -4511,6 +4634,20 @@
       "min": 0.05,
       "max": 5,
       "doc": "Time for the light to settle when a vehicle enters or leaves a tunnel (the eye adapting)."
+    },
+    "coverTolerance": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0,
+      "max": 3,
+      "doc": "The tunnel walls, vault and lights are drawn where the ground over the floor reaches the vault, give or take this (#219): heights are rounded to the dm and the ground grid is 5 m, and the data covers the underpasses 5.55 m over their floor."
+    },
+    "mouthRamp": {
+      "value": 11,
+      "unit": "m",
+      "min": 0,
+      "max": 30,
+      "doc": "Length behind a tunnel mouth that keeps its walls and vault even where the ground is lower (#219): the 5 m ground grid climbs over the headwall within two cells (5 to 10 m behind the mouths of the current data). A longer stretch in the open from a mouth, a floor at grade, gets neither walls nor headwall."
     }
   },
   "gamepad": {
@@ -4541,6 +4678,16 @@
       "min": 50,
       "max": 2000,
       "doc": "Right stick at full travel turns the view like a mouse drag of this many pixels per second (see camera.orbit)."
+    }
+  },
+  "terminus": {
+    "returnGap": {
+      "value": 300,
+      "unit": "m",
+      "min": 50,
+      "max": 2000,
+      "doc": "Farthest distance between the last stop of a finished service and the first stop of a route of the other direction for that route to count as the way back from the terminus (#232); the two ends of a terminus are often different platforms.",
+      "source": "Measured on the 2026 data: lines 17 and C1 start back 105 m and 198 m from where they end"
     }
   }
 }

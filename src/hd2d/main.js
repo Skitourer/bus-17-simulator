@@ -47,7 +47,15 @@ import { RoadNetwork, Traffic, nearestTo } from './traffic.js';
 import { TrafficLook } from './traffic3d.js';
 import { RedLightWatch, SignalMap, approachSpeed, routeStopLines, stopLineAhead } from './signals.js';
 import { SignalLook } from './signals3d.js';
-import { calledGroups, limitAt, nextLimit, runAtStop, speedLimits, tramStopLines } from './tramSignals.js';
+import {
+  calledGroups,
+  distinctPoles,
+  limitAt,
+  nextLimit,
+  runAtStop,
+  speedLimits,
+  tramStopLines,
+} from './tramSignals.js';
 import { TramSignalLook } from './tramSignals3d.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
@@ -61,8 +69,11 @@ import { eyePosition, lookTarget, steeringWheelAngle } from './views.js';
 import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
+import { nextService, terminusChoice } from '../common/nextService.js';
+import { gameQuery } from '../common/seats.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
+import { OVERRIDES_KEY } from '../settings/overrides.js';
 import { bodyTilt, slopeAlong } from './tilt.js';
 import {
   assignPads,
@@ -75,17 +86,30 @@ import {
 } from '../common/gamepad.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { Mixer, SoundPlayer } from './audio.js';
-import { doorSound, masterGain, menuMusicGain, reverseAlarm, stopBell, viewPan } from './sounds.js';
+import {
+  announcesDirection,
+  doorSound,
+  masterGain,
+  menuMusicGain,
+  reverseAlarm,
+  stopBell,
+  viewPan,
+} from './sounds.js';
 import { createMusic, fadeOutMusic, playMusic } from '../common/music.js';
 import { blinkOn } from './indicators.js';
 import {
+  NO_LIMITS,
   RailDrive,
   doorOffsets,
   modulePoses,
   railChain,
   railGuide,
+  railLimits,
+  railSpans,
   resample,
+  roomAhead,
   tramGeometry,
+  tramBody,
   tramHit,
   tramStops,
 } from './tram.js';
@@ -306,6 +330,10 @@ const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0]);
 for (const one of players) one.clockOffset = one.departure - clock.t0;
 /** date of the game "YYYYMMDD" (#55), from the URL or the service @type {string} */
 let gameDate = P.date;
+/** service date "YYYYMMDD" whose timetable the game runs, set once the line is read @type {string} */
+let timetableDay = '';
+/** the terminus screen of a solo game (#232): how to take the offered service, null when none @type {{accept: (() => void) | null} | null} */
+let terminusScreen = null;
 /** debug mode: shift of the light from the clock (s) */
 let lightShift = 0;
 /** sun elevation of the last daylight update (°), for the debug panel */
@@ -686,7 +714,9 @@ async function load() {
       rails ?? new Track(drivingRoute(one.line.routes[one.seat.route], one.guide), one.line.step);
     one.rail?.setTrack(one.driveTrack);
     // the tram stops at its own signals, not at the road lights (#139)
-    one.tramLines = rails ? tramStopLines(rails, signals.junctions, S.tramSignals.poleSetback) : [];
+    one.tramLines = rails
+      ? tramStopLines(rails, signals.junctions, S.tramSignals.poleSetback, S.tramSignals.rejoinGap)
+      : [];
     one.ownStopLines = rails
       ? one.tramLines.map((l) => ({ s: l.s, group: l.group, phase: /** @type {0} */ (0) }))
       : stopLinesOf(one.guide);
@@ -698,6 +728,7 @@ async function load() {
     );
   // the service date of the timetable; without one, the first day type of the first player's line
   const serviceDay = P.day || dayTypeDates(first.line.calendar, new Date())[0]?.date || '';
+  timetableDay = serviceDay;
   if (networkData) {
     networkRoutes = daySchedule(networkData, serviceDay, S.fleet);
     networkStep = networkData.step;
@@ -750,7 +781,8 @@ async function load() {
   // the trams stop at their own signals (#139), the front of the tram at its platforms
   trams = new Fleet(
     tramDirections,
-    S.fleet,
+    // on one track, the player's tram blocks them whichever way it heads; the other track does not (#236)
+    { ...S.fleet, laneTolerance: S.tramDrive.trackTolerance, headingTolerance: Infinity },
     { bodyLength: TRAM_SHAPE.tram.length, bodyWidth: TRAM_SHAPE.bodyWidth, frontDoorSetback: 0 },
     players
       .filter((one) => one.isTram)
@@ -818,17 +850,11 @@ async function load() {
   scene.add(walkerSprites.mesh);
   trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators);
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
-  // the signals of every tram route, once each (the routes of a line share their tracks)
-  const seen = new Set();
-  const signalHeads = [
-    ...players.flatMap((one) => one.tramLines),
-    ...tramDirections.flatMap((d) => d.tramLines),
-  ].filter((l) => {
-    const key = Math.round(l.x) + '_' + Math.round(l.y);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  // the signals of every tram route, once each where routes share their tracks (#235)
+  const signalHeads = distinctPoles(
+    [...players.flatMap((one) => one.tramLines), ...tramDirections.flatMap((d) => d.tramLines)],
+    S.tramSignals.poleMerge,
+  );
   tramSignalLook = new TramSignalLook(scene, signalHeads, (x, y) => hf.h(x, y), {
     poleHeight: S.signals.poleHeight,
     headSize: S.tramSignals.headSize,
@@ -1282,6 +1308,32 @@ function tramAt(x, y) {
 }
 
 /**
+ * The middle of a player's tram, its whole length, for the other vehicles: its drive centre is the middle of
+ * its front module only (#236).
+ * @param {Player} one
+ */
+function tramPlace(one) {
+  const pos = one.driveTrack.pos(/** @type {RailDrive} */ (one.rail).front - one.length / 2);
+  return { x: pos.x, y: pos.y, h: pos.h, length: one.length };
+}
+
+/**
+ * How far the front of a player's tram may go, clear of the trams of the fleet on its track (#236).
+ * @param {RailDrive} rail
+ */
+function tramLimits(rail) {
+  const track = /** @type {Track} */ (rail.rail),
+    length = TRAM_SHAPE.tram.length;
+  const middle = track.pos(rail.front - length / 2);
+  // two lengths apart at most, the middles of two trams on one track can touch
+  const bodies = trams.buses
+    .filter((b) => Math.hypot(b.x - middle.x, b.y - middle.y) < 2 * length)
+    .map((b) => tramBody(tramDirections[b.dir].track, b.s, length, track.step));
+  const spans = railSpans(track, bodies, rail.front - length / 2, 2 * length, S.tramDrive.trackTolerance);
+  return railLimits(spans, rail.front, length, S.tramDrive.contactGap);
+}
+
+/**
  * Whether a player's vehicle is about to drive over a point, by the rule of Traffic.approaching (#51).
  * @param {number} x @param {number} y @param {boolean} impatient only when very close
  */
@@ -1339,7 +1391,9 @@ function update(dt) {
     drivePlayer(dt);
   });
   const centres = players.map((one) => one.drive.center);
-  const places = players.map((one, k) => ({ ...centres[k], h: one.drive.h, length: one.length }));
+  const places = players.map((one, k) =>
+    one.rail ? tramPlace(one) : { ...centres[k], h: one.drive.h, length: one.length },
+  );
   fleet.update(clock.t, dt, places);
   trams.update(clock.t, dt, places);
   const busDiscs = trafficObstacles();
@@ -1394,6 +1448,7 @@ function drivePlayer(dt) {
     if (alarm.beep) sound().reverseBeep();
   }
   const walls = obstacles(solid, hf, () => player.busZ, ghost);
+  if (player.rail) player.rail.limits = ghost ? NO_LIMITS : tramLimits(player.rail);
   /** @param {number} x @param {number} y */
   const onSurface = (x, y) => hf.surface(x, y, player.busZ);
   const slope = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ hd) =>
@@ -1559,6 +1614,8 @@ function autopilot() {
     const p = player.driveTrack.pos(front + d);
     if (traffic.hit(p.x, p.y) || fleet.hit(p.x, p.y)) clear = d - S.fleet.gap;
   }
+  // a tram brakes for the tram ahead on its track, which it may no longer run through (#236)
+  if (player.rail) clear = Math.min(clear, roomAhead(player.rail.limits, front, S.fleet.gap));
   // aim a metre before the line: the bus brakes progressively
   const room = Math.min(gap === null ? Infinity : gap - 1, clear);
   const top = player.rail
@@ -1614,10 +1671,13 @@ function announceNextStop() {
     toast(t('toast.endOfService'), 'good');
     finishService();
   }
-  // like the on-board announcements, the line and its direction (its last stop) at every stop
+  // like the on-board announcements, the line and its direction (its last stop) on leaving the first stop
+  // and every few stops after it (#233), the next stop at every stop
   const terminus = player.track.stops[player.track.stops.length - 1]?.name ?? '';
-  const direction = t('speech.direction', { line: player.line.id, terminus });
-  sound().say(st ? `${direction} ${t('speech.nextStop', { stop: st.name })}` : t('speech.terminus'));
+  const direction = announcesDirection(player.service.next, S.announcements.directionEvery)
+    ? t('speech.direction', { line: player.line.id, terminus }) + ' '
+    : '';
+  sound().say(st ? direction + t('speech.nextStop', { stop: st.name }) : t('speech.terminus'));
 }
 
 /**
@@ -1872,7 +1932,12 @@ async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
       // the timetable of each stop, at the place where the front of the tram stops
       const stops = route.stops.map((stop, k) => ({ ...stop, s: fronts[k].front }));
       const rail = new Track({ ...route, pts: trackPoints(bare.track), stops }, data.step);
-      const tramLines = tramStopLines(rail, signals.junctions, S.tramSignals.poleSetback);
+      const tramLines = tramStopLines(
+        rail,
+        signals.junctions,
+        S.tramSignals.poleSetback,
+        S.tramSignals.rejoinGap,
+      );
       out.push({
         track: rail,
         departures,
@@ -2425,7 +2490,12 @@ function pollPads(/** @type {number} */ dt) {
  */
 function usePad(before, pad, dt) {
   const { pressed, released } = padChanges(before, pad, padBindings);
-  for (const action of pressed) runAction(action, false);
+  for (const action of pressed) {
+    const choice = terminusScreen && terminusChoice(action, terminusScreen.accept !== null);
+    if (choice === 'accept') terminusScreen?.accept?.();
+    else if (choice === 'menu') location.href = 'index.html';
+    else runAction(action, false);
+  }
   if (released.includes('horn')) sound().hornStop();
   player.padInput = paused ? null : padDrive(pad, padBindings, S.gamepad);
   const look = padLook(pad, S.gamepad);
@@ -2509,7 +2579,8 @@ function playerPoints() {
  * ends with the ranking once every player is there (#51).
  */
 function finishService() {
-  if (player.finished || players.length === 1) return;
+  if (player.finished) return;
+  if (players.length === 1) return offerNextService();
   player.finished = true;
   player.finalPoints = playerPoints();
   const result = player.hud.result;
@@ -2520,6 +2591,39 @@ function finishService() {
   $('pauseTitle').textContent = t('game.gameOver');
   $('resume').hidden = true;
   setPause(true);
+}
+
+/**
+ * A solo game at its terminus (#232): its points, then the next service of the other direction from there
+ * with the same vehicle, or back to the menu when none is left that day.
+ */
+function offerNextService() {
+  player.finished = true;
+  player.finalPoints = playerPoints();
+  const now = player.time(clock.t);
+  const next = nextService(player.line, player.seat.route, timetableDay, now, S.terminus.returnGap);
+  $('pauseTitle').textContent = t('game.terminusPoints', { points: player.finalPoints });
+  const offer = $('nextService');
+  offer.textContent = next
+    ? t('game.nextService', { stop: next.terminus, time: next.time })
+    : t('game.noNextService', { stop: player.track.stops[player.track.stops.length - 1].name });
+  offer.hidden = false;
+  const go = $('nextGo');
+  go.hidden = !next;
+  const accept = next
+    ? () => {
+        const seat = { line: player.line.id, route: next.route, dep: next.time, bus: P.bus };
+        location.href =
+          'hd2d.html?' + gameQuery({ day: timetableDay, date: P.date }, [seat], () => player.isTram);
+      }
+    : null;
+  go.onclick = accept;
+  terminusScreen = { accept };
+  $('quit').textContent = t('game.backToMenu');
+  $('resume').hidden = true;
+  gameOver = true;
+  setPause(true);
+  (next ? go : $('quit')).focus();
 }
 
 /** Table of the players of a split-screen game on the pause screen, best first (#51). */
@@ -2696,7 +2800,7 @@ function storage() {
 async function boot() {
   try {
     await initI18n({ language: preferences.language, bindings, seats, pad: padBindings });
-    return applyPreferences(await loadSettings(), preferences);
+    return applyPreferences(await loadSettings(storage()), preferences);
   } catch (e) {
     showLoadError(e);
     throw e;
@@ -2709,6 +2813,8 @@ function showLoadError(e) {
   let text = message;
   try {
     text = t('game.loadError', { error: message });
+    // a parameter changed on the settings page (#238) may be the cause: say where to reset it
+    if (storage()?.getItem(OVERRIDES_KEY)) text += ' ' + t('game.overridesHint');
   } catch {
     // the language file itself is missing: show the raw error
   }

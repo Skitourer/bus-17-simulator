@@ -20,6 +20,8 @@ export const PAD_BINDINGS = Object.freeze({
   replace: 13,
   map: 8,
   pause: 9,
+  // B, the back button of the gamepads: the pause screen, then the menu, like Escape (#232)
+  menu: 1,
   resetView: 11,
 });
 
