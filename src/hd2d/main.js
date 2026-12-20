@@ -117,6 +117,8 @@ import { LoadProgress } from './loading.js';
 import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { makeTram } from './tram3d.js';
 import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
+import { gameWeather, overcast, weatherDrive } from './weather.js';
+import { createPrecipitation } from './precipitation.js';
 
 /** @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -321,6 +323,12 @@ let hf;
 let world;
 /** @type {Minimap} */
 let minimap;
+/** weather of the game (#78), its light under the clouds and its falling rain or snow (null when dry) */
+/** @type {import('./weather.js').Weather} */
+let weather = 'dry';
+let clouds = { sun: 1, sky: 1 };
+/** @type {ReturnType<typeof createPrecipitation>} */
+let precipitation = null;
 /** the traffic light rule of the buses: the decelerations of the traffic (#85) */
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
 // the game starts at the first departure of the players: the others wait for theirs (#51)
@@ -799,6 +807,7 @@ async function load() {
   // the date only sets the light and the season; the timetable stays the one of the chosen day (#70)
   gameDate = P.date ? alignDate(P.date, weekdaysOn(first.line.calendar, serviceDay)) : serviceDay;
   const season = seasonLook(dayOfYear(gameDate), S.seasons);
+  setWeather(gameWeather(P.weather, gameDate, S.weather));
   const streets = new BuiltUpStreets(roads, S.lights.lampReach);
   // the stops of the bus players, then those of the other routes of their lines
   let drawn = 0;
@@ -931,6 +940,39 @@ async function load() {
     t('toast.serviceStart', { time: P.dep, stop: player.track.stops[player.track.stops.length - 1].name }),
     'info',
   );
+  if (weather !== 'dry') toast(t(`toast.weather_${weather}`), 'info');
+}
+
+/**
+ * Weather of the game (#78): the buses grip less on a wet or snowy road (the trams keep their rail
+ * adhesion), the clouds dim the light, and rain or snow falls around the camera.
+ * @param {import('./weather.js').Weather} chosen
+ */
+function setWeather(chosen) {
+  weather = chosen;
+  clouds = overcast(weather, S.weather);
+  for (const one of players)
+    if (!one.isTram) {
+      one.driveParams = weatherDrive(one.driveParams, weather, S.weather);
+      one.drive.tune(one.driveParams);
+    }
+  precipitation = createPrecipitation(scene, weather, S.weather.precipitation);
+}
+
+/**
+ * The falling rain or snow around the camera of the current view, dimmed at night, out of the tunnels and
+ * kept out of the vehicle in the cab views.
+ * @param {boolean} inside cab or passenger view @param {number} viewHeight (px)
+ */
+function followPrecipitation(inside, viewHeight) {
+  if (!precipitation) return;
+  const night = daylight?.night ?? 0;
+  precipitation.follow(camera, performance.now() / 1000, {
+    light: 1 - night * (1 - S.weather.precipitation.nightLight),
+    clear: inside ? S.weather.precipitation.cabinClear : 0,
+    shown: player.tunnelDark < 0.5,
+    viewHeight,
+  });
 }
 
 /**
@@ -1847,6 +1889,7 @@ function renderView(dt, rect) {
   trafficLook.draw(traffic.vehicles, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef ?? hf.h(x, y)), clock.t);
   stress?.draw(cx, cy);
   lightView();
+  followPrecipitation(inside !== null, rect.h);
   // soleil et ombres centres sur le bus
   sun.target.position.set(c.x, z, -c.y);
   sun.position.copy(tmpV.copy(sunDir).multiplyScalar(400).add(sun.target.position));
@@ -2104,8 +2147,8 @@ let daylight = null;
 function lightView() {
   const look = daylight;
   if (!look) return;
-  hemi.intensity = look.ambientIntensity * daylightShare(player.tunnelDark, S.tunnels);
-  sun.intensity = look.light.intensity * (1 - player.tunnelDark);
+  hemi.intensity = look.ambientIntensity * clouds.sky * daylightShare(player.tunnelDark, S.tunnels);
+  sun.intensity = look.light.intensity * clouds.sun * (1 - player.tunnelDark);
   const c = player.drive.center;
   const near = world.lamps.nearest(c.x, c.y, lampLights.length);
   lampLights.forEach((light, i) => {

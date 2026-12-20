@@ -1,6 +1,7 @@
 // @ts-check
 /** Services (jours, departs) tires du GTFS, partages par la page d'accueil et le jeu. */
 import { t } from '../i18n/i18n.js';
+import { weatherParam } from '../hd2d/weather.js';
 
 /** M réso day types, in menu order. @typedef {(typeof DAY_TYPES)[number]} DayType */
 export const DAY_TYPES = /** @type {const} */ (['school', 'holidays', 'saturday', 'sunday']);
@@ -262,6 +263,8 @@ export function readParams() {
     // east counter-clockwise, degrees down)
     eye: eyeParam(q.get('eye')),
     stress: Math.max(0, Math.floor(+(q.get('stress') || 0)) || 0),
+    // weather of the game (#78): dry, rain or snow; '' draws it for the date
+    weather: weatherParam(q.get('weather')),
   };
 }
 
