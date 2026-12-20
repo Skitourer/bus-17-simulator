@@ -72,6 +72,7 @@ import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './rep
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { nextService, terminusChoice } from '../common/nextService.js';
 import { gameQuery } from '../common/seats.js';
+import { alongStops, nearestVehicle, takeOverQuery, timeParam } from './takeOver.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
 import { OVERRIDES_KEY } from '../settings/overrides.js';
@@ -327,6 +328,9 @@ let minimap;
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
 // the game starts at the first departure of the players: the others wait for theirs (#51)
 const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0]);
+// a vehicle taken over mid-route goes on at the time of the game it was taken in (#218)
+const takenAt = timeParam(new URLSearchParams(location.search).get('time'));
+if (takenAt !== null && players.length === 1) clock.t = takenAt;
 // every player leaves at once, its own clock showing its departure (#51): nobody waits at a terminus
 for (const one of players) one.clockOffset = one.departure - clock.t0;
 /** date of the game "YYYYMMDD" (#55), from the URL or the service @type {string} */
@@ -381,8 +385,9 @@ let fleet;
 let otherBuses;
 /**
  * @typedef {import('./fleet.js').FleetDirection & {line: string, route: number,
- *   tramLines: import('./tramSignals.js').TramStopLine[], blockLines?: import('./tramSignals.js').TramStopLine[]}}
- *   TramDirection a tram route of the fleet (#140)
+ *   tramLines: import('./tramSignals.js').TramStopLine[], blockLines?: import('./tramSignals.js').TramStopLine[],
+ *   gtfsStops: number[]}} TramDirection a tram route of the fleet (#140), with the places of its stops along
+ *   its line route (#218)
  */
 /** the other trams, on the tram lines through the loaded tiles (#140), set by load() @type {Fleet} */
 let trams;
@@ -399,6 +404,8 @@ let networkRoutes = [];
 let networkStep = 0;
 /** line of each direction of the fleet: the chosen line, then the lines through its tiles @type {string[]} */
 let fleetLines = [];
+/** route of each direction of the fleet in its line file, to take its buses over (#218) @type {number[]} */
+let fleetRoutes = [];
 /** cars and bikes around the bus (#49) @type {Traffic} */
 let traffic;
 /** @type {TrafficLook} */
@@ -887,6 +894,7 @@ async function load() {
   }));
   for (const one of players) addVehicle(one);
   minimap = new Minimap($('map'), map, first.line);
+  minimap.onPick = pickOnMap;
   minimap.setTrack(first.track);
   minimap.setOtherStops(otherPlaces);
   const lineIds = networkData
@@ -961,6 +969,7 @@ function playerLineFleet(serviceDay, drivable) {
   /** @type {{dir: number, dep: number}[]} */
   const own = [];
   fleetLines = [];
+  fleetRoutes = [];
   const busPlayers = players.filter((one) => !one.isTram);
   for (const id of new Set(busPlayers.map((one) => one.line.id))) {
     const owners = busPlayers.filter((one) => one.line.id === id);
@@ -974,6 +983,7 @@ function playerLineFleet(serviceDay, drivable) {
         : drivable(owners[0], i);
       directions.push({ ...drive, departures, lane: () => 0 });
       fleetLines.push(id);
+      fleetRoutes.push(i);
       for (const one of owners)
         if (one.seat.route === i) own.push({ dir: directions.length - 1, dep: one.departure });
     });
@@ -1067,6 +1077,61 @@ function addVehicle(one) {
     return light;
   });
   if (one.bus.trailer) scene.add(one.bus.trailer.group);
+}
+
+// ------------------------------------------------------------------ taking over a vehicle (#218)
+/** @typedef {{x: number, y: number, line: string, tram?: boolean, take?: import('./takeOver.js').TakeOver}} MapVehicle */
+
+/**
+ * Where the game puts a bus taken over (`?s=`, its rear axle) for a fleet bus `front` m along its route
+ * (its front door): the drive route keeps the distances of the line route.
+ * @param {number} front
+ */
+function busBack(front) {
+  return front + S.bus.frontDoorSetback - (S.bus.bodyLength - S.bus.rearOverhang);
+}
+
+/**
+ * A click on the minimap: the vehicle under it is offered to the player of a solo game; elsewhere the
+ * debug mode teleports there.
+ * @param {number} x @param {number} y @param {number} perPixel m of one CSS pixel
+ */
+function pickOnMap(x, y, perPixel) {
+  const shown = /** @type {readonly MapVehicle[]} */ (minimap.shown);
+  const vehicle = players.length === 1 ? nearestVehicle(shown, x, y, S.takeOver.pickPixels * perPixel) : null;
+  if (vehicle?.take) void offerTakeOver(vehicle.take);
+  else pickPlace(x, y);
+}
+
+/**
+ * Ask the player whether to take over a vehicle (its line, departure and terminus; the current service is
+ * lost), the game stopped meanwhile; then resume the game in it.
+ * @param {import('./takeOver.js').TakeOver} take
+ */
+async function offerTakeOver(take) {
+  const box = /** @type {HTMLDialogElement} */ ($('takeOverBox'));
+  if (box.open) return;
+  const wasPaused = paused;
+  paused = true;
+  const data = take.line === player.line.id ? player.line : await fetchLine(take.line);
+  const route = data?.routes[take.route];
+  const terminus = route?.stops[route.stops.length - 1]?.name ?? route?.headsign ?? '';
+  $('takeOverText').textContent = t('takeOver.question', { line: take.line, time: hm(take.dep), terminus });
+  box.onclose = () => {
+    if (box.returnValue === 'take') {
+      const bus = P.bus === 'tram' ? 'std' : P.bus;
+      location.href =
+        'hd2d.html?' + takeOverQuery(take, { day: timetableDay, date: P.date }, bus, player.time(clock.t));
+    } else paused = wasPaused;
+  };
+  box.returnValue = '';
+  box.showModal();
+}
+
+/** A line file, or null when it cannot be read. @param {string} id */
+async function fetchLine(id) {
+  const res = await fetch('data/grenoble/lines/' + encodeURIComponent(id) + '.json');
+  return res.ok ? /** @type {Promise<import('../common/types.js').LineData>} */ (res.json()) : null;
 }
 
 /**
@@ -1902,11 +1967,40 @@ function render(dt) {
   hud();
   // the simulated buses (the chosen line and the lines through its tiles), then the timetable of the others
   const simulated = [
-    ...fleet.buses.map((b) => ({ x: b.x, y: b.y, line: fleetLines[b.dir], tram: false })),
-    ...trams.buses.map((b) => ({ x: b.x, y: b.y, line: tramDirections[b.dir].line, tram: true })),
+    ...fleet.buses.map((b) => ({
+      x: b.x,
+      y: b.y,
+      line: fleetLines[b.dir],
+      tram: false,
+      take: { line: fleetLines[b.dir], route: fleetRoutes[b.dir], dep: b.dep, s: busBack(b.s), tram: false },
+    })),
+    ...trams.buses.map((b) => {
+      const d = tramDirections[b.dir];
+      const back = alongStops(
+        b.s - TRAM_SHAPE.bodyLength,
+        d.track.stops.map((stop) => stop.s),
+        d.gtfsStops,
+      );
+      return {
+        x: b.x,
+        y: b.y,
+        line: d.line,
+        tram: true,
+        take: { line: d.line, route: d.route, dep: b.dep, s: back, tram: true },
+      };
+    }),
   ];
   const skip = new Set([...fleetLines, ...tramDirections.map((d) => d.line)]);
-  const scheduled = networkBuses(networkRoutes, networkStep, clock.t, S.fleet, skip);
+  const scheduled = networkBuses(networkRoutes, networkStep, clock.t, S.fleet, skip).map((o) => ({
+    ...o,
+    take: {
+      line: o.line,
+      route: o.route,
+      dep: o.dep,
+      s: o.tram ? o.s - TRAM_SHAPE.bodyLength : busBack(o.s),
+      tram: o.tram,
+    },
+  }));
   const first = players[0];
   const c = first.drive.center;
   const others = players.slice(1).map((one) => ({ ...one.drive.center, h: one.drive.h }));
@@ -1996,6 +2090,7 @@ async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, 
       if (!departures.length) return;
       directions.push({ ...drivable(route, other.step), departures, lane: () => 0 });
       fleetLines.push(other.id);
+      fleetRoutes.push(i);
     });
     await lineDone(k + 1, others.length);
   }
@@ -2055,6 +2150,7 @@ async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
         tramLines,
         line: data.id,
         route: i,
+        gtfsStops: route.stops.map((stop) => stop.s),
       });
     });
   return out;
@@ -2335,6 +2431,7 @@ function teleport(x, y, h = player.drive.h) {
  * @param {number} x @param {number} y
  */
 function pickPlace(x, y) {
+  if (!debug) return;
   if (player.rail) return void teleport(x, y);
   const reach = S.debug.pickReach;
   const spot = laneSpot(pickLanes, x, y, reach, pickSizes);
@@ -2461,7 +2558,6 @@ function setFlying(on) {
 /** Show or hide what the debug mode adds to the screen. @param {boolean} on */
 function showDebug(on) {
   $('debug').hidden = !on;
-  minimap.onPick = on ? pickPlace : null;
   if (on) void loadReportMarks();
   else minimap.marks = [];
   toast(t(on ? 'debug.on' : 'debug.off'), 'info');
@@ -2619,9 +2715,9 @@ function usePad(before, pad, dt) {
   }
 }
 
-/** Whether the defect report box is open: it takes the controls (#193). */
+/** Whether the defect report box (#193) or the take-over question (#218) is open: it takes the controls. */
 function reportOpen() {
-  return /** @type {HTMLDialogElement} */ ($('reportBox')).open;
+  return ['reportBox', 'takeOverBox'].some((id) => /** @type {HTMLDialogElement} */ ($(id)).open);
 }
 
 /** Help bar of the keyboard, or of the gamepad while one is connected. */
@@ -2822,8 +2918,8 @@ function runAction(action, repeat) {
 const SHARED_ACTIONS = /** @type {const} */ (['map', 'pause', 'menu']);
 
 addEventListener('keydown', (e) => {
-  // typing a report drives nothing (#193)
-  if (/** @type {HTMLDialogElement} */ ($('reportBox')).open) return;
+  // typing a report drives nothing (#193), nor answering the take-over question (#218)
+  if (reportOpen()) return;
   if (holdDriveKey(e.code, true)) e.preventDefault();
   if (!running) return;
   for (const action of SEAT_ACTIONS) {
