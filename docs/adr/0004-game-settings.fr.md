@@ -55,3 +55,17 @@ rendu (#28).
   un seul fichier.
 - Rejeté : un jeu complet de valeurs par niveau (le niveau du milieu dupliquerait les
   valeurs de base et finirait par en diverger).
+
+## Mise à jour du 2026-12-20 : tous les paramètres sur une page (#238)
+
+- `settings.html` liste chaque entrée de `game.json` et garde les valeurs changées dans le navigateur
+  (clé `localStorage` `bus17.overrides`, `src/settings/overrides.js`) : un objet JSON à plat, du
+  chemin d'un paramètre vers sa valeur, `{"drive.maxSpeed": 70}`. Seuls les changements sont gardés :
+  une valeur par défaut nouvelle ou modifiée du fichier s'applique toujours aux autres valeurs.
+- Chaque valeur gardée est vérifiée d'après son entrée comme le fichier (type, bornes, entier) ; une
+  valeur refusée ou inconnue est abandonnée à la relecture. Le jeu pose les changements sur le fichier
+  avant de le valider ; le menu et la page des paramètres lisent le fichier seul : un changement qui
+  casse le jeu peut toujours être remis par défaut.
+- Rejeté : garder une copie complète du fichier (elle masquerait les changements ultérieurs des valeurs
+  par défaut) ; la même structure imbriquée que le fichier (plus de code pour la parcourir et la
+  fusionner, sans gain pour une liste plate de changements).

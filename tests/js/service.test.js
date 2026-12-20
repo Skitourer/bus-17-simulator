@@ -138,6 +138,7 @@ describe('readParams', () => {
       players: [{ line: 'N62', route: 3, dep: '09:15', bus: 'art' }],
       s: 150,
       auto: true,
+      patrol: false,
       nodecor: false,
       map: 2,
       debug: true,

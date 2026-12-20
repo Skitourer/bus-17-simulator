@@ -13,6 +13,8 @@
  */
 /** @typedef {Values<SettingsFile>} Settings */
 
+import { applyOverrides, loadOverrides } from './overrides.js';
+
 const COLOUR = /^#[0-9a-f]{6}$/i;
 const NUMBER_FIELDS = new Set(['value', 'unit', 'doc', 'source', 'min', 'max', 'integer']);
 const COLOUR_FIELDS = new Set(['value', 'unit', 'doc', 'source']);
@@ -93,15 +95,27 @@ export function settingPaths(file, prefix = '') {
   );
 }
 
-/** Fetch and validate src/settings/game.json. */
-export async function loadSettings() {
+/** Fetch src/settings/game.json as it is (not yet validated). @returns {Promise<Record<string, unknown>>} */
+export async function fetchSettingsFile() {
   const res = await fetch(new URL('./game.json', import.meta.url));
   if (!res.ok) throw new Error(`settings: game.json: HTTP ${res.status}`);
-  let file;
   try {
-    file = await res.json();
+    return await res.json();
   } catch (e) {
     throw new Error(`settings: game.json is not valid JSON (${e instanceof Error ? e.message : e})`);
   }
-  return parseSettings(file);
+}
+
+/**
+ * Fetch and validate src/settings/game.json, with the values changed on the settings page (#238) when a
+ * storage is given; the menu reads the file alone, so that a change that breaks the game never locks the
+ * player out of the settings page.
+ * @param {Pick<Storage, 'getItem'> | null} [storage]
+ */
+export async function loadSettings(storage) {
+  const file = await fetchSettingsFile();
+  if (storage === undefined) return parseSettings(file);
+  const { overrides, refused } = loadOverrides(storage, file);
+  if (refused.length) console.warn(`settings: changed values ignored: ${refused.join(', ')}`);
+  return parseSettings(applyOverrides(file, overrides));
 }

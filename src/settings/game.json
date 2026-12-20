@@ -271,6 +271,65 @@
       "doc": "Cruising speed of the test pilot (?auto in the address), below the 50 km/h of the town streets."
     }
   },
+  "patrol": {
+    "maxTilt": {
+      "value": 15,
+      "unit": "°",
+      "min": 1,
+      "max": 90,
+      "doc": "Patrol sensor (#224, ?auto&patrol): the drawn body rolls or pitches more than this; the steepest streets of Grenoble are about 10 % (6°), the bus on its side of #220 read far more."
+    },
+    "maxJump": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.1,
+      "max": 20,
+      "doc": "Patrol sensor: the vehicle height changes by more than this from one frame to the next."
+    },
+    "jumpReach": {
+      "value": 10,
+      "unit": "m",
+      "min": 1,
+      "max": 100,
+      "doc": "Patrol sensor: a height change counts as a jump only over a move shorter than this, so that a teleport is no defect."
+    },
+    "maxGap": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.1,
+      "max": 50,
+      "doc": "Patrol sensor: the vehicle is further than this from the ground, the deck and the tunnel floor under it."
+    },
+    "maxHeld": {
+      "value": 60,
+      "unit": "s",
+      "min": 5,
+      "max": 600,
+      "doc": "Patrol sensor: the autopilot is held by the traffic for longer than this."
+    },
+    "maxOffRoute": {
+      "value": 10,
+      "unit": "s",
+      "min": 1,
+      "max": 120,
+      "doc": "Patrol sensor: the vehicle stays off its route for longer than this."
+    },
+    "repeatRadius": {
+      "value": 30,
+      "unit": "m",
+      "min": 1,
+      "max": 500,
+      "doc": "Patrol reports: a sensor that fires again within this distance of one of its reports sends no new one."
+    },
+    "maxReports": {
+      "value": 50,
+      "unit": "count",
+      "min": 1,
+      "max": 1000,
+      "integer": true,
+      "doc": "Patrol reports: at most this many reports in one run, so that a broken run does not flood the report file."
+    }
+  },
   "gameplay": {
     "laneOffset": {
       "value": 1.8,
@@ -1974,6 +2033,13 @@
       "min": 0,
       "max": 5,
       "doc": "Gap kept between a bridge pier and the edge of a carriageway below the deck: a pier that would stand on a road moves on along the deck, to the central reserve or the verge."
+    },
+    "parapetStep": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.25,
+      "max": 5,
+      "doc": "Length of the pieces of a bridge parapet checked one by one: a piece that stands on another deck at about its height (the deck of a slip road over the expressway deck at a gore) is left out."
     },
     "concreteBarrierTop": {
       "value": 0.25,
@@ -4581,6 +4647,37 @@
       "min": 0,
       "max": 5,
       "doc": "Slower than this when its front passes a tram signal at stop, the tram is not counted as running it (it is being placed)."
+    }
+  },
+  "tramBlocks": {
+    "blockLength": {
+      "value": 400,
+      "unit": "m",
+      "min": 100,
+      "max": 2000,
+      "doc": "Longest block section of the tram tracks between two junction areas (#237): each stretch between the platforms is cut evenly into blocks no longer than this; one tram at a time on a block.",
+      "source": "Owner's choice for the game (#237)"
+    },
+    "zoneReach": {
+      "value": 20,
+      "unit": "m",
+      "min": 5,
+      "max": 60,
+      "doc": "A junction area (switches and crossings where the tram routes split, join or cross) reaches this far along each track from its outer switches; it is one block, guarded by the signals before the switches (#237). Junctions closer than twice this plus a tram length form one area."
+    },
+    "reserveMargin": {
+      "value": 30,
+      "unit": "m",
+      "min": 0,
+      "max": 200,
+      "doc": "A tram reserves the next block, and its signal goes for it, once its front comes within its service braking distance plus this margin of the signal (#237)."
+    },
+    "deadlockTimeout": {
+      "value": 180,
+      "unit": "s",
+      "min": 30,
+      "max": 1800,
+      "doc": "Safeguard against gridlock (#237): a tram of the fleet held this long at a closed block signal goes on through it; one in a ring of trams waiting for each other goes at once. The player's tram is never let through."
     }
   },
   "tunnels": {
