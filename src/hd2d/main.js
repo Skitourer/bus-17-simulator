@@ -67,6 +67,7 @@ import { Player } from './player.js';
 import { INTERIOR_LAYER } from './interior.js';
 import { eyePosition, lookTarget, steeringWheelAngle } from './views.js';
 import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
+import { PatrolLog, patrolText, sensorReadings } from './patrol.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
@@ -1756,6 +1757,7 @@ function placeVehicle(dt) {
 /** @param {number} dt */
 function render(dt) {
   forEachPlayer(() => placeVehicle(dt));
+  if (patrolLog) patrolCheck();
   world.water.uniforms.time.value += dt;
   world.landmarks?.update(clock.t);
   for (const one of players) one.crowd.update(dt, one.service.onBoard);
@@ -2241,18 +2243,7 @@ function openReport() {
     vehicle: player.isTram ? 'tram' : P.bus,
   };
   shotRequest = (source) => {
-    const width = Math.min(640, source.width);
-    const shot = document.createElement('canvas');
-    shot.width = width;
-    shot.height = Math.round((source.height * width) / source.width);
-    /** @type {CanvasRenderingContext2D} */ (shot.getContext('2d')).drawImage(
-      source,
-      0,
-      0,
-      shot.width,
-      shot.height,
-    );
-    if (reportDraft) reportDraft.shot = shot.toDataURL('image/jpeg', 0.7);
+    if (reportDraft) reportDraft.shot = reportShot(source);
   };
   const kinds = /** @type {HTMLSelectElement} */ ($('reportKind'));
   if (!kinds.options.length)
@@ -2309,6 +2300,87 @@ function exportReports() {
   link.click();
   URL.revokeObjectURL(link.href);
   toast(t('report.exported', { count: list.length }), 'info');
+}
+
+/**
+ * Screenshot of a report: the frame just drawn, at most 640 px wide, as a JPEG data URL.
+ * @param {HTMLCanvasElement} source
+ */
+function reportShot(source) {
+  const width = Math.min(640, source.width);
+  const shot = document.createElement('canvas');
+  shot.width = width;
+  shot.height = Math.round((source.height * width) / source.width);
+  /** @type {CanvasRenderingContext2D} */ (shot.getContext('2d')).drawImage(
+    source,
+    0,
+    0,
+    shot.width,
+    shot.height,
+  );
+  return shot.toDataURL('image/jpeg', 0.7);
+}
+
+// ------------------------------------------------------------------ patrol mode (#224)
+/** the reports of the patrol (?auto&patrol): its sensors read the first player's vehicle at each frame */
+const patrolLog = P.auto && P.patrol ? new PatrolLog(S.patrol) : null;
+/** what the sensors read at the frame before @type {import('./patrol.js').PatrolSample | null} */
+let patrolBefore = null;
+
+/** Read the sensors, and report each new defect with the view of the frame about to be drawn. */
+function patrolCheck() {
+  const one = players[0],
+    { x, y } = one.drive;
+  const surfaces = [hf.h(x, y), hf.deckAt(x, y), hf.tunnelAt(x, y)].filter((z) => z !== null);
+  const sample = {
+    x,
+    y,
+    z: one.busZ,
+    roll: one.bus.body.rotation.x,
+    pitch: one.bus.body.rotation.z,
+    surfaces,
+    held: one.trafficWait,
+    offRoute: one.offT,
+    bumps: one.collisions,
+  };
+  const readings = sensorReadings(sample, patrolBefore, S.patrol);
+  patrolBefore = sample;
+  // a report window waiting for its screenshot keeps it
+  if (!patrolLog || shotRequest) return;
+  const fresh = readings.filter((reading) => patrolLog.accept(reading, x, y));
+  if (!fresh.length) return;
+  document.body.dataset.patrolReports = String(patrolLog.spots.length);
+  shotRequest = (source) => void sendPatrolReports(fresh, sample, one, reportShot(source));
+}
+
+/**
+ * Send the reports of the sensors that fired (or keep them in the browser), with the view just drawn.
+ * @param {import('./patrol.js').Reading[]} readings @param {import('./patrol.js').PatrolSample} sample
+ * @param {Player} one @param {string} shot
+ */
+async function sendPatrolReports(readings, sample, one, shot) {
+  const eye = eyeOf(
+    camera.position,
+    camera.getWorldDirection(new THREE.Vector3()),
+    hf.h(camera.position.x, -camera.position.z),
+  );
+  for (const reading of readings) {
+    /** @type {import('./reports.js').Report} */
+    const report = {
+      kind: 'other',
+      text: patrolText(reading),
+      x: sample.x,
+      y: sample.y,
+      z: sample.z,
+      eye,
+      line: one.line.id,
+      route: one.seat.route,
+      vehicle: one.isTram ? 'tram' : one.seat.bus,
+      shot,
+    };
+    if (!(await sendReport((url, init) => fetch(url, init), report)))
+      keepReport(storage(), report, new Date());
+  }
 }
 
 $('reportBox').addEventListener('close', () => void closeReport());
