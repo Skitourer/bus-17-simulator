@@ -944,6 +944,20 @@
         "max": 5,
         "doc": "Mirrors: the view aims this far outwards 10 m behind the mirror, to show the side of the road."
       },
+      "compactWidthShare": {
+        "value": 0.07,
+        "unit": "share",
+        "min": 0.03,
+        "max": 0.3,
+        "doc": "Width of each exterior mirror with the compact HUD of a phone (#281), as a share of the view width: smaller than widthShare, so that it stays clear of the steering area."
+      },
+      "compactTop": {
+        "value": 0.18,
+        "unit": "share",
+        "min": 0,
+        "max": 0.8,
+        "doc": "Top of the exterior mirrors with the compact HUD of a phone, as a share of the view height: just under the next-stop panel, above the steering area."
+      },
       "insideFov": {
         "value": 62,
         "unit": "°",
@@ -5557,7 +5571,7 @@
       "unit": "share",
       "min": 0.2,
       "max": 0.6,
-      "doc": "Share of the screen width taken by the steering area of a touch screen (#281), from the left edge: the left thumb can come down anywhere in it."
+      "doc": "Share of the screen width taken at most by the steering area of a touch screen (#281), from the left edge: the left thumb can come down anywhere in it. It stops short of the speed panel."
     },
     "steerHeight": {
       "value": 0.6,
@@ -5578,7 +5592,7 @@
       "unit": "share of the screen height",
       "min": 0.15,
       "max": 0.8,
-      "doc": "Height of the pedals of a touch screen."
+      "doc": "Height of the pedals (and of the tram lever) of a touch screen at most; less when the buttons and the minimap above them need the room."
     },
     "margin": {
       "value": 16,
@@ -5592,7 +5606,57 @@
       "unit": "px",
       "min": 0,
       "max": 100,
-      "doc": "Space between the brake and the accelerator, so that one thumb does not press both."
+      "doc": "Space between two touch controls (the brake and the accelerator, two buttons), so that one thumb does not press both."
+    },
+    "buttonSize": {
+      "value": 48,
+      "unit": "px",
+      "min": 44,
+      "max": 96,
+      "doc": "Side of a touch button (doors, horn or gong, view, pause, map, fullscreen); 44 to 48 px is the smallest comfortable touch target (Apple Human Interface Guidelines 44 pt, Material Design 48 dp).",
+      "source": "Apple Human Interface Guidelines, Material Design 3 accessibility"
+    },
+    "mapWidth": {
+      "value": 0.55,
+      "unit": "share of the screen height",
+      "min": 0.2,
+      "max": 1,
+      "doc": "Width of the minimap on a touch screen, in the corner under the header (never more than a third of the screen width); its buttons lie in a row along its top."
+    },
+    "mapHeight": {
+      "value": 0.36,
+      "unit": "share of the screen height",
+      "min": 0.15,
+      "max": 0.8,
+      "doc": "Height of the minimap on a touch screen at most; less when the buttons and the pedals need the room under it."
+    },
+    "leverNotch": {
+      "value": 0.15,
+      "unit": "share",
+      "min": 0,
+      "max": 0.5,
+      "doc": "Share of the tram lever travel around its middle that is the neutral notch (neither traction nor brake), so that the lever can be put back to neutral without looking."
+    },
+    "hudReferenceHeight": {
+      "value": 600,
+      "unit": "px",
+      "min": 300,
+      "max": 1500,
+      "doc": "Screens at least this high show the HUD at full size; shorter ones (a phone in landscape is 360 to 430 px high) scale it by their height over this one."
+    },
+    "hudMinScale": {
+      "value": 0.6,
+      "unit": "factor",
+      "min": 0.3,
+      "max": 1,
+      "doc": "Smallest scale of the HUD on a short screen, so that its texts stay readable."
+    },
+    "compactHeight": {
+      "value": 500,
+      "unit": "px",
+      "min": 0,
+      "max": 1500,
+      "doc": "Screens less high than this (a phone in landscape) get the compact HUD, like touch screens: the next stop on two lines, a thinner line strip, a small speed panel, one short line of debug figures (#281)."
     },
     "steerTravel": {
       "value": 90,

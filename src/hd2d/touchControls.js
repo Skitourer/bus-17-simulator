@@ -1,27 +1,51 @@
 // @ts-check
 /**
- * Touch controls on the screen of a phone (#281): a steering slider on the left, the brake and the
- * accelerator on the right, driven with Pointer Events, several fingers at once. Shown on touch screens only:
- * from the start when the main pointer is coarse, else from the first touch.
+ * Touch controls on the screen of a phone (#281): a steering slider and two pedals for a bus, a lever for a
+ * tram, and buttons for the doors, horn or gong, camera, pause, minimap and fullscreen. Pointer Events,
+ * several fingers at once. Shown on touch screens only: from the start when the main pointer is coarse,
+ * else from the first touch; the page then gets the `touch` class, which lays the HUD out around them.
+ * The HUD is also scaled down, and made compact, on short screens, touch or not.
  */
-import { touchDrive, touchLayout } from '../common/touch.js';
+import { hudScale, leverFromY, touchDrive, touchLayout } from '../common/touch.js';
 
 /** @typedef {import('../common/touch.js').TouchZone} TouchZone */
+/** @typedef {import('../common/touch.js').TouchButton} TouchButton */
+/** @typedef {import('../common/touch.js').Rect} Rect */
 
 export class TouchControls {
   /**
-   * @param {HTMLElement} root the `#touch` element, holding one `[data-zone]` child per control
+   * @param {HTMLElement} root the `#touch` element: one `[data-zone]` child per control, one `[data-action]`
+   * button per action
    * @param {import('../common/touch.js').TouchSettings} p
+   * @param {'bus' | 'tram'} vehicle
+   * @param {(action: Exclude<TouchButton, 'fullscreen'>, down: boolean) => void} onAction a button goes
+   * down, or up again
    */
-  constructor(root, p) {
+  constructor(root, p, vehicle, onAction) {
     this.root = root;
     this.p = p;
+    this.onAction = onAction;
+    root.dataset.vehicle = vehicle;
     /** fingers down on a control, by pointer id, in the order they came down @type {Map<number, {zone: TouchZone, x0: number, dx: number}>} */
     this.fingers = new Map();
-    this.knob = /** @type {HTMLElement | null} */ (root.querySelector('.knob'));
+    /** position of the tram lever, -1 full brake to 1 full traction; it stays where the finger left it */
+    this.lever = 0;
+    /** @type {Partial<Record<TouchZone, Rect>>} */
+    this.rects = {};
+    /** largest size of the speed panel or the cab dashboard seen on screen (each shows in its views) */
+    this.speedSize = { w: 0, h: 0 };
     for (const element of root.querySelectorAll('[data-zone]'))
       this.listen(/** @type {HTMLElement} */ (element));
-    addEventListener('resize', () => this.place());
+    for (const element of root.querySelectorAll('[data-action]'))
+      this.button(/** @type {HTMLElement} */ (element));
+    const fullscreen = /** @type {HTMLElement | null} */ (root.querySelector('[data-action=fullscreen]'));
+    // iPhone Safari has no fullscreen for pages; its button would do nothing
+    if (fullscreen) fullscreen.hidden = !document.fullscreenEnabled;
+    this.scale();
+    addEventListener('resize', () => {
+      this.scale();
+      if (!this.root.hidden) this.place();
+    });
     if (matchMedia('(pointer: coarse)').matches) this.show();
     else
       addEventListener('pointerdown', (e) => {
@@ -29,21 +53,47 @@ export class TouchControls {
       });
   }
 
-  /** Show the controls and lay them out. */
+  /**
+   * Scale of the HUD for the height of the screen, as the `--hud-scale` CSS variable; the compact HUD on a
+   * touch screen or a short one.
+   */
+  scale() {
+    document.documentElement.style.setProperty('--hud-scale', String(hudScale(innerHeight, this.p)));
+    document.body.classList.toggle('compact', !this.root.hidden || innerHeight < this.p.compactHeight);
+  }
+
+  /** Show the controls and lay them and the HUD out. */
   show() {
     if (!this.root.hidden) return;
     this.root.hidden = false;
+    document.body.classList.add('touch');
+    // the minimap starts folded into its button: on a phone it would hide too much of the street
+    document.getElementById('map')?.classList.replace('small', 'hidden');
+    this.scale();
     this.place();
   }
 
-  /** Place each control from the screen size. */
+  /** Place each control from the screen size, around the HUD; the minimap through CSS variables. */
   place() {
-    const rects = touchLayout(innerWidth, innerHeight, this.p);
-    for (const element of this.root.querySelectorAll('[data-zone]')) {
+    const header = document.querySelector('.seat .syn');
+    // the speed panel outside, the dashboard in the cab views: whichever shows, the larger is kept
+    for (const panel of document.querySelectorAll('.seat .speed, .seat .cab .dash')) {
+      const r = panel.getBoundingClientRect();
+      if (r.width)
+        this.speedSize = { w: Math.max(r.width, this.speedSize.w), h: Math.max(r.height, this.speedSize.h) };
+    }
+    const top = header?.getBoundingClientRect().bottom ?? 0;
+    const rects = touchLayout(innerWidth, innerHeight, this.p, { top, speed: this.speedSize });
+    this.rects = rects;
+    for (const element of this.root.querySelectorAll('[data-zone], [data-action]')) {
       const el = /** @type {HTMLElement} */ (element);
-      const r = rects[/** @type {TouchZone} */ (el.dataset.zone)];
+      const r = rects[/** @type {TouchZone | TouchButton} */ (el.dataset.zone ?? el.dataset.action)];
       Object.assign(el.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
     }
+    const style = document.documentElement.style;
+    for (const [name, value] of Object.entries(rects.minimap))
+      style.setProperty(`--touch-map-${name}`, `${value}px`);
+    style.setProperty('--touch-speed-x', `${rects.speed.x}px`);
   }
 
   /**
@@ -56,13 +106,13 @@ export class TouchControls {
       e.preventDefault();
       element.setPointerCapture(e.pointerId);
       this.fingers.set(e.pointerId, { zone, x0: e.clientX, dx: 0 });
-      this.redraw();
+      this.follow(zone, e);
     });
     element.addEventListener('pointermove', (e) => {
       const finger = this.fingers.get(e.pointerId);
       if (!finger) return;
       finger.dx = e.clientX - finger.x0;
-      this.redraw();
+      this.follow(zone, e);
     });
     const lift = (/** @type {PointerEvent} */ e) => {
       this.fingers.delete(e.pointerId);
@@ -72,13 +122,45 @@ export class TouchControls {
     element.addEventListener('pointercancel', lift);
   }
 
-  /** What the fingers ask of the vehicle, or null while no finger is on a control. */
-  input() {
-    if (!this.fingers.size) return null;
-    return touchDrive([...this.fingers.values()], this.p);
+  /**
+   * The lever goes where the finger is; every control is drawn again.
+   * @param {TouchZone} zone @param {PointerEvent} e
+   */
+  follow(zone, e) {
+    const lever = this.rects.lever;
+    if (zone === 'lever' && lever) this.lever = leverFromY(e.clientY, lever, this.p);
+    this.redraw();
   }
 
-  /** Pressed pedals lit, the steering knob where the wheel is. */
+  /**
+   * A button runs its action when the finger comes down, and tells when it is lifted (the horn is held).
+   * @param {HTMLElement} element
+   */
+  button(element) {
+    const action = /** @type {TouchButton} */ (element.dataset.action);
+    element.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      element.setPointerCapture(e.pointerId);
+      element.classList.add('pressed');
+      if (action === 'fullscreen') toggleFullscreen();
+      else this.onAction(action, true);
+    });
+    const lift = () => {
+      if (!element.classList.contains('pressed')) return;
+      element.classList.remove('pressed');
+      if (action !== 'fullscreen') this.onAction(action, false);
+    };
+    element.addEventListener('pointerup', lift);
+    element.addEventListener('pointercancel', lift);
+  }
+
+  /** What the fingers and the lever ask of the vehicle, or null when they ask nothing. */
+  input() {
+    if (!this.fingers.size && !this.lever) return null;
+    return touchDrive([...this.fingers.values()], this.lever, this.p);
+  }
+
+  /** Pressed pedals lit, the steering knob where the wheel is, the lever knob at its position. */
   redraw() {
     const fingers = [...this.fingers.values()];
     for (const element of this.root.querySelectorAll('[data-zone]')) {
@@ -88,8 +170,27 @@ export class TouchControls {
         fingers.some((f) => f.zone === el.dataset.zone),
       );
     }
-    const drive = touchDrive(fingers, this.p);
+    const drive = touchDrive(fingers, 0, this.p);
     const steer = Number(drive.right) - Number(drive.left);
-    if (this.knob) this.knob.style.transform = `translateX(${steer * this.p.steerTravel}px)`;
+    const knob = /** @type {HTMLElement | null} */ (this.root.querySelector('[data-zone=steer] .knob'));
+    if (knob) knob.style.transform = `translateX(${steer * this.p.steerTravel}px)`;
+    const handle = /** @type {HTMLElement | null} */ (this.root.querySelector('[data-zone=lever] .knob'));
+    const lever = this.rects.lever;
+    if (handle && lever)
+      handle.style.transform = `translateY(${(-this.lever * (lever.h - handle.offsetHeight)) / 2}px)`;
+    this.root.classList.toggle('traction', this.lever > 0);
+    this.root.classList.toggle('braking', this.lever < 0);
   }
+}
+
+/** Fullscreen and landscape for the game, or back to the page. */
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    void document.exitFullscreen();
+    return;
+  }
+  void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() =>
+    // most browsers lock the orientation only in fullscreen, and some never (they keep the rotation hint)
+    screen.orientation?.lock?.('landscape').catch(() => undefined),
+  );
 }
