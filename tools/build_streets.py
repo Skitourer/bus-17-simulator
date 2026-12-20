@@ -104,6 +104,7 @@ from streets import (
     clear_trees,
     clip_building,
     crossings,
+    deck_area,
     deck_line,
     edge_lines,
     flat_vertices,
@@ -484,6 +485,9 @@ class World:
     track_beds: list[tuple[RoadEdge, Profile]]  # their edges and profiles
     beds: BaseGeometry  # their flat beds
     axes: BaseGeometry  # their axes
+    # the junctions and the bridge decks and tunnel floors (the vehicles drive over the ground there, #150):
+    # no cross slope is measured there
+    unmeasured: BaseGeometry
     terraces: TerracedRoads | None = None
 
 
@@ -560,6 +564,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     bed_profiles = track_profiles(beds, terrain, heights, near_tracks, deck_heights, beside)
     zebras = crossings(edges, radii, mapped, signalised)
     print(f'  {len(mapped)} passages pietons OSM, {len(zebras)} bandes de passage')
+    junctions = union_all([ShapelyPoint(ends[k]).buffer(r + JUNCTION_MARGIN) for k, r in radii.items()])
     return World(
         terrain=terrain,
         edges=edges,
@@ -570,7 +575,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         tunnels=tunnels,
         openings=openings,
         sidewalks=sidewalks,
-        junctions=union_all([ShapelyPoint(ends[k]).buffer(r + JUNCTION_MARGIN) for k, r in radii.items()]),
+        junctions=junctions,
         marks=group_by_tile([(line, False) for line in centre_lines(edges, radii)], bx0, by0),
         lanes=lines_by_tile(lane_lines(edges, radii), bx0, by0),
         rims=lines_by_tile(edge_lines(edges, radii), bx0, by0),
@@ -591,6 +596,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         track_beds=list(zip(beds, bed_profiles, strict=True)),
         beds=bed_area,
         axes=MultiLineString([e.coords for e in beds]),
+        unmeasured=union_all([junctions, deck_area([e for e, _ in bridges] + [edges[k] for k in tunnels])]),
     )
 
 
@@ -665,7 +671,10 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
     )
     # measured on the final ground: the track beds may set a road vertex beside them (#153)
     if on_ground is not None:
-        slopes = road_cross_slopes(ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, w.junctions)
+        # a ground triangle under a deck or a tunnel floor is driven over, not on (#150)
+        slopes = road_cross_slopes(
+            ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, clip(w.unmeasured, near)
+        )
     road = local if isinstance(local, Polygon | MultiPolygon) else Polygon()
     road = MultiPolygon(polygon_parts(road.difference(w.openings)))
     pieces = split_pieces(road, terraces.area, ox, oy, n)

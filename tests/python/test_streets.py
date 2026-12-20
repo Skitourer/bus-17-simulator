@@ -29,6 +29,7 @@ from streets import (
     clear_trees,
     clip_building,
     crossings,
+    deck_area,
     deck_line,
     edge_lines,
     flat_vertices,
@@ -42,6 +43,7 @@ from streets import (
     load_edges,
     natural_profiles,
     node_heights,
+    paired_carriageways,
     passage_zone,
     rings_of,
     road_cross_slopes,
@@ -113,6 +115,27 @@ def test_dual_carriageways_share_their_height_across() -> None:
     pe, pw = road_profiles([east, west], terrain)
     assert pe.at(100) == pytest.approx(pw.at(100), abs=0.05)
     assert pe.at(100) == pytest.approx(200.75, abs=0.05)
+
+
+def test_paired_carriageways_meet_again_after_their_node_ties_but_keep_their_ends() -> None:
+    # the two carriageways were shifted on their own by their nodes: 0.4 m apart along the road (#150)
+    oneway = frozenset({'oneway'})
+    east = edge(1, 2, [(-100.0, 0.0), (100.0, 0.0)], oneway, 7.0)
+    west = edge(3, 4, [(100.0, 10.0), (-100.0, 10.0)], oneway, 7.0)
+    s = np.linspace(0.0, 200.0, 41)
+    low, high = Profile(s, np.full(41, 200.0)), Profile(s, np.full(41, 200.4))
+    pe, pw = paired_carriageways([east, west], [low, high])
+    assert pe.at(100.0) == pytest.approx(pw.at(100.0), abs=0.01)
+    assert pe.at(100.0) == pytest.approx(200.2, abs=0.01)
+    # the ends keep the heights of their nodes
+    assert (pe.z[0], pe.z[-1], pw.z[0], pw.z[-1]) == pytest.approx((200.0, 200.0, 200.4, 200.4))
+
+
+def test_deck_area_is_the_carriageway_of_the_decks_cut_square() -> None:
+    deck = RoadEdge(1, 2, 8.0, frozenset({'bridge'}), [(0.0, 0.0), (100.0, 0.0)])
+    area = deck_area([deck])
+    assert area.area == pytest.approx(800.0)
+    assert area.bounds == pytest.approx((0.0, -4.0, 100.0, 4.0))
 
 
 def test_hairpin_legs_and_distant_roads_keep_their_heights() -> None:

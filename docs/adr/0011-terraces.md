@@ -21,6 +21,11 @@ up to 120 % (#92, #108). A bank cannot separate them: there is no room between t
 - In the game, `Ground.h()` returns the terrace height inside a terrace, so the bus, the traffic,
   the markings and the road pieces sit on it. A stone retaining wall with a low parapet stands
   along its sides where the ground is lower (`world.retainingWall*` settings).
+- Update (#150): after the node ties and the grade limits, the two carriageways of a road take
+  their mean height again (`paired_carriageways`, easing in over 30 m from each end): each was
+  shifted on its own, up to 0.5 m apart along the A41 at Venon. The build check no longer counts
+  the ground triangles under a bridge deck or a tunnel floor (`deck_area`): the vehicles drive on
+  the deck there, and the deck hides them.
 
 ## Consequences
 
