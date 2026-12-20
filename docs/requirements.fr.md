@@ -324,3 +324,10 @@ Le prototype garde la **pseudo-3D façon OutRun**. Pistes pour plus tard (la 3D 
 | Cockpit : signalisation « arrêt demandé », heure d'arrivée prévue au prochain arrêt, nom du prochain arrêt, annonces sonores | GAME-03, SND-01                                      |
 | Panneau d'information voyageur linéaire (précédente / prochaine / suivante)                                                  | GAME-04 (synoptique)                                 |
 | Abris de bus                                                                                                                 | GFX-08                                               |
+
+## 13. Idées
+
+Idées de la liste du propriétaire (`idees.txt`, reprise ici le 20/12/2026) qu'aucune exigence ne couvre encore. Le suivi détaillé est dans les issues GitHub (#n).
+
+- Bâtiments plus riches et monuments dessinés à la main (#16).
+- Mode deux joueurs en coopération, écran partagé verticalement ou horizontalement (#51).
