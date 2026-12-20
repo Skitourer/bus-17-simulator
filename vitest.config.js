@@ -62,6 +62,7 @@ export default defineConfig({
         'src/hd2d/tilt.js',
         'src/settings/settings.js',
         'src/settings/preferences.js',
+        'src/settings/overrides.js',
       ],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },

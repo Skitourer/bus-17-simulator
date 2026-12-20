@@ -49,3 +49,16 @@ the pure modules imported the bus size from a rendering module (#28).
   the values they replace, so every tunable value still lives in one file.
 - Rejected: one full set of values per level (the middle level would duplicate the base
   values and drift from them).
+
+## Update 2026-12-20: every parameter on a settings page (#238)
+
+- `settings.html` lists every entry of `game.json` and keeps the changed values in the browser
+  (`localStorage` key `bus17.overrides`, `src/settings/overrides.js`): one flat JSON object from a
+  parameter path to its value, `{"drive.maxSpeed": 70}`. Only the changes are stored, so a new or
+  changed default of the file still applies to every other value.
+- Each stored value is checked against its entry like the file (type, bounds, integer); a refused or
+  unknown one is dropped when read back. The game lays the changes over the file before validating it;
+  the menu and the settings page read the file alone, so a change that breaks the game can always be
+  reset.
+- Rejected: storing a full copy of the file (it would hide later changes of the defaults); the same
+  nested layout as the file (more code to walk and merge, nothing gained for a flat list of changes).
