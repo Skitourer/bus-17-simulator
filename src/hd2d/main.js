@@ -35,6 +35,7 @@ import { busGeometry } from './trailer.js';
 import { obstacles } from './drive.js';
 import { Post } from './post.js';
 import { splitRender, splitScreen, viewAt } from './split.js';
+import { TouchControls } from './touchControls.js';
 import { points, ranking, recordStop } from './score.js';
 import { FreeFly, findStop, stepStop, turboDrive } from './debug.js';
 import { StopService, drawService, serviceSeed } from './stops.js';
@@ -152,6 +153,11 @@ const music = createMusic();
 playMusic(music, menuMusicGain(preferences.volume, S.audio));
 /** every player of the game, one per seat of the address; the world lives around all of them (#51) */
 const players = P.players.map((seat) => new Player(S, seat));
+/** touch controls for a single bus driver (#281); trams and split screens come with lot 2 */
+const touch =
+  players.length === 1 && !players[0].isTram
+    ? new TouchControls(/** @type {HTMLElement} */ (document.getElementById('touch')), S.touch)
+    : null;
 // three or four views draw the city three or four times: a nearer horizon, mirrors drawn less often (#51)
 const { mirrorInterval, ...viewRange } = splitRender(S.render, S.splitScreen, players.length);
 Object.assign(S.render, viewRange);
@@ -1761,7 +1767,8 @@ function tramFlash(tram) {
 function playerInput(k) {
   if (P.auto) return autopilot();
   if (flying) return { up: false, down: false, left: false, right: false };
-  return combineInput(players[k].keys, players[k].padInput);
+  const keysAndPad = combineInput(players[k].keys, players[k].padInput);
+  return k === 0 ? combineInput(keysAndPad, touch?.input() ?? null) : keysAndPad;
 }
 
 /**

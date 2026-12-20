@@ -235,6 +235,11 @@
     "onBoard": "{count} voyageurs à bord",
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
+  "touch": {
+    "steer": "Volant : glisse le pouce à gauche ou à droite",
+    "brake": "Frein",
+    "accelerate": "Accélérateur"
+  },
   "toast": {
     "serviceStart": "Service de {time} vers {stop}",
     "nextStop": "Prochain arrêt : {stop}",
