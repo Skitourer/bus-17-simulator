@@ -18,8 +18,8 @@ The configuration is in `release-please-config.json` (release type `node`, one p
 the manifest holds the current version, 0.1.0 at the start.
 
 The workflow writes with the token of a dedicated GitHub App, never with `GITHUB_TOKEN` (pull requests
-it opens would not run CI) nor with the owner's account. Without the App secrets, the workflow fails
-with a message pointing here.
+it opens would not run CI) nor with the owner's account. Without the App setup (its id and private
+key), the workflow fails with a message pointing here.
 
 ## One-time setup (owner)
 
@@ -27,8 +27,9 @@ with a message pointing here.
    `bus17-release-bot`: no webhook, repository permissions **Contents: read and write** and
    **Pull requests: read and write**, installable only on this account.
 2. Generate a private key for it, then install the App on this repository only.
-3. Add two repository secrets (Settings → Secrets and variables → Actions): `RELEASE_APP_ID` (the App
-   ID shown on the App page) and `RELEASE_APP_PRIVATE_KEY` (the whole `.pem` file).
+3. In Settings → Secrets and variables → Actions, add the repository **variable** `RELEASE_APP_ID`
+   (the App ID shown on the App page; an id is not secret) and the repository **secret**
+   `RELEASE_APP_PRIVATE_KEY` (the whole `.pem` file).
 4. Create the two labels release-please uses to follow its PRs: `autorelease: pending` and
    `autorelease: tagged`.
 5. If `main` protection limits who may push, allow the App (release-please pushes its branch

@@ -18,8 +18,8 @@ La configuration est dans `release-please-config.json` (type `node`, un seul paq
 manifeste garde la version courante, 0.1.0 au départ.
 
 Le workflow écrit avec le jeton d'une GitHub App dédiée, jamais avec `GITHUB_TOKEN` (les PR qu'il
-ouvrirait ne lanceraient pas la CI) ni avec le compte du propriétaire. Sans les secrets de l'App, le
-workflow échoue avec un message qui renvoie ici.
+ouvrirait ne lanceraient pas la CI) ni avec le compte du propriétaire. Sans la configuration de l'App
+(son identifiant et sa clé privée), le workflow échoue avec un message qui renvoie ici.
 
 ## Mise en place, une fois (propriétaire)
 
@@ -27,8 +27,9 @@ workflow échoue avec un message qui renvoie ici.
    `bus17-release-bot` : sans webhook, permissions de dépôt **Contents : read and write** et
    **Pull requests : read and write**, installable seulement sur ce compte.
 2. Lui générer une clé privée, puis installer l'App sur ce seul dépôt.
-3. Ajouter deux secrets de dépôt (Settings → Secrets and variables → Actions) : `RELEASE_APP_ID`
-   (l'App ID affiché sur la page de l'App) et `RELEASE_APP_PRIVATE_KEY` (tout le fichier `.pem`).
+3. Dans Settings → Secrets and variables → Actions, ajouter la **variable** de dépôt `RELEASE_APP_ID`
+   (l'App ID affiché sur la page de l'App ; un identifiant n'est pas secret) et le **secret** de dépôt
+   `RELEASE_APP_PRIVATE_KEY` (tout le fichier `.pem`).
 4. Créer les deux labels que release-please utilise pour suivre ses PR : `autorelease: pending` et
    `autorelease: tagged`.
 5. Si la protection de `main` limite qui peut pousser, autoriser l'App (release-please pousse sa
