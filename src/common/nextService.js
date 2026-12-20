@@ -33,6 +33,18 @@ export function returnRoutes(line, fromRoute, maxGap) {
 }
 
 /**
+ * What a gamepad action does on the terminus screen (#232): the main button (the doors one, A) takes the
+ * offered service, or goes back to the menu when none is offered; the back button (menu, B) goes back to
+ * the menu; any other action does nothing there.
+ * @param {string} action @param {boolean} offered whether a next service is offered
+ * @returns {'accept' | 'menu' | null}
+ */
+export function terminusChoice(action, offered) {
+  if (action === 'doors') return offered ? 'accept' : 'menu';
+  return action === 'menu' ? 'menu' : null;
+}
+
+/**
  * First departure of the opposite direction from the terminus of `fromRoute` at `now` or later, on the
  * service date `ymd`; null when none is left that day. `now` is the service clock: seconds since the
  * midnight of the service date, past 86400 after midnight like the GTFS times ("25:10").

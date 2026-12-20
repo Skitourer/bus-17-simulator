@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { nextService, returnRoutes } from '../../src/common/nextService.js';
+import { nextService, returnRoutes, terminusChoice } from '../../src/common/nextService.js';
 
 /**
  * Fictitious route: its stops along the x axis.
@@ -119,5 +119,21 @@ describe('nextService', () => {
 
   it('gives null when no route of the other direction starts at the terminus', () => {
     expect(nextService(LINE, 3, MONDAY, at('07:00'), GAP)).toBeNull();
+  });
+});
+
+describe('terminusChoice', () => {
+  it('takes the offered service with the main button and goes back to the menu with the back button', () => {
+    expect(terminusChoice('doors', true)).toBe('accept');
+    expect(terminusChoice('menu', true)).toBe('menu');
+  });
+
+  it('goes back to the menu with either button when no service is offered', () => {
+    expect(terminusChoice('doors', false)).toBe('menu');
+    expect(terminusChoice('menu', false)).toBe('menu');
+  });
+
+  it('ignores the other actions', () => {
+    expect(terminusChoice('camera', true)).toBeNull();
   });
 });
