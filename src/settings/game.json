@@ -2191,9 +2191,15 @@
       "doc": "Width of the Tour Perret at the platform as a share of its base."
     },
     "towerColor": {
-      "value": "#cfc7b6",
+      "value": "#b3ab92",
       "unit": "colour",
-      "doc": "Concrete of the Tour Perret."
+      "doc": "Concrete of the Tour Perret, a warm beige grey in daylight.",
+      "source": "Wikimedia Commons, File:Parc_Paul_Mistral_-_tour_Perret.jpg (Simdaperce, CC BY-SA 3.0), shaft in sunlight #b5ae93"
+    },
+    "towerOpeningColor": {
+      "value": "#2e3136",
+      "unit": "colour",
+      "doc": "Shadowed openings of the lantern of the Tour Perret."
     },
     "wallHeight": {
       "value": 7,
@@ -2210,9 +2216,10 @@
       "doc": "Thickness of the walls of the Bastille fortifications."
     },
     "wallColor": {
-      "value": "#b3a891",
+      "value": "#b9b6ab",
       "unit": "colour",
-      "doc": "Limestone of the Bastille fortifications."
+      "doc": "Pale grey limestone of the Bastille fortifications, between their shaded and sunlit faces.",
+      "source": "Wikimedia Commons, File:Fortifications_Bastille_-_Grenoble.JPG (Milky, CC BY-SA 3.0), #787975 in shade, and File:Fort_de_la_Bastille_-_Grenoble.JPG (Milky, public domain), #d2ccb8 in sunlight"
     },
     "cableSpeed": {
       "value": 6,
@@ -2293,26 +2300,66 @@
       "doc": "Distance from the cable down to the centre of a cabin."
     },
     "cabinColor": {
-      "value": "#8fc7dc",
+      "value": "#7d6a5c",
       "unit": "colour",
-      "doc": "Tinted glass of the cabins."
+      "doc": "Smoked bronze glass of the upper part of the cabins (the « bulles »).",
+      "source": "Wikimedia Commons, File:Bulles_du_téléphérique_de_Grenoble_(2).jpg (Anfrx, CC BY-SA 4.0)"
+    },
+    "cabinShellColor": {
+      "value": "#cdbca2",
+      "unit": "colour",
+      "doc": "Cream shell of the lower part of the cabins.",
+      "source": "Wikimedia Commons, File:Bulles_du_téléphérique_de_Grenoble_(2).jpg (Anfrx, CC BY-SA 4.0), #9b8672 in the shade under the cabins"
+    },
+    "cabinShell": {
+      "value": 0.35,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Share of the cabin height taken by its opaque lower shell, below the glass.",
+      "source": "Wikimedia Commons, File:Bulles_du_téléphérique_de_Grenoble_(2).jpg (Anfrx, CC BY-SA 4.0)"
+    },
+    "cabinHangerColor": {
+      "value": "#c43a32",
+      "unit": "colour",
+      "doc": "Red painted hangers of the cabins.",
+      "source": "Wikimedia Commons, File:Bulles_du_téléphérique_de_Grenoble_(2).jpg (Anfrx, CC BY-SA 4.0)"
+    },
+    "pylonColor": {
+      "value": "#5d6066",
+      "unit": "colour",
+      "doc": "Grey steel of the pylon and of its cross-arm."
+    },
+    "cableColor": {
+      "value": "#2b2d31",
+      "unit": "colour",
+      "doc": "Carrying cables of the cable car."
     }
   },
   "monuments": {
     "stone": {
-      "value": "#c9bea6",
+      "value": "#c8c3b5",
       "unit": "colour",
-      "doc": "Limestone of the churches and of the fort buildings drawn by hand."
+      "doc": "Pale limestone of the fort buildings and of the stone churches (cathedral nave, Saint-Hugues) in daylight.",
+      "source": "Wikimedia Commons, File:Fort_de_la_Bastille_-_Grenoble.JPG (Milky, public domain), #d2ccb8; Wikimedia Commons, File:Grenoble_Cathédrale_Notre-Dame_Extérieure_Facade_1.jpg (Zairon, CC BY-SA 4.0), porch #7d7b7d in shade"
     },
     "brick": {
-      "value": "#a8543a",
+      "value": "#957868",
       "unit": "colour",
-      "doc": "Brick of the Collégiale Saint-André and of the cathedral bell tower."
+      "doc": "Brownish pink brick of the Collégiale Saint-André and of the cathedral bell tower, lightened to daylight.",
+      "source": "Wikimedia Commons, File:At_Grenoble_2025_222.jpg (Mike Peel, CC BY-SA 4.0), overcast, walls #74665c; Wikimedia Commons, File:Grenoble_Cathédrale_Notre-Dame_Extérieure_Facade_1.jpg (Zairon, CC BY-SA 4.0), tower #382b28 in shade"
+    },
+    "brickSpire": {
+      "value": "#9a9890",
+      "unit": "colour",
+      "doc": "Grey stone spire on the brick bell towers (the octagonal spire of Saint-André).",
+      "source": "Wikimedia Commons, File:At_Grenoble_2025_222.jpg (Mike Peel, CC BY-SA 4.0), overcast, spire #656563"
     },
     "concrete": {
-      "value": "#d4d2cb",
+      "value": "#d2d1ce",
       "unit": "colour",
-      "doc": "Concrete of the town hall."
+      "doc": "Light grey concrete of the three towers of the Île Verte and of the town hall; the town hall tower is in fact a dark grey curtain wall (#5e625f, same photograph), which would need its own style in the landmarks data.",
+      "source": "Wikimedia Commons, File:Parc_Paul_Mistral_-_Grenoble.jpg (Milky, CC BY-SA 3.0), #dcd9d9 in sunlight, #a3a9ab in shade"
     },
     "glass": {
       "value": "#9fb4c0",
