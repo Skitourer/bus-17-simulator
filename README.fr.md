@@ -19,7 +19,7 @@ librement dans les rues.
 - Choisir une ligne, un sens, un jour et un départ de l'horaire réel, puis desservir les arrêts à l'heure.
 - Écran partagé de 1 à 4 joueurs : deux au clavier, les autres à la manette.
 - Des trams qui roulent par cantons, avec les signaux aux aiguillages (#247).
-- Météo choisie dans le menu ou tirée selon la date : sec, pluie ou neige, avec moins d'adhérence (#250).
+- Météo choisie dans le menu ou tirée selon la date : sec, pluie ou neige, avec moins d'adhérence, chaussée mouillée et neige au sol (#250, #254).
 - Une page de réglages complète pour tous les paramètres du jeu, avec remises à zéro et export / import
   JSON (#246).
 - Prendre le volant de n'importe quel bus ou tram en service en cliquant dessus sur la carte (#251).

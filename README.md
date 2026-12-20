@@ -19,7 +19,7 @@ the streets.
 - Pick a line, a direction, a day and a departure of the real timetable, then serve the stops on time.
 - Split screen for 1 to 4 players: two on the keyboard, the others with a gamepad.
 - Trams that run on block sections, with the signals at the switches (#247).
-- Weather chosen in the menu or drawn for the date: dry, rain or snow, with less grip (#250).
+- Weather chosen in the menu or drawn for the date: dry, rain or snow, with less grip, wet streets and snow on the ground (#250, #254).
 - A full settings page for every game parameter, with resets and a JSON export / import (#246).
 - Take over any bus or tram in service by clicking it on the map (#251).
 - At the terminus, the game offers the next service in the other direction (#243).
