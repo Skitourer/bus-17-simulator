@@ -28,6 +28,11 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
   screens (`--hud-scale`).
 - Shown only on touch screens: from the start when the main pointer is coarse, else from the first
   touch; one player only. A device with no fine pointer gets a one-player menu (no split screen).
+- On a touch screen or a short one (`touch.compactHeight`), a compact HUD: the next stop on two lines,
+  a thinner line strip, a small speed panel, a one-line debug panel, the minimap folded behind its
+  button. In the driver's view the top of the cab (ceiling, header over the windscreen, sun blinds,
+  interior mirror) is hidden, as it hides the street on a small screen; the PC keeps it. Hiding these
+  meshes was preferred to lowering the camera, which would have changed the PC view and the mirrors.
 - Sizes, dead zone and travel in `game.json` (`touch`), texts in `fr.json` (`touch`). No dependency.
 
 ## Consequences

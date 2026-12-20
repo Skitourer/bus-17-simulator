@@ -31,6 +31,12 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
 - Affichées seulement sur les écrans tactiles : dès le départ si le pointeur principal est grossier,
   sinon au premier toucher ; un seul joueur. Un appareil sans pointeur fin a un menu à un joueur (pas
   d'écran partagé).
+- Sur un écran tactile ou peu haut (`touch.compactHeight`), un HUD compact : le prochain arrêt sur deux
+  lignes, un bandeau de ligne plus fin, un petit panneau de vitesse, un panneau de débogage sur une
+  ligne, la minicarte repliée derrière son bouton. Dans la vue conducteur le haut de la cabine (plafond,
+  bandeau au-dessus du pare-brise, pare-soleil, rétroviseur intérieur) est masqué, car il cache la rue
+  sur un petit écran ; le PC le garde. Masquer ces maillages a été préféré à baisser la caméra, qui
+  aurait changé la vue PC et les rétroviseurs.
 - Tailles, zone morte et course dans `game.json` (`touch`), textes dans `fr.json` (`touch`). Aucune
   dépendance.
 
