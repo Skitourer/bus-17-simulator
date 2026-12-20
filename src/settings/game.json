@@ -522,7 +522,7 @@
       "unit": "km/h",
       "min": 10,
       "max": 130,
-      "doc": "Bus speed limit on a main road (primary, secondary) in a built-up area, when OSM gives no maxspeed (#266).",
+      "doc": "Bus speed limit on a main road (primary, secondary), when OSM gives no maxspeed for it or its road (#266): most of them are town boulevards, the country main roads have their limit mapped.",
       "source": "Code de la route R413-3: 50 km/h in built-up areas"
     },
     "minor": {
@@ -538,7 +538,7 @@
       "unit": "km/h",
       "min": 10,
       "max": 130,
-      "doc": "Bus speed limit on a road outside the built-up areas, when OSM gives no maxspeed.",
+      "doc": "Bus speed limit on a minor road outside the built-up areas, when OSM gives no maxspeed.",
       "source": "Code de la route R413-2: 80 km/h on two-way roads outside built-up areas (since 2018)"
     },
     "expressway": {
