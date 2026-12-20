@@ -4546,6 +4546,20 @@
       "min": 0.05,
       "max": 5,
       "doc": "Time for the light to settle when a vehicle enters or leaves a tunnel (the eye adapting)."
+    },
+    "coverTolerance": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0,
+      "max": 3,
+      "doc": "The tunnel walls, vault and lights are drawn where the ground over the floor reaches the vault, give or take this (#219): heights are rounded to the dm and the ground grid is 5 m, and the data covers the underpasses 5.55 m over their floor."
+    },
+    "mouthRamp": {
+      "value": 11,
+      "unit": "m",
+      "min": 0,
+      "max": 30,
+      "doc": "Length behind a tunnel mouth that keeps its walls and vault even where the ground is lower (#219): the 5 m ground grid climbs over the headwall within two cells (5 to 10 m behind the mouths of the current data). A longer stretch in the open from a mouth, a floor at grade, gets neither walls nor headwall."
     }
   },
   "gamepad": {
