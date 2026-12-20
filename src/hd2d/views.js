@@ -6,7 +6,7 @@
  */
 
 /** @typedef {import('../settings/settings.js').Settings} Settings */
-/** @typedef {Settings['camera']['cabin']} InteriorView */
+/** @typedef {Settings['camera']['passenger']} InteriorView */
 
 /**
  * Eye position in the bus frame.
@@ -45,21 +45,49 @@ export function showsInsideMirror(tram, splitView) {
 }
 
 /**
+ * The driver's view on the compact HUD of a phone (#281): the eye nearer the windscreen and pitched down,
+ * so that the road fills the middle of a wide, short screen and the roof, header and pillars only frame its
+ * edges. The field of view is set across the screen, never taller than the view of a computer.
+ * @template {Settings['camera']['cabin']} View
+ * @param {View} view @param {number} aspect width / height of the view
+ * @returns {View}
+ */
+export function compactCabView(view, aspect) {
+  const across = (view.compactHorizontalFov * Math.PI) / 360;
+  const fov = (Math.atan(Math.tan(across) / aspect) * 360) / Math.PI;
+  return {
+    ...view,
+    eyeFromFront: view.compactEyeFromFront,
+    eyeHeight: view.compactEyeHeight,
+    pitch: view.compactPitch,
+    fov: Math.min(view.fov, fov),
+  };
+}
+
+/**
  * Screen rectangles of the mirrors (CSS pixels, origin at the top left): the two exterior ones on the left
  * and right edges of the windscreen, the interior one (#42) in the middle at the top of the windscreen.
+ * With the compact HUD of a phone (#281) the exterior ones are smaller and higher, clear of the steering area.
  * @param {number} width @param {number} height screen size @param {Settings['camera']['mirrors']} mirrors
+ * @param {boolean} [compact]
  */
-export function mirrorRects(width, height, mirrors) {
-  const w = Math.round(width * mirrors.widthShare),
+export function mirrorRects(width, height, mirrors, compact = false) {
+  const w = Math.round(width * (compact ? mirrors.compactWidthShare : mirrors.widthShare)),
     h = Math.round(w / mirrors.aspect);
-  const y = Math.round(height * mirrors.top);
+  const y = Math.round(height * (compact ? mirrors.compactTop : mirrors.top));
   const margin = Math.round(width * 0.015);
   const iw = Math.round(width * mirrors.insideWidthShare),
     ih = Math.round(iw / mirrors.insideAspect);
   return {
     left: { x: margin, y, w, h },
     right: { x: width - margin - w, y, w, h },
-    inside: { x: Math.round((width - iw) / 2), y: Math.round(height * mirrors.insideTop), w: iw, h: ih },
+    // on a phone the middle of the top edge holds the touch buttons: the interior mirror moves left of them
+    inside: {
+      x: Math.round(width * (compact ? mirrors.compactInsideCentre : 0.5) - iw / 2),
+      y: Math.round(height * mirrors.insideTop),
+      w: iw,
+      h: ih,
+    },
   };
 }
 

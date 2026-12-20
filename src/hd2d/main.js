@@ -76,7 +76,7 @@ import { drivingRoute, guidanceLanes, guidanceLine, laneSpot, offRoadStretches }
 import { Mirrors } from './mirrors.js';
 import { Player } from './player.js';
 import { INTERIOR_LAYER } from './interior.js';
-import { eyePosition, lookTarget, showsInsideMirror, steeringWheelAngle } from './views.js';
+import { compactCabView, eyePosition, lookTarget, showsInsideMirror, steeringWheelAngle } from './views.js';
 import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
 import { PatrolLog, patrolText, sensorReadings, spotEye } from './patrol.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
@@ -163,10 +163,15 @@ const music = createMusic();
 playMusic(music, menuMusicGain(preferences.volume, S.audio));
 /** every player of the game, one per seat of the address; the world lives around all of them (#51) */
 const players = P.players.map((seat) => new Player(S, seat));
-/** touch controls for a single bus driver (#281); trams and split screens come with lot 2 */
+/** touch controls for a single player (#281): split screens need keyboards or gamepads */
 const touch =
-  players.length === 1 && !players[0].isTram
-    ? new TouchControls(/** @type {HTMLElement} */ (document.getElementById('touch')), S.touch)
+  players.length === 1
+    ? new TouchControls(
+        /** @type {HTMLElement} */ (document.getElementById('touch')),
+        S.touch,
+        players[0].isTram ? 'tram' : 'bus',
+        touchAction,
+      )
     : null;
 // three or four views draw the city three or four times: a nearer horizon, mirrors drawn less often (#51)
 const { mirrorInterval, ...viewRange } = splitRender(S.render, S.splitScreen, players.length);
@@ -580,11 +585,16 @@ function tramStopsOf(tracks, rail, lineId, routeIndex, stops) {
 }
 
 /**
- * The view settings of an inside view: the cab of the tram has its own (#139).
+ * The view settings of an inside view: the cab of the tram has its own (#139); a phone frames the cab
+ * views its own way (#281).
  * @param {(typeof INTERIOR)[number]} id
  */
 function insideView(id) {
-  return player.isTram && id === 'cabin' ? S.camera.tramCabin : S.camera[id];
+  if (id !== 'cabin') return S.camera[id];
+  const view = player.isTram ? S.camera.tramCabin : S.camera.cabin;
+  if (!document.body.classList.contains('compact')) return view;
+  const frame = player.frame;
+  return compactCabView(view, frame.clientWidth / Math.max(1, frame.clientHeight));
 }
 
 /** Side of the doors at the next stop: 1 right, -1 left (the platform of a tram stop). */
@@ -2262,6 +2272,8 @@ function renderView(dt, rect) {
   post.mat.uniforms.blur.value = inside ? 0 : m.blur;
   post.render(scene, camera, inside ? player.bus.interior : null, rect, innerHeight);
   if (inside === 'cabin') {
+    // smaller mirrors on a phone, clear of the touch controls (#281)
+    player.mirrors.compact = document.body.classList.contains('compact');
     // the players in turn, so that the frames stay even
     const refresh = (frameCount + players.indexOf(player)) % mirrorInterval === 0;
     player.mirrors.render(
@@ -2940,7 +2952,7 @@ function debugKeyUp(e) {
 function debugPanel() {
   const c = player.drive.center,
     water = hf.waterLevel(c.x, c.y);
-  $('debugInfo').textContent = t('debug.panel', {
+  const figures = {
     x: c.x.toFixed(1),
     y: c.y.toFixed(1),
     s: player.progress.toFixed(0),
@@ -2956,7 +2968,12 @@ function debugPanel() {
     traffic: traffic.vehicles.length,
     walkers: walkers.people.length,
     sprites: (stress?.shown.sprites ?? 0) + player.crowd.pool.geometry.instanceCount,
-  });
+  };
+  const info = $('debugInfo');
+  // a compact HUD (phone) shows one short line of figures, the whole panel stays in the tooltip (#281)
+  const full = t('debug.panel', figures);
+  info.textContent = document.body.classList.contains('compact') ? t('debug.panelShort', figures) : full;
+  info.title = full;
 }
 
 // ------------------------------------------------------------------ gamepads (#51)
@@ -3281,6 +3298,18 @@ function runAction(action, repeat) {
   return true;
 }
 
+/**
+ * A touch button (#281): it runs its action like its key, and the horn sounds while the finger stays on it.
+ * @param {Exclude<import('../common/touch.js').TouchButton, 'fullscreen'>} action @param {boolean} down
+ */
+function touchAction(action, down) {
+  if (!running || reportOpen()) return;
+  if (down) withPlayer(0, () => runAction(action, false));
+  else if (action === 'horn') sounds[0].hornStop();
+  // the speed panel shows again outside the cab: the steering area leaves it room
+  if (action === 'camera' && down) touch?.place();
+}
+
 /** Actions of the game keys shared by every player (#51). */
 const SHARED_ACTIONS = /** @type {const} */ (['map', 'pause', 'menu']);
 
@@ -3372,7 +3401,9 @@ function storage() {
 async function boot() {
   try {
     await initI18n({ language: preferences.language, bindings, seats, pad: padBindings });
-    return applyPreferences(await loadSettings(storage()), preferences);
+    // a touch screen with no mouse is a phone or a tablet: the phone preset applies unless the player says no
+    const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+    return applyPreferences(await loadSettings(storage()), preferences, touchOnly);
   } catch (e) {
     showLoadError(e);
     throw e;

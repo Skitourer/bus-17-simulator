@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   eyePosition,
   lookTarget,
+  compactCabView,
   mirrorRects,
   showsInsideMirror,
   steeringWheelAngle,
@@ -40,6 +41,14 @@ describe('views from inside the bus', () => {
     expect(left.x).toBe(1280 - right.x - right.w);
   });
 
+  it('makes the exterior mirrors of a phone smaller and higher, above the steering area', () => {
+    const m = SETTINGS.camera.mirrors;
+    const phone = mirrorRects(844, 390, m, true);
+    const pc = mirrorRects(844, 390, m);
+    expect(phone.left.w).toBeLessThan(pc.left.w);
+    expect(phone.left.y + phone.left.h).toBeLessThan(390 * (1 - SETTINGS.touch.steerHeight));
+  });
+
   it('puts the interior mirror in the middle at the top of the windscreen (#42)', () => {
     const m = SETTINGS.camera.mirrors;
     const { left, right, inside } = mirrorRects(1280, 720, m);
@@ -74,5 +83,25 @@ describe('showsInsideMirror', () => {
   it('shows no interior mirror in the cab of a tram, solo or split screen', () => {
     expect(showsInsideMirror(true, false)).toBe(false);
     expect(showsInsideMirror(true, true)).toBe(false);
+  });
+});
+
+describe('compactCabView', () => {
+  const cab = SETTINGS.camera.cabin;
+
+  it('brings the eye nearer the windscreen and pitches it down, on a phone only', () => {
+    const view = compactCabView(cab, 844 / 390);
+    expect(view.eyeFromFront).toBe(cab.compactEyeFromFront);
+    expect(view.eyeFromFront).toBeLessThan(cab.eyeFromFront);
+    expect(view.pitch).toBeGreaterThan(cab.pitch);
+    expect(view.eyeSide).toBe(cab.eyeSide);
+    expect(cab.eyeFromFront).toBe(1);
+  });
+
+  it('sets the field of view across the screen, never taller than on a computer', () => {
+    const wide = compactCabView(cab, 2);
+    const across = 2 * Math.atan(Math.tan((wide.fov * Math.PI) / 360) * 2);
+    expect((across * 180) / Math.PI).toBeCloseTo(cab.compactHorizontalFov);
+    expect(compactCabView(cab, 1).fov).toBe(cab.fov);
   });
 });

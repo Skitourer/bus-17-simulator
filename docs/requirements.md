@@ -31,14 +31,14 @@ Browser game of driving a line bus, with an **OutRun-style pseudo-3D** rendering
 
 ## 2. General constraints
 
-| ID     | Requirement                                                                                                                                                                                        | Priority | Status                 |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------- |
-| GEN-01 | Runs in a recent browser, on **PC only for now** (phone/landscape planned later).                                                                                                                  | P0       | DONE (PC)              |
-| GEN-02 | Works offline once loaded (no external resource required at run time, apart from the font).                                                                                                        | P1       | TO DO                  |
-| GEN-03 | 60 frames/s targeted on an average PC and a recent phone.                                                                                                                                          | P0       | TO DO (to be measured) |
-| GEN-04 | No heavy dependency: native 2D canvas, no 3D engine.                                                                                                                                               | P0       | DONE                   |
-| GEN-05 | Interface and texts in French; stop names in the local language of the city.                                                                                                                       | P0       | DONE                   |
-| GEN-06 | Published on GitHub on 24/11/2026 (conventions: `AGENTS.md`). **Engine restarted from scratch as ES modules** (§7) on 22/11/2026; `bus17-outrun.html` kept as the reference proof of concept (§9). | P0       | IN PROGRESS            |
+| ID     | Requirement                                                                                                                                                                                        | Priority | Status                                                                                                                |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| GEN-01 | Runs in a recent browser, on PC and on a phone in **landscape** (one player by touch, fullscreen button, a hint to turn a phone held upright; #281).                                               | P0       | DONE (PC, phone to measure)                                                                                           |
+| GEN-02 | Works offline once loaded (no external resource required at run time, apart from the font).                                                                                                        | P1       | TO DO                                                                                                                 |
+| GEN-03 | 60 frames/s targeted on an average PC and a recent phone.                                                                                                                                          | P0       | IN PROGRESS: phone preset (#281); C3, phone emulation, CPU ×6: 12 → 37 fps (Android phone: 13 fps before, to confirm) |
+| GEN-04 | No heavy dependency: native 2D canvas, no 3D engine.                                                                                                                                               | P0       | DONE                                                                                                                  |
+| GEN-05 | Interface and texts in French; stop names in the local language of the city.                                                                                                                       | P0       | DONE                                                                                                                  |
+| GEN-06 | Published on GitHub on 24/11/2026 (conventions: `AGENTS.md`). **Engine restarted from scratch as ES modules** (§7) on 22/11/2026; `bus17-outrun.html` kept as the reference proof of concept (§9). | P0       | IN PROGRESS                                                                                                           |
 
 ---
 
@@ -159,13 +159,13 @@ Structure of a theme (to be kept in the code):
 
 ### 4.4 Controls and sound
 
-| ID      | Requirement                                                                                                            | Priority | Status                      |
-| ------- | ---------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------- |
-| CTRL-01 | PC: ZQSD or arrows. Up = accelerate; Down = brake then, after a new press when stopped, reverse; Left/Right = turn.    | P0       | DONE (ZQSD + WASD + arrows) |
-| CTRL-02 | Phone: **touch steering wheel** (instead of the arrows) + accelerator / brake pedals. **Postponed — PC only for now.** | P2       | TO DO                       |
-| CTRL-03 | C key / "City" button: change city (prototype only).                                                                   | —        | DONE                        |
-| CTRL-04 | Camera switch key / button (see GFX-06).                                                                               | P0       | TO DO                       |
-| SND-01  | Simple sound: engine, brakes, doors, stop announcement. Audio starts after a user interaction.                         | P1       | TO DO                       |
+| ID      | Requirement                                                                                                                                                                                                  | Priority | Status                      |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------- |
+| CTRL-01 | PC: ZQSD or arrows. Up = accelerate; Down = brake then, after a new press when stopped, reverse; Left/Right = turn.                                                                                          | P0       | DONE (ZQSD + WASD + arrows) |
+| CTRL-02 | Phone: **touch steering slider** (thumb slid sideways, ADR 0021) + accelerator / brake pedals; tram lever with a neutral notch; buttons for the doors, horn or gong, view, pause, map and fullscreen (#281). | P2       | DONE                        |
+| CTRL-03 | C key / "City" button: change city (prototype only).                                                                                                                                                         | —        | DONE                        |
+| CTRL-04 | Camera switch key / button (see GFX-06).                                                                                                                                                                     | P0       | TO DO                       |
+| SND-01  | Simple sound: engine, brakes, doors, stop announcement. Audio starts after a user interaction.                                                                                                               | P1       | TO DO                       |
 
 ### 4.5 Physics (prototype, indicative values)
 

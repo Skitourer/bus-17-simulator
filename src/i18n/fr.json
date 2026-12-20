@@ -41,6 +41,7 @@
     "otherDate": "ou une date précise :",
     "noDeparture": "Aucun départ ce jour-là.",
     "start": "Prendre le service ▶",
+    "helpTouch": "Pouce gauche : glisse à gauche ou à droite pour tourner · pouce droit : pédales (ou manipulateur du tram), portes, klaxon et vue · glisse un doigt sur la vue pour tourner autour du bus · tiens le téléphone à l’horizontale, en plein écran si tu peux",
     "helpKeys": "<b>{keyAccelerate}</b> accélérer · <b>{keyBrake}</b> freiner, puis rappuyer à l'arrêt pour reculer · <b>{keySteer}</b> tourner · <b>{keyMap}</b> carte · <b>molette sur la carte</b> zoom · <b>glisser</b> déplacer la carte · <b>{keyPause} / {keyMenu}</b> pause",
     "helpCamera": "<b>molette</b> rapprocher / éloigner la caméra · <b>glisser sur la vue</b> tourner autour du bus · <b>{keyResetView}</b> revenir à la vue · <b>{keyCamera}</b> changer de caméra · <b>{keyReplace}</b> replacer le bus sur le parcours. Suis le tracé vert de la ligne : si tu t'en écartes, le jeu te le signale.",
     "helpStops": "Pour desservir un arrêt : arrête-toi le long du trottoir, la porte avant à hauteur de l'abri. Les portes s'ouvrent toutes seules.",
@@ -100,6 +101,11 @@
     "splitHelp": "À deux joueurs, les vues côte à côte ou l'une au-dessus de l'autre. À trois ou quatre, l'écran est coupé en quatre.",
     "split_sideBySide": "Côte à côte",
     "split_stacked": "L'une au-dessus de l'autre",
+    "phone": "Réglages pour téléphone",
+    "phoneHelp": "Image moins fine, vue moins lointaine, moins de voitures et de piétons, pour un jeu fluide sur téléphone. Automatique : sur un écran tactile sans souris.",
+    "phone_auto": "Automatique",
+    "phone_on": "Toujours",
+    "phone_off": "Jamais",
     "announcements": "Annonces des arrêts",
     "announcementsHelp": "Une voix annonce le prochain arrêt à la fermeture des portes (voix du navigateur).",
     "keys": "Touches",
@@ -251,7 +257,18 @@
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
     "brake": "Frein",
-    "accelerate": "Accélérateur"
+    "accelerate": "Accélérateur",
+    "lever": "Manipulateur : vers le haut traction, vers le bas freinage ; il reste où le doigt le laisse",
+    "traction": "Traction",
+    "leverBrake": "Frein",
+    "doors": "Portes",
+    "horn": "Klaxon",
+    "gong": "Gong",
+    "camera": "Vue",
+    "pause": "Pause",
+    "map": "Carte",
+    "fullscreen": "Plein écran",
+    "turnPhone": "Tourne ton téléphone à l’horizontale pour conduire"
   },
   "toast": {
     "serviceStart": "Service de {time} vers {stop}",
@@ -288,6 +305,7 @@
     "passenger": "Passager"
   },
   "debug": {
+    "panelShort": "{fps} i/s · {calls} appels · {triangles} k triangles · {tiles} tuiles",
     "panel": "x {x} · y {y} · s {s} m · sol {ground} m · eau {water} · {fps} i/s · {calls} appels · {triangles} k triangles · {models} modèles · {sprites} sprites · {buses} autres bus en service · {tiles} tuiles détaillées · soleil {sun}° · {traffic} véhicules · {walkers} piétons",
     "noWater": "—",
     "keys": "<b>DEBUG</b> · <b>{keyTurbo}</b> turbo · <b>{keyNextStop} / {keyPreviousStop}</b> arrêt suivant/précédent · <b>clic carte</b> téléporter n'importe où · <b>&stress=200</b> dans l'adresse : 200 véhicules de test · <b>&at=x,y,cap</b> : départ à un point (coordonnées du panneau) · <b>&eye=x,y,hauteur,cap,plongée</b> : vol libre depuis un point de vue · <b>{keyGhost}</b> collisions · <b>{keyReport}</b> signaler un défaut · <b>{keyFly}</b> vol libre (<b>{keyMove}</b>, <b>{keyFlyUp} / {keyFlyDown}</b> monter/descendre, <b>souris</b> regarder, <b>{keyLand}</b> poser le bus) · <b>{keyEarlierLight} / {keyLaterLight}</b> lumière plus tôt / plus tard · <b>{keyDebug}</b> quitter le debug",
