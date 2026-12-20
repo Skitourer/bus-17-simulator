@@ -70,8 +70,11 @@ import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './rep
 import { PatrolLog, patrolText, sensorReadings } from './patrol.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
+import { nextService, terminusChoice } from '../common/nextService.js';
+import { gameQuery } from '../common/seats.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
+import { OVERRIDES_KEY } from '../settings/overrides.js';
 import { bodyTilt, slopeAlong } from './tilt.js';
 import {
   assignPads,
@@ -84,7 +87,15 @@ import {
 } from '../common/gamepad.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { Mixer, SoundPlayer } from './audio.js';
-import { doorSound, masterGain, menuMusicGain, reverseAlarm, stopBell, viewPan } from './sounds.js';
+import {
+  announcesDirection,
+  doorSound,
+  masterGain,
+  menuMusicGain,
+  reverseAlarm,
+  stopBell,
+  viewPan,
+} from './sounds.js';
 import { createMusic, fadeOutMusic, playMusic } from '../common/music.js';
 import { blinkOn } from './indicators.js';
 import {
@@ -320,6 +331,10 @@ const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0]);
 for (const one of players) one.clockOffset = one.departure - clock.t0;
 /** date of the game "YYYYMMDD" (#55), from the URL or the service @type {string} */
 let gameDate = P.date;
+/** service date "YYYYMMDD" whose timetable the game runs, set once the line is read @type {string} */
+let timetableDay = '';
+/** the terminus screen of a solo game (#232): how to take the offered service, null when none @type {{accept: (() => void) | null} | null} */
+let terminusScreen = null;
 /** debug mode: shift of the light from the clock (s) */
 let lightShift = 0;
 /** sun elevation of the last daylight update (°), for the debug panel */
@@ -714,6 +729,7 @@ async function load() {
     );
   // the service date of the timetable; without one, the first day type of the first player's line
   const serviceDay = P.day || dayTypeDates(first.line.calendar, new Date())[0]?.date || '';
+  timetableDay = serviceDay;
   if (networkData) {
     networkRoutes = daySchedule(networkData, serviceDay, S.fleet);
     networkStep = networkData.step;
@@ -1656,10 +1672,13 @@ function announceNextStop() {
     toast(t('toast.endOfService'), 'good');
     finishService();
   }
-  // like the on-board announcements, the line and its direction (its last stop) at every stop
+  // like the on-board announcements, the line and its direction (its last stop) on leaving the first stop
+  // and every few stops after it (#233), the next stop at every stop
   const terminus = player.track.stops[player.track.stops.length - 1]?.name ?? '';
-  const direction = t('speech.direction', { line: player.line.id, terminus });
-  sound().say(st ? `${direction} ${t('speech.nextStop', { stop: st.name })}` : t('speech.terminus'));
+  const direction = announcesDirection(player.service.next, S.announcements.directionEvery)
+    ? t('speech.direction', { line: player.line.id, terminus }) + ' '
+    : '';
+  sound().say(st ? direction + t('speech.nextStop', { stop: st.name }) : t('speech.terminus'));
 }
 
 /**
@@ -2543,7 +2562,12 @@ function pollPads(/** @type {number} */ dt) {
  */
 function usePad(before, pad, dt) {
   const { pressed, released } = padChanges(before, pad, padBindings);
-  for (const action of pressed) runAction(action, false);
+  for (const action of pressed) {
+    const choice = terminusScreen && terminusChoice(action, terminusScreen.accept !== null);
+    if (choice === 'accept') terminusScreen?.accept?.();
+    else if (choice === 'menu') location.href = 'index.html';
+    else runAction(action, false);
+  }
   if (released.includes('horn')) sound().hornStop();
   player.padInput = paused ? null : padDrive(pad, padBindings, S.gamepad);
   const look = padLook(pad, S.gamepad);
@@ -2627,7 +2651,8 @@ function playerPoints() {
  * ends with the ranking once every player is there (#51).
  */
 function finishService() {
-  if (player.finished || players.length === 1) return;
+  if (player.finished) return;
+  if (players.length === 1) return offerNextService();
   player.finished = true;
   player.finalPoints = playerPoints();
   const result = player.hud.result;
@@ -2638,6 +2663,39 @@ function finishService() {
   $('pauseTitle').textContent = t('game.gameOver');
   $('resume').hidden = true;
   setPause(true);
+}
+
+/**
+ * A solo game at its terminus (#232): its points, then the next service of the other direction from there
+ * with the same vehicle, or back to the menu when none is left that day.
+ */
+function offerNextService() {
+  player.finished = true;
+  player.finalPoints = playerPoints();
+  const now = player.time(clock.t);
+  const next = nextService(player.line, player.seat.route, timetableDay, now, S.terminus.returnGap);
+  $('pauseTitle').textContent = t('game.terminusPoints', { points: player.finalPoints });
+  const offer = $('nextService');
+  offer.textContent = next
+    ? t('game.nextService', { stop: next.terminus, time: next.time })
+    : t('game.noNextService', { stop: player.track.stops[player.track.stops.length - 1].name });
+  offer.hidden = false;
+  const go = $('nextGo');
+  go.hidden = !next;
+  const accept = next
+    ? () => {
+        const seat = { line: player.line.id, route: next.route, dep: next.time, bus: P.bus };
+        location.href =
+          'hd2d.html?' + gameQuery({ day: timetableDay, date: P.date }, [seat], () => player.isTram);
+      }
+    : null;
+  go.onclick = accept;
+  terminusScreen = { accept };
+  $('quit').textContent = t('game.backToMenu');
+  $('resume').hidden = true;
+  gameOver = true;
+  setPause(true);
+  (next ? go : $('quit')).focus();
 }
 
 /** Table of the players of a split-screen game on the pause screen, best first (#51). */
@@ -2814,7 +2872,7 @@ function storage() {
 async function boot() {
   try {
     await initI18n({ language: preferences.language, bindings, seats, pad: padBindings });
-    return applyPreferences(await loadSettings(), preferences);
+    return applyPreferences(await loadSettings(storage()), preferences);
   } catch (e) {
     showLoadError(e);
     throw e;
@@ -2827,6 +2885,8 @@ function showLoadError(e) {
   let text = message;
   try {
     text = t('game.loadError', { error: message });
+    // a parameter changed on the settings page (#238) may be the cause: say where to reset it
+    if (storage()?.getItem(OVERRIDES_KEY)) text += ' ' + t('game.overridesHint');
   } catch {
     // the language file itself is missing: show the raw error
   }
