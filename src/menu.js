@@ -63,7 +63,13 @@ try {
 const menuState = parseMenuState(stored);
 /** what each player drives (#51); only the first `playerCount` ones play */
 const seats = menuState.seats;
-let playerCount = menuState.count;
+/**
+ * a phone or a tablet without mouse (#281): one player only, the split screen needs keyboards or gamepads,
+ * and the game shows its touch controls for one player
+ */
+const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+let playerCount = touchOnly ? 1 : menuState.count;
+document.body.classList.toggle('touch-only', touchOnly);
 /** the player whose choices the screen shows */
 let current = 0;
 /** the seat on screen: the line, direction, bus and departure of the current player */
@@ -214,6 +220,7 @@ function fixSeats() {
 
 /** Number of players, then a tab per player when there are several (#51). */
 function renderPlayers() {
+  $('playerChips').closest('section')?.toggleAttribute('hidden', touchOnly);
   chips(
     $('playerChips'),
     Array.from({ length: MAX_PLAYERS }, (_, k) => ({ value: k + 1, label: String(k + 1) })),
@@ -655,6 +662,7 @@ function renderSettings() {
     preferences.split,
     (split) => changePreferences({ split }),
   );
+  $('splitChips').closest('section')?.toggleAttribute('hidden', touchOnly);
   chips(
     $('announcementChips'),
     [

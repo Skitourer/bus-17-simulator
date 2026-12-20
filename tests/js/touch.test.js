@@ -1,13 +1,17 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { steerFromSlide, touchDrive, touchLayout } from '../../src/common/touch.js';
+import { hudScale, leverFromY, steerFromSlide, touchDrive, touchLayout } from '../../src/common/touch.js';
 import { SETTINGS } from './fixtures.js';
 
 const p = SETTINGS.touch;
 
+/** @param {import('../../src/common/touch.js').Rect} a @param {import('../../src/common/touch.js').Rect} b */
+const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 describe('touchLayout', () => {
-  // a phone in landscape
-  const rects = touchLayout(844, 390, p);
+  // a phone in landscape, its header 42 px high and its speed panel scaled down
+  const hud = { top: 42, speed: { w: 124, h: 70 } };
+  const rects = touchLayout(844, 390, p, hud);
 
   it('puts the accelerator at the bottom right with the brake on its left, clear of each other', () => {
     const { brake, accelerate } = rects;
@@ -17,11 +21,69 @@ describe('touchLayout', () => {
     expect(brake.x + brake.w + p.gap).toBeCloseTo(accelerate.x);
   });
 
-  it('gives the pedals at least the 48 px of a touch target, and keeps the steering area left of them', () => {
-    for (const r of [rects.brake, rects.accelerate]) expect(Math.min(r.w, r.h)).toBeGreaterThanOrEqual(48);
+  it('puts the tram lever in the place of the accelerator', () => {
+    expect(rects.lever).toEqual(rects.accelerate);
+  });
+
+  it('gives every control at least the 44 px of a touch target', () => {
+    for (const name of /** @type {const} */ ([
+      'brake',
+      'accelerate',
+      'doors',
+      'horn',
+      'camera',
+      'pause',
+      'map',
+    ]))
+      expect(Math.min(rects[name].w, rects[name].h)).toBeGreaterThanOrEqual(44);
+  });
+
+  it('overlaps neither the minimap, nor the speed panel, nor the header, nor each other', () => {
+    const names = /** @type {const} */ ([
+      'steer',
+      'brake',
+      'accelerate',
+      'doors',
+      'horn',
+      'camera',
+      'pause',
+      'map',
+      'fullscreen',
+      'minimap',
+      'speed',
+    ]);
+    for (const a of names) {
+      expect(rects[a].y).toBeGreaterThanOrEqual(hud.top);
+      for (const b of names) if (a < b) expect(overlap(rects[a], rects[b]), `${a} and ${b}`).toBe(false);
+    }
+  });
+
+  it('keeps every control on the screen, on a short phone too', () => {
+    const short = touchLayout(640, 320, p, { top: 38, speed: { w: 114, h: 64 } });
+    for (const r of Object.values(short)) {
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.w).toBeLessThanOrEqual(640);
+      expect(r.y + r.h).toBeLessThanOrEqual(320);
+    }
+    expect(short.minimap.h).toBeGreaterThanOrEqual(2 * p.buttonSize);
+  });
+
+  it('keeps the steering area left of the speed panel, at the bottom left', () => {
     expect(rects.steer.x).toBe(0);
     expect(rects.steer.y + rects.steer.h).toBe(390);
-    expect(rects.steer.x + rects.steer.w).toBeLessThan(rects.brake.x);
+    expect(rects.steer.x + rects.steer.w).toBeLessThan(rects.speed.x);
+    expect(rects.speed.x + rects.speed.w).toBeLessThan(rects.brake.x);
+  });
+});
+
+describe('hudScale', () => {
+  it('keeps the HUD at full size on a tall screen and scales it down on a short one, not below its minimum', () => {
+    expect(hudScale(900, p)).toBe(1);
+    expect(hudScale(p.hudReferenceHeight / 2 + 60, p)).toBeCloseTo(
+      (p.hudReferenceHeight / 2 + 60) / p.hudReferenceHeight,
+    );
+    expect(hudScale(100, p)).toBe(p.hudMinScale);
   });
 });
 
@@ -41,9 +103,22 @@ describe('steerFromSlide', () => {
   });
 });
 
+describe('leverFromY', () => {
+  const lever = { x: 0, y: 100, w: 100, h: 200 };
+
+  it('pulls at the top, brakes at the bottom, and has a neutral notch in the middle', () => {
+    expect(leverFromY(100, lever, p)).toBe(1);
+    expect(leverFromY(300, lever, p)).toBe(-1);
+    expect(leverFromY(0, lever, p)).toBe(1);
+    expect(leverFromY(200, lever, p)).toBe(0);
+    expect(leverFromY(200 - 100 * p.leverNotch * 0.9, lever, p)).toBe(0);
+    expect(leverFromY(150, lever, p)).toBeCloseTo(0.5);
+  });
+});
+
 describe('touchDrive', () => {
   it('asks nothing without fingers', () => {
-    expect(touchDrive([], p)).toEqual({ up: 0, down: 0, left: 0, right: 0 });
+    expect(touchDrive([], 0, p)).toEqual({ up: 0, down: 0, left: 0, right: 0 });
   });
 
   it('reads several fingers at once: both pedals and the wheel', () => {
@@ -53,6 +128,7 @@ describe('touchDrive', () => {
         { zone: 'accelerate', dx: 40 },
         { zone: 'brake', dx: 0 },
       ],
+      0,
       p,
     );
     expect(drive.up).toBe(1);
@@ -67,9 +143,15 @@ describe('touchDrive', () => {
         { zone: 'steer', dx: -p.steerTravel },
         { zone: 'steer', dx: p.steerTravel },
       ],
+      0,
       p,
     );
     expect(drive.right).toBeCloseTo(1);
     expect(drive.left).toBe(0);
+  });
+
+  it('pulls or brakes with the tram lever, finger or not', () => {
+    expect(touchDrive([], 0.6, p)).toEqual({ up: 0.6, down: 0, left: 0, right: 0 });
+    expect(touchDrive([], -1, p)).toEqual({ up: 0, down: 1, left: 0, right: 0 });
   });
 });

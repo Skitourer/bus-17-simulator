@@ -31,14 +31,14 @@ Jeu de conduite de bus de ligne dans le navigateur, avec un rendu **pseudo-3D fa
 
 ## 2. Contraintes générales
 
-| ID     | Exigence                                                                                                                                                                                           | Priorité | Statut              |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| GEN-01 | Fonctionne dans un navigateur récent, sur **PC uniquement pour l'instant** (téléphone/paysage prévu plus tard).                                                                                    | P0       | FAIT (PC)           |
-| GEN-02 | Fonctionne hors ligne une fois chargé (aucune ressource externe obligatoire à l'exécution, hormis la police).                                                                                      | P1       | À FAIRE             |
-| GEN-03 | 60 images/s visées sur un PC moyen et un téléphone récent.                                                                                                                                         | P0       | À FAIRE (à mesurer) |
-| GEN-04 | Aucune dépendance lourde : canvas 2D natif, pas de moteur 3D.                                                                                                                                      | P0       | FAIT                |
-| GEN-05 | Interface et textes en français ; noms d'arrêts dans la langue locale de la ville.                                                                                                                 | P0       | FAIT                |
-| GEN-06 | Publié sur GitHub le 24/11/2026 (conventions : `AGENTS.md`). **Moteur reparti de zéro en modules ES** (§7) le 22/11/2026 ; `bus17-outrun.html` conservé comme preuve de concept de référence (§9). | P0       | EN COURS            |
+| ID     | Exigence                                                                                                                                                                                           | Priorité | Statut                         |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------ |
+| GEN-01 | Fonctionne dans un navigateur récent, sur PC et sur téléphone à l'**horizontale** (un joueur au tactile, bouton plein écran, invitation à tourner un téléphone tenu debout ; #281).                | P0       | FAIT (PC, téléphone à mesurer) |
+| GEN-02 | Fonctionne hors ligne une fois chargé (aucune ressource externe obligatoire à l'exécution, hormis la police).                                                                                      | P1       | À FAIRE                        |
+| GEN-03 | 60 images/s visées sur un PC moyen et un téléphone récent.                                                                                                                                         | P0       | À FAIRE (à mesurer)            |
+| GEN-04 | Aucune dépendance lourde : canvas 2D natif, pas de moteur 3D.                                                                                                                                      | P0       | FAIT                           |
+| GEN-05 | Interface et textes en français ; noms d'arrêts dans la langue locale de la ville.                                                                                                                 | P0       | FAIT                           |
+| GEN-06 | Publié sur GitHub le 24/11/2026 (conventions : `AGENTS.md`). **Moteur reparti de zéro en modules ES** (§7) le 22/11/2026 ; `bus17-outrun.html` conservé comme preuve de concept de référence (§9). | P0       | EN COURS                       |
 
 ---
 
@@ -159,13 +159,13 @@ Structure d'un thème (à conserver dans le code) :
 
 ### 4.4 Commandes et son
 
-| ID      | Exigence                                                                                                                            | Priorité | Statut                       |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
-| CTRL-01 | PC : ZQSD ou flèches. Haut = accélérer ; Bas = freiner puis, après un nouvel appui à l'arrêt, reculer ; Gauche/Droite = tourner.    | P0       | FAIT (ZQSD + WASD + flèches) |
-| CTRL-02 | Téléphone : **volant tactile** (à la place des flèches) + pédales accélérateur / frein. **Reporté — PC uniquement pour l'instant.** | P2       | À FAIRE                      |
-| CTRL-03 | Touche C / bouton « Ville » : changer de ville (prototype uniquement).                                                              | —        | FAIT                         |
-| CTRL-04 | Touche / bouton de changement de caméra (voir GFX-06).                                                                              | P0       | À FAIRE                      |
-| SND-01  | Son simple : moteur, freins, portes, annonce d'arrêt. Démarrage audio après une interaction utilisateur.                            | P1       | À FAIRE                      |
+| ID      | Exigence                                                                                                                                                                                                                           | Priorité | Statut                       |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------- |
+| CTRL-01 | PC : ZQSD ou flèches. Haut = accélérer ; Bas = freiner puis, après un nouvel appui à l'arrêt, reculer ; Gauche/Droite = tourner.                                                                                                   | P0       | FAIT (ZQSD + WASD + flèches) |
+| CTRL-02 | Téléphone : **curseur de direction tactile** (pouce glissé de côté, ADR 0021) + pédales accélérateur / frein ; manipulateur du tram avec un cran neutre ; boutons portes, klaxon ou gong, vue, pause, carte et plein écran (#281). | P2       | FAIT                         |
+| CTRL-03 | Touche C / bouton « Ville » : changer de ville (prototype uniquement).                                                                                                                                                             | —        | FAIT                         |
+| CTRL-04 | Touche / bouton de changement de caméra (voir GFX-06).                                                                                                                                                                             | P0       | À FAIRE                      |
+| SND-01  | Son simple : moteur, freins, portes, annonce d'arrêt. Démarrage audio après une interaction utilisateur.                                                                                                                           | P1       | À FAIRE                      |
 
 ### 4.5 Physique (prototype, valeurs indicatives)
 

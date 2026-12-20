@@ -17,14 +17,22 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
 - A steering slider on the left: the thumb comes down anywhere in the area and the sideways slide
   from there turns the wheel (dead zone and curve like the left stick); lifting it lets the wheel come
   back by itself. Two pedals on the right, fully pressed while a finger is on them.
+- A tram gets a lever instead of the wheel and the pedals: the finger sets its position (up traction,
+  down brake, a neutral notch in the middle) and it stays there when the finger lifts, like the real
+  manipulator, so that the thumb is free for the doors and the gong.
+- Buttons run the same game actions as their keys (`runAction`): doors, horn or gong (held), view,
+  pause, map; a fullscreen button where the browser has page fullscreen, which also locks landscape
+  where it can. A phone held upright shows a hint to turn it.
+- One layout (`touchLayout`) places every control and the minimap, around the header and the speed
+  panel measured on the page, so that nothing covers anything else; the HUD is scaled down on short
+  screens (`--hud-scale`).
 - Shown only on touch screens: from the start when the main pointer is coarse, else from the first
-  touch. One player driving a bus only for now; trams, doors, camera and split screen come later.
+  touch; one player only. A device with no fine pointer gets a one-player menu (no split screen).
 - Sizes, dead zone and travel in `game.json` (`touch`), texts in `fr.json` (`touch`). No dependency.
 
 ## Consequences
 
-- Keyboard and gamepad behave as before; a phone can drive a bus away from a stop and along a route.
-- The controls lie over the HUD (speed, minimap) on small screens until the HUD is scaled (lot 2).
+- Keyboard and gamepad behave as before; a whole service can be played by touch on a phone.
 - The pedals are on/off: speed is held by pressing and releasing, as with the keyboard.
 
 ## Rejected alternatives
@@ -34,3 +42,5 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
 - Tilting the phone (device orientation): needs a permission on iOS and a calibration, and makes the
   screen move under the eyes.
 - A virtual joystick library: a dependency for a few dozen lines.
+- A tram lever in notches (like the keys) or springing back to neutral: the thumb would have to hold it
+  all the way, and a held lever covers the doors and gong buttons.

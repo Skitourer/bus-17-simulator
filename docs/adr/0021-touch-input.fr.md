@@ -18,18 +18,26 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
 - Un curseur de direction à gauche : le pouce se pose n'importe où dans la zone et le glissement de
   côté depuis ce point tourne le volant (zone morte et courbe comme le stick gauche) ; en levant le
   pouce, le volant revient seul. Deux pédales à droite, enfoncées à fond tant qu'un doigt les touche.
+- Un tram reçoit un manipulateur au lieu du volant et des pédales : le doigt règle sa position (en haut
+  traction, en bas freinage, un cran neutre au milieu) et il y reste quand le doigt se lève, comme le
+  vrai manipulateur, pour que le pouce reste libre pour les portes et le gong.
+- Les boutons lancent les mêmes actions du jeu que leurs touches (`runAction`) : portes, klaxon ou gong
+  (tenu), vue, pause, carte ; un bouton plein écran là où le navigateur a le plein écran de page, qui
+  verrouille aussi l'horizontale quand il le peut. Un téléphone tenu debout affiche une invitation à le
+  tourner.
+- Une seule disposition (`touchLayout`) place toutes les commandes et la minicarte, autour du bandeau et
+  du panneau de vitesse mesurés sur la page, pour que rien n'en recouvre une autre ; le HUD est réduit
+  sur les écrans peu hauts (`--hud-scale`).
 - Affichées seulement sur les écrans tactiles : dès le départ si le pointeur principal est grossier,
-  sinon au premier toucher. Pour l'instant un seul joueur et un bus ; trams, portes, caméra et écran
-  partagé viendront ensuite.
+  sinon au premier toucher ; un seul joueur. Un appareil sans pointeur fin a un menu à un joueur (pas
+  d'écran partagé).
 - Tailles, zone morte et course dans `game.json` (`touch`), textes dans `fr.json` (`touch`). Aucune
   dépendance.
 
 ## Conséquences
 
-- Le clavier et la manette se comportent comme avant ; un téléphone peut faire partir un bus d'un arrêt
-  et suivre un parcours.
-- Les commandes recouvrent le HUD (vitesse, minicarte) sur les petits écrans tant qu'il n'est pas mis à
-  l'échelle (lot 2).
+- Le clavier et la manette se comportent comme avant ; un service entier se joue au tactile sur un
+  téléphone.
 - Les pédales sont tout-ou-rien : on règle la vitesse en appuyant et en relâchant, comme au clavier.
 
 ## Alternatives rejetées
@@ -39,3 +47,5 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
 - L'inclinaison du téléphone (orientation de l'appareil) : demande une autorisation sur iOS et un
   étalonnage, et fait bouger l'écran sous les yeux.
 - Une bibliothèque de joystick virtuel : une dépendance pour quelques dizaines de lignes.
+- Un manipulateur à crans (comme les touches) ou qui revient au neutre : le pouce devrait le tenir tout
+  du long, et un manipulateur tenu cache les boutons des portes et du gong.

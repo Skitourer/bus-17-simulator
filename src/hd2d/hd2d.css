@@ -861,6 +861,14 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
+#touch[data-vehicle='bus'] .tram,
+#touch[data-vehicle='tram'] .bus {
+  display: none;
+}
+#touch[hidden],
+#touch [hidden] {
+  display: none;
+}
 #touch .steer {
   display: flex;
   align-items: center;
@@ -873,22 +881,183 @@ body {
   border: 2px solid rgba(255, 255, 255, 0.6);
   background: rgba(21, 24, 28, 0.35);
 }
-#touch .pedal {
+#touch .pedal,
+#touch .lever,
+#touch button {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 10px;
-  box-sizing: border-box;
+  padding: 0 0 10px;
   border-radius: 12px;
   border: 2px solid rgba(255, 255, 255, 0.5);
   background: rgba(21, 24, 28, 0.35);
   color: #fff;
-  font-size: 12px;
+  font:
+    600 12px system-ui,
+    sans-serif;
 }
-#touch .pedal.pressed {
+#touch button {
+  align-items: center;
+  padding: 0;
+  font-size: 11px;
+}
+#touch .pedal.pressed,
+#touch button.pressed {
   background: rgba(255, 255, 255, 0.3);
 }
-/* the help bar of the keys means nothing on a phone, and lies under the pedals */
-body:has(#touch:not([hidden])) #keys {
+/* the lever: traction marked at the top, brake at the bottom, its knob where it was left */
+#touch .lever {
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+}
+#touch .lever .mark {
+  font-size: 11px;
+  color: var(--muted);
+}
+#touch .lever .knob {
+  position: absolute;
+  top: 50%;
+  margin-top: -16px;
+  width: 80%;
+  height: 32px;
+  border-radius: 8px;
+}
+#touch.traction .lever .knob {
+  background: rgba(39, 174, 96, 0.7);
+}
+#touch.braking .lever .knob {
+  background: rgba(192, 57, 43, 0.7);
+}
+
+/* the compact HUD (phone, short screen) is scaled by the screen height (--hud-scale, set by
+   touchControls.js) instead of the fixed zoom of a split-screen view */
+body.compact .syn,
+body.compact .sae,
+body.compact .speed,
+body.compact .toasts,
+body.compact .offroute,
+body.compact .camReset,
+body.compact .cab .dash,
+body.compact #debug {
+  zoom: var(--hud-scale, 1);
+}
+/* with the touch controls the HUD leaves them room: the speed panel at the bottom middle, between the
+   steering area and the pedals, the minimap in the corner under the header, its buttons in a row */
+body.touch #keys {
   display: none;
+}
+/* a zoomed element scales its own offsets: divided back to screen pixels */
+body.touch .seat .speed,
+body.touch .seat .cab .dash {
+  left: calc(var(--touch-speed-x) / var(--hud-scale, 1));
+  bottom: 16px;
+}
+body.compact .cab .dash .lamp:not(.on) {
+  display: none;
+}
+body.touch #map.small {
+  left: var(--touch-map-x);
+  top: var(--touch-map-y);
+  width: var(--touch-map-w);
+  height: var(--touch-map-h);
+  right: auto;
+  bottom: auto;
+}
+body.touch .mapbtns {
+  flex-direction: row;
+}
+/* compact HUD of a phone or a short screen (#281, the `compact` class set by touchControls.js): the next
+   stop on two lines (name, then distance and delay; a lamp only when lit), a thinner line strip, a small
+   speed panel, the debug figures on one short line */
+body.compact .syn {
+  height: 40px;
+  gap: 10px;
+  padding: 0 10px;
+}
+body.compact .syn .badge {
+  transform: scale(0.75);
+}
+body.compact .clock .d {
+  display: none;
+}
+body.compact .sae {
+  width: auto;
+  max-width: min(320px, 40vw);
+  padding: 4px 10px;
+  border-width: 2px;
+  border-radius: 10px;
+  top: 48px;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  column-gap: 10px;
+  align-items: baseline;
+}
+body.compact .sae .row {
+  display: contents;
+}
+body.compact .sae .stop {
+  grid-column: 1 / -1;
+  order: -1;
+  font-size: 20px;
+  margin: 0;
+}
+body.compact .sae [data-i18n='game.nextStop'],
+body.compact .sae [data-hud='saeSched'],
+body.compact .sae [data-hud='saeOnBoard'],
+body.compact .sae .lights span:not(.on) {
+  display: none;
+}
+body.compact .sae .lights span {
+  font-size: 11px;
+}
+body.compact .speed {
+  width: 130px;
+  padding: 4px 10px;
+}
+body.compact .speed .v {
+  font-size: 30px;
+}
+body.compact .speed .alt,
+body.compact .speed .blinkers:not(:has(.on)) {
+  display: none;
+}
+body.compact #debug {
+  left: 8px;
+  right: auto;
+  top: 30%;
+  bottom: auto;
+  width: auto;
+  max-width: 45vw;
+  padding: 2px 8px;
+}
+body.compact #debug > :not(#debugInfo) {
+  display: none;
+}
+body.compact .toasts {
+  top: 30%;
+  right: auto;
+  left: 50%;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+/* a phone held upright: the game is played in landscape */
+#turnPhone {
+  display: none;
+}
+@media (orientation: portrait) {
+  body.touch #turnPhone {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    text-align: center;
+    font-size: 20px;
+    background: rgba(21, 24, 28, 0.92);
+    color: #fff;
+  }
 }
