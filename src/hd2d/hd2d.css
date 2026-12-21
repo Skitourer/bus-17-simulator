@@ -298,12 +298,15 @@ body {
   color: #e8e8e8;
 }
 /* next tram signal (#139) repeated in the cab with the distance left to it: a white bar on black,
-   horizontal at stop, vertical to go (R17) */
+   horizontal at stop, vertical to go (R17); the distance under the bar in a box of fixed width, so
+   that the box does not shift when the distance loses or gains a digit (owner, 2026-12-21) */
 .nextSignal {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 0 0 0 6px;
+  width: 46px;
+  padding: 0 0 3px;
+  font-variant-numeric: tabular-nums;
   background: #111214;
   border: 2px solid #3b3f44;
   border-radius: 4px;
