@@ -1065,6 +1065,16 @@ body.touch .seat .cab .dash {
 body.compact .cab .dash .lamp:not(.on) {
   visibility: hidden;
 }
+/* narrow lamps on two lines: a lamp keeps its place, and the dashboard stays clear of the pedals */
+body.compact .cab .dash {
+  gap: 6px;
+}
+body.compact .cab .dash .lamp {
+  min-width: 0;
+  width: 56px;
+  padding: 4px;
+  font-size: 10px;
+}
 /* the button that brings the view back leaves the top right corner to the exterior mirror (#281) */
 body.touch .seat .camReset {
   left: calc(var(--touch-reset-x) / var(--hud-scale, 1));
