@@ -291,3 +291,22 @@ describe('Pedestrians', () => {
     ).toBe(0);
   });
 });
+
+describe('Walkways.sidewalkSpots (#205)', () => {
+  it('gives points of both sidewalks within reach, beyond the carriageway', () => {
+    const ways = new Walkways(streets(), SPEEDS);
+    const spots = ways.sidewalkSpots(100, 10, 20, 5, 1);
+    expect(spots.length).toBeGreaterThan(0);
+    for (const spot of spots) {
+      expect(Math.hypot(spot.x - 100, spot.y - 10)).toBeLessThanOrEqual(20);
+      // the west road is 6 m wide: its sidewalks run 4 m from its centre line
+      expect(Math.abs(spot.y)).toBeCloseTo(4);
+    }
+    expect(spots.some((spot) => spot.y > 0)).toBe(true);
+    expect(spots.some((spot) => spot.y < 0)).toBe(true);
+  });
+
+  it('gives none far from every street', () => {
+    expect(new Walkways(streets(), SPEEDS).sidewalkSpots(100, 500, 20, 5, 1)).toEqual([]);
+  });
+});

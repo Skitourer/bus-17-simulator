@@ -1,6 +1,6 @@
 # ADR 0022 : Le piéton, un genre de joueur qui marche librement et voyage dans la flotte
 
-_[English](0022-pedestrian-mode.md)_ · Statut : acceptée · Date : 2026-12-21
+_[English](0022-pedestrian-mode.md)_ · Statut : acceptée · Date : 2026-12-21 · Amendée : 2026-12-21 (la pull request de la marche : collisions, souris, départ)
 
 ## Contexte
 
@@ -36,8 +36,23 @@ derniers commentaires de #205.
 - Pas de nouvelles données : la marche fonctionne sur toutes les tuiles déjà construites. Traverser la
   route est libre ; les voitures freinent pour le piéton.
 - Les emprises à moins de 3 m du tracé d'un joueur n'entrent jamais dans l'index des bâtiments (contours
-  OSM imprécis, #51) : un piéton traverserait ces bâtiments le long du tracé tant que le mode piéton ne
-  lui donne pas son propre index ou sa propre règle.
+  OSM imprécis, #51). Le mode piéton se joue seul et un piéton n'a pas de tracé (amendé le 2026-12-21) : le
+  monde est construit avec les tracés des seuls conducteurs, aucun en mode piéton, donc toutes les
+  emprises arrêtent le piéton. Le prix : un contour OSM qui déborde sur un trottoir le bloque, comme il
+  bloquerait une personne ; le piéton le contourne par la chaussée, et « replacer » (R) le remet sur le
+  trottoir libre le plus proche.
+- Un véhicule qui roule sur le piéton le pousse hors de son contour, du côté libre le plus proche (jamais
+  dans un bâtiment, dans l'eau ni dans le véhicule voisin), avec un avertissement ; le piéton peut
+  toujours sortir d'un contour dans lequel il se trouve, il n'y reste donc jamais coincé. Les voitures
+  freinent pour lui comme pour une personne sur un passage piéton.
+- La souris (amendé le 2026-12-21) : un clic dans la vue la capture (verrouillage du pointeur), Échap la
+  rend. Échap garde son seul sens, le menu de pause ; rendre la souris ne met jamais le jeu en pause ni ne
+  le reprend de lui-même, si bien qu'un seul appui ne libère pas la souris tout en quittant le jeu, que le
+  navigateur laisse ou non la page voir cet appui. La pause rend la souris ; après elle, un clic la
+  capture de nouveau.
+- Le piéton démarre à `walk.startBehind` avant l'endroit où l'on attend à son arrêt, du côté d'où vient
+  son véhicule, face à l'arrêt, à l'horloge du service (`gameplay.serviceLeadTime` avant le départ) ; son
+  départ reste dans l'horaire de la flotte, son bus ou son tram vient donc.
 - Les monuments restent traversables à pied jusqu'à #324.
 
 ## Alternatives rejetées

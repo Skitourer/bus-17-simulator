@@ -101,7 +101,11 @@ import {
   padDrive,
   padLook,
   padState,
+  padWalk,
 } from '../common/gamepad.js';
+import { clearDistance, lookMove, thirdPersonView } from './walkView.js';
+import { overlaps, pushOut } from './walkRules.js';
+import { MouseLook } from './mouseLook.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { Mixer, SoundPlayer } from './audio.js';
 import { Kind } from './passingSounds.js';
@@ -183,7 +187,16 @@ const S = await boot();
 const music = createMusic();
 playMusic(music, menuMusicGain(preferences.volume, S.audio));
 /** every player of the game, one per seat of the address; the world lives around all of them (#51) */
-const players = P.players.map((seat) => new Player(S, seat));
+const players = P.players.map((seat) => new Player(S, seat, P.mode === 'walk'));
+/**
+ * the pedestrian of the pedestrian mode (#205, ADR 0022), played alone; null when driving. The vehicle-only
+ * steps of the game skip it: drivePlayer, busRules / tramRules, pushTraffic, followService, startService,
+ * addVehicle, placeVehicle, the crowd of a service, buildSynoptic, playerHud, greetPlayers, its own engine
+ * sound, the take-over of a vehicle, the end of a service and the patrol
+ */
+const walker = players.find((one) => one.isWalker) ?? null;
+/** the players who drive a vehicle: all of them, or none in the pedestrian mode */
+const drivers = players.filter((one) => !one.isWalker);
 /** touch controls for a single player (#281): split screens need keyboards or gamepads */
 const touch =
   players.length === 1
@@ -191,7 +204,7 @@ const touch =
         /** @type {HTMLElement} */ (document.getElementById('touch')),
         S.touch,
         S.tramLever,
-        players[0].isTram ? 'tram' : 'bus',
+        walker ? 'walk' : players[0].isTram ? 'tram' : 'bus',
         touchAction,
       )
     : null;
@@ -333,7 +346,7 @@ players.forEach((one, k) => {
 for (const one of players) {
   one.post = new Post(renderer, S.render.internalLines, S.render.tiltShiftBand);
   // the HUD keeps the places of the tram read-outs (next limit, next signal) even when they are hidden
-  one.frame.dataset.vehicle = one.isTram ? 'tram' : 'bus';
+  one.frame.dataset.vehicle = one.isWalker ? 'walk' : one.isTram ? 'tram' : 'bus';
   // a tram has no stop request: it serves every stop (#160)
   for (const id of ['saeAlight', 'cabStop']) one.hud[id].hidden = one.isTram;
   one.hud.camReset.onclick = () => one.orbit.reset();
@@ -438,7 +451,8 @@ const splitView = players.length > 1;
 for (const one of players) {
   one.mirrors = new Mirrors(renderer, S.camera.mirrors, one.shape);
   one.hud.mirrorC.hidden = !showsInsideMirror(one.isTram, splitView);
-  one.camMode = +(new URLSearchParams(location.search).get('cam') || 0) % VIEW_COUNT;
+  // the pedestrian has a single view (#205)
+  one.camMode = one.isWalker ? 0 : +(new URLSearchParams(location.search).get('cam') || 0) % VIEW_COUNT;
 }
 /**
  * Tiles of the world loaded on the way, off the corridor of the line (#149): the index, the loaded tiles,
@@ -467,8 +481,8 @@ let otherBuses;
 /**
  * @typedef {import('./fleet.js').FleetDirection & {line: string, route: number,
  *   tramLines: import('./tramSignals.js').TramStopLine[], blockLines?: import('./tramSignals.js').TramStopLine[],
- *   gtfsStops: number[]}} TramDirection a tram route of the fleet (#140), with the places of its stops along
- *   its line route (#218)
+ *   gtfsStops: number[], waits: {x: number, y: number, h: number}[]}} TramDirection a tram route of the fleet
+ *   (#140), with the places of its stops along its line route (#218) and where people wait on their platforms
  */
 /** the other trams, on the tram lines through the loaded tiles (#140), set by load() @type {Fleet} */
 let trams;
@@ -503,6 +517,14 @@ let tramCalls = new Set();
 let blocks = null;
 /** people walking in the streets (#50) @type {Pedestrians} */
 let walkers;
+/** the sidewalks they walk on, where "replace" puts the pedestrian back (#205) @type {Walkways} */
+let walkways;
+/** the captured mouse that turns the pedestrian (#205) */
+const mouseLook = new MouseLook(canvas);
+/** the run key is held (#205) */
+let runHeld = false;
+/** game time of the last warning of the pedestrian pushed by a vehicle (s) */
+let pushedAt = -Infinity;
 /** @type {BillboardPool} */
 let walkerSprites;
 /** what stops the player's bus besides the water: buildings and the other buses @type {{hit: (x: number, y: number) => boolean}} */
@@ -703,8 +725,9 @@ async function load() {
   // the vehicle of the line, from three-quarters front, while the city loads: the bus at once, the tram
   // once its line (colour) is read
   const loadBus = /** @type {HTMLCanvasElement} */ ($('loadBus'));
-  loadBus.hidden = first.isTram;
-  let releaseLoadBus = first.isTram ? () => {} : showLoadingBus(loadBus, first.shape, S, P.line);
+  // no vehicle to show for a pedestrian (#205)
+  loadBus.hidden = first.isTram || first.isWalker;
+  let releaseLoadBus = loadBus.hidden ? () => {} : showLoadingBus(loadBus, first.shape, S, P.line);
   const loadProgress = new LoadProgress(S.loading, showLoadPercent);
   const newsSeen = showLoadingNews(S.news, storage());
   /** @param {string} f */
@@ -810,7 +833,7 @@ async function load() {
   /** @param {import('./guidance.js').GuidanceLine} g */
   const stopLinesOf = (g) =>
     routeStopLines(g, roadLanes, (from, to) => signals.approachOf(from, to), first.line.step);
-  for (const one of players) {
+  for (const one of drivers) {
     one.lane = laneOffsets(one.track, kerbs, laneParamsOf(one));
     const ownRail = one.isTram && tracks ? railOf(tracks, one.line, one.seat.route, []) : null;
     if (one.isTram && !ownRail) throw new Error(`no track for tram ${one.line.id} route ${one.seat.route}`);
@@ -831,7 +854,7 @@ async function load() {
       ? one.tramLines.map((l) => ({ s: l.s, group: l.group, phase: /** @type {0} */ (0) }))
       : stopLinesOf(one.guide);
   }
-  if (debug)
+  if (debug && !first.isWalker)
     console.info(
       'guidance off the roads (m along the route):',
       offRoadStretches(first.guide.onRoad, first.track.step),
@@ -933,17 +956,18 @@ async function load() {
       map,
       tiles,
       stops: [...players.flatMap((one) => (one.isTram ? [] : one.places)), ...otherPlaces],
-      guides: players.map((one) => one.guide),
+      guides: drivers.map((one) => one.guide),
       line: first.line,
       streets,
       landmarks,
     },
-    players.map((one) => one.track),
+    // a pedestrian has no route: no guidance strip, and no building is left out of its collisions (#205)
+    drivers.map((one) => one.track),
     S,
     season,
   );
   // a tram cannot leave its rails: no guidance strip over them (#172)
-  players.forEach((one, k) => (world.routes[k].visible = !one.isTram));
+  drivers.forEach((one, k) => (world.routes[k].visible = !one.isTram));
   otherBuses = new OtherBuses(scene, busGeometry(S, 'std'), S.budget, S.lights, S.tramGreeting);
   for (const one of players)
     one.redLights = new RedLightWatch(signals, S.signals.redMinSpeed, S.signals.redLineMargin);
@@ -952,7 +976,7 @@ async function load() {
   traffic.indicators = S.indicators;
   traffic.heightAt = (x, y, lane) =>
     (lane.bridge ? hf.deckAt(x, y) : lane.tunnel ? hf.tunnelAt(x, y) : null) ?? hf.h(x, y);
-  const walkways = new Walkways(roads, S.traffic.speeds);
+  walkways = new Walkways(roads, S.traffic.speeds);
   walkways.addCrossings(
     crossingCentres(tiles, tileIndex, S.pedestrians.crossingGather),
     S.pedestrians.crossingReach,
@@ -1000,7 +1024,7 @@ async function load() {
     id,
     color: networkData?.lines.find((/** @type {{id: string}} */ l) => l.id === id)?.color ?? '#808080',
   }));
-  for (const one of players) addVehicle(one);
+  for (const one of drivers) addVehicle(one);
   minimap = new Minimap($('map'), map, first.line);
   minimap.onPick = pickOnMap;
   minimap.setTrack(first.track);
@@ -1011,7 +1035,7 @@ async function load() {
   minimap.setColours(mapColours(lineIds, S.minimap));
   if (P.map) minimap.zoomBy(P.map);
   forEachPlayer((one) => {
-    buildSynoptic();
+    if (!one.isWalker) buildSynoptic();
     one.hud.svc.textContent = t('game.serviceInfo', {
       date: dateLabel(gameDate, document.documentElement.lang),
       day: dayLabel(dayTypeOn(first.line.calendar, serviceDay)),
@@ -1019,10 +1043,10 @@ async function load() {
     });
   });
   updateDaylight();
-  forEachPlayer((one, k) => startService(one, k));
+  forEachPlayer((one, k) => (one.isWalker ? startWalk(one) : startService(one, k)));
   // a tram has no room behind the end of its track: the players who start on each other pass through each
   // other until they are clear
-  forEachPlayer((one) => (one.overlapping = onOtherPlayer()));
+  forEachPlayer((one) => (one.overlapping = !one.isWalker && onOtherPlayer()));
   // debug: start at a place of the map (?debug&at=x,y,heading)
   if (debug && P.at) teleport(P.at.x, P.at.y, P.at.h ?? player.drive.h);
   // debug: free flight from a camera place (?debug&eye=x,y,height,heading,pitch)
@@ -1037,32 +1061,36 @@ async function load() {
   for (let i = 0; i < ff * S.simulation.stepsPerSecond; i++) update(STEP);
   // the tiles around the start (or the test position), before the first frame
   world.tiles.update(viewers(), Infinity);
-  document.body.dataset.progress =
-    player.progress.toFixed(1) +
-    ' / off ' +
-    player.offT.toFixed(1) +
-    ' / v ' +
-    player.drive.v.toFixed(2) +
-    ' / next ' +
-    player.service.next +
-    ' / bumps ' +
-    player.bumps +
-    ' / red ' +
-    player.redLightsRun +
-    ' / traffic wait ' +
-    player.trafficWaitMax.toFixed(1) +
-    ' / lat ' +
-    nearest(player.drive.center.x, player.drive.center.y, player.progress, 60).d.toFixed(1);
+  if (!walker)
+    document.body.dataset.progress =
+      player.progress.toFixed(1) +
+      ' / off ' +
+      player.offT.toFixed(1) +
+      ' / v ' +
+      player.drive.v.toFixed(2) +
+      ' / next ' +
+      player.service.next +
+      ' / bumps ' +
+      player.bumps +
+      ' / red ' +
+      player.redLightsRun +
+      ' / traffic wait ' +
+      player.trafficWaitMax.toFixed(1) +
+      ' / lat ' +
+      nearest(player.drive.center.x, player.drive.center.y, player.progress, 60).d.toFixed(1);
   loadProgress.step('world', 1, 1);
   $('loading').hidden = true;
   releaseLoadBus();
   newsSeen();
   fadeOutMusic(music, S.audio.menuMusicFade);
   running = true;
-  toast(
-    t('toast.serviceStart', { time: P.dep, stop: player.track.stops[player.track.stops.length - 1].name }),
-    'info',
-  );
+  const terminus = player.track.stops[player.track.stops.length - 1].name;
+  if (walker) {
+    // a pedestrian has no service to leave
+    $('quit').textContent = t('game.backToMenu');
+    const stop = player.track.stops[walkStartStop(walker)].name;
+    toast(t('toast.walkStart', { stop, time: P.dep, terminus }), 'info');
+  } else toast(t('toast.serviceStart', { time: P.dep, stop: terminus }), 'info');
   if (weather !== 'dry') toast(t(`toast.weather_${weather}`), 'info');
 }
 
@@ -1075,7 +1103,7 @@ async function load() {
 function setWeather(chosen) {
   weather = chosen;
   clouds = overcast(weather, S.weather);
-  for (const one of players)
+  for (const one of drivers)
     if (!one.isTram) {
       one.driveParams = weatherDrive(one.driveParams, weather, S.weather);
       one.drive.tune(one.driveParams);
@@ -1150,13 +1178,15 @@ function playerLineFleet(serviceDay, drivable) {
   const own = [];
   fleetLines = [];
   fleetRoutes = [];
-  const busPlayers = players.filter((one) => !one.isTram);
+  // a pedestrian on a bus line has every route of it run by the fleet, its own departure included: it is a
+  // bus to take (#205); on a tram line, the trams run them
+  const busPlayers = players.filter((one) => !one.isTram && !walksTramLine(one));
   for (const id of new Set(busPlayers.map((one) => one.line.id))) {
     const owners = busPlayers.filter((one) => one.line.id === id);
     const data = owners[0].line;
     owners[0].routes.forEach((_, i) => {
       const departures = departuresOf(data, [i], serviceDay).map((d) => toSec(d.time));
-      const driver = owners.find((one) => one.seat.route === i);
+      const driver = owners.find((one) => !one.isWalker && one.seat.route === i);
       if (!driver && !departures.length) return;
       const drive = driver
         ? { track: driver.driveTrack, lines: driver.ownStopLines, limits: driver.busLimits }
@@ -1165,7 +1195,8 @@ function playerLineFleet(serviceDay, drivable) {
       fleetLines.push(id);
       fleetRoutes.push(i);
       for (const one of owners)
-        if (one.seat.route === i) own.push({ dir: directions.length - 1, dep: one.departure });
+        if (!one.isWalker && one.seat.route === i)
+          own.push({ dir: directions.length - 1, dep: one.departure });
     });
   }
   return { directions, own };
@@ -1178,6 +1209,8 @@ function playerLineFleet(serviceDay, drivable) {
  * @returns {import('./kerb.js').StopPlace[]} the places of the other routes
  */
 function placePlayerStops(kerbs, tracks) {
+  // a pedestrian on a tram line has the platforms of its trams, no bus stop (#205)
+  const busStops = (/** @type {Player} */ one) => !one.isTram && !walksTramLine(one);
   /** @param {Player} one */
   const stopParams = (one) => ({
     kerbSearch: S.world.kerbSearch,
@@ -1202,7 +1235,7 @@ function placePlayerStops(kerbs, tracks) {
         },
       );
     // the tram stops at its platforms: no bus stop drawn, the people wait on the platform
-    one.places = one.isTram
+    one.places = !busStops(one)
       ? one.tramStopList.map((stop) => ({
           x: stop.door.x,
           y: stop.door.y,
@@ -1218,13 +1251,15 @@ function placePlayerStops(kerbs, tracks) {
   const taken = players.flatMap((one) => (one.isTram ? [] : one.places));
   for (const one of players)
     one.routes.forEach((route, i) => {
-      if (i === one.seat.route || one.isTram) return;
+      if (i === one.seat.route || !busStops(one)) return;
       for (const p of placeStops(route, kerbs, stopParams(one)))
         if (![...taken, ...otherPlaces].some((q) => Math.hypot(q.x - p.x, q.y - p.y) < S.world.stopMerge))
           otherPlaces.push(p);
     });
+  // the stops of a driver's service, where its door must stand
   forEachPlayer((one) =>
     one.track.stops.forEach((s, i) => {
+      if (one.isWalker) return;
       // the front door must reach the kerb, not the GTFS point that may lie on the carriageway
       s.x = one.places[i].x;
       s.y = one.places[i].y;
@@ -1294,7 +1329,9 @@ const busBack = (door) => busRearAxle(door, busGeometry(S, takeOverBus));
  */
 function pickOnMap(x, y, perPixel) {
   const shown = /** @type {readonly MapVehicle[]} */ (minimap.shown);
-  const vehicle = players.length === 1 ? nearestVehicle(shown, x, y, S.takeOver.pickPixels * perPixel) : null;
+  // a pedestrian takes no vehicle over (#205)
+  const vehicle =
+    players.length === 1 && !walker ? nearestVehicle(shown, x, y, S.takeOver.pickPixels * perPixel) : null;
   if (vehicle?.take) void offerTakeOver(vehicle.take);
   else pickPlace(x, y);
 }
@@ -1548,7 +1585,7 @@ function trafficObstacles() {
       out.push({ x: x + Math.cos(h) * along, y: y + Math.sin(h) * along, r, v, h, priority, z });
     }
   };
-  for (const one of players) playerDiscs(one, discs, out);
+  for (const one of drivers) playerDiscs(one, discs, out);
   const centres = players.map((one) => one.drive.center);
   const near = (/** @type {{x: number, y: number}} */ b) =>
     nearestTo(centres, b.x, b.y) < S.traffic.despawnRadius;
@@ -1745,7 +1782,7 @@ function tramLimits(rail) {
  * @param {number} x @param {number} y @param {boolean} impatient only when very close
  */
 function busComing(x, y, impatient) {
-  return players.some((one) => {
+  return drivers.some((one) => {
     const c = one.drive.center;
     const dx = x - c.x,
       dy = y - c.y;
@@ -1765,7 +1802,7 @@ function busComing(x, y, impatient) {
  * @param {number} x @param {number} y
  */
 function busWaiting(x, y) {
-  return players.some((one) => {
+  return drivers.some((one) => {
     const c = one.drive.center;
     return (
       one.drive.v <= 0.5 && Math.hypot(x - c.x, y - c.y) < S.pedestrians.clearNear + one.shape.bodyLength / 2
@@ -1778,29 +1815,281 @@ function busWaiting(x, y) {
  * @param {number} x @param {number} y camera (m)
  */
 function drawWalkers(x, y) {
+  // the first sprite is kept for the pedestrian of the player (#205), always drawn
+  const reserved = walker ? 1 : 0;
   const near = walkers.people
     .map((q) => ({ q, d: Math.hypot(q.x - x, q.y - y) }))
     .filter((item) => item.d <= S.pedestrians.drawDistance)
     .sort((a, b) => a.d - b.d)
-    .slice(0, walkerSprites.capacity);
+    .slice(0, walkerSprites.capacity - reserved);
   const h = S.passengers.height;
+  if (walker?.walk) {
+    const walk = walker.walk;
+    walkerSprites.set(0, walk.x, walk.y, walk.z, h * 0.5, h, S.walk.look % S.passengers.looks);
+  }
   near.forEach(({ q }, i) =>
-    walkerSprites.set(i, q.x, q.y, hf.surface(q.x, q.y, hf.h(q.x, q.y)), h * 0.5, h, q.look),
+    walkerSprites.set(i + reserved, q.x, q.y, hf.surface(q.x, q.y, hf.h(q.x, q.y)), h * 0.5, h, q.look),
   );
-  walkerSprites.show(near.length);
+  walkerSprites.show(near.length + reserved);
+}
+
+// ------------------------------------------------------------------ the pedestrian (#205, ADR 0022)
+/** Whether a player is a pedestrian on a tram line: the trams of the fleet serve its stops. @param {Player} one */
+function walksTramLine(one) {
+  return one.isWalker && one.line.mode === 'tram';
+}
+
+/** The stop the pedestrian starts at: the first one of its route, or the one of `?stop=`. @param {Player} one */
+function walkStartStop(one) {
+  return Math.max(0, P.stop ? findStop(one.track.stops, P.stop) : 0);
+}
+
+/**
+ * Where people wait at stop `i` of the pedestrian's route: under the shelter of a bus stop, on the platform
+ * of a tram stop; `h` turned so that the street lies on the left.
+ * @param {Player} one @param {number} i @returns {{x: number, y: number, h: number}}
+ */
+function waitingPlace(one, i) {
+  if (!walksTramLine(one)) {
+    const place = one.places[i];
+    return { x: place.shelterX, y: place.shelterY, h: place.h };
+  }
+  const direction = tramDirections.find((d) => d.line === one.line.id && d.route === one.seat.route);
+  const wait = direction?.waits[i];
+  if (wait) return wait;
+  const stop = one.track.stops[i];
+  return { x: stop.x, y: stop.y, h: one.track.pos(stop.s).h };
+}
+
+/**
+ * The pedestrian near its stop, the service it chose coming (`gameplay.serviceLeadTime` before its
+ * departure, the clock of the game): a little before the stop on the way the vehicle comes, facing the
+ * stop; put on the nearest free sidewalk when something stands there.
+ * @param {Player} one
+ */
+function startWalk(one) {
+  const walk = /** @type {import('./walk.js').Walk} */ (one.walk);
+  const place = waitingPlace(one, walkStartStop(one));
+  const x = place.x - Math.cos(place.h) * S.walk.startBehind,
+    y = place.y - Math.sin(place.h) * S.walk.startBehind;
+  walk.place(x, y, place.h, hf.surface(x, y, hf.h(x, y)));
+  if (walkerBlocked(walk)(walk.x, walk.y, walk.z)) replaceWalker(walk, false);
+  one.busZ = walk.z;
+}
+
+/**
+ * What stops the pedestrian: buildings, without the tolerance of the buses; water; and the vehicles, unless
+ * it stands in one already (pushed out of it next, it must not be stuck inside).
+ * @param {import('./walk.js').Walk} walk @returns {import('./walk.js').Blocked}
+ */
+function walkerBlocked(walk) {
+  const r = S.walk.radius;
+  const inside = vehicleAround(walk.x, walk.y, walk.z, r);
+  return (x, y, z) =>
+    !ghost &&
+    (world.index.hitWithin(x, y, r) || hf.waterBlocks(x, y, z) || (!inside && vehicleAround(x, y, z, r)));
+}
+
+/**
+ * Whether a bus, a tram or a car covers the disc of radius `r` at (x, y), at the height z: its centre and
+ * four points of its edge.
+ * @param {number} x @param {number} y @param {number} z @param {number} r
+ */
+function vehicleAround(x, y, z, r) {
+  for (const [dx, dy] of [
+    [0, 0],
+    [r, 0],
+    [-r, 0],
+    [0, r],
+    [0, -r],
+  ])
+    if (fleet.hit(x + dx, y + dy) || tramAt(x + dx, y + dy) || traffic.hit(x + dx, y + dy, z)) return true;
+  return false;
+}
+
+/** One step of the pedestrian: its keys, gamepad or touch stick, then the walk itself. @param {number} dt */
+function stepWalker(dt) {
+  const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
+  const still = { up: 0, down: 0, left: 0, right: 0 };
+  const asked = flying
+    ? still
+    : combineInput(combineInput(player.keys, player.padInput), touch?.walkInput() ?? null);
+  walk.update({ ...asked, run: runHeld }, dt, (x, y, zRef) => hf.surface(x, y, zRef), walkerBlocked(walk));
+  player.busZ = walk.z;
+}
+
+/**
+ * The moves of the captured mouse and of the fingers on the look zone turn the pedestrian and tilt its
+ * camera, once per frame.
+ * @param {Player} one
+ */
+function lookAround(one) {
+  const walk = /** @type {import('./walk.js').Walk} */ (one.walk);
+  const C = S.walk.camera;
+  for (const [moved, sensitivity] of /** @type {const} */ ([
+    [mouseLook.take(), C.mouseSensitivity],
+    [touch?.takeLook() ?? { x: 0, y: 0 }, C.touchSensitivity],
+  ])) {
+    if (flying || (!moved.x && !moved.y)) continue;
+    const look = lookMove(moved.x, moved.y, one.lookPitch, sensitivity, C);
+    walk.look(look.turn);
+    one.lookPitch = look.pitch;
+  }
+}
+
+/** The pedestrian for the cars: a person on the carriageway, whom they brake for. */
+function walkerObstacles() {
+  const walk = walker?.walk;
+  if (!walk) return [];
+  return [{ x: walk.x, y: walk.y, r: S.pedestrians.obstacleRadius, v: walk.v, h: walk.h, z: walk.z }];
+}
+
+/**
+ * The outlines of the buses, trams and cars near (x, y), at the height z, with their kind.
+ * @param {number} x @param {number} y @param {number} z
+ * @returns {{kind: 'bus' | 'tram' | 'car', box: import('./walkRules.js').Box}[]}
+ */
+function vehicleBoxes(x, y, z) {
+  const reach = TRAM_SHAPE.tram.length;
+  /** @param {{x: number, y: number}} b */
+  const near = (b) => Math.abs(b.x - x) < reach && Math.abs(b.y - y) < reach;
+  /** @type {{kind: 'bus' | 'tram' | 'car', box: import('./walkRules.js').Box}[]} */
+  const out = [];
+  const bus = { halfLength: S.bus.bodyLength / 2, halfWidth: S.bus.bodyWidth / 2 };
+  for (const b of fleet.running.values())
+    if (near(b)) out.push({ kind: 'bus', box: { x: b.x, y: b.y, h: b.h, ...bus } });
+  for (const b of trams.running.values())
+    if (near(b))
+      modulePoses(tramDirections[b.dir].track, b.s, TRAM_SHAPE.tram).forEach((pose, k) => {
+        const length = TRAM_SHAPE.tram.modules[k];
+        const middle = {
+          x: pose.x + (Math.cos(pose.h) * length) / 2,
+          y: pose.y + (Math.sin(pose.h) * length) / 2,
+        };
+        out.push({
+          kind: 'tram',
+          box: { ...middle, h: pose.h, halfLength: length / 2, halfWidth: TRAM_SHAPE.bodyWidth / 2 },
+        });
+      });
+  for (const v of traffic.vehicles)
+    if (!v.gone && near(v) && traffic.sameLevel(v, z))
+      out.push({
+        kind: 'car',
+        box: { x: v.x, y: v.y, h: v.h, halfLength: v.length / 2, halfWidth: v.width / 2 },
+      });
+  return out;
+}
+
+/**
+ * A bus, a tram or a car that drove onto the pedestrian pushes it out of its outline, clear of the
+ * buildings and the water; the player is warned, now and then (#205: no game over).
+ * @param {Player} one
+ */
+function pushWalker(one) {
+  const walk = /** @type {import('./walk.js').Walk} */ (one.walk);
+  if (ghost) return;
+  const r = S.walk.radius;
+  const around = vehicleBoxes(walk.x, walk.y, walk.z);
+  const free = (/** @type {number} */ x, /** @type {number} */ y) =>
+    !world.index.hitWithin(x, y, r) && !hf.waterBlocks(x, y, walk.z);
+  const out = pushOut(
+    walk.x,
+    walk.y,
+    r,
+    around.map((v) => v.box),
+    S.walk.pushMargin,
+    free,
+  );
+  if (!out.pushed) return;
+  const by = /** @type {{kind: 'bus' | 'tram' | 'car'}} */ (
+    around.find((v) => overlaps(v.box, walk.x, walk.y, r))
+  );
+  walk.place(out.x, out.y, walk.h, hf.surface(out.x, out.y, walk.z));
+  one.busZ = walk.z;
+  if (clock.t - pushedAt < S.walk.pushWarningInterval) return;
+  pushedAt = clock.t;
+  withPlayer(players.indexOf(one), () =>
+    toast(
+      t({ bus: 'toast.pushedByBus', tram: 'toast.pushedByTram', car: 'toast.pushedByCar' }[by.kind]),
+      'bad',
+    ),
+  );
+}
+
+/**
+ * "Replace" (R): the pedestrian back on the nearest free point of a sidewalk; told when asked by the player.
+ * @param {import('./walk.js').Walk} walk @param {boolean} told
+ */
+function replaceWalker(walk, told) {
+  const W = S.walk;
+  const spots = (/** @type {number} */ x, /** @type {number} */ y) =>
+    walkways.sidewalkSpots(x, y, W.replaceReach, W.replaceStep, S.pedestrians.sidewalkOffset);
+  const moved = walk.replace(spots, (x, y, zRef) => hf.surface(x, y, zRef), walkerBlocked(walk));
+  player.busZ = walk.z;
+  if (told || !moved)
+    toast(t(moved ? 'toast.walkerReplaced' : 'toast.noFreeSidewalk'), moved ? 'info' : 'bad');
+}
+
+/**
+ * Debug: the pedestrian anywhere, standing on the deck of a bridge there rather than on the ground below;
+ * refused inside a building, the water or a vehicle unless the collisions are off (K).
+ * @param {import('./walk.js').Walk} walk @param {number} x @param {number} y @param {number} h
+ */
+function teleportWalker(walk, x, y, h) {
+  const z = hf.surface(x, y, hf.h(x, y));
+  if (walkerBlocked(walk)(x, y, z)) {
+    toast(t('debug.blocked'), 'bad');
+    return false;
+  }
+  walk.place(x, y, h, z);
+  player.busZ = z;
+  toast(t('debug.walkerMoved'));
+  return true;
+}
+
+/**
+ * The camera behind the pedestrian, turned with its heading and tilted by the mouse; in front of a wall
+ * behind it, never under the ground.
+ * @param {number} dt @param {import('./walk.js').Walk} walk
+ */
+function walkerCamera(dt, walk) {
+  const C = S.walk.camera;
+  const feet = { x: walk.x, y: walk.y, z: walk.z };
+  const far = C.distance * player.zoom;
+  const { target } = thirdPersonView(feet, walk.h, player.lookPitch, far, C);
+  const inBuilding = (/** @type {number} */ x, /** @type {number} */ y) => world.index.hitWithin(x, y, 0);
+  const distance = clearDistance(inBuilding, target, walk.h, player.lookPitch, far, C);
+  const { eye } = thirdPersonView(feet, walk.h, player.lookPitch, distance, C);
+  const floor = hf.surface(eye.x, eye.y, walk.z) + C.groundClearance;
+  camera.position.set(eye.x, Math.max(eye.z, floor), -eye.y);
+  camera.lookAt(target.x, target.z, -target.y);
+  player.hud.camReset.hidden = true;
+  player.tunnelDark = tunnelShade(
+    player.tunnelDark,
+    inTunnel(walk.x, walk.y, walk.z) !== null,
+    dt,
+    S.tunnels,
+  );
+}
+
+/** The HUD of the pedestrian: the clock of the game (#205). */
+function walkerHud() {
+  player.hud.clk.textContent = hms(player.time(clock.t));
 }
 
 /** @param {number} dt */
 function update(dt) {
   clock.tick(dt);
   forEachPlayer((one, k) => {
+    if (one.isWalker) return stepWalker(dt);
     one.input = playerInput(k);
     drivePlayer(dt);
     wipeGlass(dt);
   });
   const centres = players.map((one) => one.drive.center);
-  const places = players.map((one, k) =>
-    one.rail ? tramPlace(one) : { ...centres[k], h: one.drive.h, length: one.length },
+  // the buses never wait behind the pedestrian (#205): it is no player of the fleet
+  const places = drivers.map((one) =>
+    one.rail ? tramPlace(one) : { ...one.drive.center, h: one.drive.h, length: one.length },
   );
   fleet.update(clock.t, dt, places);
   blocks?.update(blockTrams(), dt);
@@ -1810,11 +2099,14 @@ function update(dt) {
   signals.advance(dt);
   callJunctions();
   forEachPlayer((one) => {
+    if (one.isWalker) return;
     if (one.rail) tramRules(one.rail);
     else busRules(dt);
   });
-  traffic.update(dt, centres, [...busDiscs, ...walkers.obstacles()]);
-  forEachPlayer(() => pushTraffic(dt));
+  // the cars brake for the pedestrian as for a person on a crossing (#205)
+  traffic.update(dt, centres, [...busDiscs, ...walkers.obstacles(), ...walkerObstacles()]);
+  if (walker) pushWalker(walker);
+  forEachPlayer((one) => !one.isWalker && pushTraffic(dt));
   walkers.update(dt, centres, {
     vehicleComing: (x, y, impatient) =>
       traffic.approaching(x, y, impatient ? 0 : S.pedestrians.clearRadius, S.pedestrians.clearNear) ||
@@ -1822,8 +2114,8 @@ function update(dt) {
     vehicleWaiting: (x, y) => traffic.waiting(x, y, S.pedestrians.clearNear) || busWaiting(x, y),
     blocked: (x, y) => busDiscs.some((o) => Math.hypot(o.x - x, o.y - y) < o.r),
   });
-  forEachPlayer(() => followService(dt));
-  if (patrolLog) withPlayer(0, patrolSense);
+  forEachPlayer((one) => !one.isWalker && followService(dt));
+  if (patrolLog && !walker) withPlayer(0, patrolSense);
 }
 
 /** what each player remembers of the oncoming trams and buses that greeted it */
@@ -1846,6 +2138,7 @@ function greetPlayers() {
   for (const [key, start] of greetingFlashes)
     if (clock.t - start >= flashLength(p)) greetingFlashes.delete(key);
   forEachPlayer((one, k) => {
+    if (one.isWalker) return;
     const me = { x: one.drive.center.x, y: one.drive.center.y, h: one.drive.h };
     const driver = { tram: one.isTram, line: one.line.id };
     /** @type {Map<string, {distance: number, gong: boolean}>} each tram or bus met head-on */
@@ -2316,11 +2609,11 @@ function bodyPose() {
 
 /** @param {number} dt */
 function render(dt) {
-  forEachPlayer(() => placeVehicle(dt));
-  if (patrolLog) patrolReport();
+  forEachPlayer((one) => !one.isWalker && placeVehicle(dt));
+  if (patrolLog && !walker) patrolReport();
   world.water.uniforms.time.value += dt;
   world.landmarks?.update(clock.t);
-  for (const one of players) one.crowd.update(dt, one.service.onBoard);
+  for (const one of drivers) one.crowd.update(dt, one.service.onBoard);
   streamTiles(viewers());
   world.tiles.update(viewers(), S.tiles.buildBudget);
   signalLook.update();
@@ -2376,7 +2669,7 @@ function render(dt) {
   const others = players.slice(1).map((one) => ({ ...one.drive.center, h: one.drive.h }));
   minimap.draw(
     { x: c.x, y: c.y, h: first.drive.h },
-    first.service.next,
+    first.isWalker ? -1 : first.service.next,
     [...simulated, ...scheduled],
     others,
   );
@@ -2396,13 +2689,16 @@ function renderView(dt, rect) {
   const flight = flying && player === players[0];
   const inside = flight ? null : interiorView();
   const m = CAMS[Math.min(player.camMode, CAMS.length - 1)];
+  const walkView = player.walk && !flight ? player.walk : null;
   if (flight) flyCamera(dt);
+  else if (walkView) walkerCamera(dt, walkView);
   else if (inside) insideCamera(dt, inside);
   else followCamera(dt, m, sh);
-  for (const one of players) one.bus.interior.visible = one === player && inside !== null;
+  for (const one of drivers) one.bus.interior.visible = one === player && inside !== null;
   player.frame.classList.toggle('cabin', inside === 'cabin');
-  const fov = inside ? insideView(inside).fov : m.fov,
-    near = inside ? S.camera.interiorNear : 1,
+  // the pedestrian's camera stands close to it, and to the walls behind it (#205)
+  const fov = walkView ? S.walk.camera.fov : inside ? insideView(inside).fov : m.fov,
+    near = walkView ? S.walk.camera.near : inside ? S.camera.interiorNear : 1,
     aspect = rect.w / rect.h;
   if (camera.fov !== fov || camera.near !== near || camera.aspect !== aspect) {
     camera.fov = fov;
@@ -2414,7 +2710,7 @@ function renderView(dt, rect) {
   // what is drawn nearest to the camera, within a budget, is chosen again for each view
   const cx = camera.position.x,
     cy = -camera.position.z;
-  for (const one of players) one.crowd.draw(cx, cy);
+  for (const one of drivers) one.crowd.draw(cx, cy);
   otherTrams.draw(
     trams.buses,
     tramDirections,
@@ -2555,6 +2851,7 @@ async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
         line: data.id,
         route: i,
         gtfsStops: route.stops.map((stop) => stop.s),
+        waits: fronts.map((stop) => stop.wait),
       });
     });
   return out;
@@ -2736,7 +3033,7 @@ function hud() {
   lastHud = now;
   updateDaylight();
   if (debug) debugPanel();
-  forEachPlayer(() => playerHud());
+  forEachPlayer((one) => (one.isWalker ? walkerHud() : playerHud()));
 }
 
 /** The HUD of the current player: clock, speed, SAE, dashboard and synoptic. */
@@ -2822,6 +3119,7 @@ function placeAtStop(i) {
  * @param {number} x @param {number} y @param {number} [h]
  */
 function teleport(x, y, h = player.drive.h) {
+  if (player.walk) return teleportWalker(player.walk, x, y, h);
   const before = { x: player.drive.x, y: player.drive.y, h: player.drive.h, z: player.busZ };
   player.drive.placeCentre(x, y, h);
   // on a bridge the deck wins over the ground below (within reach of the ground height)
@@ -2849,7 +3147,7 @@ function teleport(x, y, h = player.drive.h) {
  */
 function pickPlace(x, y) {
   if (!debug) return;
-  if (player.rail) return void teleport(x, y);
+  if (player.rail || player.walk) return void teleport(x, y);
   const reach = S.debug.pickReach;
   const spot = laneSpot(pickLanes, x, y, reach, pickSizes);
   if (spot) teleport(spot.x, spot.y, spot.h);
@@ -2897,6 +3195,8 @@ function openReport() {
   text.placeholder = t('report.text');
   $('reportPlace').textContent = t('report.place', { x: Math.round(px), y: Math.round(py) });
   releaseKeys();
+  // the report window needs the mouse (#205)
+  mouseLook.release();
   box.showModal();
   text.focus();
 }
@@ -3085,7 +3385,7 @@ function setDebug(on) {
     if (flying) setFlying(false);
     ghost = false;
     flyKeys.up = flyKeys.down = flyKeys.fast = false;
-    player.drive.tune(player.driveParams);
+    if (!player.isWalker) player.drive.tune(player.driveParams);
   }
   preferences.debug = on;
   savePreferences(storage(), preferences);
@@ -3097,8 +3397,9 @@ function debugKey(e) {
   const is = (/** @type {import('../common/keys.js').Action} */ action) => isAction(action, e.code, bindings);
   if (is('turbo')) {
     flyKeys.fast = true;
-    player.drive.tune(turboDrive(player.driveParams, S.debug));
-  } else if (is('nextStop') || is('previousStop')) {
+    // a pedestrian runs with the same key instead (#205)
+    if (!player.isWalker) player.drive.tune(turboDrive(player.driveParams, S.debug));
+  } else if ((is('nextStop') || is('previousStop')) && !walker) {
     // every player of a split-screen game, to try its end quickly (#51)
     forEachPlayer(() =>
       placeAtStop(
@@ -3133,7 +3434,7 @@ function debugKey(e) {
 function debugKeyUp(e) {
   if (isAction('turbo', e.code, bindings)) {
     flyKeys.fast = false;
-    player.drive.tune(player.driveParams);
+    if (!player.isWalker) player.drive.tune(player.driveParams);
   }
   if (isAction('flyUp', e.code, bindings)) flyKeys.up = false;
   if (isAction('flyDown', e.code, bindings)) flyKeys.down = false;
@@ -3159,7 +3460,7 @@ function debugPanel() {
     lever: player.lever.toFixed(2),
     traffic: traffic.vehicles.length,
     walkers: walkers.people.length,
-    sprites: (stress?.shown.sprites ?? 0) + player.crowd.pool.geometry.instanceCount,
+    sprites: (stress?.shown.sprites ?? 0) + (player.isWalker ? 0 : player.crowd.pool.geometry.instanceCount),
     heard: heard?.heard ?? 0,
     nearest: heard?.heard ? heard.nearest.distance.toFixed(0) : '-',
     doppler: (heard?.heard ? heard.nearest.factor : 1).toFixed(3),
@@ -3223,9 +3524,17 @@ function usePad(before, pad, dt) {
     else runAction(action, false);
   }
   if (released.includes('horn')) sound().hornStop();
-  player.padInput = paused ? null : padDrive(pad, padBindings, S.gamepad);
+  player.padInput = paused
+    ? null
+    : player.walk
+      ? padWalk(pad, S.gamepad)
+      : padDrive(pad, padBindings, S.gamepad);
   const look = padLook(pad, S.gamepad);
-  if ((look.x || look.y) && !flying) {
+  // the right stick turns the pedestrian and tilts its view, at the turn rate pushed fully (#205)
+  if (player.walk && !flying && !paused) {
+    player.walk.turn(-look.x, dt);
+    player.lookPitch = lookMove(0, look.y, player.lookPitch, S.walk.turnRate * dt, S.walk.camera).pitch;
+  } else if ((look.x || look.y) && !flying) {
     const auto = autoView();
     player.orbit.drag(
       look.x * S.gamepad.lookSpeed * dt,
@@ -3254,7 +3563,8 @@ function showControls(/** @type {boolean} */ pad) {
  */
 function showHelp(pad) {
   const help = $('keys');
-  help.dataset.i18nHtml = players.length > 1 ? 'game.seatKeys' : pad ? 'game.padKeys' : 'game.keys';
+  const solo = walker ? (pad ? 'game.walkPadKeys' : 'game.walkKeys') : pad ? 'game.padKeys' : 'game.keys';
+  help.dataset.i18nHtml = players.length > 1 ? 'game.seatKeys' : solo;
   help.innerHTML = t(help.dataset.i18nHtml);
 }
 showHelp(false);
@@ -3271,6 +3581,7 @@ function frame(t) {
   last = t;
   if (!running) return;
   pollPads(el);
+  if (walker && !paused) lookAround(walker);
   if (!paused) {
     // the autopilot may run the simulation faster than the clock (?auto&fast=4, #224)
     acc += el * (P.auto ? P.fast : 1);
@@ -3279,7 +3590,10 @@ function frame(t) {
       acc -= STEP;
     }
   }
-  players.forEach((one, k) => sounds[k].setEngine(one.drive.v, one.throttle, paused, one.drive.braking));
+  // a pedestrian has no engine: its sound stays muted (#205)
+  players.forEach((one, k) =>
+    sounds[k].setEngine(one.drive.v, one.throttle, paused || one.isWalker, one.drive.braking),
+  );
   hearVehicles();
   render(el);
 }
@@ -3333,6 +3647,8 @@ function setPause(p) {
   if (gameOver && !p) return;
   paused = p;
   $('pause').hidden = !p;
+  // the pause menu needs the mouse
+  if (p) mouseLook.release();
   if (p) showRanking();
 }
 
@@ -3502,6 +3818,7 @@ function showRanking() {
  * @returns {boolean} whether the action was used
  */
 function runAction(action, repeat) {
+  if (player.isWalker && !WALK_ACTIONS.includes(action)) return false;
   if (action === 'doors' && !flying) {
     if (player.doors.toggle(player.drive.v)) toast(t('toast.doorsTooFast'), 'bad');
   } else if (action === 'horn' && !flying) {
@@ -3527,12 +3844,14 @@ function runAction(action, repeat) {
     player.orbit.snap();
     const id = interiorView();
     toast(t('toast.camera', { name: t(id ? 'camera.' + id : CAMS[player.camMode].name) }));
-  } else if (action === 'resetView') player.orbit.reset();
+  } else if (action === 'resetView' && player.isWalker) player.lookPitch = S.walk.camera.pitch;
+  else if (action === 'resetView') player.orbit.reset();
   else if (action === 'guidance' && !player.isTram) {
     const strip = world.routes[players.indexOf(player)];
     strip.visible = !strip.visible;
     toast(t(strip.visible ? 'toast.guidanceOn' : 'toast.guidanceOff'));
-  } else if (action === 'replace') {
+  } else if (action === 'replace' && player.walk) replaceWalker(player.walk, true);
+  else if (action === 'replace') {
     placeOnRoute(player.progress - player.shape.rearOverhang);
     toast(t('toast.busReplaced'));
   } else return false;
@@ -3551,6 +3870,15 @@ function touchAction(action, down) {
   if (action === 'camera' && down) touch?.place();
 }
 
+/** What a pedestrian can do with the game keys (#205): no vehicle to drive, a single view. */
+const WALK_ACTIONS = /** @type {readonly import('../common/keys.js').Action[]} */ ([
+  'map',
+  'pause',
+  'menu',
+  'resetView',
+  'replace',
+]);
+
 /** Actions of the game keys shared by every player (#51). */
 const SHARED_ACTIONS = /** @type {const} */ (['map', 'pause', 'menu']);
 
@@ -3558,6 +3886,7 @@ addEventListener('keydown', (e) => {
   // typing a report drives nothing (#193), nor answering the take-over question (#218)
   if (reportOpen()) return;
   if (holdDriveKey(e.code, true)) e.preventDefault();
+  if (isAction('run', e.code, bindings)) runHeld = true;
   if (!running) return;
   for (const action of SEAT_ACTIONS) {
     const k = seatOfKey(seats, action, e.code);
@@ -3572,12 +3901,14 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => {
   holdDriveKey(e.code, false);
+  if (isAction('run', e.code, bindings)) runHeld = false;
   const k = seatOfKey(seats, 'horn', e.code);
   if (k >= 0) sounds[k].hornStop();
   if (debug) debugKeyUp(e);
 });
 addEventListener('blur', () => {
   releaseKeys();
+  runHeld = false;
   for (const one of sounds) one.hornStop();
 });
 // free camera: drag with the left button on the 3D view
@@ -3585,6 +3916,12 @@ addEventListener('blur', () => {
 let orbitDrag = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !running) return;
+  // the pedestrian is steered with the captured mouse, as in an action game (#205); a finger looks around
+  // from the look zone of the touch controls
+  if (walker && !flying) {
+    if (e.pointerType === 'mouse' && !paused) mouseLook.capture();
+    return;
+  }
   const seat = viewAt(layout, e.clientX, e.clientY);
   if (seat < 0) return;
   orbitDrag = { x: e.clientX, y: e.clientY, seat };

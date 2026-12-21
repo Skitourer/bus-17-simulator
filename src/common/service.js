@@ -239,8 +239,12 @@ export function seatsParam(q) {
 /** Game parameters passed in the URL by the home page. */
 export function readParams() {
   const q = new URLSearchParams(location.search);
-  const players = seatsParam(q);
+  // the pedestrian mode (#205) is played alone: one seat, the first one
+  const walking = q.get('mode') === 'walk';
+  const players = walking ? seatsParam(q).slice(0, 1) : seatsParam(q);
   return {
+    /** @type {'drive' | 'walk'} driving a vehicle, or walking in the city as a pedestrian (#205) */
+    mode: walking ? 'walk' : 'drive',
     // the first player's seat, the only one of a solo game
     line: players[0].line,
     route: players[0].route,

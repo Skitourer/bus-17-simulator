@@ -269,6 +269,10 @@ body {
   display: flex;
   visibility: hidden;
 }
+/* a pedestrian (#205) has no vehicle: no route strip, no passenger panel, no speed panel nor cab */
+.seat[data-vehicle='walk'] :is(.track, .sae, .speed, .cab, .offroute) {
+  display: none;
+}
 .limit.over {
   background: #ffd5d5;
 }
@@ -968,8 +972,16 @@ body {
   -webkit-user-select: none;
 }
 #touch[data-vehicle='bus'] .tram,
-#touch[data-vehicle='tram'] .bus {
+#touch[data-vehicle='tram'] .bus,
+#touch[data-vehicle='walk'] :is(.bus, .tram, .drive),
+#touch:not([data-vehicle='walk']) .walk {
   display: none;
+}
+/* the walking stick (#205): its knob follows the thumb from the middle of the area */
+#touch .stick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 #touch[hidden],
 #touch [hidden] {

@@ -154,6 +154,7 @@ describe('readParams', () => {
         '?line=N62&route=3&date=20261224&dep=09:15&day=20261223&bus=art&s=150&auto&map=2&debug&stop=saint-laurent&stress=200&at=-2990,-1332.5,90&weather=rain',
     });
     expect(readParams()).toEqual({
+      mode: 'drive',
       line: 'N62',
       route: 3,
       date: '20261224',
@@ -187,6 +188,17 @@ describe('readParams', () => {
       expect(readParams().fast).toBe(fast);
     }
     expect(readParams().patrol).toBe(false);
+  });
+
+  it('reads the pedestrian mode, played alone on the first seat (#205)', () => {
+    vi.stubGlobal('location', { search: '?mode=walk&line=17&route=1&dep=07:32&bus=art&line=A&bus=tram' });
+    const params = readParams();
+    expect(params.mode).toBe('walk');
+    expect(params.players).toEqual([{ line: '17', route: 1, dep: '07:32', bus: 'art' }]);
+    for (const search of ['?mode=drive&line=17&line=A', '?mode=fly&line=17&line=A', '?line=17&line=A']) {
+      vi.stubGlobal('location', { search });
+      expect(readParams()).toMatchObject({ mode: 'drive', players: [{ line: '17' }, { line: 'A' }] });
+    }
   });
 
   it('reads one seat per player, at most four (#51)', () => {

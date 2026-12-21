@@ -191,6 +191,26 @@ Structure d'un thème (à conserver dans le code) :
 | Passagers          | Confort, réclamations si freinage brusque  | Bonus, combos                         |
 | Durée d'une partie | Un service complet (20 à 40 min)           | 3 à 5 min                             |
 
+### Mode piéton (#205, ADR 0022)
+
+Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, une promenade libre sans score :
+
+- Le piéton apparaît près du premier arrêt de la ligne et du sens choisis (ou de `?stop=`), avant le
+  départ choisi (`gameplay.serviceLeadTime`) ; ce bus ou ce tram de l'horaire vient à l'arrêt.
+- Il marche partout (trottoirs, places, passages piétons, chaussée) sans pénalité ; les bâtiments, l'eau
+  et les véhicules l'arrêtent, il monte une bordure mais pas un mur de terrasse, et ne tombe jamais d'un
+  pont.
+- Commandes d'un jeu d'action : la souris tourne le piéton et sa vue (un clic la capture, Échap la rend ;
+  Échap ou P ouvre la pause), haut et bas font avancer et reculer, gauche et droite font un pas de côté, Maj fait
+  courir ; le stick gauche de la manette fait marcher et faire des pas de côté, le stick droit regarde ;
+  sur téléphone, un stick sous le pouce gauche et un glissement à droite pour regarder.
+- La caméra reste derrière le piéton (troisième personne), devant un mur situé derrière lui.
+- Les voitures freinent pour lui ; un bus ou un tram qui roule sur lui le pousse de côté avec un
+  avertissement (pas de fin de partie).
+- « Replacer » (R) le remet sur le trottoir libre le plus proche.
+- À venir : voyager en bus et en tram comme passager, le tableau des départs d'un arrêt, la vue à hauteur
+  d'yeux, la vue assise.
+
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)
 
 1. **Chrono et checkpoints** façon OutRun : chaque arrêt bien desservi rajoute des secondes.

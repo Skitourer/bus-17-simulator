@@ -9,6 +9,7 @@ import {
   padChanges,
   padConflict,
   padDrive,
+  padWalk,
   padLabel,
   padLook,
   padPlaceholders,
@@ -52,6 +53,30 @@ describe('deadZone', () => {
     expect(deadZone(-0.2, 0.2)).toBe(0);
     expect(deadZone(0.6, 0.2)).toBeCloseTo(0.5);
     expect(deadZone(-1, 0.2)).toBeCloseTo(-1);
+  });
+});
+
+describe('padWalk (#205)', () => {
+  /** @param {number} x @param {number} y */
+  const stick = (x, y) => ({ buttons: [], axes: [x, y, 0, 0] });
+
+  it('walks forward with the stick pushed up, steps aside with it pushed across', () => {
+    expect(padWalk(stick(0, -1), P)).toEqual({ up: 1, down: 0, left: 0, right: 0 });
+    expect(padWalk(stick(0, 1), P).down).toBe(1);
+    expect(padWalk(stick(-1, 0), P).left).toBe(1);
+    expect(padWalk(stick(1, 0), P).right).toBe(1);
+  });
+
+  it('ignores a stick resting in its dead zone, in every direction', () => {
+    expect(padWalk(stick(0.14, -0.14), P)).toEqual({ up: 0, down: 0, left: 0, right: 0 });
+  });
+
+  it('is no faster on a diagonal than straight on', () => {
+    const walk = padWalk(stick(0.8, -0.8), P);
+    expect(Math.hypot(Number(walk.up), Number(walk.right))).toBeCloseTo(1);
+    expect(walk.up).toBeCloseTo(Number(walk.right));
+    const half = padWalk(stick(0, -0.6), P);
+    expect(half.up).toBeCloseTo(0.5);
   });
 });
 

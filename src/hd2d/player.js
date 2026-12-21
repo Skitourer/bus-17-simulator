@@ -7,6 +7,7 @@
 import { Doors } from './stops.js';
 import { newOverSpeed } from './speedLimits.js';
 import { Drive } from './drive.js';
+import { Walk } from './walk.js';
 import { IndicatorSwitch } from './indicators.js';
 import { OrbitCamera } from './orbit.js';
 import { RailDrive, tramGeometry } from './tram.js';
@@ -35,27 +36,39 @@ function vehicleLength(shape, tramShape) {
 export class Player {
   /**
    * @param {Settings} S @param {Seat} seat line, route, departure and vehicle chosen in the menu
+   * @param {boolean} [walking] a pedestrian (#205): it walks in the city, its line and departure only tell
+   * where and when it starts
    */
-  constructor(S, seat) {
+  constructor(S, seat, walking = false) {
     this.seat = seat;
     const vehicle = seat.bus;
+    /** a pedestrian of the pedestrian mode (#205, ADR 0022), which drives nothing */
+    this.isWalker = walking;
     /** departure of the service (s since midnight): the timetable of its stops counts from it */
     this.departure = toSec(seat.dep);
     /** its departure after the game clock's start, the earliest departure of the players (s): set by main.js */
     this.clockOffset = 0;
     /** drives a tram (#139): the menu passes `bus=tram` for a tram line */
-    this.isTram = vehicle === 'tram';
+    this.isTram = !walking && vehicle === 'tram';
     this.tramShape = this.isTram ? tramGeometry(S.tramCar, S.bus) : null;
     /** @type {import('./trailer.js').BusGeometry} */
-    this.shape = this.tramShape ?? busGeometry(S, vehicle);
+    this.shape = this.tramShape ?? busGeometry(S, walking ? 'std' : vehicle);
     /** driving parameters of the vehicle (the tram shares the speed rule of the bus) */
     this.driveParams = this.isTram
       ? /** @type {typeof S.drive} */ (/** @type {unknown} */ (S.tramDrive))
       : S.drive;
     /** the tram on its track (#139), null for a bus */
     this.rail = this.tramShape ? new RailDrive(S.tramDrive, this.tramShape) : null;
-    /** @type {Drive | RailDrive} */
-    this.drive = this.rail ?? new Drive(S.drive, this.shape);
+    /** how the pedestrian walks, null for a driver */
+    this.walk = walking ? new Walk(S.walk) : null;
+    /**
+     * the vehicle as it drives; a pedestrian's is its walk, which has the same place, heading and speed for
+     * the code that only reads them (tiles, minimap, sounds around); the code of the vehicles skips it
+     * @type {Drive | RailDrive}
+     */
+    this.drive = this.walk
+      ? /** @type {Drive} */ (/** @type {unknown} */ (this.walk))
+      : (this.rail ?? new Drive(S.drive, this.shape));
     /** overall length of the vehicle (m) */
     this.length = vehicleLength(this.shape, this.tramShape);
     /** turn signals (#119), and whether their lamps were lit at the last frame (relay tick) */
@@ -183,6 +196,8 @@ export class Player {
     /** a tram is far longer than a bus: the exterior cameras start further away (#139) */
     this.zoom = this.isTram ? S.tramCar.cameraZoom : 1;
     this.camYaw = 0;
+    /** angle of the pedestrian's camera above the horizon, set by the mouse (#205) */
+    this.lookPitch = S.walk.camera.pitch;
     this.orbit = new OrbitCamera(S.camera.orbit);
   }
 

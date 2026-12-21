@@ -4,11 +4,19 @@
  * tram, and buttons for the doors, horn or gong, camera, pause, minimap and fullscreen. Pointer Events,
  * several fingers at once. Shown on touch screens only: from the start when the main pointer is coarse,
  * else from the first touch; the page then gets the `touch` class, which lays the HUD out around them.
- * The HUD is also scaled down, and made compact, on short screens, touch or not.
+ * The HUD is also scaled down, and made compact, on short screens, touch or not. On foot (#205), a walking
+ * stick on the left and a zone to look around from on the right take the place of the driving controls.
  */
-import { hudScale, leverFromY, touchDrive, touchLayout } from '../common/touch.js';
+import {
+  hudScale,
+  leverFromY,
+  stickFromSlide,
+  touchDrive,
+  touchLayout,
+  walkLayout,
+} from '../common/touch.js';
 
-/** @typedef {import('../common/touch.js').TouchZone} TouchZone */
+/** @typedef {import('../common/touch.js').TouchZone | import('../common/touch.js').WalkZone} TouchZone */
 /** @typedef {import('../common/touch.js').TouchButton} TouchButton */
 /** @typedef {import('../common/touch.js').Rect} Rect */
 
@@ -18,7 +26,7 @@ export class TouchControls {
    * button per action
    * @param {import('../common/touch.js').TouchSettings} p
    * @param {import('../common/lever.js').LeverSettings} leverSettings neutral notch of the tram lever
-   * @param {'bus' | 'tram'} vehicle
+   * @param {'bus' | 'tram' | 'walk'} vehicle what the player drives, or 'walk' for the pedestrian
    * @param {(action: Exclude<TouchButton, 'fullscreen'>, down: boolean) => void} onAction a button goes
    * down, or up again
    */
@@ -28,14 +36,19 @@ export class TouchControls {
     this.leverSettings = leverSettings;
     this.onAction = onAction;
     root.dataset.vehicle = vehicle;
+    this.walking = vehicle === 'walk';
+    /** how far the fingers on the look zone slid since the last frame read it (px) */
+    this.looked = { x: 0, y: 0 };
     /** fingers down on a control, by pointer id, in the order they came down @type {Map<number, {zone: TouchZone, x0: number, y0: number, dx: number, dy: number}>} */
     this.fingers = new Map();
     /** tram lever position under the finger on it, -1 full brake to 1 full traction; null with no finger */
     this.leverFinger = /** @type {number | null} */ (null);
     /** position of the tram lever drawn, which springs back to neutral once the finger lifts */
     this.lever = 0;
-    /** @type {Partial<Record<TouchZone, Rect>>} */
+    /** @type {Partial<Record<string, Rect>>} */
     this.rects = {};
+    /** where each finger was at its last move, by pointer id @type {Map<number, {x: number, y: number}>} */
+    this.lastLook = new Map();
     /** largest size of the speed panel or the cab dashboard seen on screen (each shows in its views) */
     this.speedSize = { w: 0, h: 0 };
     for (const element of root.querySelectorAll('[data-zone]'))
@@ -87,17 +100,22 @@ export class TouchControls {
         this.speedSize = { w: Math.max(r.width, this.speedSize.w), h: Math.max(r.height, this.speedSize.h) };
     }
     const top = header?.getBoundingClientRect().bottom ?? 0;
-    const rects = touchLayout(innerWidth, innerHeight, this.p, { top, speed: this.speedSize });
+    /** @type {Record<string, Rect>} */
+    const rects = this.walking
+      ? walkLayout(innerWidth, innerHeight, this.p, { top })
+      : touchLayout(innerWidth, innerHeight, this.p, { top, speed: this.speedSize });
     this.rects = rects;
     for (const element of this.root.querySelectorAll('[data-zone], [data-action]')) {
       const el = /** @type {HTMLElement} */ (element);
-      const r = rects[/** @type {TouchZone | TouchButton} */ (el.dataset.zone ?? el.dataset.action)];
-      Object.assign(el.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+      // the controls of the other layout stay hidden, unplaced
+      const r = rects[el.dataset.zone ?? el.dataset.action ?? ''];
+      if (r)
+        Object.assign(el.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
     }
     const style = document.documentElement.style;
     for (const [name, value] of Object.entries(rects.minimap))
       style.setProperty(`--touch-map-${name}`, `${value}px`);
-    style.setProperty('--touch-speed-x', `${rects.speed.x}px`);
+    if (rects.speed) style.setProperty('--touch-speed-x', `${rects.speed.x}px`);
     for (const [name, value] of Object.entries(rects.camReset))
       style.setProperty(`--touch-reset-${name}`, `${value}px`);
   }
@@ -112,6 +130,7 @@ export class TouchControls {
       e.preventDefault();
       element.setPointerCapture(e.pointerId);
       this.fingers.set(e.pointerId, { zone, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
+      this.lastLook.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.follow(zone, e);
     });
     element.addEventListener('pointermove', (e) => {
@@ -119,10 +138,18 @@ export class TouchControls {
       if (!finger) return;
       finger.dx = e.clientX - finger.x0;
       finger.dy = e.clientY - finger.y0;
+      // the look zone turns by each move of the finger, not by its distance from where it came down
+      const last = this.lastLook.get(e.pointerId);
+      if (zone === 'look' && last) {
+        this.looked.x += e.clientX - last.x;
+        this.looked.y += e.clientY - last.y;
+      }
+      this.lastLook.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.follow(zone, e);
     });
     const lift = (/** @type {PointerEvent} */ e) => {
       this.fingers.delete(e.pointerId);
+      this.lastLook.delete(e.pointerId);
       if (zone === 'lever' && ![...this.fingers.values()].some((f) => f.zone === 'lever'))
         this.leverFinger = null;
       this.redraw();
@@ -170,6 +197,30 @@ export class TouchControls {
   }
 
   /**
+   * What the thumb on the walking stick asks of the pedestrian (#205): forward and back, steps aside, each 0
+   * to 1; null with no thumb on it.
+   * @returns {import('../common/types.js').DriveInput | null}
+   */
+  walkInput() {
+    const thumb = [...this.fingers.values()].filter((f) => f.zone === 'stick').at(-1);
+    if (!thumb) return null;
+    const { forward, strafe } = stickFromSlide(thumb.dx, thumb.dy, this.p);
+    return {
+      up: Math.max(0, forward),
+      down: Math.max(0, -forward),
+      left: Math.max(0, -strafe),
+      right: Math.max(0, strafe),
+    };
+  }
+
+  /** How far the fingers slid on the look zone since the last call (px, right and down > 0). */
+  takeLook() {
+    const looked = this.looked;
+    this.looked = { x: 0, y: 0 };
+    return looked;
+  }
+
+  /**
    * The lever knob at the position of the tram lever, each frame, as it follows the finger or springs back.
    * @param {number} position -1 full brake to 1 full traction
    */
@@ -193,6 +244,14 @@ export class TouchControls {
     const steer = Number(drive.right) - Number(drive.left);
     const knob = /** @type {HTMLElement | null} */ (this.root.querySelector('[data-zone=steer] .knob'));
     if (knob) knob.style.transform = `translateX(${steer * this.p.steerTravel}px)`;
+    // the stick knob follows the thumb, as far as the slide that walks at full speed
+    const thumb = fingers.filter((f) => f.zone === 'stick').at(-1);
+    const stick = /** @type {HTMLElement | null} */ (this.root.querySelector('[data-zone=stick] .knob'));
+    if (stick) {
+      const length = thumb ? Math.hypot(thumb.dx, thumb.dy) : 0;
+      const k = length > this.p.stickTravel ? this.p.stickTravel / length : 1;
+      stick.style.transform = thumb ? `translate(${thumb.dx * k}px, ${thumb.dy * k}px)` : '';
+    }
     const handle = /** @type {HTMLElement | null} */ (this.root.querySelector('[data-zone=lever] .knob'));
     const lever = this.rects.lever;
     if (handle && lever)

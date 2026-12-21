@@ -197,6 +197,27 @@ export function padPlaceholders(bindings) {
 }
 
 /**
+ * Walking from the left stick of the gamepad (#205): forward (pushed up) and back, steps aside, each 0 to 1.
+ * The dead zone applies to how far the stick is pushed, not to each axis, and the result stays in the unit
+ * disc, so that walking on a diagonal is no faster than straight on.
+ * @param {PadState} pad @param {PadSettings} p @returns {import('./types.js').DriveInput}
+ */
+export function padWalk(pad, p) {
+  const x = pad.axes[0] ?? 0,
+    y = pad.axes[1] ?? 0;
+  const length = Math.hypot(x, y);
+  if (length <= p.stickDeadZone) return { up: 0, down: 0, left: 0, right: 0 };
+  const push = deadZone(Math.min(1, length), p.stickDeadZone) / length;
+  // the stick axis is positive downwards: pushed up, it walks forward
+  return {
+    up: Math.max(0, -y * push),
+    down: Math.max(0, y * push),
+    left: Math.max(0, -x * push),
+    right: Math.max(0, x * push),
+  };
+}
+
+/**
  * Keyboard and gamepad together: each control takes the stronger of the two.
  * @param {import('./types.js').DriveInput} keys @param {import('./types.js').DriveInput | null} pad
  * @returns {import('./types.js').DriveInput}

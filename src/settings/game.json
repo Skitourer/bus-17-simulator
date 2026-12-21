@@ -9148,6 +9148,143 @@
       "min": 0.1,
       "max": 5,
       "doc": "Pedestrian mode: highest drop the walker steps down; a deeper one (the side of a bridge deck, the top of a terrace wall) stops it, so it never falls off a bridge."
+    },
+    "look": {
+      "value": 3,
+      "unit": "index",
+      "min": 0,
+      "max": 63,
+      "integer": true,
+      "doc": "Pedestrian mode: which of the people sprites (passengers.looks) stands for the walker; one fixed look, so that the player always finds it in the crowd."
+    },
+    "startBehind": {
+      "value": 5,
+      "unit": "m",
+      "min": 0,
+      "max": 30,
+      "doc": "Pedestrian mode: at the start, the walker stands this far before the place where people wait at its stop (the middle of the shelter), on the side the vehicles come from, facing the stop: out from under the shelter roof (a bus shelter is 4.8 m long), with the stop and its vehicle in view."
+    },
+    "replaceReach": {
+      "value": 60,
+      "unit": "m",
+      "min": 5,
+      "max": 300,
+      "doc": "Pedestrian mode: \"replace\" (R) puts the walker back on the nearest free sidewalk point within this distance."
+    },
+    "replaceStep": {
+      "value": 2,
+      "unit": "m",
+      "min": 0.5,
+      "max": 20,
+      "doc": "Pedestrian mode: distance between two sidewalk points tried by \"replace\" (R) and at the start."
+    },
+    "pushMargin": {
+      "value": 0.2,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Pedestrian mode: a bus, tram or car driving onto the walker pushes it out of its outline, this far clear of it."
+    },
+    "pushWarningInterval": {
+      "value": 4,
+      "unit": "s",
+      "min": 0.5,
+      "max": 60,
+      "doc": "Pedestrian mode: shortest time between two warnings of the walker pushed by a bus or a tram."
+    },
+    "camera": {
+      "distance": {
+        "value": 4.5,
+        "unit": "m",
+        "min": 1,
+        "max": 30,
+        "doc": "Pedestrian mode, third-person view: distance from the camera to the point it looks at."
+      },
+      "height": {
+        "value": 1.5,
+        "unit": "m",
+        "min": 0,
+        "max": 5,
+        "doc": "Pedestrian mode, third-person view: height above the walker's feet of the point the camera looks at (about the shoulders)."
+      },
+      "pitch": {
+        "value": 0.22,
+        "unit": "rad",
+        "min": -0.5,
+        "max": 1.4,
+        "doc": "Pedestrian mode, third-person view: angle of the camera above the horizon at the start and after \"reset view\"."
+      },
+      "minPitch": {
+        "value": -0.35,
+        "unit": "rad",
+        "min": -1.2,
+        "max": 0,
+        "doc": "Pedestrian mode, third-person view: lowest camera angle the mouse reaches (below the horizon: looking up at the buildings)."
+      },
+      "maxPitch": {
+        "value": 1.2,
+        "unit": "rad",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Pedestrian mode, third-person view: highest camera angle the mouse reaches (looking down on the walker)."
+      },
+      "fov": {
+        "value": 60,
+        "unit": "°",
+        "min": 30,
+        "max": 100,
+        "doc": "Pedestrian mode, third-person view: vertical field of view.",
+        "source": "Close to the third-person views of action games (55 to 70° vertical)"
+      },
+      "near": {
+        "value": 0.2,
+        "unit": "m",
+        "min": 0.05,
+        "max": 1,
+        "doc": "Pedestrian mode: near clipping plane of the camera, so close to the walker that a nearby wall is not cut away."
+      },
+      "groundClearance": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0.1,
+        "max": 3,
+        "doc": "Pedestrian mode: the camera never goes lower than this above the ground under it."
+      },
+      "mouseSensitivity": {
+        "value": 0.0025,
+        "unit": "rad/px",
+        "min": 0.0005,
+        "max": 0.02,
+        "doc": "Pedestrian mode: turn of the heading and of the camera for each pixel the captured mouse moves."
+      },
+      "touchSensitivity": {
+        "value": 0.006,
+        "unit": "rad/px",
+        "min": 0.001,
+        "max": 0.03,
+        "doc": "Pedestrian mode on a touch screen: turn of the heading and of the camera for each pixel a finger swipes on the look zone."
+      },
+      "minDistance": {
+        "value": 0.8,
+        "unit": "m",
+        "min": 0.2,
+        "max": 5,
+        "doc": "Pedestrian mode: nearest the camera comes to the walker when a wall stands behind it."
+      },
+      "wallMargin": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0,
+        "max": 2,
+        "doc": "Pedestrian mode: the camera stops this far in front of a wall behind the walker."
+      },
+      "rayStep": {
+        "value": 0.25,
+        "unit": "m",
+        "min": 0.05,
+        "max": 2,
+        "doc": "Pedestrian mode: distance between two points tried along the line from the walker to the camera for a wall."
+      }
     }
   }
 }
