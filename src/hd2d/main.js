@@ -136,7 +136,15 @@ import {
   tramStops,
 } from './tram.js';
 import { OtherTrams } from './otherTrams.js';
-import { flashLength, flashLevel, greetingGain, headOn, newGreetings, newGreetingState } from './greeting.js';
+import {
+  flashLength,
+  flashLevel,
+  greetingGain,
+  headOn,
+  mayGreet,
+  newGreetings,
+  newGreetingState,
+} from './greeting.js';
 import { LoadProgress } from './loading.js';
 import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { showLoadingNews } from './loadingNews.js';
@@ -933,7 +941,7 @@ async function load() {
   );
   // a tram cannot leave its rails: no guidance strip over them (#172)
   players.forEach((one, k) => (world.routes[k].visible = !one.isTram));
-  otherBuses = new OtherBuses(scene, busGeometry(S, 'std'), S.budget, S.lights);
+  otherBuses = new OtherBuses(scene, busGeometry(S, 'std'), S.budget, S.lights, S.tramGreeting);
   for (const one of players)
     one.redLights = new RedLightWatch(signals, S.signals.redMinSpeed, S.signals.redLineMargin);
   traffic = new Traffic(network, S.traffic, Math.random, signals);
@@ -1797,36 +1805,52 @@ function update(dt) {
   if (patrolLog) withPlayer(0, patrolSense);
 }
 
-/** what each player remembers of the oncoming trams that greeted it */
+/** what each player remembers of the oncoming trams and buses that greeted it */
 const greetingStates = players.map(() => newGreetingState());
-/** when each tram of the traffic started flashing its headlights at a player (s, game time) */
-const tramFlashes = new Map();
+/** when each tram or bus of the traffic started flashing its headlights at a player (s, game time) */
+const greetingFlashes = new Map();
 /** @param {import('./fleet.js').FleetBus} tram */
 const tramKey = (tram) => `${tram.dir}:${tram.dep}`;
+/** @param {import('./fleet.js').FleetBus} bus */
+const busKey = (bus) => `bus:${bus.dir}:${bus.dep}`;
 
 /**
  * Oncoming trams greet the players they meet head-on: a headlight flash seen in every view, and the gong on
- * the side of the player greeted.
+ * the side of the player greeted. The buses of a bus driver's own line flash their headlights only: a bus
+ * has no gong.
  */
 function greetPlayers() {
   const p = S.tramGreeting;
-  for (const [key, start] of tramFlashes) if (clock.t - start >= flashLength(p)) tramFlashes.delete(key);
+  const enabled = { trams: p.enabled, buses: S.busGreeting.enabled };
+  for (const [key, start] of greetingFlashes)
+    if (clock.t - start >= flashLength(p)) greetingFlashes.delete(key);
   forEachPlayer((one, k) => {
     const me = { x: one.drive.center.x, y: one.drive.center.y, h: one.drive.h };
-    /** @type {Map<string, number>} distance of each tram met head-on */
+    const driver = { tram: one.isTram, line: one.line.id };
+    /** @type {Map<string, {distance: number, gong: boolean}>} each tram or bus met head-on */
     const meeting = new Map();
+    /** @param {import('./fleet.js').FleetBus} vehicle @param {string} key @param {boolean} tram */
+    const meet = (vehicle, key, tram) => {
+      if (headOn(me, vehicle, p))
+        meeting.set(key, { distance: Math.hypot(vehicle.x - me.x, vehicle.y - me.y), gong: tram });
+    };
     for (const tram of trams.buses)
-      if (headOn(me, tram, p)) meeting.set(tramKey(tram), Math.hypot(tram.x - me.x, tram.y - me.y));
+      if (mayGreet({ tram: true, line: tramDirections[tram.dir].line }, driver, enabled))
+        meet(tram, tramKey(tram), true);
+    for (const bus of fleet.buses)
+      if (mayGreet({ tram: false, line: fleetLines[bus.dir] }, driver, enabled))
+        meet(bus, busKey(bus), false);
     for (const key of newGreetings(greetingStates[k], meeting.keys(), clock.t, p)) {
-      tramFlashes.set(key, clock.t);
-      sound().gong(greetingGain(/** @type {number} */ (meeting.get(key)), p));
+      greetingFlashes.set(key, clock.t);
+      const met = /** @type {{distance: number, gong: boolean}} */ (meeting.get(key));
+      if (met.gong) sound().gong(greetingGain(met.distance, p));
     }
   });
 }
 
-/** Headlight flash of a tram of the traffic, 0 or 1. @param {import('./fleet.js').FleetBus} tram */
-function tramFlash(tram) {
-  const start = tramFlashes.get(tramKey(tram));
+/** Headlight flash of a vehicle of the traffic, 0 or 1. @param {string} key */
+function greetingFlash(key) {
+  const start = greetingFlashes.get(key);
   return start === undefined ? 0 : flashLevel(clock.t - start, S.tramGreeting);
 }
 
@@ -2337,8 +2361,22 @@ function renderView(dt, rect) {
   const cx = camera.position.x,
     cy = -camera.position.z;
   for (const one of players) one.crowd.draw(cx, cy);
-  otherTrams.draw(trams.buses, tramDirections, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef), tramFlash);
-  otherBuses.draw(fleet.buses, fleetLines, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef));
+  otherTrams.draw(
+    trams.buses,
+    tramDirections,
+    cx,
+    cy,
+    (x, y, zRef) => hf.surface(x, y, zRef),
+    (tram) => greetingFlash(tramKey(tram)),
+  );
+  otherBuses.draw(
+    fleet.buses,
+    fleetLines,
+    cx,
+    cy,
+    (x, y, zRef) => hf.surface(x, y, zRef),
+    (bus) => greetingFlash(busKey(bus)),
+  );
   drawWalkers(cx, cy);
   trafficLook.draw(traffic.vehicles, cx, cy, (x, y, zRef) => hf.surface(x, y, zRef ?? hf.h(x, y)), clock.t);
   stress?.draw(cx, cy);

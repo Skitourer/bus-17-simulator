@@ -981,6 +981,7 @@
   "tramGreeting.haloColor": "Couleur de l'appel de phares.",
   "tramGreeting.gongGain": "Volume du gong de salut à plein volume (le gong d'avertissement du joueur est audio.gongGain).",
   "tramGreeting.fullVolumeDistance": "Distance jusqu'à laquelle le gong de salut est entendu à plein volume ; au-delà, il baisse avec la distance.",
+  "busGreeting.enabled": "1 : les bus de la ligne du joueur qui arrivent en face saluent un conducteur de bus d'un appel de phares, selon les règles de tramGreeting (distance, délais, appel de phares), sans gong ; 0 : ils ne le font pas (décision du propriétaire, 21/12/2026).",
   "trams.otherTramsDrawn": "Plus grand nombre d'autres trams dessinés à la fois, les plus proches de la caméra (#140) : un tram est fait de quelques maillages par module, pas d'un modèle instancié.",
   "trams.railSampleStep": "La plateforme de voie et les rails sont dessinés avec un point au moins à cet intervalle, la moitié de la grille de sol à 5 m, pour qu'ils suivent les triangles du sol au lieu de passer dessous (#148).",
   "trams.gauge": "Distance entre les deux rails d'une voie de tram.",
