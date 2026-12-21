@@ -48,6 +48,11 @@
         <h2 data-i18n="menu.direction"></h2>
         <div class="chips" id="dirChips"><span class="empty" data-i18n="menu.loading"></span></div>
       </section>
+      <section class="group" hidden>
+        <h2><label for="startStop" data-i18n="menu.startStop"></label></h2>
+        <select class="stop-select" id="startStop"></select>
+        <p class="note" data-i18n="menu.startStopNote"></p>
+      </section>
 
       <section class="group">
         <h2 data-i18n="menu.bus"></h2>
@@ -98,7 +103,7 @@
       </section>
 
       <section class="group">
-        <h2 data-i18n="menu.departure"></h2>
+        <h2 id="departureTitle" data-i18n="menu.departure"></h2>
         <div class="deps" id="deps"></div>
       </section>
 

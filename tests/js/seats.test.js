@@ -82,6 +82,17 @@ describe('gameQuery, pedestrian mode (#205)', () => {
     expect(seatsParam(q)).toEqual([{ line: 'A', route: 0, dep: '07:32', bus: 'tram' }]);
   });
 
+  it('writes the start stop and the game clock on foot only', () => {
+    const start = { stop: "Grand'place", time: '07:51:00' };
+    const q = new URLSearchParams(
+      gameQuery({ day: '20261218', date: '', mode: 'walk', ...start }, seat, () => true),
+    );
+    expect([q.get('stop'), q.get('time')]).toEqual(["Grand'place", '07:51:00']);
+    expect(gameQuery({ day: '20261218', date: '', mode: 'drive', ...start }, seat, () => false)).toBe(
+      gameQuery({ day: '20261218', date: '' }, seat, () => false),
+    );
+  });
+
   it('leaves the address of a driven game as it was', () => {
     expect(gameQuery({ day: '20261218', date: '', mode: 'drive' }, seat, () => false)).toBe(
       gameQuery({ day: '20261218', date: '' }, seat, () => false),
@@ -94,6 +105,14 @@ describe('parseMenuState (#51)', () => {
     expect(parseMenuState({ mode: 'walk' }).mode).toBe('walk');
     expect(parseMenuState({ mode: 'swim' }).mode).toBe('drive');
     expect(parseMenuState(null).mode).toBe('drive');
+  });
+
+  it('keeps the start stop of each line and direction on foot (#205)', () => {
+    expect(parseMenuState({ startStops: { '17:0': 'Les Mûriers', 'A:1': 3 } }).startStops).toEqual({
+      '17:0': 'Les Mûriers',
+    });
+    expect(parseMenuState({ startStops: ['x'] }).startStops).toEqual({});
+    expect(parseMenuState(null).startStops).toEqual({});
   });
 
   it('reads an entry of a solo menu as the first player', () => {

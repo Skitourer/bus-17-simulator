@@ -351,6 +351,19 @@ button {
   font: inherit;
   color-scheme: dark;
 }
+/* start stop on foot (#205): a native list, the system picker on phones */
+.stop-select {
+  max-width: 100%;
+  background: var(--dark);
+  color: var(--txt);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color-scheme: dark;
+}
 
 /* steps numbered in order of the visible ones: a hidden step takes no number (#189) */
 #screen-play {
