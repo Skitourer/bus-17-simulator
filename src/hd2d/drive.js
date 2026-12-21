@@ -197,11 +197,13 @@ export class Drive {
     const c = this.center;
     a -= 9.81 * hf.slope(c.x, c.y, this.h) * p.slopeFactor;
     let nv = v + a * dt;
-    // only a brake that was slowing the vehicle down holds it: a faint press at a standstill (the tram
-    // lever being pulled, a gamepad trigger) can let the slope creep it forward, which is no stop
-    if (this.brakeHeld > 0 && nv <= 0.15) this.stopHeld = true;
+    if (inp.down && v > 0 && nv <= 0.15) this.stopHeld = true;
     if (this.stopHeld) nv = 0;
     else if (inp.down && v > 0 && nv < 0) nv = 0;
+    // the brake never lets the slope roll the vehicle forward from a standstill: a faint press (the tram lever
+    // pulled gradually, #299, or a gamepad trigger) would then count as the brake that stopped it, held it
+    // still and never backed up
+    else if (inp.down && v <= 0 && nv > 0) nv = 0;
     if (inp.up && v < 0 && nv > 0) nv = 0;
     if (!inp.up && !inp.down && Math.abs(nv) < 0.05) nv = 0;
     this.v = Math.max(-this.reverseMaxSpeed, Math.min(vmax, nv));
