@@ -15,6 +15,8 @@ import {
   tramGeometry,
   tramHit,
   tramStops,
+  trackEnds,
+  progressBehindStart,
 } from '../../src/hd2d/tram.js';
 import { NO_INPUT, SETTINGS, straightTrack, trackFromPoints } from './fixtures.js';
 import { approachSpeed } from '../../src/hd2d/signals.js';
@@ -90,6 +92,43 @@ describe('railChain', () => {
   it('is null for a line or a route without matched tracks', () => {
     expect(railChain(TRACKS, 'X', 0)).toBeNull();
     expect(railChain({ ...TRACKS, routes: { T: [{ edges: [], stops: [] }] } }, 'T', 0)).toBeNull();
+  });
+});
+
+describe('trackEnds', () => {
+  it('finds the track ends where the routes start and end', () => {
+    const ends = trackEnds(TRACKS, 100, 0.8);
+    expect(ends.map(({ x, y }) => [x, y])).toEqual([
+      [0, 0],
+      [150, 0],
+    ]);
+    expect(Math.cos(ends[0].h)).toBeCloseTo(-1);
+    expect(Math.cos(ends[1].h)).toBeCloseTo(1);
+  });
+
+  it('follows the track straight on beyond the end of a route, within its reach', () => {
+    // a 30 m stub beyond the end of the route; a track joining its start at a right angle is no way on
+    const tracks = {
+      ...TRACKS,
+      edges: [
+        [0, 1, 0, 0, 0, 0, 1000, 0],
+        [1, 2, 0, 0, 1000, 0, 1300, 0],
+        [3, 0, 0, 0, 0, -500, 0, 0],
+      ],
+      routes: { T: [{ edges: [0], stops: [] }] },
+    };
+    expect(trackEnds(tracks, 50, 0.8).map(({ x, y }) => [x, y])).toEqual([[130, 0]]);
+    expect(trackEnds(tracks, 20, 0.8)).toEqual([]);
+  });
+});
+
+describe('progressBehindStart', () => {
+  it('measures the progress along the track while the tram stands behind its first stop', () => {
+    // a loop terminus: the route comes back beside the track behind the first stop, a nearest point would
+    // take the tram for one at the end of its route
+    expect(progressBehindStart(90, 140, 12)).toBe(0);
+    expect(progressBehindStart(135, 140, 12)).toBe(7);
+    expect(progressBehindStart(140, 140, 12)).toBeNull();
   });
 });
 

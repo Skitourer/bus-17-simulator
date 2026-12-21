@@ -186,6 +186,46 @@ def cheapest_path(
     return []
 
 
+def lead_in(
+    path: Sequence[tuple[int, bool]], edges: Sequence[Edge], reach: float, max_turn: float
+) -> list[tuple[int, bool]]:
+    """The tracks running straight into the start of a matched path, in running order, until they reach
+    `reach` m: the match starts near the first stop, often past its platform, and the tram must stand behind
+    it at the start of a service. Each track arrives at the next one turning less than `max_turn`
+    (rad), in a direction it allows; the walk stops at a track end or a track already on the path."""
+    if not path:
+        return []
+    used = {k for k, _ in path}
+    lead: list[tuple[int, bool]] = []
+    k, forward = path[0]
+    length = 0.0
+    while length < reach:
+        coords = edges[k].coords if forward else edges[k].coords[::-1]
+        node = edges[k].a if forward else edges[k].b
+        leaving = math.atan2(coords[1][1] - coords[0][1], coords[1][0] - coords[0][0])
+        best: tuple[int, bool] | None = None
+        best_turn = max_turn
+        for j, edge in enumerate(edges):
+            if j in used:
+                continue
+            ahead, back = directions(edge.tags)
+            for runs_forward, allowed, end in ((True, ahead, edge.b), (False, back, edge.a)):
+                if not allowed or end != node:
+                    continue
+                (ax, ay), (bx, by) = (edge.coords[-2:]) if runs_forward else (edge.coords[1], edge.coords[0])
+                arriving = math.atan2(by - ay, bx - ax)
+                turn = abs(math.remainder(leaving - arriving, math.tau))
+                if turn < best_turn:
+                    best, best_turn = (j, runs_forward), turn
+        if best is None:
+            break
+        lead.append(best)
+        used.add(best[0])
+        length += LineString(edges[best[0]].coords).length
+        k, forward = best
+    return lead[::-1]
+
+
 def coverage_gaps(route: LineString, path: Sequence[Edge], gap: float) -> list[tuple[float, float]]:
     """Stretches (m along the route) farther than `gap` m from the matched tracks, sampled every metre."""
     if not path:

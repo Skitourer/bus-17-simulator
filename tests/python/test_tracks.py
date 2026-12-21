@@ -9,6 +9,7 @@ from tracks import (
     coverage_gaps,
     directions,
     is_running_track,
+    lead_in,
     match_route,
     platform_side,
     pole_positions,
@@ -137,3 +138,23 @@ def test_a_platform_keeps_clear_of_the_tracks() -> None:
     assert clear_platform(box(10, -1, 40, 1), axis, 1.3, 3.0).area == 60.0
     with pytest.raises(TypeError):
         clear_platform(Point(0, 0), axis, 1.3, 3.0)
+
+
+def test_the_track_behind_the_start_of_a_route_leads_into_it() -> None:
+    # the route starts at a switch 60 m past the start of the terminus stub (x = -20): the stub runs straight
+    # on behind it, the crossover from the other track joins it sideways
+    edges = [
+        track(1, 2, 0.0, 60, 400),
+        track(0, 1, 0.0, -20, 60),
+        Edge(3, 1, [(20.0, 3.5), (60.0, 0.0)], 31, {'railway': 'tram'}),
+    ]
+    assert lead_in([(0, True)], edges, reach=150.0, max_turn=0.8) == [(1, True)]
+
+
+def test_the_lead_in_stops_at_its_reach_at_a_track_end_and_at_a_track_running_the_other_way() -> None:
+    edges = [track(2, 3, 0.0, 100, 400), track(1, 2, 0.0, 50, 100), track(0, 1, 0.0, 0, 50)]
+    assert lead_in([(0, True)], edges, reach=40.0, max_turn=0.8) == [(1, True)]
+    assert lead_in([(0, True)], edges, reach=150.0, max_turn=0.8) == [(2, True), (1, True)]
+    one_way = [track(2, 3, 0.0, 100, 400), track(1, 2, 0.0, 50, 100, '-1')]
+    assert lead_in([(0, True)], one_way, reach=150.0, max_turn=0.8) == []
+    assert lead_in([], edges, reach=150.0, max_turn=0.8) == []

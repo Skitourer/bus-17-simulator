@@ -12,6 +12,7 @@ import { demandFactor } from './demand.js';
 import {
   readParams,
   ServiceClock,
+  startAt,
   dayLabel,
   dayTypeDates,
   dayTypeOn,
@@ -38,7 +39,7 @@ import { Post } from './post.js';
 import { splitRender, splitScreen, viewAt } from './split.js';
 import { TouchControls } from './touchControls.js';
 import { leverDrive, stepLever } from '../common/lever.js';
-import { breakdown, maxPoints, points, ranking, recordStop, stars } from './score.js';
+import { breakdown, maxPoints, points, ranking, recordStop, stars, stopGap } from './score.js';
 import {
   keepRecord,
   readRecords,
@@ -69,6 +70,7 @@ import {
 } from './tramSignals.js';
 import { edgeLimits, overSpeedStep, routeLimits } from './speedLimits.js';
 import { TramSignalLook } from './tramSignals3d.js';
+import { addBufferStops } from './bufferStops3d.js';
 import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
@@ -118,6 +120,8 @@ import {
   doorOffsets,
   modulePoses,
   railChain,
+  progressBehindStart,
+  trackEnds,
   railGuide,
   railLimits,
   railSpans,
@@ -379,8 +383,9 @@ let clouds = { sun: 1, sky: 1 };
 let precipitation = null;
 /** the traffic light rule of the buses: the decelerations of the traffic (#85) */
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
-// the game starts at the first departure of the players: the others wait for theirs (#51)
-const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0]);
+// the game starts at the first departure of the players, the service taken a little before it to reach the
+// first stop: the others wait for theirs (#51)
+const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0], S.gameplay.serviceLeadTime);
 // a vehicle taken over mid-route goes on at the time of the game it was taken in (#218)
 const takenAt = timeParam(new URLSearchParams(location.search).get('time'));
 if (takenAt !== null && players.length === 1) clock.t = takenAt;
@@ -544,6 +549,12 @@ function placeTram(front) {
   afterTramMove();
 }
 
+/** Progress of the tram while it stands behind its first stop, null past it. */
+function tramBehindStart() {
+  const first = player.tramStopList[0];
+  return first ? progressBehindStart(player.tramFront, first.front, player.track.stops[0].s) : null;
+}
+
 /** Height of the rail track under the back of the front module: the deck on a bridge (#164). */
 function tramZ() {
   return player.driveTrack.pos(/** @type {RailDrive} */ (player.rail).front - player.shape.bodyLength).z;
@@ -555,7 +566,7 @@ function afterTramMove() {
   player.busZ = tramZ();
   player.tramFront = r.front;
   const c = player.drive.center;
-  player.progress = nearest(c.x, c.y, 0, 0).s;
+  player.progress = tramBehindStart() ?? nearest(c.x, c.y, 0, 0).s;
   player.camYaw = player.drive.h;
 }
 
@@ -946,6 +957,13 @@ async function load() {
     poleHeight: S.signals.poleHeight,
     headSize: S.tramSignals.headSize,
   });
+  if (tracks)
+    addBufferStops(
+      scene,
+      trackEnds(tracks, S.bufferStops.reach, S.bufferStops.maxTurn),
+      (x, y) => hf.h(x, y),
+      S.bufferStops,
+    );
   solid = {
     hit: (x, y) =>
       world.index.hit(x, y) ||
@@ -1290,8 +1308,17 @@ function startService(one, k) {
         (other.departure < one.departure || (other.departure === one.departure && j < k)),
     )
     .reduce((room, other) => room + other.length + S.fleet.gap, 0);
-  if (one.isTram && s === null) placeTram(one.tramStopList[0].front - queue);
-  else placeOnRoute(s !== null ? s : one.track.stops[0].s - 4 - queue);
+  const approach = S.gameplay.startApproach;
+  if (s !== null) placeOnRoute(s);
+  else if (one.isTram) {
+    // the whole tram on its track, the track ending a tram length behind the place of its front at the earliest
+    const front = one.tramStopList[0].front;
+    placeTram(startAt(front, front - one.length, queue, approach));
+  } else {
+    // a bus route goes on straight before its start, off the roads: the bus never starts before it
+    const stop = one.track.stops[0].s - 4;
+    placeOnRoute(startAt(stop, stop, queue, approach));
+  }
   const seed = serviceSeed(one.seat.dep, one.seat.route);
   // as many people as the hour and the day bring when the vehicle reaches each stop, on its timetable
   const dayType = dayTypeOn(one.line.calendar, timetableDay);
@@ -1908,8 +1935,11 @@ function followService(dt) {
     const g = nearest(c.x, c.y, 0, 0);
     if (g.d < n.d) n = g;
   }
+  const behind = player.isTram ? tramBehindStart() : null;
+  if (behind !== null) n = { s: behind, d: 0 };
   player.progress = n.s;
-  player.offT = n.d > G.offRouteDistance ? player.offT + dt : 0;
+  // a tram cannot leave its track, which runs on behind the start of the route where its service starts
+  player.offT = !player.isTram && n.d > G.offRouteDistance ? player.offT + dt : 0;
   player.hud.offroute.hidden = player.offT < G.offRouteDelay;
 
   // stop service: the front door (front right of the bus) at the stop, doors open long enough; the first
@@ -1939,7 +1969,7 @@ function followService(dt) {
   if (event) {
     stopToast(event);
     const st = player.track.stops[event.index];
-    const gap = player.time(clock.t) - player.sched(st);
+    const gap = stopGap(event.index, player.time(clock.t) - player.sched(st));
     recordStop(player.record, event.type, gap, S.gameplay.onTimeTolerance, S.score.maxMinutesOff * 60);
   }
 }
@@ -2048,7 +2078,7 @@ function autopilot() {
 function stopToast(event) {
   const st = player.track.stops[event.index];
   if (event.type === 'served') {
-    const late = player.time(clock.t) - player.sched(st);
+    const late = stopGap(event.index, player.time(clock.t) - player.sched(st));
     toast(
       Math.abs(late) < S.gameplay.onTimeTolerance
         ? t('toast.servedOnTime', { stop: st.name })
@@ -2617,11 +2647,17 @@ function playerHud() {
   player.hud.cabDoors.classList.toggle('on', !player.doors.closed);
   if (st) {
     player.hud.saeStop.textContent = st.name;
-    const d = Math.max(0, st.s - player.progress - (player.shape.bodyLength - player.shape.rearOverhang));
+    // a tram measures along its track: before the start of its route, the route gives no distance
+    const d = Math.max(
+      0,
+      player.isTram
+        ? player.tramStopList[player.service.next].front - player.tramFront
+        : st.s - player.progress - (player.shape.bodyLength - player.shape.rearOverhang),
+    );
     player.hud.saeDist.textContent =
       d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m';
     player.hud.saeSched.textContent = t('game.scheduled', { time: hm(player.sched(st)) });
-    const late = player.time(clock.t) - player.sched(st);
+    const late = stopGap(player.service.next, player.time(clock.t) - player.sched(st));
     const e = player.hud.saeDelta;
     const shown = S.gameplay.saeDeltaThreshold,
       coloured = S.gameplay.onTimeTolerance;

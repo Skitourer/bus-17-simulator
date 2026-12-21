@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   ServiceClock,
+  startAt,
   delta,
   hm,
   hms,
@@ -115,6 +116,30 @@ describe('ServiceClock', () => {
     expect(clock.t).toBe(8 * 3600 + 90);
     expect(clock.sched({ t: 120 })).toBe(8 * 3600 + 120);
     expect(clock.sched({})).toBe(8 * 3600);
+  });
+
+  it('starts a lead time before the departure, the timetable unchanged', () => {
+    const clock = new ServiceClock('08:00', 60);
+    expect(clock.t).toBe(8 * 3600 - 60);
+    expect(clock.t0).toBe(8 * 3600);
+    expect(clock.sched({ t: 120 })).toBe(8 * 3600 + 120);
+  });
+});
+
+describe('startAt', () => {
+  it('stands the approach behind the first stop when the track has room for it', () => {
+    expect(startAt(108.5, 64.8, 0, 50)).toBeCloseTo(58.5);
+  });
+
+  it('stands as far back as the room allows, at the stop when there is none', () => {
+    expect(startAt(54.5, 10.8, 0, 50)).toBeCloseTo(43.7);
+    expect(startAt(42.5, -1.2, 0, 50)).toBeCloseTo(42.5);
+  });
+
+  it('stands behind the vehicles queued at the stop, the approach within the room left', () => {
+    expect(startAt(200, 150, 50, 50)).toBeCloseTo(100);
+    expect(startAt(200, 70, 50, 50)).toBeCloseTo(130);
+    expect(startAt(-4, 0, 22, 50)).toBeCloseTo(-26);
   });
 });
 
