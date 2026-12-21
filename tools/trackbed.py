@@ -10,6 +10,7 @@ Pure logic: tools/build_streets.py reads tracks.json and applies it to the tiles
 """
 
 import math
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
@@ -309,6 +310,8 @@ def bridge_edges(records: Sequence[Sequence[int]]) -> TramBridges:
         for r in records
         if r[3] == 1
     ]
+    degree = Counter(n for r in records for n in (int(r[0]) + TRAM_NODE_OFFSET, int(r[1]) + TRAM_NODE_OFFSET))
+    tracks = chained(tracks, degree)
     lines = [LineString(e.coords) for e in tracks]
     used: set[int] = set()
     edges: list[RoadEdge] = []
@@ -342,6 +345,29 @@ def bridge_edges(records: Sequence[Sequence[int]]) -> TramBridges:
         ends[pair.a], ends[pair.b] = (deck, a_first), (deck, not a_first)
         edges.append(RoadEdge(e.a, e.b, gap + BED_WIDTH + 2 * POLE_ROOM, e.flags, middle))
     return TramBridges(edges, ends)
+
+
+def chained(tracks: Sequence[RoadEdge], degree: Counter[int]) -> list[RoadEdge]:
+    """The bridge tracks, those that follow on from each other at a node no other track reaches (`degree`:
+    number of track ends at every node, all levels) joined into one: OSM splits one track of a bridge and not
+    the other, and the two pieces were then paired with nothing, each on its own deck at its own height
+    (#317)."""
+    starting = {e.a: k for k, e in enumerate(tracks)}
+    following = {
+        k: starting[e.b] for k, e in enumerate(tracks) if degree[e.b] == 2 and starting.get(e.b, k) != k
+    }
+    followed = set(following.values())
+    out: list[RoadEdge] = []
+    for k, e in enumerate(tracks):
+        if k in followed:
+            continue
+        coords, last, seen = list(e.coords), k, {k}
+        while last in following and following[last] not in seen:
+            last = following[last]
+            seen.add(last)
+            coords += tracks[last].coords[1:]
+        out.append(replace(e, b=tracks[last].b, coords=coords))
+    return out
 
 
 def poles_off_decks(poles: Iterable[Sequence[float]], decks: Sequence[RoadEdge]) -> int:
