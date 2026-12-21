@@ -1,7 +1,9 @@
 """Landmarks drawn by hand in the game (#16): the Bastille cable car, the walls and buildings of the Bastille
-fort and the stations, the Tour Perret, the Collégiale Saint-André, the cathedral and the town hall, read from
-OpenStreetMap elements with wall heights from the IGN BD TOPO. Pure functions; local frame in metres."""
+fort and the stations, the Tour Perret, the Collégiale Saint-André, the cathedral and the town hall, and
+the Stade des Alpes (#298), read from OpenStreetMap elements with wall heights from the IGN BD TOPO. Pure
+functions; local frame in metres."""
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -224,4 +226,90 @@ def monuments(
         for ring in rings_of(by_key[site.osm], to_xy) if site.osm in by_key else []:
             for b in inside(Polygon(ring).buffer(0), bd):
                 out.append(block(corners_of(b), site.style, b.height))
+    return out
+
+
+@dataclass(frozen=True)
+class Stadium:
+    """A stadium drawn by hand (#298): the OSM ways of its outline and of its pitch, its `height` (m)."""
+
+    name: str
+    outline: tuple[str, int]
+    pitch: tuple[str, int]
+    height: float
+
+
+# Stade des Alpes (Chaix & Morel, 2008): "la hauteur du stade est de 23 mètres, son emprise au sol est de
+# 144 x 191 mètres" (Wikipédia FR, Stade des Alpes; OSM height=23 too); the BD TOPO holds one 11 m block over
+# the whole footprint, pitch included. Outline: OSM leisure=stadium, the outer way of the building=stadium
+# relation 80400; pitch: its inner way, leisure=pitch.
+STADIUMS: tuple[Stadium, ...] = (Stadium('Stade des Alpes', ('way', 25532413), ('way', 25532414), 23.0),)
+STADIUM_SECTIONS = 72  # rays from the centre of the pitch, every 5°: the rounded corners stay round
+# A ring of about 80 light BD TOPO structures (2-4 m high, 15-25 m², every 8 m) stands 12 to 37 m around the
+# Stade des Alpes, absent from OSM: drawn plain instead of as buildings with windows
+ANNEX_REACH = 40.0  # m around the outline
+ANNEX_AREA = 50.0  # m², the largest light structure; bigger buildings stay ordinary buildings
+
+
+def ray_exit(ring: Sequence[Point], centre: Point, angle: float) -> Point:
+    """The farthest point where a ray from `centre` at `angle` (radians from east) crosses a ring."""
+    dx, dy = math.cos(angle), math.sin(angle)
+    best = 0.0
+    for (ax, ay), (bx, by) in zip(ring, [*ring[1:], ring[0]], strict=True):
+        ex, ey = bx - ax, by - ay
+        det = ex * dy - ey * dx
+        if abs(det) < 1e-12:
+            continue
+        # centre + t (dx, dy) = a + s (ex, ey)
+        t = (ex * (ay - centre[1]) - ey * (ax - centre[0])) / det
+        s = (dx * (ay - centre[1]) - dy * (ax - centre[0])) / det
+        if t > best and -1e-9 <= s <= 1 + 1e-9:
+            best = t
+    return centre[0] + dx * best, centre[1] + dy * best
+
+
+def sections(outline: Sequence[Point], pitch: Sequence[Point], count: int) -> list[list[float]]:
+    """`count` cross-sections of a stadium, counter-clockwise: [x, y] of the pitch edge then of the outline
+    on each ray from the centre of the pitch, so that the stands and the roof join them index to index."""
+    centre = centroid(pitch)
+    out: list[list[float]] = []
+    for k in range(count):
+        angle = 2 * math.pi * k / count
+        px, py = ray_exit(pitch, centre, angle)
+        ox, oy = ray_exit(outline, centre, angle)
+        out.append([round(px, 1), round(py, 1), round(ox, 1), round(oy, 1)])
+    return out
+
+
+def annexes(outline: Sequence[Point], bd: Sequence[Footprint]) -> list[dict[str, Any]]:
+    """The light BD TOPO structures around a stadium: {ring, height}, outside its outline, within
+    ANNEX_REACH of it and at most ANNEX_AREA large."""
+    area = Polygon(outline).buffer(0)
+    out: list[dict[str, Any]] = []
+    for b in bd:
+        point = b.polygon.representative_point()
+        if b.polygon.area <= ANNEX_AREA and not area.contains(point) and area.distance(point) <= ANNEX_REACH:
+            out.append({'ring': block(corners_of(b), '', b.height)['ring'], 'height': round(b.height, 1)})
+    return out
+
+
+def stadiums(
+    elements: Sequence[dict[str, Any]], to_xy: Projection, bd: Sequence[Footprint]
+) -> list[dict[str, Any]]:
+    """The stadiums drawn by hand: {name, height, sections, annexes}, those whose ways are among the
+    elements."""
+    by_key = {(e['type'], e['id']): e for e in elements}
+    out: list[dict[str, Any]] = []
+    for s in STADIUMS:
+        if s.outline not in by_key or s.pitch not in by_key:
+            continue
+        outline = geometry(by_key[s.outline], to_xy)
+        out.append(
+            {
+                'name': s.name,
+                'height': s.height,
+                'sections': sections(outline, geometry(by_key[s.pitch], to_xy), STADIUM_SECTIONS),
+                'annexes': annexes(outline, bd),
+            }
+        )
     return out
