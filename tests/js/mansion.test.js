@@ -1,0 +1,45 @@
+// @ts-check
+import { describe, expect, it } from 'vitest';
+import { cartouche, insideMansion } from '../../src/hd2d/mansion.js';
+
+describe('cartouche', () => {
+  it('rises from both feet over its scrolls to its crown, the same on both sides', () => {
+    const outline = cartouche(4, 3);
+    expect(outline[0]).toEqual([-2, 0]);
+    expect(outline[outline.length - 1]).toEqual([2, 0]);
+    expect(Math.max(...outline.map(([, z]) => z))).toBe(3);
+    const half = (outline.length - 1) / 2;
+    expect(outline[half]).toEqual([0, 3]);
+    for (let k = 0; k < half; k++) {
+      const [u, z] = outline[k];
+      expect(outline[outline.length - 1 - k]).toEqual([-u, z]);
+    }
+    // no wider than its feet
+    expect(Math.max(...outline.map(([u]) => Math.abs(u)))).toBe(2);
+  });
+});
+
+describe('insideMansion', () => {
+  const mansions = [
+    {
+      name: 'Hôtel fictif',
+      outline: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10],
+      ],
+      eave: 16,
+      roofs: [],
+      closing: [],
+      dormers: [],
+      front: null,
+      towers: [{ centre: [13, 13], radius: 2, base: 5, wall: 15, top: 20 }],
+    },
+  ];
+  it('holds its outline and its towers', () => {
+    expect(insideMansion(mansions, 5, 5)).toBe(true);
+    expect(insideMansion(mansions, 13.5, 13)).toBe(true);
+    expect(insideMansion(mansions, 11, 5)).toBe(false);
+  });
+});

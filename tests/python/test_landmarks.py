@@ -1,6 +1,7 @@
 """Unit tests of the landmarks read from OpenStreetMap (fictitious elements)."""
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -12,6 +13,7 @@ from landmarks import (
     FORT_NODE,
     GATES,
     HALLS,
+    MANSIONS,
     PARTS,
     ROAD_CLEARANCE,
     SITES,
@@ -20,6 +22,10 @@ from landmarks import (
     TOWER_WAY,
     WALL_REACH,
     Footprint,
+    Frontispiece,
+    Mansion,
+    RoundTower,
+    Wing,
     centroid,
     church_frame,
     churches,
@@ -28,14 +34,19 @@ from landmarks import (
     gates,
     hall_body,
     halls,
+    hipped_faces,
     landmarks,
+    mansion_record,
+    mansions,
     monuments,
     passage_facade,
     ray_exit,
+    roof_top,
     sections,
     stadiums,
 )
 from shapely import LineString, Polygon
+from shapely import Point as ShapelyPoint
 
 
 def flat(lat: float, lon: float) -> tuple[float, float]:
@@ -332,3 +343,122 @@ def test_a_classical_church_stops_its_walls_at_the_front_and_roofs_its_chevet_up
     point = (edge[0] * along[0] + edge[1] * across[0], edge[0] * along[1] + edge[1] * across[1])
     with pytest.raises(ValueError, match='road'):
         churches([way(church.osm[1], degrees)], flat, LineString([point, point]).buffer(0.05))
+
+
+def test_a_hipped_roof_has_one_pitch_its_ridge_along_the_long_side_or_a_point_over_a_square() -> None:
+    faces = hipped_faces([(0, 0), (20, 0), (20, 10), (0, 10)], 10.0, 15.0)
+    assert len(faces) == 4
+    for ring, height in faces:
+        assert {round(height(x, y), 6) for x, y in ring[:2]} == {10.0}
+        assert {round(height(x, y), 6) for x, y in ring[2:]} == {15.0}
+    assert sorted(len(ring) for ring, _ in faces) == [3, 3, 4, 4]
+    # over a square every slope is a triangle up to the apex
+    square = hipped_faces([(0, 0), (8, 0), (8, 8), (0, 8)], 10.0, 14.0)
+    assert {len(ring) for ring, _ in square} == {3}
+    assert {tuple(ring[2]) for ring, _ in square} == {(4.0, 4.0)}
+    # out of the rectangle the slopes go on down: the eaves of an overhang
+    _, height = faces[0]
+    assert height(5, -0.5) == pytest.approx(9.5)
+
+
+def l_shaped_way(ident: int) -> dict[str, Any]:
+    """A fictitious mansion: a block 40 x 16 m facing south, its south-east corner cut off for a round
+    tower (nodes 7 to 8), and a wing 14 m wide going 20 m north from its west end."""
+    corners = {1: (0, 0), 7: (37, 0), 8: (40, 3), 3: (40, 16), 4: (14, 16), 5: (14, 36), 6: (0, 36)}
+    nodes = [1, 7, 8, 3, 4, 5, 6, 1]
+    element = way(ident, [(corners[n][0] / 1000, corners[n][1] / 1000) for n in nodes])
+    element['nodes'] = nodes
+    return element
+
+
+L_SHAPED = Mansion(
+    'Hôtel fictif',
+    ('way', 9),
+    16.0,
+    (
+        Wing((1, 7), 16.0, 24.0, reach=(0.0, 3.0), dormers=4),
+        Wing((6, 1), 14.0, 22.0, (0.0, 20.0), (0.0, 8.0), dormers=2),
+    ),
+    (RoundTower((7, 8), 3.0, 8.0, 17.0, 22.0),),
+    Frontispiece((1, 7), (12.0, 26.0), 0.3),
+)
+
+
+def test_a_mansion_roofs_its_wings_inside_its_outline_and_never_over_a_neighbour() -> None:
+    neighbour = Footprint(20.0, Polygon([(14, 16), (20, 16), (20, 30), (14, 30)]))
+    found = mansion_record(L_SHAPED, l_shaped_way(9), flat, [neighbour])
+    outline = Polygon(found['outline'])
+    assert outline.area == pytest.approx(40 * 16 - 4.5 + 14 * 20)
+    # out to the eaves, the corners rounded to the decimetre
+    reach = outline.buffer(0.5, join_style='mitre')
+    for face in found['roofs']:
+        plan = Polygon([(x, y) for x, y, _ in face])
+        assert reach.contains(plan)
+        assert plan.intersection(neighbour.polygon).area < 0.01
+    tops = [(x, y) for face in found['roofs'] for x, y, z in face if z == 24.0]
+    assert tops and all(y == pytest.approx(8.0) for _, y in tops)
+    # the block reaches past the cut corner: walls close its slopes over the eaves there
+    assert any(
+        LineString([(37, 0), (40, 3)]).buffer(0.5).contains(LineString([q[0][:2], q[1][:2]]))
+        for q in found['closing']
+    )
+    # the dormers stand on the walls along the facades, none on the frontispiece
+    feet = [tuple(d['at']) for d in found['dormers']]
+    assert len(feet) == 4
+    assert sum(1 for _, y in feet if y == 0) == 2 and sum(1 for x, _ in feet if x == 0) == 2
+    assert all(not 12 <= x <= 26 for x, y in feet if y == 0)
+    front = Polygon(found['front']['ring'])
+    assert front.area == pytest.approx(14 * 0.3)
+    assert front.bounds == pytest.approx((12.0, -0.3, 26.0, 0.0))
+    assert found['front']['clock']['out'] == pytest.approx([0.0, -1.0])
+    # the tower: its circle through both ends of the cut, its centre outside the outline
+    (tower,) = found['towers']
+    centre = tuple(tower['centre'])
+    assert math.dist(centre, (37, 0)) == pytest.approx(3.0, abs=0.1)
+    assert math.dist(centre, (40, 3)) == pytest.approx(3.0, abs=0.1)
+    assert not outline.contains(ShapelyPoint(centre))
+
+
+def test_a_mansion_over_a_road_is_refused_and_its_faces_name_nodes_of_its_way(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr('landmarks.MANSIONS', (L_SHAPED,))
+    element = l_shaped_way(9)
+    (found,) = mansions([element], flat, [], LineString([(50, 50), (60, 50)]))
+    assert found['name'] == 'Hôtel fictif'
+    # a road along the front of the frontispiece only
+    with pytest.raises(ValueError, match='road'):
+        mansions([element], flat, [], LineString([(14, -0.2), (20, -0.2)]))
+    lost = Mansion('Hôtel fictif', ('way', 9), 16.0, (Wing((1, 99), 10.0, 20.0),))
+    with pytest.raises(ValueError, match='node 99'):
+        mansion_record(lost, element, flat, [])
+
+
+def test_the_hotel_de_lesdiguieres_has_its_garden_block_its_wings_and_its_tower() -> None:
+    (hotel,) = MANSIONS
+    assert hotel.osm == ('way', 32521582)
+    assert hotel.eave == 16.8
+    # the pavilions at both ends of the garden block rise over the roof between them
+    garden = [w for w in hotel.wings if w.face == hotel.wings[0].face]
+    assert [w.ridge for w in garden] == [27.5, 25.5, 27.5]
+    assert all(w.ridge > hotel.eave for w in hotel.wings)
+    (tower,) = hotel.towers
+    assert tower.base < tower.wall < tower.top
+
+
+def test_the_highest_slope_over_a_point_sets_the_roof_there() -> None:
+    low = [[0.0, 0.0, 10.0], [10.0, 0.0, 10.0], [10.0, 10.0, 20.0], [0.0, 10.0, 20.0]]
+    high = [[0.0, 0.0, 15.0], [5.0, 0.0, 15.0], [5.0, 5.0, 15.0], [0.0, 5.0, 15.0]]
+    assert roof_top([low], (5.0, 5.0)) == pytest.approx(15.0)
+    assert roof_top([low, high], (2.0, 2.0)) == pytest.approx(15.0)
+    assert roof_top([low, high], (2.0, 8.0)) == pytest.approx(18.0)
+    assert roof_top([low], (20.0, 5.0)) is None
+
+
+def test_no_dormer_stands_where_the_roof_of_another_wing_rises_over_its_slope() -> None:
+    # the wing runs its dormers down its whole west face, along the west end of the block too
+    block, wing = L_SHAPED.wings
+    long_wing = replace(wing, span=(0.0, 36.0), dormers=4)
+    found = mansion_record(replace(L_SHAPED, wings=(block, long_wing)), l_shaped_way(9), flat, [])
+    west = sorted(d['at'][1] for d in found['dormers'] if d['at'][0] == 0)
+    assert west == pytest.approx([22.5, 31.5])

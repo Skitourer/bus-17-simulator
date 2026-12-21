@@ -5048,6 +5048,381 @@
       "doc": "Rings of the dome of the tower from its eaves to its top (more: rounder)."
     }
   },
+  "mansions": {
+    "renderColor": {
+      "value": "#d9ccb0",
+      "unit": "colour",
+      "doc": "Light yellow render of the walls, and the walls closing the roofs over the eaves.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "plinthColor": {
+      "value": "#cfc6b4",
+      "unit": "colour",
+      "doc": "Stone of the plinth along the foot of the walls.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "stoneColor": {
+      "value": "#e4e1da",
+      "unit": "colour",
+      "doc": "White dressed stone of the frontispiece, the dormers, the frames of the windows and the cornice.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "jointColor": {
+      "value": "#cfcac0",
+      "unit": "colour",
+      "doc": "Joints between the courses of dressed stone, and the carvings of the frontispiece.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "slateColor": {
+      "value": "#555459",
+      "unit": "colour",
+      "doc": "Slate of the roofs, the cones of the towers and the tops of the walls.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "windowColor": {
+      "value": "#3b4048",
+      "unit": "colour",
+      "doc": "Panes of the windows and the arched doors, in the shade.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "shutterColor": {
+      "value": "#b3aa98",
+      "unit": "colour",
+      "doc": "Painted wooden shutters of the windows.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "slatColor": {
+      "value": "#8f8775",
+      "unit": "colour",
+      "doc": "Shade between the slats of the shutters, and under the cornice of the dormers.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "ironColor": {
+      "value": "#2e3134",
+      "unit": "colour",
+      "doc": "Wrought iron of the balcony railing and of the bars of the tower windows.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "dialColor": {
+      "value": "#d6d9da",
+      "unit": "colour",
+      "doc": "Dial of the clock on the roof.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "towerColor": {
+      "value": "#c8ae7c",
+      "unit": "colour",
+      "doc": "Yellow molasse of the round tower above its base.",
+      "source": "Wikimedia Commons, File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0)"
+    },
+    "towerBaseColor": {
+      "value": "#d9d7d0",
+      "unit": "colour",
+      "doc": "White limestone of the base of the round tower.",
+      "source": "Wikimedia Commons, File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0)"
+    },
+    "texel": {
+      "value": 0.125,
+      "unit": "m",
+      "min": 0.05,
+      "max": 0.5,
+      "doc": "Size of a pixel of the drawings of the faces (8 per metre, the HD-2D resolution of the facades)."
+    },
+    "bayLength": {
+      "value": 3.9,
+      "unit": "m",
+      "min": 1.5,
+      "max": 8,
+      "doc": "Length of a bay of the walls, one window on each storey; twelve along the garden facade.",
+      "source": "Counted on Wikimedia Commons, File:Grenoble_hotel_ville_Hôtel_de_Lesdiguières_(23349719929).jpg (Léo Mabmacien, CC BY-SA 2.0), along the 47.3 m of the garden facade (OSM way 32521582)"
+    },
+    "plinthHeight": {
+      "value": 0.8,
+      "unit": "m",
+      "min": 0,
+      "max": 3,
+      "doc": "Height of the stone plinth above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "corniceHeight": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.1,
+      "max": 2,
+      "doc": "Height of the stone cornice under the eaves, of the frontispiece over them and of the band at the top of the tower.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "frame": {
+      "value": 0.15,
+      "unit": "m",
+      "min": 0,
+      "max": 0.6,
+      "doc": "Width of the stone frame around the windows and the arched doors.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "windowWidth": {
+      "value": 1.3,
+      "unit": "m",
+      "min": 0.5,
+      "max": 3,
+      "doc": "Width of a window with its frame.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "shutterWidth": {
+      "value": 0.65,
+      "unit": "m",
+      "min": 0.2,
+      "max": 1.5,
+      "doc": "Width of a shutter, folded back beside each side of a window.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "lowerSill": {
+      "value": 1.4,
+      "unit": "m",
+      "min": 0.3,
+      "max": 4,
+      "doc": "Height of the sills of the ground-floor windows above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "lowerHeight": {
+      "value": 2.9,
+      "unit": "m",
+      "min": 1,
+      "max": 5,
+      "doc": "Height of the ground-floor windows.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "middleSill": {
+      "value": 5.7,
+      "unit": "m",
+      "min": 3,
+      "max": 10,
+      "doc": "Height of the sills of the first-floor windows, and of the balcony, above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "middleHeight": {
+      "value": 3.6,
+      "unit": "m",
+      "min": 1,
+      "max": 6,
+      "doc": "Height of the first-floor windows.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "upperSill": {
+      "value": 11.4,
+      "unit": "m",
+      "min": 6,
+      "max": 15,
+      "doc": "Height of the sills of the second-floor windows above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "upperHeight": {
+      "value": 3.0,
+      "unit": "m",
+      "min": 1,
+      "max": 5,
+      "doc": "Height of the second-floor windows.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "dormerWidth": {
+      "value": 1.6,
+      "unit": "m",
+      "min": 0.6,
+      "max": 4,
+      "doc": "Width of a dormer.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "dormerHeight": {
+      "value": 2.0,
+      "unit": "m",
+      "min": 0.6,
+      "max": 4,
+      "doc": "Height of the front of a dormer up to its pediment.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "dormerGable": {
+      "value": 0.7,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Height of the triangular pediment over a dormer.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "dormerSetback": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Distance of the front of a dormer behind the facade, up the slope."
+    },
+    "dormerOverhang": {
+      "value": 0.15,
+      "unit": "m",
+      "min": 0,
+      "max": 0.6,
+      "doc": "Overhang of the little roof of a dormer over its front and cheeks."
+    },
+    "dormerFrame": {
+      "value": 0.25,
+      "unit": "m",
+      "min": 0.05,
+      "max": 0.6,
+      "doc": "Width of the stone frame around the casement of a dormer.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "frontBays": {
+      "value": 3,
+      "unit": "bays",
+      "min": 1,
+      "max": 9,
+      "integer": true,
+      "doc": "Number of bays of the frontispiece.",
+      "source": "Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "frontCourse": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.2,
+      "max": 1.5,
+      "doc": "Height of a course of the dressed stone of the frontispiece.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "frontArchWidth": {
+      "value": 1.6,
+      "unit": "m",
+      "min": 0.6,
+      "max": 4,
+      "doc": "Width of the arched doors of the frontispiece on the ground floor.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "frontArchHeight": {
+      "value": 3.6,
+      "unit": "m",
+      "min": 1.5,
+      "max": 6,
+      "doc": "Height of the arched doors of the frontispiece to their crown.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "railHeight": {
+      "value": 1.0,
+      "unit": "m",
+      "min": 0.5,
+      "max": 1.5,
+      "doc": "Height of the railing of the balcony.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "garland": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.1,
+      "max": 1.5,
+      "doc": "Radius of the carved garlands of the band between the upper storeys of the frontispiece.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "clockWidth": {
+      "value": 4.4,
+      "unit": "m",
+      "min": 1,
+      "max": 10,
+      "doc": "Width of the dormer with the clock at its feet, over the frontispiece.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "clockHeight": {
+      "value": 3.8,
+      "unit": "m",
+      "min": 1,
+      "max": 8,
+      "doc": "Height of the dormer with the clock.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "clockDepth": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.1,
+      "max": 2,
+      "doc": "Thickness of the dormer with the clock."
+    },
+    "clockRadius": {
+      "value": 0.8,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Radius of the dial of the clock.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "clockRing": {
+      "value": 0.15,
+      "unit": "m",
+      "min": 0,
+      "max": 0.5,
+      "doc": "Width of the stone ring around the dial.",
+      "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
+    },
+    "towerSegments": {
+      "value": 16,
+      "unit": "faces",
+      "min": 6,
+      "max": 48,
+      "integer": true,
+      "doc": "Number of faces of the walls and of the cone of a round tower."
+    },
+    "towerCourse": {
+      "value": 0.45,
+      "unit": "m",
+      "min": 0.2,
+      "max": 1.5,
+      "doc": "Height of a course of the ashlar of the round tower.",
+      "source": "Measured on Wikimedia Commons, File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0), scaled by the 6.6 m of the tower"
+    },
+    "towerOverhang": {
+      "value": 0.4,
+      "unit": "m",
+      "min": 0,
+      "max": 1.5,
+      "doc": "Overhang of the cone over the walls of the round tower.",
+      "source": "Measured on Wikimedia Commons, File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0), scaled by the 6.6 m of the tower"
+    },
+    "towerWindowWidth": {
+      "value": 0.7,
+      "unit": "m",
+      "min": 0.3,
+      "max": 2,
+      "doc": "Width of the small windows of the round tower.",
+      "source": "Measured on Wikimedia Commons, File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0), scaled by the 6.6 m of the tower"
+    },
+    "towerWindowHeight": {
+      "value": 1.0,
+      "unit": "m",
+      "min": 0.3,
+      "max": 2.5,
+      "doc": "Height of the small windows of the round tower.",
+      "source": "Measured on Wikimedia Commons, File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0), scaled by the 6.6 m of the tower"
+    },
+    "towerWindowTop": {
+      "value": 3.0,
+      "unit": "m",
+      "min": 1,
+      "max": 6,
+      "doc": "Depth of the sills of the windows of the round tower under its cone, and of the barred ones under its band of white stone.",
+      "source": "Measured on Wikimedia Commons, File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0), scaled by the 6.6 m of the tower"
+    },
+    "finialWidth": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0.05,
+      "max": 1,
+      "doc": "Width of the spike over the cone of a round tower.",
+      "source": "Wikimedia Commons, File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0)"
+    },
+    "finialHeight": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.2,
+      "max": 4,
+      "doc": "Height of the spike over the cone of a round tower.",
+      "source": "Wikimedia Commons, File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0)"
+    }
+  },
   "audio": {
     "splitPan": {
       "value": 0.7,
