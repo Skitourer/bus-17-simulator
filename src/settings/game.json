@@ -8210,5 +8210,30 @@
       "doc": "Farthest distance between the last stop of a finished service and the first stop of a route of the other direction for that route to count as the way back from the terminus (#232); the two ends of a terminus are often different platforms.",
       "source": "Measured on the 2026 data: lines 17 and C1 start back 105 m and 198 m from where they end"
     }
+  },
+  "departures": {
+    "shown": {
+      "value": 4,
+      "unit": "departures",
+      "min": 1,
+      "max": 10,
+      "integer": true,
+      "doc": "Number of next departures a stop board lists for the pedestrian (#205), all the lines of the stop mixed by time."
+    },
+    "horizon": {
+      "value": 3600,
+      "unit": "s",
+      "min": 600,
+      "max": 14400,
+      "doc": "Farthest ahead a departure is listed on a stop board (#205); later services are left out so that a quiet stop does not announce the evening in the morning."
+    },
+    "groupGap": {
+      "value": 40,
+      "unit": "m",
+      "min": 5,
+      "max": 200,
+      "doc": "Farthest distance between the stopping points of two stops of the same name and the same way for them to share one stop board (#205): the lines of one pole, or of one platform edge; a stop farther away gets its own board.",
+      "source": "Measured on the 2026 line files: of the pairs of same-name, same-way stops of two lines less than 300 m apart, 69 % stop within 10 m of each other (a shared pole) and 76 % within 40 m; the rest spread evenly up to 300 m"
+    }
   }
 }

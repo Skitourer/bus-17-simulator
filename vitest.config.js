@@ -20,6 +20,7 @@ export default defineConfig({
         'src/common/lever.js',
         'src/common/seats.js',
         'src/common/nextService.js',
+        'src/hd2d/stopDepartures.js',
         'src/hd2d/score.js',
         'src/common/records.js',
         'src/i18n/i18n.js',
