@@ -5800,7 +5800,7 @@
         "value": "#c0ad8a",
         "unit": "colour",
         "doc": "Joints between the courses of the ashlar, and the shadow under the entablature.",
-        "source": "Colour picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
+        "source": "Derived from the walls picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0), #d3c09c, darkened so that the courses read"
       },
       "plinthColor": {
         "value": "#e1d8c8",
@@ -5812,13 +5812,13 @@
         "value": "#d9c7a4",
         "unit": "colour",
         "doc": "Pilasters between the bays, lit a little more than the walls behind them.",
-        "source": "Colour picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
+        "source": "Derived from the walls picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0), #d3c09c, lightened a little as on the Préfecture: the pilasters picked there in their own shade (#c9b391) would read darker than the walls"
       },
       "bandColor": {
         "value": "#ddd0b4",
         "unit": "colour",
         "doc": "Bands between the storeys, the entablature under the eaves, the frames and the mullions of the windows.",
-        "source": "Colour picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
+        "source": "Derived from the photo picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0): the lit top of the entablature, lighter than the walls; the band picked as a whole (#c3b18d) holds its shadow"
       },
       "course": {
         "value": 0.55,
