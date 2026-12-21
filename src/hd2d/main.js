@@ -190,7 +190,7 @@ playMusic(music, menuMusicGain(preferences.volume, S.audio));
 const players = P.players.map((seat) => new Player(S, seat, P.mode === 'walk'));
 /**
  * the pedestrian of the pedestrian mode (#205, ADR 0022), played alone; null when driving. The vehicle-only
- * steps of the game skip it: drivePlayer, busRules / tramRules, pushTraffic, followService, startService,
+ * steps of the game skip it: drivePlayer, wipeGlass and the wipers, busRules / tramRules, pushTraffic, followService, startService,
  * addVehicle, placeVehicle, the crowd of a service, buildSynoptic, playerHud, greetPlayers, its own engine
  * sound, the take-over of a vehicle, the end of a service and the patrol
  */
@@ -2740,7 +2740,8 @@ function renderView(dt, rect) {
   scene.updateMatrixWorld();
   // the glass as dark as the falling rain or snow around it
   const night = daylight?.night ?? 0;
-  player.glassLook.show(
+  // a pedestrian has no windscreen (#205)
+  player.glassLook?.show(
     player.wipers.travel,
     (1 - night * (1 - S.weather.precipitation.nightLight)) * (1 - player.tunnelDark * S.wipers.tunnelDim),
   );
