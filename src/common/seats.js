@@ -52,8 +52,10 @@ export function keptDeparture(offered, own, time) {
 /**
  * Address of the game: the shared service and game dates, then the line, route, departure and vehicle of
  * each player in order, as `seatsParam` of service.js reads them back.
- * @param {{day: string, date: string, weather?: string, mode?: string}} shared weather '' or none: drawn for the
- * date (#78); mode 'walk' for the pedestrian mode (#205), anything else drives
+ * @param {{day: string, date: string, weather?: string, mode?: string, stop?: string, time?: string}} shared
+ * weather '' or none: drawn for the date (#78); mode 'walk' for the pedestrian mode (#205), anything else
+ * drives; on foot, the start stop and the game clock "HH:MM:SS" at the start (a driven game would be moved
+ * to that stop and time)
  * @param {readonly {line: string, route: number, dep: string, bus: string}[]} seats
  * @param {(line: string) => boolean} isTram whether a line is a tram line, driven with its tram (#139)
  */
@@ -67,7 +69,11 @@ export function gameQuery(shared, seats, isTram) {
       q.append('date', shared.date);
       if (shared.weather) q.append('weather', shared.weather);
       // only the pedestrian mode is written: the address of a driven game stays as it was
-      if (shared.mode === 'walk') q.append('mode', 'walk');
+      if (shared.mode === 'walk') {
+        q.append('mode', 'walk');
+        if (shared.stop) q.append('stop', shared.stop);
+        if (shared.time) q.append('time', shared.time);
+      }
     }
     q.append('dep', seat.dep);
     q.append('bus', isTram(seat.line) ? 'tram' : seat.bus);
@@ -77,9 +83,11 @@ export function gameQuery(shared, seats, isTram) {
 
 /**
  * Menu choices kept in the browser: the number of players and the line, direction and bus of each; an
- * entry of a solo menu holds the first player's choice at its top level.
+ * entry of a solo menu holds the first player's choice at its top level; on foot, the start stop of each
+ * line and direction ("line:direction", #205).
  * @param {unknown} raw parsed JSON
- * @returns {{count: number, seats: MenuSeat[], season: string, customDate: string, weather: string, mode: 'drive' | 'walk'}}
+ * @returns {{count: number, seats: MenuSeat[], season: string, customDate: string, weather: string,
+ *   mode: 'drive' | 'walk', startStops: Record<string, string>}}
  */
 export function parseMenuState(raw) {
   const data = typeof raw === 'object' && raw !== null ? /** @type {Record<string, unknown>} */ (raw) : {};
@@ -108,5 +116,12 @@ export function parseMenuState(raw) {
     weather: typeof data.weather === 'string' ? data.weather : '',
     // driving a vehicle, or walking in the city (#205)
     mode: data.mode === 'walk' ? 'walk' : 'drive',
+    startStops: stringRecord(data.startStops),
   };
+}
+
+/** The string entries of an object, as kept in the browser. @param {unknown} value @returns {Record<string, string>} */
+function stringRecord(value) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter((entry) => typeof entry[1] === 'string'));
 }

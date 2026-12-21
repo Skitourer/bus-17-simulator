@@ -19,6 +19,7 @@ export default defineConfig({
         'src/common/keys.js',
         'src/common/lever.js',
         'src/common/seats.js',
+        'src/common/walkStart.js',
         'src/common/nextService.js',
         'src/hd2d/stopDepartures.js',
         'src/hd2d/score.js',

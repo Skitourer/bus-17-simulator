@@ -195,8 +195,9 @@ Structure d'un thème (à conserver dans le code) :
 
 Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, une promenade libre sans score :
 
-- Le piéton apparaît près du premier arrêt de la ligne et du sens choisis (ou de `?stop=`), avant le
-  départ choisi (`gameplay.serviceLeadTime`) ; ce bus ou ce tram de l'horaire vient à l'arrêt.
+- Le piéton apparaît près de l'arrêt choisi dans le menu (« Arrêt de départ », n'importe quel arrêt de la
+  ligne et du sens, le premier par défaut, gardé par ligne et par sens), un peu avant l'heure de passage du
+  service choisi (`gameplay.serviceLeadTime`) ; ce bus ou ce tram de l'horaire vient à l'arrêt.
 - Il marche partout (trottoirs, places, passages piétons, chaussée) sans pénalité ; les bâtiments, l'eau
   et les véhicules l'arrêtent, il monte une bordure mais pas un mur de terrasse, et ne tombe jamais d'un
   pont.

@@ -195,8 +195,9 @@ Structure of a theme (to be kept in the code):
 
 Chosen in the menu ("Conduire / À pied"), played alone. First version, a free walk with no score:
 
-- The walker appears near the first stop of the chosen line and direction (or `?stop=`), before the
-  chosen departure (`gameplay.serviceLeadTime`); that bus or tram of the timetable comes to the stop.
+- The walker appears near the stop chosen in the menu ("Arrêt de départ", any stop of the line and
+  direction, the first one by default, kept per line and direction), a little before the time the chosen
+  service is due there (`gameplay.serviceLeadTime`); that bus or tram of the timetable comes to the stop.
 - It walks anywhere (sidewalks, squares, crossings, carriageway) with no penalty; buildings, water and
   vehicles stop it, it climbs a kerb but not a terrace wall, and never falls off a bridge.
 - Controls of an action game: the mouse turns the walker and its view (click to capture it, Esc gives it

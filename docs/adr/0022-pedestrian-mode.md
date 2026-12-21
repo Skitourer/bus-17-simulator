@@ -1,6 +1,6 @@
 # ADR 0022: The pedestrian, a kind of player that walks freely and rides the fleet
 
-_[Français](0022-pedestrian-mode.fr.md)_ · Status: accepted · Date: 2026-12-21 · Amended: 2026-12-21 (the walking pull request: collisions, the mouse, the start)
+_[Français](0022-pedestrian-mode.fr.md)_ · Status: accepted · Date: 2026-12-21 · Amended: 2026-12-21 (the walking pull request: collisions, the mouse, the start; the start stop)
 
 ## Context
 
@@ -46,6 +46,12 @@ of the timetable, ask for the stop and get off. The game only knows players that
 - The walker starts `walk.startBehind` before the place where people wait at its stop, on the side its
   vehicle comes from, facing the stop, at the game clock of the service (`gameplay.serviceLeadTime` before
   the departure); its departure stays in the timetable of the fleet, so its bus or tram comes.
+- The start stop (amended 2026-12-21): the menu lists the stops of the direction (a native list, the
+  system picker on phones) and, on foot, the times the services pass at the chosen stop (departure plus
+  the stop's time on the service's own route; a service whose route misses the stop or ends there is not
+  offered). The game gets the stop by name (`?stop=`, its first call on a loop route) and the game clock
+  (`?time=`, `gameplay.serviceLeadTime` before the service is due there); the departure stays the
+  service's own, so the fleet and the timetable are unchanged.
 - Landmarks stay crossable on foot until #324.
 
 ## Rejected alternatives

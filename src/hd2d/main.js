@@ -1123,8 +1123,9 @@ async function load() {
   if (walker) {
     // a pedestrian has no service to leave
     $('quit').textContent = t('game.backToMenu');
-    const stop = player.track.stops[walkStartStop(walker)].name;
-    toast(t('toast.walkStart', { stop, time: P.dep, terminus }), 'info');
+    // the time the chosen service is due at the start stop, not its departure from the first one
+    const stop = player.track.stops[walkStartStop(walker)];
+    toast(t('toast.walkStart', { stop: stop.name, time: hm(clock.sched(stop)), terminus }), 'info');
   } else toast(t('toast.serviceStart', { time: P.dep, stop: terminus }), 'info');
   if (weather !== 'dry') toast(t(`toast.weather_${weather}`), 'info');
 }

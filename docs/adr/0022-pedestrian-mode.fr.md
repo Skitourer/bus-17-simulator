@@ -1,6 +1,6 @@
 # ADR 0022 : Le piéton, un genre de joueur qui marche librement et voyage dans la flotte
 
-_[English](0022-pedestrian-mode.md)_ · Statut : acceptée · Date : 2026-12-21 · Amendée : 2026-12-21 (la pull request de la marche : collisions, souris, départ)
+_[English](0022-pedestrian-mode.md)_ · Statut : acceptée · Date : 2026-12-21 · Amendée : 2026-12-21 (la pull request de la marche : collisions, souris, départ ; l'arrêt de départ)
 
 ## Contexte
 
@@ -53,6 +53,12 @@ derniers commentaires de #205.
 - Le piéton démarre à `walk.startBehind` avant l'endroit où l'on attend à son arrêt, du côté d'où vient
   son véhicule, face à l'arrêt, à l'horloge du service (`gameplay.serviceLeadTime` avant le départ) ; son
   départ reste dans l'horaire de la flotte, son bus ou son tram vient donc.
+- L'arrêt de départ (amendé le 2026-12-21) : le menu liste les arrêts du sens (une liste native, le
+  sélecteur du système sur téléphone) et, à pied, les heures de passage des services à l'arrêt choisi
+  (départ plus l'heure de l'arrêt sur le trajet propre du service ; un service dont le trajet ne passe pas
+  par l'arrêt ou s'y termine n'est pas proposé). Le jeu reçoit l'arrêt par son nom (`?stop=`, son premier
+  passage sur un trajet en boucle) et l'horloge du jeu (`?time=`, `gameplay.serviceLeadTime` avant le
+  passage du service) ; le départ reste celui du service, la flotte et l'horaire ne changent donc pas.
 - Les monuments restent traversables à pied jusqu'à #324.
 
 ## Alternatives rejetées

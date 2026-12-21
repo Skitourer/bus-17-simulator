@@ -22,6 +22,7 @@ import {
   routeNote,
   showLineNumber,
 } from './common/lines.js';
+import { directionStops, keptStop, passingTimes, startClock, startStopKey } from './common/walkStart.js';
 import { loadSettings } from './settings/settings.js';
 import { bestStarsOfLine, readRecords, recordKey, starText } from './common/records.js';
 import { dateOfDay } from './hd2d/season.js';
@@ -74,6 +75,8 @@ let playerCount = touchOnly ? 1 : menuState.count;
 let mode = menuState.mode;
 /** Players of the game: one on foot. */
 const seatCount = () => (mode === 'walk' ? 1 : playerCount);
+/** the stop a walker starts at, by line and direction (#205); the first stop when none is kept */
+const startStops = menuState.startStops;
 document.body.classList.toggle('touch-only', touchOnly);
 /** the player whose choices the screen shows */
 let current = 0;
@@ -86,7 +89,16 @@ const save = () => {
     // the first player's choice also at the top level, as a solo menu kept it
     localStorage.setItem(
       KEY,
-      JSON.stringify({ ...kept[0], season, customDate, weather, mode, count: playerCount, seats: kept }),
+      JSON.stringify({
+        ...kept[0],
+        season,
+        customDate,
+        weather,
+        mode,
+        count: playerCount,
+        seats: kept,
+        startStops,
+      }),
     );
   } catch (e) {
     /* stockage indisponible */
@@ -107,6 +119,8 @@ const shared = {
 };
 /** departures the other players may take around the first one's (s), from game.json */
 let departureWindow = 1800;
+/** a walker starts this long before its service is due at its stop (s), from game.json */
+let startLead = 60;
 /** @type {import('./settings/settings.js').Settings['seasons']} */
 let seasons;
 /** @type {import('./settings/settings.js').Settings['weather']} */
@@ -381,6 +395,7 @@ function render() {
   for (const id of ['dayChips', 'seasonChips'])
     /** @type {HTMLElement} */ ($(id).closest('.group')).hidden = current > 0;
   if (current === 0) renderDay(line, routes);
+  renderStartStop(line, routes);
   renderDepartures(line, routes);
   fixSeats();
   renderPlayers();
@@ -452,22 +467,28 @@ function renderWeather() {
  * @param {import('./common/types.js').LineData} line @param {number[]} routes
  */
 function renderDepartures(line, routes) {
-  const deps = offeredDepartures(current, line, routes);
+  const walking = mode === 'walk';
+  $('departureTitle').textContent = t(walking ? 'menu.passing' : 'menu.departure');
+  const offered = offeredDepartures(current, line, routes);
+  // on foot, the services as they pass at the start stop, each still known by its departure
+  const deps = walking
+    ? passingTimes(line, offered, startStop(line, routes))
+    : offered.map((d) => ({ ...d, dep: d.time, at: toSec(d.time) }));
   const now = new Date(),
     nowS = now.getHours() * 3600 + now.getMinutes() * 60;
-  // the next departure of the day, or for another player the nearest to the first player's
+  // the next service of the day, or for another player the nearest to the first player's
   const next = current
-    ? keptDeparture(deps, { time: '', route: -1 }, seats[0].dep)
-    : deps.find((d) => toSec(d.time) >= nowS) || deps[0];
-  if (!deps.some((d) => d.time === sel.dep && d.route === sel.route)) {
-    sel.dep = next?.time ?? '';
+    ? deps.find((d) => d === keptDeparture(deps, { time: '', route: -1 }, seats[0].dep))
+    : deps.find((d) => d.at >= nowS) || deps[0];
+  if (!deps.some((d) => d.dep === sel.dep && d.route === sel.route)) {
+    sel.dep = next?.dep ?? '';
     sel.route = next?.route ?? -1;
   }
   const box = $('deps');
   box.replaceChildren();
   for (const d of deps) {
     const b = document.createElement('button');
-    const on = d.time === sel.dep && d.route === sel.route;
+    const on = d.dep === sel.dep && d.route === sel.route;
     b.className = 'dep' + (on ? ' on' : '') + (d === next ? ' next' : '');
     b.textContent = d.time;
     const note = routeNote(line, d.route, routes[0]);
@@ -476,9 +497,10 @@ function renderDepartures(line, routes) {
       small.textContent = t(note.kind === 'to' ? 'menu.routeTo' : 'menu.routeFrom', { stop: note.stop });
       b.append(' ', small);
     }
-    b.title = d === next ? t('menu.nextDeparture') : '';
+    if (walking) b.title = t('menu.passingDeparture', { time: d.dep });
+    else b.title = d === next ? t('menu.nextDeparture') : '';
     b.onclick = () => {
-      sel.dep = d.time;
+      sel.dep = d.dep;
       sel.route = d.route;
       render();
     };
@@ -487,9 +509,56 @@ function renderDepartures(line, routes) {
   if (!deps.length) box.append(emptyNote(t('menu.noDeparture')));
 }
 
+/**
+ * The stop the walker starts at (#205): the one kept for the line and direction, else its first stop.
+ * @param {import('./common/types.js').LineData} line @param {number[]} routes
+ */
+function startStop(line, routes) {
+  const key = startStopKey(sel.line, sel.direction);
+  const stop = keptStop(directionStops(line, routes), startStops[key]);
+  startStops[key] = stop;
+  return stop;
+}
+
+/**
+ * On foot (#205), the start stop: a native list (a picker on phones) of the stops of the direction.
+ * @param {import('./common/types.js').LineData} line @param {number[]} routes
+ */
+function renderStartStop(line, routes) {
+  const group = /** @type {HTMLElement} */ ($('startStop').closest('.group'));
+  group.hidden = mode !== 'walk';
+  if (group.hidden) return;
+  const select = /** @type {HTMLSelectElement} */ ($('startStop'));
+  const chosen = startStop(line, routes);
+  select.replaceChildren(
+    ...directionStops(line, routes).map((name, k) => {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = `${k + 1}. ${name}`;
+      return option;
+    }),
+  );
+  select.value = chosen;
+  select.onchange = () => {
+    startStops[startStopKey(sel.line, sel.direction)] = select.value;
+    // the next service due at the new stop, as for a new line or direction
+    sel.dep = '';
+    render();
+  };
+}
+
+/** The start stop and the game clock of a walk: a little before the chosen service is due there. */
+function walkStart() {
+  const line = lineFiles.get(sel.line);
+  if (mode !== 'walk' || !line) return {};
+  const stop = startStop(line, seatRoutes(sel, line));
+  const passing = passingTimes(line, [{ time: sel.dep, route: sel.route }], stop)[0];
+  return passing ? { stop, time: startClock(passing.at, startLead) } : {};
+}
+
 $('goBtn').onclick = () => {
   const q = gameQuery(
-    { ...shared, mode },
+    { ...shared, mode, ...walkStart() },
     seats.slice(0, seatCount()),
     (id) => lineFiles.get(id)?.mode === 'tram',
   );
@@ -876,6 +945,7 @@ async function start() {
     seasons = settings.seasons;
     weatherSettings = settings.weather;
     departureWindow = settings.gameplay.seatDepartureWindow;
+    startLead = settings.gameplay.serviceLeadTime;
     audioSettings = settings.audio;
     playMenuMusic();
     const res = await fetch('data/grenoble/lines/index.json', { cache: 'no-cache' });
