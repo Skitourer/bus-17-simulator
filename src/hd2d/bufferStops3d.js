@@ -2,8 +2,7 @@
 /**
  * Drawing of the buffer stops at the tram track ends of the termini: a steel frame across the track with a
  * red and white striped beam facing the tram, and an end-of-track sign beside it, a red and white
- * chequered plate of four squares standing on a corner, on a post. Drawn by code (pixel-art canvas
- * textures), one instanced draw per part.
+ * chequered plate on a post. Drawn by code (pixel-art canvas textures), one instanced draw per part.
  */
 import * as THREE from 'three';
 
@@ -43,11 +42,11 @@ export function addBufferStops(scene, ends, ground, p) {
       material: frame,
     },
     {
-      // the plate stands on a corner, its four squares in diagonal (owner, 2026-12-21): turned half a right
-      // angle about the axis facing the tram, its lower corner at the top of the post
-      geometry: new THREE.BoxGeometry(0.05, p.signSize, p.signSize)
-        .rotateX(Math.PI / 4)
-        .translate(-0.07, p.signHeight + (p.signSize * Math.SQRT2) / 2, p.signOffset),
+      geometry: new THREE.BoxGeometry(0.05, p.signSize, p.signSize).translate(
+        -0.07,
+        p.signHeight + p.signSize / 2,
+        p.signOffset,
+      ),
       material: new THREE.MeshLambertMaterial({ map: pixelTexture(chequer(p), 4, 4) }),
     },
   ];
@@ -77,7 +76,10 @@ function stripes(p) {
   return out;
 }
 
-/** A red and white chequered plate, two squares a side. @param {BufferStopSettings} p @returns {string[]} */
+/**
+ * A square plate, its sides level, of four squares: the two red ones on a diagonal, the two white ones on
+ * the other (owner, 2026-12-21). @param {BufferStopSettings} p @returns {string[]}
+ */
 function chequer(p) {
   const out = [];
   for (let y = 0; y < 4; y++)
