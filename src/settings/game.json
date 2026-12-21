@@ -3456,14 +3456,6 @@
       "max": 1,
       "doc": "Half width of the pilasters and of the band of voussoirs; the long quoins are twice as wide, the short ones 0.6 of that."
     },
-    "entablature": {
-      "value": 0.46,
-      "unit": "fraction",
-      "min": 0.2,
-      "max": 0.8,
-      "doc": "Height of the entablature across the faces, as a fraction of the walls.",
-      "source": "Measured on Wikimedia Commons, File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0)"
-    },
     "archSegments": {
       "value": 8,
       "unit": "count",
@@ -3471,6 +3463,95 @@
       "max": 24,
       "integer": true,
       "doc": "Segments of the half circle of the passage arch and of the top of the pediment."
+    },
+    "tileColor": {
+      "value": "#8e5248",
+      "unit": "colour",
+      "doc": "Flat tiles of the hipped roofs (Porte Saint-Laurent).",
+      "source": "Wikimedia Commons, File:Porte_Saint-Laurent_-_Grenoble_-_2012.jpg (Matthieu Riegler, CC BY 3.0), #8c5349"
+    },
+    "doorColor": {
+      "value": "#3b3631",
+      "unit": "colour",
+      "doc": "Wooden leaves of the pedestrian doors and windows, in shade."
+    },
+    "doorWidth": {
+      "value": 0.8,
+      "unit": "m",
+      "min": 0.4,
+      "max": 2,
+      "doc": "Width of the pedestrian doors beside the passage.",
+      "source": "Measured on Wikimedia Commons, File:Porte_Saint-Laurent_-_Grenoble_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "doorHeight": {
+      "value": 2.1,
+      "unit": "m",
+      "min": 1,
+      "max": 4,
+      "doc": "Height of the pedestrian doors beside the passage, to the crown of their arch.",
+      "source": "Measured on Wikimedia Commons, File:Porte_Saint-Laurent_-_Grenoble_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "doorInset": {
+      "value": 1.6,
+      "unit": "m",
+      "min": 0.5,
+      "max": 5,
+      "doc": "Distance of the pedestrian doors, and of the bretèches above them, from the corners of the face.",
+      "source": "Measured on Wikimedia Commons, File:Porte_Saint-Laurent_-_Grenoble_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "bretesseWidth": {
+      "value": 1.0,
+      "unit": "m",
+      "min": 0.3,
+      "max": 3,
+      "doc": "Width of the bretèches on the outer face.",
+      "source": "Measured on Wikimedia Commons, File:Porte_Saint-Laurent_-_Grenoble_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "bretesseHeight": {
+      "value": 2.1,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Height of the bretèches on the outer face.",
+      "source": "Measured on Wikimedia Commons, File:Porte_Saint-Laurent_-_Grenoble_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "bretesseDepth": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "How far the bretèches stand out of the outer face."
+    },
+    "bretesseDrop": {
+      "value": 0.8,
+      "unit": "m",
+      "min": 0,
+      "max": 4,
+      "doc": "Distance from the top of the bretèches down from the cornice.",
+      "source": "Measured on Wikimedia Commons, File:Porte_Saint-Laurent_-_Grenoble_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "dormerWidth": {
+      "value": 1.3,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Width of the dormer above the outer face.",
+      "source": "Measured on Wikimedia Commons, File:Porte_Saint-Laurent_-_Grenoble_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "dormerHeight": {
+      "value": 1.9,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Height of the walls of the dormer above the cornice band, under its small hip.",
+      "source": "Measured on Wikimedia Commons, File:Porte_Saint-Laurent_-_Grenoble_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "dormerDepth": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Depth of the dormer into the roof."
     },
     "corniceDepth": {
       "value": 0.4,

@@ -1,9 +1,11 @@
 // @ts-check
 /**
  * City gates drawn by hand (#298), from the `gates` of data/grenoble/landmarks.json: the Porte de France
- * (1620). A stone block on its four corners with a vaulted passage through two opposite faces, ashlar faces
- * with pilasters, a blind arch and the voussoirs of the passage, rendered side walls with quoins, a cornice,
- * a pediment with two trophies above each arched face and a two-tier slate roof under a finial.
+ * (1620) and the Porte Saint-Laurent (1615). A stone block on its four corners with a vaulted passage through
+ * two opposite faces, ashlar faces with the voussoirs of the passage, rendered side walls with quoins and a
+ * cornice; then, as each gate has them, pilasters and a blind arch, a great arch recessed around the passage,
+ * pedestrian doors, a pediment with two trophies, bretèches, a dormer, and a pavilion roof under a finial or
+ * a hipped roof, of slate or tile.
  */
 import * as THREE from 'three';
 
@@ -16,7 +18,11 @@ import * as THREE from 'three';
  * @property {number} facade index of the first arched face (corner k to k + 1); the opposite one is arched too
  * @property {number} height walls up to the cornice (m) @property {number} top of the roof (m)
  * @property {number[]} arch width and height of the passage to the crown of its arch (m)
- * @property {number} pediment height above the cornice (m)
+ * @property {'pavilion' | 'hipped'} roof @property {'slate' | 'tile'} cover
+ * @property {number} band height of the band across the faces, as a fraction of the walls
+ * @property {number} pediment height above the cornice (m), 0 for none
+ * @property {number[] | null} great_arch width and crown height of the arch recessed around the passage (m)
+ * @property {string[]} features pilasters, side_doors (both arched faces), bretesses, dormer (face `facade`)
  */
 
 /**
@@ -101,6 +107,11 @@ function gate(ground, g, p) {
   };
   const faces = [0, 1, 2, 3].map((k) => faceOf(ring, g.facade + k, centre));
   const profile = archProfile(g.arch[0], g.arch[1], p.archSegments, base);
+  // on a slope each end of the passage starts at the ground before its own face
+  const lift = faces.map((f) => {
+    const [x, , z] = onFace(f, 0, 0, 1);
+    return Math.max(0, ground.h(x, -z) - low);
+  });
 
   /** @type {{P: number[], U: number[]}} */ const arched = { P: [], U: [] };
   /** @type {{P: number[], U: number[]}} */ const plain = { P: [], U: [] };
@@ -120,7 +131,7 @@ function gate(ground, g, p) {
       [L, wall],
       [-L, wall],
     ].map(([a, b]) => new THREE.Vector2(a, b));
-    const hole = profile.map(([a, b]) => new THREE.Vector2(a, b));
+    const hole = profile.map(([a, b]) => new THREE.Vector2(a, b + lift[k]));
     // the passage reaches the foot of the face: the face goes a hair lower, so that the hole stays inside it
     contour[0].y = contour[1].y = base - 0.01;
     const points = [...contour, ...hole];
@@ -128,7 +139,8 @@ function gate(ground, g, p) {
       for (const i of t) {
         const q = points[i];
         arched.P.push(...onFace(f, q.x, q.y));
-        arched.U.push((q.x + L) / f.length, (q.y - base) / (wall - base));
+        // both faces share one drawing, side by side
+        arched.U.push(((q.x + L) / f.length + k / 2) / 2, (q.y - base) / (wall - base));
       }
   }
   // the vault of the passage, from one arched face to the other (the opposite face runs the other way)
@@ -136,10 +148,10 @@ function gate(ground, g, p) {
     const [u0, z0] = profile[i],
       [u1, z1] = profile[i + 1];
     quad(passage, [
-      onFace(faces[0], u0, z0),
-      onFace(faces[0], u1, z1),
-      onFace(faces[2], -u1, z1),
-      onFace(faces[2], -u0, z0),
+      onFace(faces[0], u0, z0 + lift[0]),
+      onFace(faces[0], u1, z1 + lift[0]),
+      onFace(faces[2], -u1, z1 + lift[2]),
+      onFace(faces[2], -u0, z0 + lift[2]),
     ]);
   }
   for (const k of [1, 3]) {
@@ -172,39 +184,80 @@ function gate(ground, g, p) {
   ])
     for (const k of t) stone.push(...at(cornice[k], wall));
 
-  // the roof: a steep lower tier from the cornice to its break, then a pyramid up to the finial
   const apex = [centre[0], low + g.top, -centre[1]];
-  const breakZ = wall + (g.top - wall) * p.roofBreak;
-  const inner = cornice.map((c) => [
-    c[0] + (apex[0] - c[0]) * p.roofInset,
-    low + breakZ,
-    c[2] + (apex[2] - c[2]) * p.roofInset,
-  ]);
-  for (let k = 0; k < 4; k++) {
-    const k1 = (k + 1) % 4;
-    quad(roof, [at(cornice[k], wall), at(cornice[k1], wall), inner[k1], inner[k]]);
-    roof.push(...inner[k], ...inner[k1], ...apex);
+  if (g.roof === 'hipped')
+    hippedRoof(
+      roof,
+      cornice.map((c) => at(c, wall)),
+      faces,
+      apex,
+    );
+  else {
+    // a steep lower tier from the cornice to its break, then a pyramid up to the finial
+    const breakZ = wall + (g.top - wall) * p.roofBreak;
+    const inner = cornice.map((c) => [
+      c[0] + (apex[0] - c[0]) * p.roofInset,
+      low + breakZ,
+      c[2] + (apex[2] - c[2]) * p.roofInset,
+    ]);
+    for (let k = 0; k < 4; k++) {
+      const k1 = (k + 1) % 4;
+      quad(roof, [at(cornice[k], wall), at(cornice[k1], wall), inner[k1], inner[k]]);
+      roof.push(...inner[k], ...inner[k1], ...apex);
+    }
+    cone(roof, apex, p.finialRadius, p.finialHeight);
   }
-  cone(roof, apex, p.finialRadius, p.finialHeight);
 
   // above each arched face: the pediment on the cornice, a trophy at each end
-  for (const k of [0, 2]) {
-    const f = faces[k];
-    pediment(stone, f, onFace, wall, g.pediment, p);
-    for (const u of [-1, 1]) {
-      const c = onFace(f, u * (f.length / 2 - p.trophySize), wall, d - p.trophySize / 2);
-      box(stone, c, p.trophySize * 0.6, p.trophySize, f);
-      cone(stone, [c[0], c[1] + p.trophySize, c[2]], p.trophySize * 0.3, p.trophySize * 0.8);
+  if (g.pediment > 0)
+    for (const k of [0, 2]) {
+      const f = faces[k];
+      pediment(stone, f, onFace, wall, g.pediment, p);
+      for (const u of [-1, 1]) {
+        const c = onFace(f, u * (f.length / 2 - p.trophySize), wall, d - p.trophySize / 2);
+        box(stone, c, p.trophySize * 0.6, p.trophySize * 0.6, p.trophySize, f);
+        cone(stone, [c[0], c[1] + p.trophySize, c[2]], p.trophySize * 0.3, p.trophySize * 0.8);
+      }
     }
+  const outer = faces[0];
+  // the bretèches stand out of the outer face above the pedestrian doors they protected
+  if (g.features.includes('bretesses'))
+    for (const u of [-1, 1]) {
+      const c = onFace(outer, u * (outer.length / 2 - p.doorInset), wall - p.bretesseDrop - p.bretesseHeight);
+      const o = p.bretesseDepth / 2;
+      box(
+        stone,
+        [c[0] + outer.out[0] * o, c[1], c[2] - outer.out[1] * o],
+        p.bretesseWidth,
+        p.bretesseDepth,
+        p.bretesseHeight,
+        outer,
+      );
+    }
+  // the dormer on the roof above the outer face, its window dark, under a small hip
+  if (g.features.includes('dormer')) {
+    const o = -p.dormerDepth / 2;
+    const c = onFace(outer, 0, wall - p.corniceThickness, o);
+    box(stone, c, p.dormerWidth, p.dormerDepth, p.dormerHeight, outer);
+    cone(roof, [c[0], c[1] + p.dormerHeight, c[2]], p.dormerWidth * 0.75, p.dormerWidth * 0.5);
+    const w = p.dormerWidth / 4,
+      z0 = wall,
+      z1 = wall - p.corniceThickness + p.dormerHeight * 0.8;
+    quad(passage, [
+      onFace(outer, -w, z0, 0.02),
+      onFace(outer, w, z0, 0.02),
+      onFace(outer, w, z1, 0.02),
+      onFace(outer, -w, z1, 0.02),
+    ]);
   }
 
   const group = new THREE.Group();
   group.add(
-    textured(arched, facadeDrawing(faces[0].length, wall - base, -base, g, p)),
-    textured(plain, sideDrawing(faces[1].length, wall - base, -base, p)),
+    textured(arched, facadeDrawing(faces[0].length, wall - base, [lift[0] - base, lift[2] - base], g, p)),
+    textured(plain, sideDrawing(faces[1].length, wall - base, -base, g, p)),
     lambert(passage, p.passageColor),
     lambert(stone, p.ashlarColor),
-    lambert(roof, p.slateColor, true),
+    lambert(roof, g.cover === 'tile' ? p.tileColor : p.slateColor, true),
   );
   return group;
 }
@@ -248,14 +301,15 @@ function pediment(P, f, onFace, wall, height, p) {
 }
 
 /**
- * A box on its base centre `c` (Three.js frame), `size` along the face and `height` high, square in plan.
- * @param {number[]} P @param {number[]} c @param {number} size @param {number} height @param {Face} f
+ * A box on its base centre `c` (Three.js frame), `width` along the face, `depth` across it, `height` high.
+ * @param {number[]} P @param {number[]} c @param {number} width @param {number} depth @param {number} height
+ * @param {Face} f
  */
-function box(P, c, size, height, f) {
-  const ax = (f.along[0] * size) / 2,
-    az = (-f.along[1] * size) / 2,
-    ox = (f.out[0] * size) / 2,
-    oz = (-f.out[1] * size) / 2;
+function box(P, c, width, depth, height, f) {
+  const ax = (f.along[0] * width) / 2,
+    az = (-f.along[1] * width) / 2,
+    ox = (f.out[0] * depth) / 2,
+    oz = (-f.out[1] * depth) / 2;
   const corners = [
     [c[0] - ax - ox, c[2] - az - oz],
     [c[0] + ax - ox, c[2] + az - oz],
@@ -288,6 +342,26 @@ function box(P, c, size, height, f) {
   }
   const top = corners.map(([x, z]) => [x, c[1] + height, z]);
   P.push(...top[0], ...top[1], ...top[2], ...top[0], ...top[2], ...top[3]);
+}
+
+/**
+ * A hipped roof over four eave corners (Three.js frame, corner k at the start of face k): its ridge at the apex
+ * height along the longer side, shorter by the width, so that all four faces have the same pitch.
+ * @param {number[]} P @param {number[][]} eaves @param {Face[]} faces @param {number[]} apex
+ */
+function hippedRoof(P, eaves, faces, apex) {
+  // the ridge ends lie towards the two shorter faces
+  const k = faces[0].length <= faces[1].length ? 0 : 1;
+  const half = Math.abs(faces[1].length - faces[0].length) / 2;
+  /** @param {Face} f */
+  const end = (f) => [apex[0] + f.out[0] * half, apex[1], apex[2] - f.out[1] * half];
+  const ends = [end(faces[k]), end(faces[k + 2])];
+  const e = (/** @type {number} */ i) => eaves[i % 4];
+  // the hip triangles on the shorter faces, the trapezoids on the longer ones
+  P.push(...e(k), ...e(k + 1), ...ends[0]);
+  P.push(...e(k + 2), ...e(k + 3), ...ends[1]);
+  P.push(...e(k + 1), ...e(k + 2), ...ends[1], ...e(k + 1), ...ends[1], ...ends[0]);
+  P.push(...e(k + 3), ...e(k + 4), ...ends[0], ...e(k + 3), ...ends[0], ...ends[1]);
 }
 
 /**
@@ -385,18 +459,87 @@ function quoins(g, x, height, inwards, p) {
 }
 
 /**
- * An arched face: ashlar, two pilasters, the entablature, a blind arch above it and the voussoirs around the
- * passage (the passage itself is a hole in the face).
- * @param {number} width @param {number} height @param {number} foot of the face below the ground (m)
+ * The two arched faces side by side, the first on the left: ashlar, the band across them, the voussoirs
+ * around the passage (a hole in the face), and as the gate has them two pilasters with a blind arch, the
+ * great arch around the passage, pedestrian doors.
+ * @param {number} width @param {number} height @param {number[]} foots ground above the foot of each face (m)
  * @param {GateData} gate @param {GateSettings} p
  */
-function facadeDrawing(width, height, foot, gate, p) {
-  const { c, g } = canvasOf(width, height, p);
+function facadeDrawing(width, height, foots, gate, p) {
+  const { c, g } = canvasOf(2 * width, height, p);
+  foots.forEach((foot, k) => {
+    g.save();
+    g.translate(k * width, 0);
+    facePanel(g, width, height, foot, gate, p);
+    g.restore();
+  });
+  return c;
+}
+
+/**
+ * One arched face of `facadeDrawing`, from x = 0 to `width`.
+ * @param {CanvasRenderingContext2D} g @param {number} width @param {number} height
+ * @param {number} foot height of the ground above the foot of the face (m) @param {GateData} gate
+ * @param {GateSettings} p
+ */
+function facePanel(g, width, height, foot, gate, p) {
   g.fillStyle = p.ashlarColor;
   g.fillRect(0, 0, width, height);
   ashlar(g, 0, width, 0, height, p);
   const mid = width / 2,
     [aw, ah] = gate.arch;
+  // the band across the face
+  const band = foot + (height - foot) * gate.band;
+  g.fillStyle = p.trimColor;
+  g.fillRect(0, band, width, p.courseHeight);
+  if (gate.features.includes('pilasters')) {
+    // pilasters up to the cornice, and a blind arch above the band, a shadowed recess
+    for (const x of [width * 0.18, width * 0.82]) g.fillRect(x - p.quoin, 0, 2 * p.quoin, height);
+    const half = width * 0.2,
+      top = height - p.courseHeight * 2;
+    g.fillStyle = p.jointColor;
+    g.beginPath();
+    g.moveTo(mid - half, band + p.courseHeight);
+    g.lineTo(mid - half, top - half);
+    g.arc(mid, top - half, half, Math.PI, 0, true);
+    g.lineTo(mid + half, band + p.courseHeight);
+    g.closePath();
+    g.fill();
+  }
+  if (gate.great_arch) {
+    // the great arch, recessed from the ground to its crown around the passage, a window in its wall
+    const [gw, gh] = gate.great_arch;
+    g.fillStyle = p.trimColor;
+    g.beginPath();
+    g.arc(mid, foot + gh - gw / 2, gw / 2 + p.quoin, 0, Math.PI);
+    g.lineTo(mid - gw / 2 - p.quoin, foot);
+    g.lineTo(mid + gw / 2 + p.quoin, foot);
+    g.closePath();
+    g.fill();
+    g.fillStyle = p.jointColor;
+    g.beginPath();
+    g.arc(mid, foot + gh - gw / 2, gw / 2, 0, Math.PI);
+    g.lineTo(mid - gw / 2, foot);
+    g.lineTo(mid + gw / 2, foot);
+    g.closePath();
+    g.fill();
+    g.fillStyle = p.doorColor;
+    const sill = foot + (ah + gh - gw / 2) / 2;
+    g.fillRect(mid - p.doorWidth / 2, sill, p.doorWidth, p.doorHeight * 0.6);
+  }
+  if (gate.features.includes('side_doors')) {
+    // the pedestrian doors on both sides of the passage
+    g.fillStyle = p.doorColor;
+    for (const x of [p.doorInset, width - p.doorInset]) {
+      const r = p.doorWidth / 2;
+      g.beginPath();
+      g.arc(x, foot + p.doorHeight - r, r, 0, Math.PI);
+      g.lineTo(x - r, foot);
+      g.lineTo(x + r, foot);
+      g.closePath();
+      g.fill();
+    }
+  }
   // the voussoirs: a band of light stone around the arch of the passage
   g.fillStyle = p.trimColor;
   g.beginPath();
@@ -405,37 +548,21 @@ function facadeDrawing(width, height, foot, gate, p) {
   g.lineTo(mid + aw / 2 + p.quoin, foot);
   g.closePath();
   g.fill();
-  // the entablature across the face, and the pilasters up to the cornice
-  const entablature = foot + (height - foot) * p.entablature;
-  g.fillRect(0, entablature, width, p.courseHeight);
-  for (const x of [width * 0.18, width * 0.82]) g.fillRect(x - p.quoin, 0, 2 * p.quoin, height);
-  // the blind arch above the entablature, a shadowed recess
-  const half = width * 0.2,
-    top = height - p.courseHeight * 2;
-  g.fillStyle = p.jointColor;
-  g.beginPath();
-  g.moveTo(mid - half, entablature + p.courseHeight);
-  g.lineTo(mid - half, top - half);
-  g.arc(mid, top - half, half, Math.PI, 0, true);
-  g.lineTo(mid + half, entablature + p.courseHeight);
-  g.closePath();
-  g.fill();
   quoins(g, 0, height, 1, p);
   quoins(g, width, height, -1, p);
-  return c;
 }
 
 /**
- * A rendered side wall with quoins at both edges and in the middle, crossed by the entablature.
+ * A rendered side wall with quoins at both edges and in the middle, crossed by the band.
  * @param {number} width @param {number} height @param {number} foot of the wall below the ground (m)
- * @param {GateSettings} p
+ * @param {GateData} gate @param {GateSettings} p
  */
-function sideDrawing(width, height, foot, p) {
+function sideDrawing(width, height, foot, gate, p) {
   const { c, g } = canvasOf(width, height, p);
   g.fillStyle = p.renderColor;
   g.fillRect(0, 0, width, height);
   g.fillStyle = p.trimColor;
-  g.fillRect(0, foot + (height - foot) * p.entablature, width, p.courseHeight / 2);
+  g.fillRect(0, foot + (height - foot) * gate.band, width, p.courseHeight / 2);
   quoins(g, 0, height, 1, p);
   quoins(g, width, height, -1, p);
   quoins(g, width / 2 - p.quoin, height, 1, p);

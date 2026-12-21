@@ -18,9 +18,11 @@ from landmarks import (
     WALL_REACH,
     Footprint,
     centroid,
+    four_corners,
     gates,
     landmarks,
     monuments,
+    passage_facade,
     ray_exit,
     sections,
     stadiums,
@@ -153,10 +155,33 @@ def test_gates_read_their_four_corners_and_their_passage() -> None:
     assert found['ring'] == [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]]
     assert found['facade'] == gate.facade and found['top'] == gate.top
     assert found['arch'] == [gate.arch_width, gate.arch_height]
+    assert found['roof'] == 'pavilion' and found['great_arch'] is None
     assert gates([], flat) == []
 
 
-def test_a_gate_needs_four_corners() -> None:
-    gate = GATES[0]
-    with pytest.raises(ValueError, match='4'):
-        gates([way(gate.osm[1], [(0.0, 0.0), (0.01, 0.0), (0.0, 0.01), (0.0, 0.0)])], flat)
+def test_a_near_rectangle_is_squared_and_a_triangle_refused() -> None:
+    jagged = [(0.0, 0.0), (5.0, 0.0), (5.0, 0.2), (10.0, 0.2), (10.0, 8.0), (0.0, 8.0)]
+    corners = four_corners('Gate', jagged)
+    assert len(corners) == 4
+    assert Polygon(corners).area == pytest.approx(10 * 8, rel=0.05)
+    with pytest.raises(ValueError, match='rectangle'):
+        four_corners('Gate', [(0.0, 0.0), (5.0, 0.0), (10.0, 0.0), (0.0, 10.0), (0.0, 5.0), (0.0, 0.0)])
+
+
+def test_the_passage_picks_the_arched_faces_and_the_outer_one() -> None:
+    corners = [(0.0, 0.0), (8.0, 0.0), (8.0, 10.0), (0.0, 10.0)]
+    # a passage south to north, ending on the faces: the north face (edge 2) is the outer one
+    assert passage_facade('Gate', corners, [(4.0, 0.0), (4.0, 10.0)], 90.0) == 2
+    assert passage_facade('Gate', corners, [(4.0, 0.0), (4.0, 10.0)], -90.0) == 0
+    with pytest.raises(ValueError, match='opposite'):
+        passage_facade('Gate', corners, [(4.0, 5.0), (12.0, 5.0)], 0.0)
+
+
+def test_a_gate_with_a_passage_needs_it_among_the_elements() -> None:
+    gate = next(g for g in GATES if g.passage)
+    rect = [(0.0, 0.0), (0.008, 0.0), (0.008, 0.01), (0.0, 0.01), (0.0, 0.0)]
+    assert [g['name'] for g in gates([way(gate.osm[1], rect)], flat)] == []
+    passage = way(gate.passage[1], [(0.004, 0.0), (0.004, 0.01)])  # type: ignore[index]
+    (found,) = gates([way(gate.osm[1], rect), passage], flat)
+    assert found['facade'] == 2  # the outer face looks north
+    assert found['features'] == list(gate.features)

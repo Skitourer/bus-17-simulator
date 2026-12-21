@@ -1,7 +1,7 @@
 """Landmarks drawn by hand in the game (#16): the Bastille cable car, the walls and buildings of the Bastille
 fort and the stations, the Tour Perret, the Collégiale Saint-André, the cathedral and the town hall, and
-the Stade des Alpes and the Porte de France (#298), read from OpenStreetMap elements with wall heights from
-the IGN BD TOPO. Pure functions; local frame in metres."""
+the Stade des Alpes, the Porte de France and the Porte Saint-Laurent (#298), read from OpenStreetMap
+elements with wall heights from the IGN BD TOPO. Pure functions; local frame in metres."""
 
 import math
 from collections.abc import Sequence
@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from geo import Point, Projection, join_rings
-from shapely import Polygon
+from shapely import LineString, Polygon
 
 # OSM ways and node of the landmarks (stable identifiers, checked on 2026-11-28)
 CABLE_CAR_WAY = 342018458  # aerialway=cable_car "Bastille", lower station first
@@ -317,50 +317,145 @@ def stadiums(
 
 @dataclass(frozen=True)
 class Gate:
-    """A city gate drawn by hand (#298): a block on a four-corner OSM outline, with a passage through two
-    opposite faces (`facade`: index of the first one, edge from corner k to corner k + 1), walls `height` up
-    to the cornice, the roof up to `top`, the passage `arch_width` wide and `arch_height` high to the crown
-    of its arch, and a `pediment` rising above the cornice of both arched faces (m)."""
+    """A city gate drawn by hand (#298): a block on an OSM outline of four corners (a near-rectangle is
+    squared), with a passage through two opposite faces. The arched faces are edge `facade` (corner k to
+    k + 1) and the opposite one, or the two edges that the OSM way `passage` crosses, `facade` then the one
+    facing `outer_heading` (degrees counter-clockwise from east). Walls `height` up to the cornice, the roof
+    up to `top`, `roof` "pavilion" (a steep tier then a pyramid) or "hipped", covered in `cover` (slate,
+    tile); the passage `arch_width` wide and `arch_height` high to the crown of its arch, a band across the
+    faces at `band` of the walls, a `pediment` above both arched faces, a `great_arch` [width, crown height]
+    recessed around the passage, and `features` drawn: pilasters (with a blind arch), side_doors (both
+    arched faces), bretesses and dormer (on the face `facade` only). Metres."""
 
     name: str
     osm: tuple[str, int]
-    facade: int
     height: float
     top: float
     arch_width: float
     arch_height: float
-    pediment: float
+    facade: int | None = None
+    passage: tuple[str, int] | None = None
+    outer_heading: float = 0.0
+    roof: str = 'pavilion'
+    cover: str = 'slate'
+    band: float = 0.46
+    pediment: float = 0.0
+    great_arch: tuple[float, float] | None = None
+    features: tuple[str, ...] = ()
 
 
 # Porte de France (1620, Lesdiguières; Mérimée PA00117199, "Pavillon de la Porte de France"): 21 m high
 # (Wikipédia FR, Porte de France (Grenoble); OSM height=21, source:height=survey), "pierres calcaires à patine
 # blanche" (same article); the BD TOPO holds a 10.9 m block. The passage of the old road to Lyon runs
 # north-west to south-east, along the Place Aristide-Briand: through edges 0 (north-west) and 2 of the OSM
-# outline. The proportions of the cornice, the arch and the pediment are measured on Wikimedia Commons,
-# File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0), scaled to the 21 m and to the
-# 11.1 m of the facade: cornice at 0.66 of the height, the arch 3.4 m wide and 3.9 m high, the pediment 3.2 m.
-GATES: tuple[Gate, ...] = (Gate('Porte de France', ('way', 43899570), 0, 13.9, 21.0, 3.4, 3.9, 3.2),)
+# outline. The proportions of the cornice, the arch, the entablature and the pediment are measured on
+# Wikimedia Commons, File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0), scaled to the
+# 21 m and to the 11.1 m of the facade: cornice at 0.66 of the height, the arch 3.4 m wide and 3.9 m high, the
+# entablature at 0.46 of the walls, the pediment 3.2 m.
+PORTE_DE_FRANCE = Gate(
+    'Porte de France',
+    ('way', 43899570),
+    13.9,
+    21.0,
+    3.4,
+    3.9,
+    facade=0,
+    pediment=3.2,
+    features=('pilasters',),
+)
+# Porte Saint-Laurent (1615, Lesdiguières; Wikipédia FR, Porte Saint-Laurent: a vaulted passage, two bretèches
+# that protected the pedestrian doors, machicolations above on the outer face toward La Tronche): neither OSM
+# nor Wikipédia gives a height, so the walls take the 12.8 m of its BD TOPO building (to the gutter) and the
+# hipped tile roof rises at 45° over the 8.1 m face. The passage is the OSM way 244275744
+# (tunnel=building_passage, highway=pedestrian), north to south; the bretèches face north, to the slope of the
+# Bastille, on Wikimedia Commons, File:Porte_Saint-Laurent_-_Grenoble_-_2012.jpg (Matthieu Riegler, CC BY 3.0)
+# and File:Porte_Saint_Laurent_-_Grenoble.JPG (Milky, public domain), both taken from the slope. Measured on
+# the first, scaled to the 8.1 m face and the 12.8 m walls: the passage 2.3 m wide and 4.6 m high, the great
+# arch 3.0 m wide up to 10.9 m, the impost band at 0.68 of the walls.
+PORTE_SAINT_LAURENT = Gate(
+    'Porte Saint-Laurent',
+    ('way', 68283896),
+    12.8,
+    16.9,
+    2.3,
+    4.6,
+    passage=('way', 244275744),
+    outer_heading=90.0,
+    roof='hipped',
+    cover='tile',
+    band=0.68,
+    great_arch=(3.0, 10.9),
+    features=('side_doors', 'bretesses', 'dormer'),
+)
+GATES: tuple[Gate, ...] = (PORTE_DE_FRANCE, PORTE_SAINT_LAURENT)
+SQUARE_ENOUGH = 0.9  # outline area over its smallest rectangle: a near-rectangle is squared, not a triangle
+PASSAGE_REACH = 3.0  # m, a passage way ends on the outline: lengthened to cross its squared faces
 
 
-def gate_record(gate: Gate, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
-    """The gate document: {name, ring (four corners), facade, height, top, arch: [width, height],
-    pediment}."""
-    ring = geometry(element, to_xy)
-    corners = ring[:-1] if ring[0] == ring[-1] else ring
-    if len(corners) != 4:
-        raise ValueError(f'{gate.name}: the outline has {len(corners)} corners, a gate needs 4')
+def four_corners(name: str, ring: Sequence[Point]) -> list[Point]:
+    """The four corners of an outline: as they are, or the smallest rectangle around a near-rectangle."""
+    corners = list(ring[:-1]) if ring[0] == ring[-1] else list(ring)
+    if len(corners) == 4:
+        return corners
+    outline = Polygon(corners)
+    rectangle = outline.minimum_rotated_rectangle
+    if not isinstance(rectangle, Polygon) or outline.area < SQUARE_ENOUGH * rectangle.area:
+        raise ValueError(f'{name}: the outline is not close to a rectangle of 4 corners')
+    return [(round(x, 1), round(y, 1)) for x, y in list(rectangle.exterior.coords)[:-1]]
+
+
+def passage_facade(name: str, corners: Sequence[Point], passage: Sequence[Point], heading: float) -> int:
+    """The arched face that a passage crosses and that faces `heading` best (the opposite one is arched
+    too)."""
+    (ax, ay), (bx, by) = passage[0], passage[-1]
+    length = math.hypot(bx - ax, by - ay)
+    ux, uy = (bx - ax) / length * PASSAGE_REACH, (by - ay) / length * PASSAGE_REACH
+    way = LineString([(ax - ux, ay - uy), *passage[1:-1], (bx + ux, by + uy)])
+    crossed = [k for k in range(4) if way.intersects(LineString([corners[k], corners[(k + 1) % 4]]))]
+    if len(crossed) != 2 or (crossed[1] - crossed[0]) != 2:
+        raise ValueError(f'{name}: the passage does not cross two opposite faces ({crossed})')
+    cx, cy = centroid(corners)
+    toward = (math.cos(math.radians(heading)), math.sin(math.radians(heading)))
+
+    def facing(k: int) -> float:
+        (ax, ay), (bx, by) = corners[k], corners[(k + 1) % 4]
+        mx, my = (ax + bx) / 2 - cx, (ay + by) / 2 - cy
+        return (mx * toward[0] + my * toward[1]) / math.hypot(mx, my)
+
+    return max(crossed, key=facing)
+
+
+def gate_record(gate: Gate, by_key: dict[tuple[str, int], Any], to_xy: Projection) -> dict[str, Any]:
+    """The gate document: {name, ring (four corners), facade, height, top, arch: [width, height], roof, cover,
+    band, pediment, great_arch: [width, height] or None, features}."""
+    corners = four_corners(gate.name, geometry(by_key[gate.osm], to_xy))
+    if gate.passage is not None:
+        facade = passage_facade(gate.name, corners, geometry(by_key[gate.passage], to_xy), gate.outer_heading)
+    elif gate.facade is not None:
+        facade = gate.facade
+    else:
+        raise ValueError(f'{gate.name}: neither a facade nor a passage')
     return {
         'name': gate.name,
         'ring': [list(c) for c in corners],
-        'facade': gate.facade,
+        'facade': facade,
         'height': gate.height,
         'top': gate.top,
         'arch': [gate.arch_width, gate.arch_height],
+        'roof': gate.roof,
+        'cover': gate.cover,
+        'band': gate.band,
         'pediment': gate.pediment,
+        'great_arch': list(gate.great_arch) if gate.great_arch else None,
+        'features': list(gate.features),
     }
 
 
 def gates(elements: Sequence[dict[str, Any]], to_xy: Projection) -> list[dict[str, Any]]:
-    """The city gates drawn by hand, those whose outline is among the elements."""
+    """The city gates drawn by hand, those whose outline (and passage) are among the elements."""
     by_key = {(e['type'], e['id']): e for e in elements}
-    return [gate_record(g, by_key[g.osm], to_xy) for g in GATES if g.osm in by_key]
+    return [
+        gate_record(g, by_key, to_xy)
+        for g in GATES
+        if g.osm in by_key and (g.passage is None or g.passage in by_key)
+    ]
