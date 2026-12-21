@@ -32,7 +32,12 @@ describe('insideGate', () => {
       height: 12,
       top: 18,
       arch: [3, 4],
+      roof: /** @type {const} */ ('hipped'),
+      cover: /** @type {const} */ ('tile'),
+      band: 0.5,
       pediment: 2,
+      great_arch: null,
+      features: [],
     },
   ];
 

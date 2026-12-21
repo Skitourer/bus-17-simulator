@@ -18,10 +18,13 @@ Output (local frame of the lines, metres):
                    stands and the roof between them, the light BD TOPO structures around in `annexes` plain,
                    and leaves out the BD TOPO buildings inside the outline and the annexes)
     "gates": [ { "name", "ring": [[x, y] x 4], "facade", "height", "top", "arch": [width, height],
-                 "pediment" } ]
+                 "roof": "pavilion" | "hipped", "cover": "slate" | "tile", "band", "pediment",
+                 "great_arch": [width, height] | null, "features": [...] } ]
                   (city gates drawn by hand, #298: a block on the four corners, the passage through the edge
                    `facade` (corner k to k + 1) and the opposite one, walls up to `height`, roof up to `top`,
-                   a pediment rising above the arched faces; the BD TOPO buildings inside are left out)
+                   a band across the faces at `band` of the walls, a pediment above the arched faces, a great
+                   arch recessed around the passage, `features`: pilasters, side_doors, bretesses, dormer (the
+                   last two on the face `facade` only); the BD TOPO buildings inside are left out)
 """
 
 import os
@@ -54,6 +57,7 @@ ELEMENTS = sorted(
     | {s.outline for s in STADIUMS}
     | {s.pitch for s in STADIUMS}
     | {g.osm for g in GATES}
+    | {g.passage for g in GATES if g.passage}
     | {('way', CABLE_CAR_WAY), ('way', TOWER_WAY), ('node', FORT_NODE)}
 )
 CITY_WALLS = Selector('way', 'barrier', '^city_wall$')
