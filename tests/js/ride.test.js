@@ -1,7 +1,15 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import { Fleet } from '../../src/hd2d/fleet.js';
-import { alightPoint, boardable, nextStopOf, onBoardPose, Ride, stopAt } from '../../src/hd2d/ride.js';
+import {
+  alightPoint,
+  boardable,
+  nextStopOf,
+  onBoardPose,
+  Ride,
+  rideLeg,
+  stopAt,
+} from '../../src/hd2d/ride.js';
 import { SETTINGS, straightTrack } from './fixtures.js';
 
 /** @typedef {import('../../src/hd2d/ride.js').RideFleet} RideFleet */
@@ -255,5 +263,22 @@ describe('alightPoint', () => {
   it('then the other side, and the first place tried when none is free', () => {
     expect(alightPoint(ride, vehicle, 1, (_x, y) => y > 0, params).y).toBeCloseTo(2.275);
     expect(alightPoint(ride, vehicle, 1, () => false, params).y).toBeCloseTo(-2.275);
+  });
+});
+
+describe('rideLeg', () => {
+  const direction = { track: routeTrack(), lane: () => 0 };
+
+  it('gives the next stop, the stop behind and the metres left', () => {
+    expect(rideLeg(direction, 400, 1)).toEqual({ next: 1, from: 0, to: 1000, remaining: 600 });
+  });
+
+  it('gives the stop after the one the vehicle stands at', () => {
+    expect(rideLeg(direction, 1000.5, 1)).toEqual({ next: 2, from: 1000, to: 1800, remaining: 799.5 });
+  });
+
+  it('has no stop behind before the first stop, and nothing past the last one', () => {
+    expect(rideLeg(direction, -20, 1)).toEqual({ next: 0, from: null, to: 0, remaining: 20 });
+    expect(rideLeg(direction, 1800, 1)).toBeNull();
   });
 });

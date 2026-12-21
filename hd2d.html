@@ -64,6 +64,8 @@
       </section>
 
       <div class="offroute" data-hud="offroute" hidden data-i18n="game.offRoute"></div>
+      <!-- what the pedestrian can do here (#205): board, get off, request the stop -->
+      <div class="prompt" data-hud="prompt" hidden></div>
       <div class="toasts" data-hud="toasts"></div>
       <div class="result" data-hud="result" hidden></div>
       <button class="camReset" data-hud="camReset" hidden data-i18n="game.resetView"></button>
@@ -119,6 +121,9 @@
       <!-- on foot (#205): the walking stick under the left thumb, the zone a swipe looks around from -->
       <div class="stick walk" data-zone="stick" data-i18n-title="touch.stick"><div class="knob"></div></div>
       <div class="look walk" data-zone="look" data-i18n-title="touch.look"></div>
+      <!-- the big action button (board, get off a tram) and the stop request on board, shown when they apply -->
+      <button class="walk" data-action="action" hidden></button>
+      <button class="walk" data-action="stopRequest" data-i18n="touch.stopRequest" hidden></button>
       <button class="drive" data-action="doors" data-i18n="touch.doors"></button>
       <button class="drive" data-action="horn">
         <span class="bus" data-i18n="touch.horn"></span><span class="tram" data-i18n="touch.gong"></span>

@@ -26,6 +26,9 @@ export const BINDINGS = Object.freeze({
   map: ['KeyM'],
   replace: ['KeyR'],
   pause: ['KeyP'],
+  // the passenger's stop request (#205): B reads the same on AZERTY, QWERTY and QWERTZ; the debug key "previous
+  // stop" shares it, a pedestrian having no stop to go back to
+  stopRequest: ['KeyB'],
   menu: ['Escape'],
   // the pedestrian runs while it is held (#205); the debug turbo of a vehicle shares it
   run: ['ShiftLeft', 'ShiftRight'],

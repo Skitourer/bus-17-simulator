@@ -56,6 +56,20 @@ export function nextStopOf(direction, s, tolerance) {
 }
 
 /**
+ * The leg a vehicle at `s` drives, for the passenger SAE and the announcements: the next stop ahead, the
+ * stop behind it (null before the first stop) and the metres left to the next one. Null past the last stop.
+ * @param {RideDirection} direction @param {number} s @param {number} tolerance m
+ * @returns {{next: number, from: number | null, to: number, remaining: number} | null}
+ */
+export function rideLeg(direction, s, tolerance) {
+  const next = nextStopOf(direction, s, tolerance);
+  if (next < 0) return null;
+  const stops = direction.track.stops;
+  const to = stops[next].s;
+  return { next, from: next > 0 ? stops[next - 1].s : null, to, remaining: Math.max(0, to - s) };
+}
+
+/**
  * The doors of a vehicle on one side, front first, on the outside of its body.
  * @param {RideFleet} fleet @param {FleetBus} vehicle @param {number} side 1 right, -1 left
  * @param {number} [out] distance beyond the side of the body (m)

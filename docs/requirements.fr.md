@@ -211,7 +211,15 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
 - Près d'un poteau de bus ou le long d'un quai de tram (`walk.stopReach`), un tableau « Prochains
   passages » liste les prochains départs de toutes les lignes de l'arrêt par heure (`departures.shown`,
   dans `departures.horizon`) : ligne, terminus, heure, « dans N min » ou « à l'approche ».
-- À venir : voyager en bus et en tram comme passager, la vue à hauteur d'yeux, la vue assise.
+- Voyager comme passager : un bus ou un tram à l'arrêt attend jusqu'à `ride.holdTime` le piéton à l'une
+  de ses portes ; « Monter » (Espace, A de la manette, le gros bouton sur téléphone) le fait monter. À bord,
+  la caméra reste derrière le véhicule, le pupitre montre son prochain arrêt, la distance, l'heure et
+  l'écart à l'horaire, le bandeau ses arrêts, et le prochain arrêt est annoncé à mi-chemin. La demande
+  d'arrêt (B, X de la manette, le bouton « Arrêt demandé » sur téléphone ; une fois par arrêt) fait sonner
+  la cloche et allume le voyant ; le passager descend au prochain arrêt. En tram, « Descendre » fait
+  descendre à n'importe quel quai. Au terminus, tout le monde descend. Le passager est déposé à côté des
+  portes, jamais sur une voie de tram.
+- À venir : la vue à hauteur d'yeux, la vue assise.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)
 
