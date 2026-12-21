@@ -86,6 +86,8 @@ export class SoundPlayer {
     this.engine = null;
     /** @type {AudioBuffer | null} */
     this.doorRecording = null;
+    /** @type {AudioBuffer | null} noise of the wiper blades */
+    this.noise = null;
   }
 
   /** Pan the sounds towards the player's view. @param {number} pan -1 (left) to 1 (right) */
@@ -253,6 +255,32 @@ export class SoundPlayer {
   tick(frequency, gain) {
     if (!this.context) return;
     this.tone(frequency, this.context.currentTime, 0.03, gain);
+  }
+
+  /**
+   * The swish of the wiper blades over one stroke: a band of noise that swells and fades.
+   * @param {number} length s, the stroke @param {number} frequency Hz, centre of the band @param {number} gain
+   */
+  swish(length, frequency, gain) {
+    if (!this.context || !this.master) return;
+    const ctx = this.context,
+      at = ctx.currentTime;
+    // one second of noise, made once, is enough for every stroke
+    this.noise ??= whiteNoise(ctx, 1);
+    const source = ctx.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = frequency;
+    band.Q.value = 1.5;
+    const level = ctx.createGain();
+    level.gain.setValueAtTime(0, at);
+    level.gain.linearRampToValueAtTime(gain, at + length / 2);
+    level.gain.linearRampToValueAtTime(0, at + length);
+    source.connect(band).connect(level).connect(this.master);
+    source.start(at);
+    source.stop(at + length);
   }
 
   /** One beep of the reversing alarm of the bus: a square wave, harsher than the door beeps. */

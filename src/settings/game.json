@@ -2938,6 +2938,341 @@
       "doc": "Loudness of the relay tick of the bus indicator."
     }
   },
+  "wipers": {
+    "columns": {
+      "value": 40,
+      "unit": "count",
+      "min": 8,
+      "max": 128,
+      "doc": "Cells across the windscreen in which the rain or snow builds up and the blades clear it.",
+      "integer": true
+    },
+    "rows": {
+      "value": 20,
+      "unit": "count",
+      "min": 4,
+      "max": 64,
+      "doc": "Cells up the windscreen in which the rain or snow builds up and the blades clear it.",
+      "integer": true
+    },
+    "rainRate": {
+      "value": 0.035,
+      "unit": "1/s",
+      "min": 0,
+      "max": 1,
+      "doc": "Share of a blind windscreen the rain adds per second, the vehicle standing still: blind in about 30 s without the wipers."
+    },
+    "snowRate": {
+      "value": 0.025,
+      "unit": "1/s",
+      "min": 0,
+      "max": 1,
+      "doc": "Share of a blind windscreen the snow adds per second, the vehicle standing still."
+    },
+    "speedGain": {
+      "value": 0.07,
+      "unit": "s/m",
+      "min": 0,
+      "max": 0.5,
+      "doc": "Extra build-up per m/s of speed, the vehicle driving into the rain or snow: twice as fast at 50 km/h."
+    },
+    "variation": {
+      "value": 0.5,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "How uneven the build-up is from one cell to the next (drops do not fall evenly)."
+    },
+    "snowBottomBias": {
+      "value": 1.5,
+      "unit": "ratio",
+      "min": 0,
+      "max": 5,
+      "doc": "Extra snow at the bottom of the windscreen, where it piles up on the frame."
+    },
+    "snowEdgeBias": {
+      "value": 0.8,
+      "unit": "ratio",
+      "min": 0,
+      "max": 5,
+      "doc": "Extra snow at the sides of the windscreen, where the wind holds it."
+    },
+    "rainResidual": {
+      "value": 0.08,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Film of water a blade leaves behind on the cells it wipes."
+    },
+    "snowResidual": {
+      "value": 0.15,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Film of melted snow a blade leaves behind on the cells it wipes."
+    },
+    "rainOpacity": {
+      "value": 0.8,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Opacity of a windscreen fully covered by rain."
+    },
+    "snowOpacity": {
+      "value": 0.92,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Opacity of a windscreen fully covered by snow."
+    },
+    "sideStrength": {
+      "value": 0.45,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Share of the windscreen opacity the side windows reach: never wiped, but they get less rain or snow (asked by the owner)."
+    },
+    "dropsAcross": {
+      "value": 40,
+      "unit": "count",
+      "min": 4,
+      "max": 100,
+      "doc": "Drops or flakes drawn up the height of the glass (the size of a drop)."
+    },
+    "bladeWidth": {
+      "value": 0.022,
+      "unit": "ratio",
+      "min": 0.005,
+      "max": 0.1,
+      "doc": "Width of a blade as drawn, in glass heights."
+    },
+    "glassOffset": {
+      "value": 0.03,
+      "unit": "m",
+      "min": 0.005,
+      "max": 0.2,
+      "doc": "Distance of the wet glass in front of the windscreen and outside the side windows, so that it never flickers with the body."
+    },
+    "fastCycle": {
+      "value": 1.1,
+      "unit": "s",
+      "min": 0.5,
+      "max": 3,
+      "doc": "Length of a wipe cycle (up and back) in the fast position: about 55 a minute.",
+      "source": "Directive 78/318/EEC (wiping systems): at least 45 cycles a minute at high speed"
+    },
+    "intermittentCycle": {
+      "value": 1.6,
+      "unit": "s",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Length of a wipe cycle in the intermittent position: the slow speed of the motor, about 37 a minute.",
+      "source": "78/318/EEC: 10 to 55 cycles a minute at low speed"
+    },
+    "intermittentPause": {
+      "value": 4,
+      "unit": "s",
+      "min": 0.5,
+      "max": 20,
+      "doc": "Pause between two cycles in the intermittent position."
+    },
+    "rainColor": {
+      "value": "#6f7a86",
+      "unit": "colour",
+      "doc": "Colour of the water on the glass by day: a grey that darkens the view."
+    },
+    "snowColor": {
+      "value": "#eef2f6",
+      "unit": "colour",
+      "doc": "Colour of the snow on the glass by day."
+    },
+    "tunnelDim": {
+      "value": 0.6,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Share of its light the wet glass loses deep in a tunnel, where only the tunnel lamps light it."
+    },
+    "bladeColor": {
+      "value": "#15161a",
+      "unit": "colour",
+      "doc": "Colour of the wiper arms and blades."
+    },
+    "swishHz": {
+      "value": 1300,
+      "unit": "Hz",
+      "min": 200,
+      "max": 6000,
+      "doc": "Centre of the band of noise the blades make on the glass."
+    },
+    "swishGain": {
+      "value": 0.05,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Volume of the swish of the blades."
+    },
+    "bus": {
+      "width": {
+        "value": 2.45,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "Width of the windscreen glass of the bus."
+      },
+      "height": {
+        "value": 1.4,
+        "unit": "m",
+        "min": 0.5,
+        "max": 2.5,
+        "doc": "Height of the windscreen glass of the bus."
+      },
+      "bottom": {
+        "value": 1.05,
+        "unit": "m",
+        "min": 0.3,
+        "max": 2,
+        "doc": "Height of the bottom edge of the windscreen glass of the bus above the road or the rails; the sill of the cab (interior.js)."
+      },
+      "blades": {
+        "value": 2,
+        "unit": "count",
+        "min": 1,
+        "max": 2,
+        "doc": "Wiper blades of the bus: 2 side by side moving together (tandem, as on most city buses), or 1 long blade in the middle (a choice of the game, not a survey).",
+        "integer": true
+      },
+      "pivotLeft": {
+        "value": 0.22,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Pivot of the left blade of the bus, as a share of the glass width from its left edge (2 blades only)."
+      },
+      "pivotRight": {
+        "value": 0.66,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Pivot of the right blade of the bus, as a share of the glass width from its left edge (2 blades only)."
+      },
+      "pivotDrop": {
+        "value": -0.03,
+        "unit": "ratio",
+        "min": -0.3,
+        "max": 0.2,
+        "doc": "Height of the blade pivots of the bus above the bottom edge of the glass, in glass heights (below it when negative)."
+      },
+      "bladeLength": {
+        "value": 1.0,
+        "unit": "ratio",
+        "min": 0.3,
+        "max": 1.5,
+        "doc": "Reach of a blade of the bus from its pivot to its tip, in glass heights."
+      },
+      "bladeInner": {
+        "value": 0.12,
+        "unit": "ratio",
+        "min": 0,
+        "max": 0.6,
+        "doc": "Distance from the pivot to where the rubber of a blade of the bus starts, in glass heights: the arm wipes nothing."
+      },
+      "parkAngle": {
+        "value": 0.12,
+        "unit": "rad",
+        "min": 0,
+        "max": 3.1416,
+        "doc": "Angle of a parked blade of the bus, from the bottom edge towards the right, counter-clockwise."
+      },
+      "endAngle": {
+        "value": 2.5,
+        "unit": "rad",
+        "min": 0,
+        "max": 3.1416,
+        "doc": "Angle of a blade of the bus at the end of its stroke, measured like parkAngle."
+      }
+    },
+    "tram": {
+      "width": {
+        "value": 2.3,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "Width of the windscreen glass of the tram."
+      },
+      "height": {
+        "value": 1.5,
+        "unit": "m",
+        "min": 0.5,
+        "max": 2.5,
+        "doc": "Height of the windscreen glass of the tram."
+      },
+      "bottom": {
+        "value": 1.1,
+        "unit": "m",
+        "min": 0.3,
+        "max": 2,
+        "doc": "Height of the bottom edge of the windscreen glass of the tram above the road or the rails; just under the top of the desk of the cab (tram3d.js), which hides the lower edge."
+      },
+      "blades": {
+        "value": 1,
+        "unit": "count",
+        "min": 1,
+        "max": 2,
+        "doc": "Wiper blades of the tram: 2 side by side moving together (tandem, as on most city buses), or 1 long blade in the middle (a choice of the game, not a survey).",
+        "integer": true
+      },
+      "pivotLeft": {
+        "value": 0.5,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Pivot of the left blade of the tram, as a share of the glass width from its left edge (2 blades only)."
+      },
+      "pivotRight": {
+        "value": 0.5,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Pivot of the right blade of the tram, as a share of the glass width from its left edge (2 blades only)."
+      },
+      "pivotDrop": {
+        "value": -0.04,
+        "unit": "ratio",
+        "min": -0.3,
+        "max": 0.2,
+        "doc": "Height of the blade pivots of the tram above the bottom edge of the glass, in glass heights (below it when negative)."
+      },
+      "bladeLength": {
+        "value": 1.1,
+        "unit": "ratio",
+        "min": 0.3,
+        "max": 1.5,
+        "doc": "Reach of a blade of the tram from its pivot to its tip, in glass heights."
+      },
+      "bladeInner": {
+        "value": 0.15,
+        "unit": "ratio",
+        "min": 0,
+        "max": 0.6,
+        "doc": "Distance from the pivot to where the rubber of a blade of the tram starts, in glass heights: the arm wipes nothing."
+      },
+      "parkAngle": {
+        "value": 0.15,
+        "unit": "rad",
+        "min": 0,
+        "max": 3.1416,
+        "doc": "Angle of a parked blade of the tram, from the bottom edge towards the right, counter-clockwise."
+      },
+      "endAngle": {
+        "value": 2.99,
+        "unit": "rad",
+        "min": 0,
+        "max": 3.1416,
+        "doc": "Angle of a blade of the tram at the end of its stroke, measured like parkAngle."
+      }
+    }
+  },
   "landmarks": {
     "towerHeight": {
       "value": 90,

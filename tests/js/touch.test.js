@@ -41,6 +41,7 @@ describe('touchLayout', () => {
       'accelerate',
       'doors',
       'horn',
+      'wipers',
       'camera',
       'pause',
       'map',
@@ -51,7 +52,14 @@ describe('touchLayout', () => {
   it('keeps the buttons clear of the mirrors of a phone', () => {
     const mirrors = mirrorRects(844, 390, SETTINGS.camera.mirrors, true);
     for (const side of /** @type {const} */ (['left', 'right', 'inside']))
-      for (const name of /** @type {const} */ (['camReset', 'pause', 'map', 'fullscreen', 'camera']))
+      for (const name of /** @type {const} */ ([
+        'camReset',
+        'pause',
+        'map',
+        'fullscreen',
+        'camera',
+        'wipers',
+      ]))
         expect(overlap(rects[name], mirrors[side]), `${name} and the ${side} mirror`).toBe(false);
   });
 
@@ -62,6 +70,7 @@ describe('touchLayout', () => {
       'accelerate',
       'doors',
       'horn',
+      'wipers',
       'camera',
       'pause',
       'map',

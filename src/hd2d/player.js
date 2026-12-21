@@ -13,6 +13,7 @@ import { RailDrive, tramGeometry } from './tram.js';
 import { busGeometry } from './trailer.js';
 import { toSec } from '../common/service.js';
 import { newRecord } from './score.js';
+import { WiperStalk } from './wipers.js';
 
 /** @typedef {import('../settings/settings.js').Settings} Settings */
 /** @typedef {import('../world/track.js').Track} Track */
@@ -170,6 +171,12 @@ export class Player {
     this.post = /** @type {any} */ (null);
     /** set by main.js once the renderer exists @type {Mirrors} */
     this.mirrors = /** @type {any} */ (null);
+    /** the windscreen wipers, and the wet or snowy glass set by main.js with the vehicle */
+    this.wipers = new WiperStalk(S.wipers);
+    /** @type {import('./wipers.js').Glass} */
+    this.glass = /** @type {any} */ (null);
+    /** @type {import('./glass3d.js').GlassLook} */
+    this.glassLook = /** @type {any} */ (null);
     this.camMode = 0;
     /** a tram is far longer than a bus: the exterior cameras start further away (#139) */
     this.zoom = this.isTram ? S.tramCar.cameraZoom : 1;

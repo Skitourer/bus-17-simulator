@@ -161,6 +161,8 @@ import {
 } from './weather.js';
 import { setSurfaceLook } from './surfaces.js';
 import { createPrecipitation } from './precipitation.js';
+import { Glass, buildUpRate } from './wipers.js';
+import { GlassLook } from './glass3d.js';
 
 /** @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -1257,6 +1259,22 @@ function addVehicle(one) {
     return light;
   });
   if (one.bus.trailer) scene.add(one.bus.trailer.group);
+  const glass = one.isTram ? S.wipers.tram : S.wipers.bus;
+  one.glass = new Glass(glass, S.wipers, weather);
+  one.glassLook = new GlassLook(one.bus.body, one.shape, glass, S.wipers, one.glass);
+}
+
+/**
+ * The wipers of the current player move on, and the rain or snow builds up on the glass they leave; each
+ * stroke swishes.
+ * @param {number} dt
+ */
+function wipeGlass(dt) {
+  const stalk = player.wipers,
+    from = stalk.travel;
+  if (stalk.step(dt)) sound().swish(stalk.cycle() / 2, S.wipers.swishHz, S.wipers.swishGain);
+  const rate = buildUpRate(weather, player.drive.v, player.tunnelDark > 0.5, S.wipers);
+  player.glass.step(dt, rate, from, stalk.travel);
 }
 
 // ------------------------------------------------------------------ taking over a vehicle (#218)
@@ -1776,6 +1794,7 @@ function update(dt) {
   forEachPlayer((one, k) => {
     one.input = playerInput(k);
     drivePlayer(dt);
+    wipeGlass(dt);
   });
   const centres = players.map((one) => one.drive.center);
   const places = players.map((one, k) =>
@@ -2386,6 +2405,12 @@ function renderView(dt, rect) {
   sun.target.position.set(c.x, z, -c.y);
   sun.position.copy(tmpV.copy(sunDir).multiplyScalar(400).add(sun.target.position));
   scene.updateMatrixWorld();
+  // the glass as dark as the falling rain or snow around it
+  const night = daylight?.night ?? 0;
+  player.glassLook.show(
+    player.wipers.travel,
+    (1 - night * (1 - S.weather.precipitation.nightLight)) * (1 - player.tunnelDark * S.wipers.tunnelDim),
+  );
   const post = player.post;
   post.mat.uniforms.focus.value = m.focus;
   // no tilt-shift blur from inside the bus
@@ -3455,6 +3480,11 @@ function runAction(action, repeat) {
     if (repeat) return true;
     if (player.isTram) sound().gong();
     else sound().hornStart();
+  } else if (action === 'wipers') {
+    // a held key moves the stalk once
+    if (repeat) return true;
+    player.wipers.press();
+    toast(t('toast.wipers_' + player.wipers.mode));
   } else if (action === 'indicatorLeft') player.indicators.press('left');
   else if (action === 'indicatorRight') player.indicators.press('right');
   else if (action === 'map') minimap.cycleSize();
