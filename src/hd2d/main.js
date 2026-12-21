@@ -2450,13 +2450,14 @@ const tramKey = (tram) => `${tram.dir}:${tram.dep}`;
 const busKey = (bus) => `bus:${bus.dir}:${bus.dep}`;
 
 /**
- * Oncoming trams greet the players they meet head-on: a headlight flash seen in every view, and the gong on
- * the side of the player greeted. The buses of a bus driver's own line flash their headlights only: a bus
- * has no gong.
+ * Oncoming trams greet the players they meet head-on, every one of them, standing or running: a headlight
+ * flash seen in every view, and the gong on the side of the player greeted. The buses of a bus driver's own
+ * line flash their headlights only: a bus has no gong.
  */
 function greetPlayers() {
-  const p = S.tramGreeting;
-  const enabled = { trams: p.enabled, buses: S.busGreeting.enabled };
+  const p = S.tramGreeting,
+    busRules = S.busGreeting;
+  const enabled = { trams: p.enabled, buses: busRules.enabled };
   for (const [key, start] of greetingFlashes)
     if (clock.t - start >= flashLength(p)) greetingFlashes.delete(key);
   forEachPlayer((one, k) => {
@@ -2465,10 +2466,14 @@ function greetPlayers() {
     const driver = { tram: one.isTram, line: one.line.id };
     /** @type {Map<string, {distance: number, gong: boolean}>} each tram or bus met head-on */
     const meeting = new Map();
+    /** @type {Map<string, number>} the player cooldown of each of them (s) */
+    const cooldowns = new Map();
     /** @param {import('./fleet.js').FleetBus} vehicle @param {string} key @param {boolean} tram */
     const meet = (vehicle, key, tram) => {
-      if (headOn(me, vehicle, p))
-        meeting.set(key, { distance: Math.hypot(vehicle.x - me.x, vehicle.y - me.y), gong: tram });
+      const rules = tram ? p : busRules;
+      if (!headOn(me, vehicle, p, rules.minSpeed)) return;
+      meeting.set(key, { distance: Math.hypot(vehicle.x - me.x, vehicle.y - me.y), gong: tram });
+      cooldowns.set(key, rules.playerCooldown);
     };
     for (const tram of trams.buses)
       if (mayGreet({ tram: true, line: tramDirections[tram.dir].line }, driver, enabled))
@@ -2476,7 +2481,7 @@ function greetPlayers() {
     for (const bus of fleet.buses)
       if (mayGreet({ tram: false, line: fleetLines[bus.dir] }, driver, enabled))
         meet(bus, busKey(bus), false);
-    for (const key of newGreetings(greetingStates[k], meeting.keys(), clock.t, p)) {
+    for (const key of newGreetings(greetingStates[k], cooldowns, clock.t, p)) {
       greetingFlashes.set(key, clock.t);
       const met = /** @type {{distance: number, gong: boolean}} */ (meeting.get(key));
       if (met.gong) sound().gong(greetingGain(met.distance, p));

@@ -8675,9 +8675,9 @@
       "max": 1.5
     },
     "minSpeed": {
-      "value": 2,
+      "value": 0,
       "unit": "m/s",
-      "doc": "A tram greets only when running: not while it stands at a stop.",
+      "doc": "Slowest a tram greets at: 0, every tram met greets, standing at a stop too (owner's request, 2026-12-21; at 2 m/s the standing trams did not greet).",
       "min": 0,
       "max": 20
     },
@@ -8689,9 +8689,9 @@
       "max": 3600
     },
     "playerCooldown": {
-      "value": 15,
+      "value": 0,
       "unit": "s",
-      "doc": "Time before any tram greets the same player again (a convoy of trams greets once).",
+      "doc": "Time after any greeting before a tram greets the same player again: 0, every tram met greets, of any line, one after the other (owner's request, 2026-12-21; at 15 s a tram of another line close behind on a shared track did not greet).",
       "min": 0,
       "max": 600
     },
@@ -8748,10 +8748,24 @@
     "enabled": {
       "value": 1,
       "unit": "switch",
-      "doc": "1: the oncoming buses of the player's own line greet a bus driver with a headlight flash, under the rules of tramGreeting (distance, cooldowns, flash), without the gong; 0: they do not (owner's decision, 2026-12-21).",
+      "doc": "1: the oncoming buses of the player's own line greet a bus driver with a headlight flash, under the rules of tramGreeting (distance, tramCooldown, flash) and the two below, without the gong; 0: they do not (owner's decision, 2026-12-21).",
       "min": 0,
       "max": 1,
       "integer": true
+    },
+    "minSpeed": {
+      "value": 2,
+      "unit": "m/s",
+      "doc": "A bus greets only when running: not while it stands at a stop.",
+      "min": 0,
+      "max": 20
+    },
+    "playerCooldown": {
+      "value": 15,
+      "unit": "s",
+      "doc": "Time after any greeting, of a tram or a bus, before a bus greets the same player again (a convoy of buses greets once).",
+      "min": 0,
+      "max": 600
     }
   },
   "trams": {
