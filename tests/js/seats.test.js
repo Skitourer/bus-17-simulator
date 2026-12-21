@@ -73,7 +73,29 @@ describe('gameQuery (#51)', () => {
   });
 });
 
+describe('gameQuery, pedestrian mode (#205)', () => {
+  const seat = [{ line: 'A', route: 0, dep: '07:32', bus: 'std' }];
+  it('writes the pedestrian mode, read back by the game', () => {
+    const query = gameQuery({ day: '20261218', date: '', mode: 'walk' }, seat, () => true);
+    const q = new URLSearchParams(query);
+    expect(q.get('mode')).toBe('walk');
+    expect(seatsParam(q)).toEqual([{ line: 'A', route: 0, dep: '07:32', bus: 'tram' }]);
+  });
+
+  it('leaves the address of a driven game as it was', () => {
+    expect(gameQuery({ day: '20261218', date: '', mode: 'drive' }, seat, () => false)).toBe(
+      gameQuery({ day: '20261218', date: '' }, seat, () => false),
+    );
+  });
+});
+
 describe('parseMenuState (#51)', () => {
+  it('keeps the mode chosen in the menu, driving by default (#205)', () => {
+    expect(parseMenuState({ mode: 'walk' }).mode).toBe('walk');
+    expect(parseMenuState({ mode: 'swim' }).mode).toBe('drive');
+    expect(parseMenuState(null).mode).toBe('drive');
+  });
+
   it('reads an entry of a solo menu as the first player', () => {
     const state = parseMenuState({ line: 'C1', direction: 0, bus: 'art', season: 'winter' });
     expect(state.count).toBe(1);

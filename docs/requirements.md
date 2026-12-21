@@ -191,6 +191,24 @@ Structure of a theme (to be kept in the code):
 | Passengers       | Comfort, complaints on harsh braking    | Bonuses, combos                      |
 | Length of a game | A full service (20 to 40 min)           | 3 to 5 min                           |
 
+### Pedestrian mode (#205, ADR 0022)
+
+Chosen in the menu ("Conduire / À pied"), played alone. First version, a free walk with no score:
+
+- The walker appears near the first stop of the chosen line and direction (or `?stop=`), before the
+  chosen departure (`gameplay.serviceLeadTime`); that bus or tram of the timetable comes to the stop.
+- It walks anywhere (sidewalks, squares, crossings, carriageway) with no penalty; buildings, water and
+  vehicles stop it, it climbs a kerb but not a terrace wall, and never falls off a bridge.
+- Controls of an action game: the mouse turns the walker and its view (click to capture it, Esc gives it
+  back; Esc or P opens the pause), up and down walk forward and back, left and right step aside, Shift runs;
+  the gamepad's left stick walks and steps aside, its right stick looks; on a phone, a stick under the left
+  thumb and a swipe on the right to look.
+- The camera stays behind the walker (third person), in front of a wall behind it.
+- The cars brake for it; a bus or a tram that drives onto it pushes it aside with a warning (no game over).
+- "Replace" (R) puts it back on the nearest free sidewalk.
+- Coming next: riding the buses and trams as a passenger, the departures board of a stop, the eye-level
+  view, the seated view.
+
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
 
 1. **Timer and checkpoints** OutRun-style: each stop served well adds seconds.

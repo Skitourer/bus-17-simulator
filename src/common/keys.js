@@ -27,6 +27,8 @@ export const BINDINGS = Object.freeze({
   replace: ['KeyR'],
   pause: ['KeyP'],
   menu: ['Escape'],
+  // the pedestrian runs while it is held (#205); the debug turbo of a vehicle shares it
+  run: ['ShiftLeft', 'ShiftRight'],
   // switches the debug mode on and off, in any mode (#67); no browser shortcut on F9
   debug: ['F9'],
   // debug mode only

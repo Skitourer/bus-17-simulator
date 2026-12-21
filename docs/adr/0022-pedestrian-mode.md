@@ -1,6 +1,6 @@
 # ADR 0022: The pedestrian, a kind of player that walks freely and rides the fleet
 
-_[Français](0022-pedestrian-mode.fr.md)_ · Status: accepted · Date: 2026-12-21
+_[Français](0022-pedestrian-mode.fr.md)_ · Status: accepted · Date: 2026-12-21 · Amended: 2026-12-21 (the walking pull request: collisions, the mouse, the start)
 
 ## Context
 
@@ -32,8 +32,20 @@ of the timetable, ask for the stop and get off. The game only knows players that
 - No new data: walking works on every tile already built. Crossing roads is free; cars brake for the
   walker.
 - Footprints within 3 m of a player's route never enter the building index (imprecise OSM outlines,
-  #51): a walker would cross those buildings along the route until the pedestrian mode gives the
-  walker its own index or rule.
+  #51). The pedestrian mode is played alone and a walker has no route (amended 2026-12-21): the world is
+  built with the routes of the drivers only, none in the pedestrian mode, so every footprint stops the
+  walker. The cost: an OSM outline spilling over a sidewalk blocks it, as it would block a person; the
+  walker goes round it on the carriageway, and "replace" (R) puts it back on the nearest free sidewalk.
+- A vehicle that drives onto the walker pushes it out of its outline to the nearest free side (never into
+  a building, the water or the next vehicle), with a warning; the walker may always step out of an outline
+  it stands in, so it is never trapped. The cars brake for it as for a person on a crossing.
+- The mouse (amended 2026-12-21): a click on the view captures it (pointer lock), Esc gives it back. Esc
+  keeps its one meaning, the pause menu; letting the mouse go never pauses or resumes the game by itself,
+  so one press never both frees the mouse and leaves the game, whether the browser lets the page see that
+  press or keeps it. The pause gives the mouse back; after it, a click captures it again.
+- The walker starts `walk.startBehind` before the place where people wait at its stop, on the side its
+  vehicle comes from, facing the stop, at the game clock of the service (`gameplay.serviceLeadTime` before
+  the departure); its departure stays in the timetable of the fleet, so its bus or tram comes.
 - Landmarks stay crossable on foot until #324.
 
 ## Rejected alternatives

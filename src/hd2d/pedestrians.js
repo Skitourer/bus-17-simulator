@@ -145,6 +145,25 @@ export class Walkways {
   }
 
   /**
+   * Points of the sidewalks within `reach` of (x, y), every `step` m along each side of the streets,
+   * `offset` m beyond the carriageway edge: where "replace" puts a stuck pedestrian back (#205).
+   * @param {number} x @param {number} y @param {number} reach @param {number} step @param {number} offset
+   * @returns {{x: number, y: number}[]}
+   */
+  sidewalkSpots(x, y, reach, step, offset) {
+    const out = [];
+    for (const id of this.near(x, y, reach)) {
+      const edge = this.edges[id];
+      for (let s = 0; s <= edge.length; s += step)
+        for (const side of [1, -1]) {
+          const at = this.pointAt(id, s, side * (edge.width / 2 + offset));
+          if (Math.hypot(at.x - x, at.y - y) <= reach) out.push(at);
+        }
+    }
+    return out;
+  }
+
+  /**
    * Point of a sidewalk: `lateral` metres right of the street centre line at distance `s` from its start.
    * @param {number} id @param {number} s @param {number} lateral
    */

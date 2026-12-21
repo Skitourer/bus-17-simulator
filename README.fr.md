@@ -18,6 +18,10 @@ sur téléphone tenu à l'horizontale.
 ## Fonctionnalités
 
 - Choisir une ligne, un sens, un jour et un départ de l'horaire réel, puis desservir les arrêts à l'heure.
+- Mode piéton (choisir « À pied » dans le menu) : se promener librement dans la ville depuis l'arrêt du
+  départ choisi, dirigé comme dans un jeu d'action (la souris tourne, les flèches font avancer et faire
+  des pas de côté, Maj fait courir ; sticks de la manette ; un stick et une zone pour regarder sur
+  téléphone) ; les voitures freinent pour toi, un bus ou un tram te bouscule (#205).
 - Sur téléphone, un joueur conduit au doigt : glissière de direction et pédales pour un bus, manipulateur
   qui revient au neutre pour un tram, boutons des portes, du klaxon, de la vue et de la carte, et un
   préréglage allégé pour garder un jeu fluide (#281, #286, #287, #299).

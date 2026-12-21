@@ -21,6 +21,10 @@ held in landscape.
 - On a phone, one player drives by touch: a steering slider and pedals for a bus, a lever that springs
   back to neutral for a tram, buttons for the doors, horn, view and map, and a lighter preset for a smooth
   frame rate (#281, #286, #287, #299).
+- Pedestrian mode (choose "À pied" in the menu): walk freely in the city from the stop of the chosen
+  departure, steered as in an action game (the mouse turns, the arrows walk and step aside, Shift runs;
+  gamepad sticks; a stick and a look zone on a phone); the cars brake for you, a bus or a tram pushes you
+  aside (#205).
 - Split screen for 1 to 4 players (choose their number at the top of the menu): the first player drives on
   ZQSD, the second on the arrows, the others with a gamepad. Each player hears its own vehicle on the side
   of its view, and the map shows every player.

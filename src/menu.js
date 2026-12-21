@@ -70,6 +70,10 @@ const seats = menuState.seats;
  */
 const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 let playerCount = touchOnly ? 1 : menuState.count;
+/** driving a vehicle, or walking in the city as a pedestrian (#205), played alone */
+let mode = menuState.mode;
+/** Players of the game: one on foot. */
+const seatCount = () => (mode === 'walk' ? 1 : playerCount);
 document.body.classList.toggle('touch-only', touchOnly);
 /** the player whose choices the screen shows */
 let current = 0;
@@ -82,7 +86,7 @@ const save = () => {
     // the first player's choice also at the top level, as a solo menu kept it
     localStorage.setItem(
       KEY,
-      JSON.stringify({ ...kept[0], season, customDate, weather, count: playerCount, seats: kept }),
+      JSON.stringify({ ...kept[0], season, customDate, weather, mode, count: playerCount, seats: kept }),
     );
   } catch (e) {
     /* stockage indisponible */
@@ -200,7 +204,7 @@ function offeredDepartures(k, line, routes) {
  * own if still offered, else the nearest one; their line files are read on the way.
  */
 function fixSeats() {
-  for (let k = 1; k < playerCount; k++) {
+  for (let k = 1; k < seatCount(); k++) {
     if (k === current) continue;
     const seat = seats[k];
     const line = lineFiles.get(seat.line);
@@ -219,9 +223,29 @@ function fixSeats() {
   }
 }
 
+/** Driving or walking (#205): on foot, one player and no bus to choose. */
+function renderMode() {
+  chips(
+    $('modeChips'),
+    /** @type {{value: 'drive' | 'walk', label: string}[]} */ ([
+      { value: 'drive', label: t('menu.modeDrive') },
+      { value: 'walk', label: t('menu.modeWalk') },
+    ]),
+    mode,
+    (chosen) => {
+      mode = chosen;
+      if (mode === 'walk') showSeat(0);
+      render();
+    },
+  );
+  $('modeNote').textContent = t(mode === 'walk' ? 'menu.modeWalkNote' : 'menu.modeDriveNote');
+}
+
 /** Number of players, then a tab per player when there are several (#51). */
 function renderPlayers() {
-  $('playerChips').closest('section')?.toggleAttribute('hidden', touchOnly);
+  $('playerChips')
+    .closest('section')
+    ?.toggleAttribute('hidden', touchOnly || mode === 'walk');
   chips(
     $('playerChips'),
     Array.from({ length: MAX_PLAYERS }, (_, k) => ({ value: k + 1, label: String(k + 1) })),
@@ -233,10 +257,10 @@ function renderPlayers() {
     },
   );
   const tabs = $('seatChips');
-  tabs.hidden = playerCount === 1;
+  tabs.hidden = seatCount() === 1;
   chips(
     tabs,
-    seats.slice(0, playerCount).map((seat, k) => {
+    seats.slice(0, seatCount()).map((seat, k) => {
       const summary = lineIndex?.lines.find((l) => l.id === seat.line);
       return {
         value: k,
@@ -317,6 +341,7 @@ function render() {
     el.style.color = summary.text_color;
   }
   lineChips(lineIndex.lines, summary);
+  renderMode();
   renderPlayers();
   const goButton = /** @type {HTMLButtonElement} */ ($('goBtn'));
   goButton.disabled = true;
@@ -362,7 +387,7 @@ function render() {
 
   // a tram line is driven with its tram (#139): no bus to choose
   const tram = line.mode === 'tram';
-  /** @type {HTMLElement} */ ($('busChips').closest('.group')).hidden = tram;
+  /** @type {HTMLElement} */ ($('busChips').closest('.group')).hidden = tram || mode === 'walk';
   for (const chip of $('busChips').querySelectorAll('[data-bus]')) {
     const button = /** @type {HTMLButtonElement} */ (chip);
     button.classList.toggle('on', button.dataset.bus === sel.bus);
@@ -372,7 +397,7 @@ function render() {
     };
   }
 
-  goButton.disabled = seats.slice(0, playerCount).some((seat) => !seat.dep);
+  goButton.disabled = seats.slice(0, seatCount()).some((seat) => !seat.dep);
   save();
 }
 
@@ -463,7 +488,11 @@ function renderDepartures(line, routes) {
 }
 
 $('goBtn').onclick = () => {
-  const q = gameQuery(shared, seats.slice(0, playerCount), (id) => lineFiles.get(id)?.mode === 'tram');
+  const q = gameQuery(
+    { ...shared, mode },
+    seats.slice(0, seatCount()),
+    (id) => lineFiles.get(id)?.mode === 'tram',
+  );
   location.href = 'hd2d.html?' + q;
 };
 

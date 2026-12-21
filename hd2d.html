@@ -109,12 +109,15 @@
         ><span class="mark" data-i18n="touch.leverBrake"></span>
         <div class="knob"></div>
       </div>
-      <button data-action="doors" data-i18n="touch.doors"></button>
-      <button data-action="horn">
+      <!-- on foot (#205): the walking stick under the left thumb, the zone a swipe looks around from -->
+      <div class="stick walk" data-zone="stick" data-i18n-title="touch.stick"><div class="knob"></div></div>
+      <div class="look walk" data-zone="look" data-i18n-title="touch.look"></div>
+      <button class="drive" data-action="doors" data-i18n="touch.doors"></button>
+      <button class="drive" data-action="horn">
         <span class="bus" data-i18n="touch.horn"></span><span class="tram" data-i18n="touch.gong"></span>
       </button>
-      <button data-action="wipers" data-i18n="touch.wipers"></button>
-      <button data-action="camera" data-i18n="touch.camera"></button>
+      <button class="drive" data-action="wipers" data-i18n="touch.wipers"></button>
+      <button class="drive" data-action="camera" data-i18n="touch.camera"></button>
       <button data-action="pause" data-i18n="touch.pause"></button>
       <button data-action="map" data-i18n="touch.map"></button>
       <button data-action="fullscreen" data-i18n="touch.fullscreen"></button>
