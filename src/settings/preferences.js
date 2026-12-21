@@ -43,6 +43,7 @@ export const REMAPPABLE = Object.freeze(
     'map',
     'replace',
     'pause',
+    'stopRequest',
   ]),
 );
 

@@ -3871,8 +3871,8 @@ function usePad(before, pad, dt) {
     else if (choice === 'menu') location.href = 'index.html';
     // the back button leaves for the menu from the pause screen, and does nothing while playing (owner, 2026-12-21)
     else if (action === 'menu' && !paused) continue;
-    // the horn button of a pedestrian requests the stop on board (#205)
-    else runAction(walker && action === 'horn' ? 'stopRequest' : action, false);
+    // the horn and the stop request share a button: each player has only one of them (runAction)
+    else runAction(action, false);
   }
   if (released.includes('horn')) sound().hornStop();
   player.padInput = paused
