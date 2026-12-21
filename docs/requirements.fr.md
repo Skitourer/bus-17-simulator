@@ -207,7 +207,9 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
   Échap ou P ouvre la pause), haut et bas font avancer et reculer, gauche et droite font un pas de côté, Maj fait
   courir ; le stick gauche de la manette fait marcher et faire des pas de côté, le stick droit regarde ;
   sur téléphone, un stick sous le pouce gauche et un glissement à droite pour regarder.
-- La caméra reste derrière le piéton (troisième personne), devant un mur situé derrière lui.
+- La caméra reste derrière le piéton (troisième personne), devant un mur situé derrière lui ; C (Y de la
+  manette, le bouton « Vue » sur téléphone) passe à la vue à hauteur des yeux (`walk.eyeHeight`, le piéton
+  n'est plus dessiné) et revient.
 - Les voitures freinent pour lui ; un bus ou un tram qui roule sur lui le pousse de côté avec un
   avertissement (pas de fin de partie).
 - « Replacer » (R) le remet sur le trottoir libre le plus proche.
@@ -222,7 +224,7 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
   la cloche et allume le voyant ; le passager descend au prochain arrêt. En tram, « Descendre » fait
   descendre à n'importe quel quai. Au terminus, tout le monde descend. Le passager est déposé à côté des
   portes, jamais sur une voie de tram.
-- À venir : la vue à hauteur d'yeux, la vue assise.
+- À venir : la vue assise à bord.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)
 
