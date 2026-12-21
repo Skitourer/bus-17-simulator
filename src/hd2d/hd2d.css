@@ -349,8 +349,37 @@ body {
   display: flex;
   visibility: hidden;
 }
-/* a pedestrian (#205) has no vehicle: no route strip, no passenger panel, no speed panel nor cab */
+/* a pedestrian (#205) has no vehicle: no route strip, no passenger panel, no speed panel nor cab; on board
+   a bus or a tram, the route strip and the panel of the vehicle ridden, without what only its driver sees */
 .seat[data-vehicle='walk'] :is(.track, .sae, .speed, .cab, .offroute) {
+  display: none;
+}
+.seat[data-vehicle='walk'].riding .track {
+  display: block;
+}
+.seat[data-vehicle='walk'].riding .sae {
+  display: block;
+}
+.seat[data-vehicle='walk'] .sae :is(.saeBoard, [data-hud='saeOnBoard']) {
+  display: none;
+}
+/* the action at hand for the pedestrian, at the bottom middle, above the help bar */
+.prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  transform: translateX(-50%);
+  background: var(--panel);
+  border: 2px solid var(--line);
+  color: #fff;
+  font-weight: 700;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.prompt[hidden],
+body.touch .prompt {
   display: none;
 }
 .limit.over {
@@ -1135,6 +1164,7 @@ body {
 body.compact .syn,
 body.compact .sae,
 body.compact .departures,
+body.compact .prompt,
 body.compact .speed,
 body.compact .toasts,
 body.compact .offroute,
@@ -1332,4 +1362,8 @@ body.compact .toasts {
     background: rgba(21, 24, 28, 0.92);
     color: #fff;
   }
+}
+/* the stop request of a passenger (#205), lit red like the lamp of the panel once asked */
+#touch button.lit {
+  background: #c0262e;
 }

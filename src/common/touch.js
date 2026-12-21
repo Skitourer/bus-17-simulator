@@ -35,7 +35,18 @@
 /** @typedef {'steer' | 'brake' | 'accelerate' | 'lever'} TouchZone */
 /** Buttons of the touch screen, by the game action they run; `fullscreen` is the page's own. */
 export const TOUCH_BUTTONS = Object.freeze(
-  /** @type {const} */ (['doors', 'horn', 'wipers', 'camera', 'pause', 'map', 'fullscreen']),
+  /** @type {const} */ ([
+    'doors',
+    'horn',
+    'wipers',
+    'camera',
+    'pause',
+    'map',
+    'fullscreen',
+    // on foot (#205): board or get off, and the stop request on board
+    'action',
+    'stopRequest',
+  ]),
 );
 /** @typedef {typeof TOUCH_BUTTONS[number]} TouchButton */
 /** Zones of the touch screen on foot: the walking stick, and the zone a swipe looks around from. */
@@ -69,7 +80,7 @@ export function hudScale(height, p) {
  * of the exterior mirrors on the right edge. At the bottom middle the speed panel; on the left of it
  * the steering area.
  * @param {number} width @param {number} height @param {TouchSettings} p @param {HudRoom} hud
- * @returns {Record<TouchZone | TouchButton | 'minimap' | 'speed' | 'camReset', Rect>}
+ * @returns {Record<TouchZone | Exclude<TouchButton, 'action' | 'stopRequest'> | 'minimap' | 'speed' | 'camReset', Rect>}
  */
 export function touchLayout(width, height, p, hud) {
   const { margin: m, gap, buttonSize: b } = p;

@@ -7223,6 +7223,28 @@
       "min": 0.1,
       "max": 5,
       "doc": "A vehicle whose door (bus) or front (tram) is this close to the place of a stop stands at that stop; the other buses dwell within 1 m of it (fleet.js)."
+    },
+    "railClearance": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 5,
+      "doc": "A passenger is never put off this close to the axis of a tram track (#205): when the doors open over one, the next free place is tried.",
+      "source": "Half the 1.435 m gauge (0.72 m), the walker radius (0.3 m) and half a metre clear"
+    },
+    "cameraBehind": {
+      "value": 10,
+      "unit": "m",
+      "min": 2,
+      "max": 60,
+      "doc": "On board (#205): the camera stands this far behind the rear of the bus or tram ridden (the mouse wheel zooms it), clear of the buildings."
+    },
+    "cameraHeight": {
+      "value": 3,
+      "unit": "m",
+      "min": 0.5,
+      "max": 15,
+      "doc": "On board (#205): the camera looks at this point above the route in the middle of the vehicle ridden, about its roof, so that the street ahead shows over it."
     }
   },
   "fleet": {
