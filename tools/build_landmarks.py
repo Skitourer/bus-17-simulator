@@ -41,17 +41,22 @@ Output (local frame of the lines, metres):
                    to 1 and 2 to 3, the apse roof fanning up to its apex, the tower, the portal standing out
                    of the facade (the outline then stops at the facade wall); the BD TOPO buildings inside
                    are left out)
-    "mansions": [ { "name", "outline": [[x, y], ...], "eave", "roofs": [[[x, y, z], ...], ...],
+    "mansions": [ { "name", "outline": [[x, y], ...],
+                    "walls": [ { "eave", "storeys", "along", "line": [[x, y], ...] } ],
+                    "tops": [ { "eave", "ring": [[x, y], ...] } ], "roofs": [[[x, y, z], ...], ...],
                     "closing": [[[x, y, z] x 4], ...],
-                    "dormers": [ { "at": [x, y], "out": [x, y], "pitch" } ],
-                    "front": { "ring": [[x, y] x 4], "clock": { "at": [x, y], "out": [x, y] } } | null,
+                    "dormers": [ { "at": [x, y], "out": [x, y], "pitch", "eave" } ],
+                    "front": { "ring": [[x, y] x 4], "eave", "clock": { "at": [x, y], "out": [x, y] } }
+                             | null,
                     "towers": [ { "centre": [x, y], "radius", "base", "wall", "top" } ] } ]
-                  (mansions drawn by hand, #298: walls on the whole outline up to the eaves; the planar
-                   slopes of the hipped roofs of the wings, cut at the outline out to the eaves and never over
-                   a neighbouring BD TOPO building; walls closing a cut slope over the eaves; the foot of each
-                   dormer on its facade with the unit normal out of it; the frontispiece (its front from
-                   corner 0 to 1) and the foot of its clock; round towers; the BD TOPO buildings inside the
-                   outline and the towers are left out)
+                  (mansions drawn by hand, #298: the outline in parts, the walls of each up to the eaves of
+                   its wing with 2 or 3 rows of windows (`along`: the length of the outline before it), and
+                   its flat top; the planar slopes of the hipped
+                   roofs of the wings, cut at the outline out to the eaves and never over a neighbouring BD
+                   TOPO building; walls closing a cut slope over the eaves, or a part over a lower one; the
+                   foot of each dormer on its facade with the unit normal out of it and the eaves under it;
+                   the frontispiece (its front from corner 0 to 1) and the foot of its clock; round towers;
+                   the BD TOPO buildings inside the outline and the towers are left out)
 """
 
 import os

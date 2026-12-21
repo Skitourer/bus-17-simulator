@@ -1,8 +1,8 @@
 // @ts-check
 /**
  * Mansions drawn by hand (#298), from the `mansions` of data/grenoble/landmarks.json: the Hôtel de
- * Lesdiguières (1602). Render walls on the whole outline with a bay of shuttered windows on three storeys
- * over a stone plinth; the slate slopes of the hipped roofs of its wings, cut at the outline by the build,
+ * Lesdiguières (1602). Render walls on the whole outline, each part up to the eaves of its wing with a bay of
+ * shuttered windows on two or three storeys over a stone plinth; the slate slopes of the hipped roofs of its wings, cut at the outline by the build,
  * and the walls closing them where they are cut above the eaves; dormers with a pediment along the facades;
  * a frontispiece of dressed stone with its arched doors, balcony and carved band, under a dormer with a
  * clock; round towers of two stones under a slate cone.
@@ -16,13 +16,19 @@ import { insideRings } from './ground.js';
 
 /**
  * @typedef {object} MansionData
- * @property {string} name @property {number[][]} outline [x, y] (m) @property {number} eave top of the walls (m)
+ * @property {string} name @property {number[][]} outline [x, y] (m)
+ * @property {{eave: number, storeys: number, along: number, line: number[][]}[]} walls the outline in parts
+ *   from its first corner, each up to the eaves of its wing (m) with its rows of windows; the length of the
+ *   outline before it, so that the bays run on from part to part
+ * @property {{eave: number, ring: number[][]}[]} tops the flat tops of the parts of the walls
  * @property {number[][][]} roofs planar slopes, [[x, y, z], ...] (m)
- * @property {number[][][]} closing walls over the eaves where a slope is cut, four corners [x, y, z]
- * @property {{at: number[], out: number[], pitch: number}[]} dormers the foot of each on its facade, the unit
- *   normal out of it and the pitch of the slope behind it
- * @property {{ring: number[][], clock: {at: number[], out: number[]}} | null} front the frontispiece: four
- *   corners, its front from corner 0 to 1, its back on the facade; the foot of its clock on the facade
+ * @property {number[][][]} closing walls over the eaves where a slope is cut, or where a part of the walls
+ *   rises over a lower one, four corners [x, y, z]
+ * @property {{at: number[], out: number[], pitch: number, eave: number}[]} dormers the foot of each on its
+ *   facade, the unit normal out of it, the pitch of the slope behind it and the eaves under it
+ * @property {{ring: number[][], eave: number, clock: {at: number[], out: number[]}} | null} front the
+ *   frontispiece: four corners, its front from corner 0 to 1, its back on the facade; the eaves behind it;
+ *   the foot of its clock on the facade
  * @property {{centre: number[], radius: number, base: number, wall: number, top: number}[]} towers round
  *   towers: the top of the base of other stone, of the walls and of the cone (m)
  */
@@ -81,24 +87,33 @@ function mansion(ground, m, p) {
   const base = -0.5;
   const v = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => [x, low + z, -y];
 
-  // the walls, a bay of the drawing repeated along the outline
-  /** @type {{P: number[], U: number[]}} */ const walls = { P: [], U: [] };
-  const lengths = runningLengths(m.outline);
-  m.outline.forEach(([x0, y0], k) => {
-    const [x1, y1] = m.outline[(k + 1) % m.outline.length];
-    quad(walls.P, [v(x0, y0, base), v(x1, y1, base), v(x1, y1, m.eave), v(x0, y0, m.eave)]);
-    const u0 = lengths[k] / p.bayLength,
-      u1 = lengths[k + 1] / p.bayLength;
-    walls.U.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
-  });
+  // the walls, a bay of the drawing repeated along each part: one mesh for each height and rows of windows
+  /** @type {Map<string, {eave: number, storeys: number, P: number[], U: number[]}>} */ const walls =
+    new Map();
+  for (const wall of m.walls) {
+    const key = `${wall.eave}/${wall.storeys}`;
+    if (!walls.has(key)) walls.set(key, { eave: wall.eave, storeys: wall.storeys, P: [], U: [] });
+    const mesh = /** @type {{P: number[], U: number[]}} */ (walls.get(key));
+    const lengths = runningLengths(wall.line);
+    for (let k = 0; k + 1 < wall.line.length; k++) {
+      const [x0, y0] = wall.line[k],
+        [x1, y1] = wall.line[k + 1];
+      quad(mesh.P, [v(x0, y0, base), v(x1, y1, base), v(x1, y1, wall.eave), v(x0, y0, wall.eave)]);
+      const u0 = (wall.along + lengths[k]) / p.bayLength,
+        u1 = (wall.along + lengths[k + 1]) / p.bayLength;
+      mesh.U.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
+    }
+  }
 
   // the slate: the tops of the walls under the roofs, the slopes as the build cut them
   /** @type {number[]} */ const slate = [];
   /** @type {number[]} */ const render = [];
   /** @type {number[]} */ const stone = [];
-  const flat = m.outline.map(([x, y]) => new THREE.Vector2(x, y));
-  for (const t of THREE.ShapeUtils.triangulateShape(flat, []))
-    for (const i of t) slate.push(...v(m.outline[i][0], m.outline[i][1], m.eave));
+  for (const top of m.tops) {
+    const flat = top.ring.map(([x, y]) => new THREE.Vector2(x, y));
+    for (const t of THREE.ShapeUtils.triangulateShape(flat, []))
+      for (const i of t) slate.push(...v(top.ring[i][0], top.ring[i][1], top.eave));
+  }
   for (const face of m.roofs) {
     const plan = face.map(([x, y]) => new THREE.Vector2(x, y));
     for (const t of THREE.ShapeUtils.triangulateShape(plan, []))
@@ -111,14 +126,13 @@ function mansion(ground, m, p) {
     );
 
   /** @type {{P: number[], U: number[]}} */ const dormerFronts = { P: [], U: [] };
-  for (const d of m.dormers) dormer(d, m.eave, v, dormerFronts, slate, render, p);
+  for (const d of m.dormers) dormer(d, v, dormerFronts, slate, render, p);
 
   const group = new THREE.Group();
-  group.add(
-    textured(walls, bayDrawing(m.eave - base, -base, p), true),
-    textured(dormerFronts, dormerDrawing(p)),
-  );
-  if (m.front) group.add(...frontispiece(m.front, m.eave, base, v, stone, p));
+  for (const w of walls.values())
+    group.add(textured(w, bayDrawing(w.eave - base, -base, storeyRows(p, w.storeys), p), true));
+  group.add(textured(dormerFronts, dormerDrawing(p)));
+  if (m.front) group.add(...frontispiece(m.front, base, v, stone, p));
   for (const t of m.towers) group.add(tower(t, base, v, slate, p));
   group.add(lambert(slate, p.slateColor, true), lambert(render, p.renderColor, true));
   if (stone.length) group.add(lambert(stone, p.stoneColor, true));
@@ -128,16 +142,16 @@ function mansion(ground, m, p) {
 /**
  * A dormer on the slope behind its foot: the front with its pediment (drawn), the cheeks down to the slope
  * and its small gabled roof running back into the slope.
- * @param {MansionData['dormers'][number]} d @param {number} eave
+ * @param {MansionData['dormers'][number]} d
  * @param {(x: number, y: number, z: number) => number[]} v @param {{P: number[], U: number[]}} fronts
  * @param {number[]} slate @param {number[]} render @param {MansionSettings} p
  */
-function dormer(d, eave, v, fronts, slate, render, p) {
+function dormer(d, v, fronts, slate, render, p) {
   const [ox, oy] = d.out;
   const half = p.dormerWidth / 2,
     tall = p.dormerHeight,
     gable = p.dormerGable;
-  const z0 = eave + d.pitch * p.dormerSetback;
+  const z0 = d.eave + d.pitch * p.dormerSetback;
   /** `w` back from the facade into the roof, `s` across to the left seen from outside, at z */
   const at = (/** @type {number} */ w, /** @type {number} */ s, /** @type {number} */ z) =>
     v(d.at[0] - ox * w - oy * s, d.at[1] - oy * w + ox * s, z);
@@ -173,11 +187,12 @@ function dormer(d, eave, v, fronts, slate, render, p) {
 /**
  * The frontispiece: a block of dressed stone standing out of the facade up to the cornice, its drawn front,
  * and the dormer with its clock standing on the cornice over its middle.
- * @param {NonNullable<MansionData['front']>} f @param {number} eave @param {number} base
+ * @param {NonNullable<MansionData['front']>} f @param {number} base
  * @param {(x: number, y: number, z: number) => number[]} v @param {number[]} stone @param {MansionSettings} p
  */
-function frontispiece(f, eave, base, v, stone, p) {
+function frontispiece(f, base, v, stone, p) {
   const [c0, c1, c2, c3] = f.ring;
+  const eave = f.eave;
   const top = eave + p.corniceHeight;
   // the sides and the top of the block
   for (const [a, b] of [
@@ -298,33 +313,44 @@ function shutteredWindow(g, x, y, height, p) {
 }
 
 /**
- * A bay of the walls: render over a stone plinth, a shuttered window on each of the three storeys, the
- * cornice.
- * @param {number} height @param {number} foot @param {MansionSettings} p
+ * A bay of the walls: render over a stone plinth, a shuttered window on each storey, the cornice.
+ * @param {number} height @param {number} foot @param {number[][]} rows sill and height of the windows of
+ *   each storey @param {MansionSettings} p
  */
-function bayDrawing(height, foot, p) {
+function bayDrawing(height, foot, rows, p) {
   const width = p.bayLength;
   const { c, g } = canvasOf(width, height, p.texel);
   g.fillStyle = p.renderColor;
   g.fillRect(0, 0, width, height);
   g.fillStyle = p.plinthColor;
   g.fillRect(0, 0, width, foot + p.plinthHeight);
-  for (const [sill, tall] of storeys(p)) shutteredWindow(g, width / 2, foot + sill, tall, p);
+  for (const [sill, tall] of rows) shutteredWindow(g, width / 2, foot + sill, tall, p);
   g.fillStyle = p.stoneColor;
   g.fillRect(0, height - p.corniceHeight, width, p.corniceHeight);
   return c;
 }
 
 /**
- * The sill and the height of the windows of each storey, from the ground up.
- * @param {MansionSettings} p
+ * The sill and the height of the windows of each storey, from the ground up: the ground floor and two
+ * storeys over it, or one higher storey over it (#298).
+ * @param {Pick<MansionSettings, 'lowerSill' | 'lowerHeight' | 'middleSill' | 'middleHeight' | 'upperSill' |
+ *   'upperHeight' | 'twoStoreySill' | 'twoStoreyHeight'>} p
+ * @param {number} count 2 or 3
+ * @returns {number[][]}
  */
-function storeys(p) {
-  return [
-    [p.lowerSill, p.lowerHeight],
-    [p.middleSill, p.middleHeight],
-    [p.upperSill, p.upperHeight],
-  ];
+export function storeyRows(p, count) {
+  if (count === 2)
+    return [
+      [p.lowerSill, p.lowerHeight],
+      [p.twoStoreySill, p.twoStoreyHeight],
+    ];
+  if (count === 3)
+    return [
+      [p.lowerSill, p.lowerHeight],
+      [p.middleSill, p.middleHeight],
+      [p.upperSill, p.upperHeight],
+    ];
+  throw new Error(`walls of ${count} storeys`);
 }
 
 /**
@@ -358,7 +384,7 @@ function frontDrawing(width, height, foot, eave, p) {
   const { c, g } = canvasOf(width, height, p.texel);
   ashlar(g, width, height, p.stoneColor, p.frontCourse, p.jointColor, p.texel);
   const bay = width / p.frontBays;
-  const [, [middleSill, middleHeight], [upperSill, upperHeight]] = storeys(p);
+  const [, [middleSill, middleHeight], [upperSill, upperHeight]] = storeyRows(p, 3);
   for (let k = 0; k < p.frontBays; k++) {
     const x = (k + 0.5) * bay;
     archedOpening(g, x, foot, p.frontArchWidth, p.frontArchHeight, p.windowColor, p.frame, p.stoneColor);

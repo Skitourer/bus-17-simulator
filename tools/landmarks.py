@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any
 
+import shapely
 from geo import Point, Projection, join_rings
 from shapely import LineString, MultiPolygon, Polygon, unary_union
 from shapely import Point as ShapelyPoint
@@ -890,8 +891,9 @@ class Wing:
     """A wing of a mansion under a hipped roof of one pitch on its four sides: a rectangle on the facade line
     from the OSM node `face[0]` to `face[1]` of the outline, `depth` into the outline. Its `span` (m along
     the face from the first node; None: the whole face) bounds its dormers; its roof `reach`es past the span
-    at both ends (m), to run into the roof of a neighbouring wing. The roof rises to `ridge`, and `dormers`
-    stand evenly along the span on its facade slope, where the facade is a wall of the outline (m)."""
+    at both ends (m), to run into the roof of a neighbouring wing. The roof rises from its `eave` (None: the
+    eaves of the mansion) to `ridge`, over walls of `storeys` rows of windows (2 or 3), and `dormers` stand
+    evenly along the span on its facade slope, where the facade is a wall of the outline (m)."""
 
     face: tuple[int, int]
     depth: float
@@ -899,6 +901,8 @@ class Wing:
     span: tuple[float, float] | None = None
     reach: tuple[float, float] = (0.0, 0.0)
     dormers: int = 0
+    eave: float | None = None
+    storeys: int = 3
 
 
 @dataclass(frozen=True)
@@ -926,9 +930,9 @@ class Frontispiece:
 
 @dataclass(frozen=True)
 class Mansion:
-    """A mansion drawn by hand: walls on the whole OSM outline up to `eave`, its wings under hipped roofs that
-    stay inside the outline (out to the eaves, never over a neighbouring building), round towers, and a
-    frontispiece (m)."""
+    """A mansion drawn by hand: walls on the whole OSM outline, each part up to the eaves of its wing (`eave`
+    by default), its wings under hipped roofs that stay inside the outline (out to the eaves, never over a
+    neighbouring building), round towers, and a frontispiece (m)."""
 
     name: str
     osm: tuple[str, int]
@@ -951,7 +955,13 @@ class Mansion:
 # 2 m higher, and the white frontispiece of three bays beside the north pavilion. The tower, round in its
 # notch of the outline (nodes 365715352 to 10015781521), is scaled on its windows on
 # File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0): 6.6 m across, its walls 2.5
-# times that, its cone once, white limestone up to 10 m under the yellow molasse.
+# times that, its cone once, white limestone up to 10 m under the yellow molasse. The north-west wing and the
+# street range are lower, two storeys under 13 m eaves: on the front view from the garden
+# File:At_Grenoble_2025_288.jpg (Mike Peel, CC BY-SA 4.0), where the doors of the north-west wing and of
+# the garden block beside it are of one size, its cornice stands at 0.78 of the 16.8 m eaves (13.0 m; 12.9 m
+# on File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg), and the street range carries the same cornice round the
+# tower, at the band of its base (File:Grenoble_-_Hotel_de_Lesdiguiere_2.jpg, Christophe Finot,
+# CC BY-SA 2.5). The BD TOPO has no block of their own, and no view shows the small wing: it keeps 16.8 m.
 LESDIGUIERES_GARDEN = (365715037, 713845657)
 HOTEL_DE_LESDIGUIERES = Mansion(
     'Hôtel de Lesdiguières',
@@ -961,8 +971,8 @@ HOTEL_DE_LESDIGUIERES = Mansion(
         Wing(LESDIGUIERES_GARDEN, 16.2, 27.5, (0.0, 11.8), dormers=1),
         Wing(LESDIGUIERES_GARDEN, 16.2, 25.5, (11.8, 35.4), (8.0, 8.0), dormers=4),
         Wing(LESDIGUIERES_GARDEN, 16.2, 27.5, (35.4, 47.3), dormers=1),
-        Wing((365715422, 365715415), 20.0, 26.0, (0.0, 40.0), (6.0, 0.0), dormers=6),
-        Wing((365715352, 365715345), 9.0, 21.5, (0.0, 19.0), (0.0, 6.0), dormers=4),
+        Wing((365715422, 365715415), 20.0, 26.0, (0.0, 40.0), (6.0, 0.0), dormers=6, eave=13.0, storeys=2),
+        Wing((365715352, 365715345), 9.0, 21.5, (0.0, 19.0), (0.0, 6.0), dormers=4, eave=13.0, storeys=2),
         Wing((365715239, 365715330), 7.0, 21.0),
     ),
     (RoundTower((365715352, 10015781521), 3.3, 10.0, 17.0, 23.6),),
@@ -979,6 +989,8 @@ ON_WALL = 1.0
 DORMER_REACH = 3.0
 DORMER_HALF = 1.0  # m, half the width of a dormer (mansions.dormerWidth) and its little overhang
 NEIGHBOUR_GAP = 0.3  # m, a BD TOPO building this close to an outline stands against it
+SLIVER = 0.5  # m, half the width of the narrowest part of the walls left to a wing
+PRECISION = 0.01  # m, the grid the parts of the walls are cut on, so that they meet edge to edge
 
 
 def node_point(element: dict[str, Any], node: int, to_xy: Projection) -> Point:
@@ -1052,6 +1064,125 @@ def neighbours_of(outline: Polygon, bd: Sequence[Footprint]) -> BaseGeometry:
     """The BD TOPO buildings against an outline but not inside it: its roofs never reach over them."""
     near = [b.polygon for b in bd if b.polygon.distance(outline) < NEIGHBOUR_GAP]
     return unary_union([p for p in near if not outline.contains(p.representative_point())])
+
+
+Storeys = tuple[float, int]  # the eaves of a part of the walls (m) and its rows of windows
+
+
+def wing_area(wing: Wing, element: dict[str, Any], to_xy: Projection) -> Polygon:
+    """The rectangle of a wing in plan: its span along the facade, its depth into the outline."""
+    a, d, n, length = face_frame(element, wing.face, to_xy)
+    s0, s1 = wing.span if wing.span is not None else (0.0, length)
+    corners = [(s0, 0.0), (s1, 0.0), (s1, wing.depth), (s0, wing.depth)]
+    return Polygon([(a[0] + d[0] * s + n[0] * w, a[1] + d[1] * s + n[1] * w) for s, w in corners])
+
+
+def wing_parts(mansion: Mansion, element: dict[str, Any], to_xy: Projection) -> dict[Storeys, BaseGeometry]:
+    """The outline shared out between the eaves of the wings: where wings overlap the highest stands, and
+    what no wing covers, and the bits thinner than 2 SLIVER, go to the part they share the longest border
+    with (else to the nearest wing)."""
+    outline = snapped(Polygon(geometry(element, to_xy)))
+    wings = [((w.eave or mansion.eave, w.storeys), wing_area(w, element, to_xy)) for w in mansion.wings]
+    for w in mansion.wings:
+        if w.storeys not in (2, 3):
+            raise ValueError(f'{mansion.name}: {w.storeys} storeys, the walls are drawn with 2 or 3')
+    parts: dict[Storeys, BaseGeometry] = {key: Polygon() for key, _ in wings}
+    taken: BaseGeometry = Polygon()
+    for key, area in sorted(wings, key=lambda kw: -kw[0][0]):
+        piece = outline.intersection(snapped(area)).difference(taken)
+        # a wing whose side runs along a wall of the outline leaves a strip of a few centimetres
+        opened = piece.buffer(-SLIVER, join_style='mitre').buffer(SLIVER, join_style='mitre')
+        piece = snapped(opened).intersection(outline)
+        parts[key] = unary_union([parts[key], piece])
+        taken = taken.union(piece)
+    rest = polygons_of(outline.difference(taken))
+    for key in parts:
+        kept = [p for p in polygons_of(parts[key]) if p.area >= 1.0]
+        rest += [p for p in polygons_of(parts[key]) if p.area < 1.0]
+        parts[key] = unary_union(kept)
+    for piece in sorted(rest, key=lambda p: -p.area):
+
+        def border(key: Storeys, piece: Polygon = piece) -> float:
+            return piece.boundary.intersection(parts[key].buffer(0.05)).length
+
+        key = max(parts, key=border)
+        if border(key) == 0:
+            key, _ = min(wings, key=lambda kw: kw[1].distance(piece))
+        parts[key] = unary_union([parts[key], piece])
+    return {key: part for key, part in parts.items() if not part.is_empty}
+
+
+def snapped(shape: BaseGeometry) -> BaseGeometry:
+    """A shape on the PRECISION grid."""
+    return shapely.set_precision(shape, PRECISION)  # pyright: ignore[reportUnknownMemberType]
+
+
+def polygons_of(shape: BaseGeometry) -> list[Polygon]:
+    """The polygons of a shape, of a collection of them."""
+    return [p for p in getattr(shape, 'geoms', [shape]) if isinstance(p, Polygon) and not p.is_empty]
+
+
+def part_of(parts: dict[Storeys, BaseGeometry], point: Point) -> Storeys:
+    """The part of the walls nearest a point."""
+    return min(parts, key=lambda key: parts[key].distance(ShapelyPoint(point)))
+
+
+def walls_of(ring: Sequence[Point], parts: dict[Storeys, BaseGeometry]) -> list[dict[str, Any]]:
+    """The walls along a closed outline from its first corner, split where it passes from one part to another:
+    {eave, storeys, along: the length of the outline before the wall (the windows run on from wall to wall),
+    line: [[x, y], ...]}."""
+    cuts = unary_union([part.boundary for part in parts.values()])
+    pieces: list[tuple[Storeys, Point, Point, float]] = []
+    run = 0.0  # the length of the outline up to the end of the edge
+    for p, q in pairwise([*ring, ring[0]]):
+        run += math.dist(p, q)
+        edge = LineString([p, q])
+        crossing = edge.intersection(cuts)
+        steps = sorted(
+            {0.0, 1.0, *(edge.project(ShapelyPoint(c), normalized=True) for c in coords_of(crossing))}
+        )
+        for t0, t1 in pairwise(steps):
+            a, b = edge.interpolate(t0, normalized=True), edge.interpolate(t1, normalized=True)
+            key = part_of(parts, ((a.x + b.x) / 2, (a.y + b.y) / 2))
+            # a few centimetres where two cuts nearly meet stay with the wall before them
+            if pieces and (t1 - t0) * edge.length < 0.05:
+                key = pieces[-1][0]
+            pieces.append((key, (a.x, a.y), (b.x, b.y), run - math.dist((round(a.x, 1), round(a.y, 1)), q)))
+    out: list[dict[str, Any]] = []
+    for key, a, b, along in pieces:
+        if not out or (out[-1]['eave'], out[-1]['storeys']) != key:
+            start = [round(a[0], 1), round(a[1], 1)]
+            out.append({'eave': key[0], 'storeys': key[1], 'along': round(along, 3), 'line': [start]})
+        corner = [round(b[0], 1), round(b[1], 1)]
+        if corner != out[-1]['line'][-1]:
+            out[-1]['line'].append(corner)
+    return out
+
+
+def coords_of(shape: BaseGeometry) -> list[tuple[float, float]]:
+    """Every corner of a point, a line or a collection of them."""
+    corners: list[list[float]] = shapely.get_coordinates(shape).tolist()  # pyright: ignore[reportUnknownMemberType]
+    return [(x, y) for x, y in corners]
+
+
+def steps_of(outline: Polygon, parts: dict[Storeys, BaseGeometry]) -> list[list[list[float]]]:
+    """The walls inside the outline where a part meets a lower one, from the lower eaves up to its own
+    (four corners [x, y, z], the foot first)."""
+    out: list[list[list[float]]] = []
+    edge = outline.exterior.buffer(0.001)
+    for (high, _), upper in parts.items():
+        for (low, _), lower in parts.items():
+            if low >= high:
+                continue
+            shared = upper.boundary.intersection(lower.buffer(0.05)).difference(edge)
+            for line in getattr(shared, 'geoms', [shared]):
+                corners = coords_of(line)
+                for p, q in pairwise(corners):
+                    if math.dist(p, q) < 0.1:
+                        continue
+                    p1, q1 = [round(p[0], 1), round(p[1], 1)], [round(q[0], 1), round(q[1], 1)]
+                    out.append([[*p1, low], [*q1, low], [*q1, high], [*p1, high]])
+    return out
 
 
 def roof_of(
@@ -1130,10 +1261,11 @@ def dormers_of(
     to_xy: Projection,
 ) -> list[dict[str, Any]]:
     """The dormers of a wing, evenly along its span on the facade: {at: [x, y] the foot of the front on the
-    facade, out: [x, y] the unit normal out of it, pitch of the slope}; none where the facade is no wall of
-    the outline, nor on the frontispiece, which carries its clock (`walls`: the outline and the
-    frontispiece), nor where the slope behind it is cut, turns into a hip or lies under the roof of another
-    wing (`roofs`: the eaves, and the heights of the roof of the wing and of the others over a point)."""
+    facade, out: [x, y] the unit normal out of it, pitch of the slope, eave of the wing}; none where the
+    facade is no wall of the outline, nor on the frontispiece, which carries its clock (`walls`: the outline
+    and the frontispiece), nor where the slope behind it is cut, turns into a hip or lies under the roof of
+    another wing (`roofs`: the eaves, and the heights of the roof of the wing and of the others over a
+    point)."""
     a, d, n, length = face_frame(element, wing.face, to_xy)
     s0, s1 = wing.span if wing.span is not None else (0.0, length)
     outline, front = walls
@@ -1161,6 +1293,7 @@ def dormers_of(
                 'at': [round(foot[0], 1), round(foot[1], 1)],
                 'out': [round(-n[0], 3), round(-n[1], 3)],
                 'pitch': round(pitch, 3),
+                'eave': eave,
             }
         )
     return out
@@ -1189,17 +1322,21 @@ def round_tower(
     }
 
 
-def frontispiece_of(front: Frontispiece, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
-    """The frontispiece: {ring: four corners, its front from corner 0 to 1 and its back on the facade,
-    clock: {at: [x, y] on the facade, out: [x, y] unit normal out of it}}."""
+def frontispiece_of(
+    front: Frontispiece, element: dict[str, Any], to_xy: Projection, parts: dict[Storeys, BaseGeometry]
+) -> dict[str, Any]:
+    """The frontispiece: {ring: four corners, its front from corner 0 to 1 and its back on the facade, eave
+    of the walls behind it, clock: {at: [x, y] on the facade, out: [x, y] unit normal out of it}}."""
     a, d, n, _ = face_frame(element, front.face, to_xy)
 
     def at(s: float, w: float) -> list[float]:
         return [round(a[0] + d[0] * s + n[0] * w, 1), round(a[1] + d[1] * s + n[1] * w, 1)]
 
     s0, s1 = front.span
+    middle = at((s0 + s1) / 2, 0)
     return {
         'ring': [at(s0, -front.depth), at(s1, -front.depth), at(s1, 0), at(s0, 0)],
+        'eave': part_of(parts, (middle[0], middle[1]))[0],
         'clock': {'at': at((s0 + s1) / 2, 0), 'out': [round(-n[0], 3), round(-n[1], 3)]},
     }
 
@@ -1207,26 +1344,39 @@ def frontispiece_of(front: Frontispiece, element: dict[str, Any], to_xy: Project
 def mansion_record(
     mansion: Mansion, element: dict[str, Any], to_xy: Projection, bd: Sequence[Footprint]
 ) -> dict[str, Any]:
-    """The mansion document: {name, outline, eave, roofs: [[[x, y, z], ...]] planar slopes, closing: walls
-    over the eaves where a slope is cut, [[x, y, z] x 4], dormers, front (the frontispiece) or None,
-    towers}."""
+    """The mansion document: {name, outline, walls: [{eave, storeys, line}] each part of the outline up to
+    the eaves of its wing, tops: [{eave, ring}] the flat tops of those parts, roofs: [[[x, y, z], ...]] planar
+    slopes, closing: walls over the eaves where a slope is cut, or where a part rises over a lower one,
+    [[x, y, z] x 4], dormers, front (the frontispiece) or None, towers}."""
     outline = Polygon(geometry(element, to_xy))
     clip = outline.buffer(MANSION_OVERHANG, join_style='mitre').difference(neighbours_of(outline, bd))
+    parts = wing_parts(mansion, element, to_xy)
+    ring = ring_of(outline.simplify(0.05), f'{mansion.name}: the walls')
+    tops = [
+        {'eave': eave, 'ring': ring_of(piece, f'{mansion.name}: the top at {eave} m')}
+        for (eave, _), part in parts.items()
+        for piece in getattr(part, 'geoms', [part])
+        if isinstance(piece, Polygon) and piece.area > 0.01
+    ]
     record: dict[str, Any] = {
         'name': mansion.name,
-        'outline': ring_of(outline.simplify(0.05), f'{mansion.name}: the walls'),
-        'eave': mansion.eave,
+        'outline': ring,
+        'walls': walls_of([(x, y) for x, y in ring], parts),
+        'tops': tops,
         'roofs': [],
-        'closing': [],
+        'closing': steps_of(outline, parts),
         'dormers': [],
         'front': None,
         'towers': [round_tower(t, element, outline, to_xy) for t in mansion.towers],
     }
     if mansion.frontispiece is not None:
-        record['front'] = frontispiece_of(mansion.frontispiece, element, to_xy)
+        record['front'] = frontispiece_of(mansion.frontispiece, element, to_xy, parts)
     front = Polygon(record['front']['ring']) if record['front'] else None
-    roofs = [roof_of(wing, element, mansion.eave, clip, to_xy) for wing in mansion.wings]
-    for k, (wing, (slopes, closing, pitch)) in enumerate(zip(mansion.wings, roofs, strict=True)):
+    eaves = [wing.eave or mansion.eave for wing in mansion.wings]
+    roofs = [
+        roof_of(wing, element, eave, clip, to_xy) for wing, eave in zip(mansion.wings, eaves, strict=True)
+    ]
+    for k, (wing, eave, (slopes, closing, pitch)) in enumerate(zip(mansion.wings, eaves, roofs, strict=True)):
         record['roofs'] += slopes
         record['closing'] += closing
         others = [face for j, (faces, _, _) in enumerate(roofs) if j != k for face in faces]
@@ -1237,7 +1387,7 @@ def mansion_record(
             return roof_top(own, point), roof_top(others, point)
 
         walls = (outline, front)
-        record['dormers'] += dormers_of(wing, element, pitch, walls, (mansion.eave, heights), to_xy)
+        record['dormers'] += dormers_of(wing, element, pitch, walls, (eave, heights), to_xy)
     return record
 
 
