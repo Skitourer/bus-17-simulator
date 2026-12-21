@@ -1346,7 +1346,7 @@ body.compact .speed .v {
 body.compact .speed .alt {
   display: none;
 }
-body.compact .speed .blinkers:not(:has(.on)) {
+body.compact .speed .blinkers > :not(.on) {
   visibility: hidden;
 }
 body.compact #debug {
