@@ -6,6 +6,7 @@ import {
   applyPreferences,
   bindingsWith,
   keyConflict,
+  REMAPPABLE,
   loadPreferences,
   parsePreferences,
   savePreferences,
@@ -123,6 +124,14 @@ describe('bindingsWith and keyConflict', () => {
     expect(keyConflict(bindings, 'accelerate', 'F9')).toBe('debug');
     expect(keyConflict(bindings, 'accelerate', 'KeyW')).toBeNull();
     expect(keyConflict(bindings, 'accelerate', 'KeyF')).toBeNull(); // debug keys are not checked
+  });
+
+  it('remaps the stop request of the passenger like the other actions (#205)', () => {
+    expect(REMAPPABLE).toContain('stopRequest');
+    const bindings = bindingsWith({ stopRequest: 'KeyJ' });
+    expect(bindings.stopRequest).toEqual(['KeyJ']);
+    expect(keyConflict(bindings, 'doors', 'KeyJ')).toBe('stopRequest');
+    expect(parsePreferences({ keys: { stopRequest: 'KeyJ' } }, []).keys).toEqual({ stopRequest: 'KeyJ' });
   });
 });
 

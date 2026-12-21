@@ -26,10 +26,30 @@ export const PAD_BINDINGS = Object.freeze({
   resetView: 11,
   // the press of the left stick, the last free button of the standard layout (16 is kept by the system)
   wipers: 10,
+  // the passenger's stop request (#205): the horn button, a pedestrian having no horn
+  stopRequest: 2,
 });
 
 /** @typedef {keyof typeof PAD_BINDINGS} PadAction */
 /** @typedef {Readonly<Record<PadAction, number>>} PadBindings */
+
+/** Actions of the pedestrian alone (#205): each may share a button with an action of the driver alone. */
+const WALK_ONLY = Object.freeze(/** @type {PadAction[]} */ (['stopRequest']));
+
+/** Actions of the driver that the pedestrian also has: no walking action shares their button. */
+const SHARED = Object.freeze(
+  /** @type {PadAction[]} */ (['doors', 'map', 'pause', 'menu', 'resetView', 'replace']),
+);
+
+/**
+ * Whether two actions may be on the same button: one is the pedestrian's alone, the other the driver's alone,
+ * so a press never means both.
+ * @param {PadAction} a @param {PadAction} b
+ */
+function mayShare(a, b) {
+  const driverOnly = (/** @type {PadAction} */ x) => !WALK_ONLY.includes(x) && !SHARED.includes(x);
+  return (WALK_ONLY.includes(a) && driverOnly(b)) || (WALK_ONLY.includes(b) && driverOnly(a));
+}
 
 /** Number of buttons in the standard layout. */
 export const PAD_BUTTON_COUNT = 17;
@@ -174,13 +194,15 @@ export function padBindingsWith(changes) {
 }
 
 /**
- * Action already bound to `index`, other than `action`, if any.
+ * Action already bound to `index`, other than `action`, if any; an action of the driver alone and one of the
+ * pedestrian alone may share it.
  * @param {PadBindings} bindings @param {PadAction} action @param {number} index
  * @returns {PadAction | null}
  */
 export function padConflict(bindings, action, index) {
   for (const [other, bound] of Object.entries(bindings))
-    if (other !== action && bound === index) return /** @type {PadAction} */ (other);
+    if (other !== action && bound === index && !mayShare(action, /** @type {PadAction} */ (other)))
+      return /** @type {PadAction} */ (other);
   return null;
 }
 

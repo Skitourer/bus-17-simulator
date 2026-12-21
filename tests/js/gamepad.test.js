@@ -148,6 +148,21 @@ describe('bindings', () => {
     expect(padConflict(PAD_BINDINGS, 'horn', 11)).toBe('resetView');
   });
 
+  it('lets the stop request of the passenger share the horn button of the driver (#205)', () => {
+    expect(PAD_BINDINGS.stopRequest).toBe(PAD_BINDINGS.horn);
+    expect(padConflict(PAD_BINDINGS, 'stopRequest', PAD_BINDINGS.horn)).toBeNull();
+    expect(padConflict(PAD_BINDINGS, 'horn', PAD_BINDINGS.stopRequest)).toBeNull();
+    // the pedestrian also uses the doors button: the stop request cannot take it
+    expect(padConflict(PAD_BINDINGS, 'stopRequest', PAD_BINDINGS.doors)).toBe('doors');
+    // a driving action only, on a button of its own: shared too
+    expect(padConflict(PAD_BINDINGS, 'stopRequest', PAD_BINDINGS.guidance)).toBeNull();
+    const moved = padBindingsWith({ stopRequest: PAD_BINDINGS.camera });
+    expect(padChanges(null, pad({ [PAD_BINDINGS.camera]: 1 }), moved).pressed).toEqual([
+      'camera',
+      'stopRequest',
+    ]);
+  });
+
   it('names the buttons as printed on an Xbox gamepad', () => {
     expect(padLabel(0)).toBe('A');
     expect(padLabel(7)).toBe('RT');
@@ -157,6 +172,7 @@ describe('bindings', () => {
     expect(labels.padAccelerate).toBe('RT');
     expect(labels.padSteer).toBe('LS / ✚← ✚→');
     expect(labels.padGuidance).toBe('✚↑');
+    expect(labels.padStopRequest).toBe('X');
   });
 });
 
