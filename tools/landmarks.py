@@ -892,8 +892,9 @@ class Wing:
     from the OSM node `face[0]` to `face[1]` of the outline, `depth` into the outline. Its `span` (m along
     the face from the first node; None: the whole face) bounds its dormers; its roof `reach`es past the span
     at both ends (m), to run into the roof of a neighbouring wing. The roof rises from its `eave` (None: the
-    eaves of the mansion) to `ridge`, over walls of `storeys` rows of windows (1 to 3), and `dormers` stand
-    evenly along the span on its facade slope, where the facade is a wall of the outline (m)."""
+    eaves of the mansion) to `ridge`, over walls of `storeys` rows of windows (1 to 3, 4 on rusticated walls:
+    FACADE_STOREYS), and `dormers` stand evenly along the span on its facade slope, where the facade is a
+    wall of the outline (m)."""
 
     face: tuple[int, int]
     depth: float
@@ -941,7 +942,7 @@ class Mansion:
     wings: tuple[Wing, ...]
     towers: tuple[RoundTower, ...] = ()
     frontispiece: Frontispiece | None = None
-    facade: str = 'render'  # the drawing of its walls: a group of mansions.facades of game.json
+    facade: str = 'render'  # the drawing of its walls and roofs: a key of FACADE_STOREYS
 
 
 # The Hôtel de Lesdiguières, begun in 1602 by Pierre La Cuisse for François de Bonne, duc de Lesdiguières,
@@ -1012,7 +1013,34 @@ PREFECTURE_DE_L_ISERE = Mansion(
     ),
     facade='ashlar',
 )
-MANSIONS = (HOTEL_DE_LESDIGUIERES, PREFECTURE_DE_L_ISERE)
+# The former bishop's palace of Grenoble, the Musée de l'Ancien Évêché since 1998, against the north side of
+# the cathedral Notre-Dame: its oldest walls of the 12th century, its facades on the square and on the court
+# of the 17th (Wikipédia FR, Musée de l'Ancien Évêché). OSM way 33695010: the main range along the court
+# from node 385226937 (its corner on the place Notre-Dame) to node 385226935, about 10 m deep; its west end on
+# the square (385226937 to 385226941) 16.8 m wide, deeper by a block standing south of the range; the lower
+# east block on the garden (385226934 to 385226928). One BD TOPO block covers it, 14.6 m to the gutters: the
+# eaves. Four storeys on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike
+# Peel, CC BY-SA 4.0), the court facade seen from the front, scaled by those 14.6 m: a banded ground floor up
+# to 4.5 m, the second storey the tallest, a low one under the cornice; canal tiles at the eaves, no dormer.
+# On File:Musée_de_l'Ancien_Évêché.jpg (Isere-culture, CC BY-SA 4.0), from over the square, four bays on the
+# west end and a low hipped roof; the east block, with its great arch on the court
+# (File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_005.jpg, Mike Peel, CC BY-SA 4.0), has its eaves over
+# its tall windows, at the height of the second-storey windows of the range: about 12 m. The roofs rise at
+# about 0.45 (24 degrees), the pitch of the hip seen from the square.
+ANCIEN_EVECHE = Mansion(
+    "Musée de l'Ancien Évêché",
+    ('way', 33695010),
+    14.6,
+    (
+        Wing((385226937, 385226935), 10.0, 16.9, storeys=4),
+        Wing((385226937, 385226941), 7.9, 16.4, storeys=4),
+        Wing((385226934, 385226933), 15.9, 14.8, (0.0, 12.7), eave=12.0, storeys=3),
+    ),
+    facade='rusticated',
+)
+MANSIONS = (HOTEL_DE_LESDIGUIERES, PREFECTURE_DE_L_ISERE, ANCIEN_EVECHE)
+# the rows of windows each drawing of the walls has (mansion.js, storeyRows and the rusticated group)
+FACADE_STOREYS = {'render': (1, 2, 3), 'ashlar': (1, 2, 3), 'rusticated': (1, 2, 3, 4)}
 MANSION_OVERHANG = 0.4  # m, the eaves out of the walls (churches.eaveOverhang of game.json)
 # m, a dormer stands on the facade where the outline runs this close to it: the walls of the cadastre bend
 # by up to 0.7 m off the straight facade of a wing (Hôtel de Lesdiguières, node 713845659)
@@ -1145,9 +1173,12 @@ def wing_parts(mansion: Mansion, element: dict[str, Any], to_xy: Projection) -> 
     with (else to the nearest wing)."""
     outline = snapped(outline_of(element, to_xy))
     wings = [((w.eave or mansion.eave, w.storeys), wing_area(w, element, to_xy)) for w in mansion.wings]
+    rows = FACADE_STOREYS.get(mansion.facade)
+    if rows is None:
+        raise ValueError(f'{mansion.name}: no drawing of the walls "{mansion.facade}"')
     for w in mansion.wings:
-        if w.storeys not in (1, 2, 3):
-            raise ValueError(f'{mansion.name}: {w.storeys} storeys, the walls are drawn with 1 to 3')
+        if w.storeys not in rows:
+            raise ValueError(f'{mansion.name}: {w.storeys} storeys, its walls are drawn with {rows}')
     parts: dict[Storeys, BaseGeometry] = {key: Polygon() for key, _ in wings}
     taken: BaseGeometry = Polygon()
     for key, area in sorted(wings, key=lambda kw: -kw[0][0]):

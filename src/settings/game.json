@@ -5597,6 +5597,164 @@
         "doc": "Height of the first-floor windows of a wing of two storeys.",
         "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
       }
+    },
+    "rusticated": {
+      "wallColor": {
+        "value": "#cbc3bb",
+        "unit": "colour",
+        "doc": "Light grey render of the storeys over the ground floor, and of the walls closing the roofs over the eaves.",
+        "source": "Colour picked in the sun on Wikimedia Commons, File:Cour_musée_de_l'Ancien_Évêché_-_Grenoble.jpg (Milky, CC BY-SA 4.0), #c4bab3"
+      },
+      "bandColor": {
+        "value": "#a19fa0",
+        "unit": "colour",
+        "doc": "Grey render of the banded ground floor.",
+        "source": "Colour picked in the sun on Wikimedia Commons, File:Cour_musée_de_l'Ancien_Évêché_-_Grenoble.jpg (Milky, CC BY-SA 4.0), #9b9999"
+      },
+      "channelColor": {
+        "value": "#868586",
+        "unit": "colour",
+        "doc": "Channels between the bands of the ground floor.",
+        "source": "Colour picked on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0)"
+      },
+      "frameColor": {
+        "value": "#b08a74",
+        "unit": "colour",
+        "doc": "Yellow-pink molasse of the frames of the windows over the ground floor.",
+        "source": "Colour picked in the sun on Wikimedia Commons, File:Cour_musée_de_l'Ancien_Évêché_-_Grenoble.jpg (Milky, CC BY-SA 4.0), #ae8973"
+      },
+      "stoneColor": {
+        "value": "#dcdad5",
+        "unit": "colour",
+        "doc": "White stone of the sills, of the frames of the ground-floor windows, of the cornice, and the painted casements.",
+        "source": "Colour picked on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), cornice #dadce1"
+      },
+      "roofColor": {
+        "value": "#8a5f50",
+        "unit": "colour",
+        "doc": "Canal tiles of the roofs and of the tops of the walls.",
+        "source": "Between the OSM roof:colour #be8988 of way 33695010 and the weathered tiles of Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0) (#483e39 in the shade of the eaves)"
+      },
+      "bayLength": {
+        "value": 4.2,
+        "unit": "m",
+        "min": 2,
+        "max": 8,
+        "doc": "Length of a bay of the walls, one window on each storey; four across the west end on the square.",
+        "source": "Wikimedia Commons, File:Musée_de_l'Ancien_Évêché.jpg (Isere-culture, CC BY-SA 4.0), four bays on the 16.8 m of the west end (OSM)"
+      },
+      "bandedHeight": {
+        "value": 4.5,
+        "unit": "m",
+        "min": 1,
+        "max": 8,
+        "doc": "Height of the banded ground floor above the ground.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "course": {
+        "value": 0.55,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Height of a band of the ground floor between two channels.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "windowWidth": {
+        "value": 1.5,
+        "unit": "m",
+        "min": 0.6,
+        "max": 3,
+        "doc": "Width of a window inside its frame.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "frame": {
+        "value": 0.25,
+        "unit": "m",
+        "min": 0.05,
+        "max": 0.6,
+        "doc": "Width of the frame around the windows.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "sillHeight": {
+        "value": 0.15,
+        "unit": "m",
+        "min": 0.05,
+        "max": 0.5,
+        "doc": "Height of the white stone sill under each window, wider than its frame.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "corniceHeight": {
+        "value": 0.5,
+        "unit": "m",
+        "min": 0.1,
+        "max": 1.5,
+        "doc": "Height of the moulded cornice under the eaves.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "lowerSill": {
+        "value": 2.3,
+        "unit": "m",
+        "min": 0.3,
+        "max": 4,
+        "doc": "Height of the sills of the ground-floor windows above the ground.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "lowerHeight": {
+        "value": 1.3,
+        "unit": "m",
+        "min": 0.5,
+        "max": 4,
+        "doc": "Height of the ground-floor windows, small and square.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "firstSill": {
+        "value": 5.3,
+        "unit": "m",
+        "min": 3,
+        "max": 8,
+        "doc": "Height of the sills of the first-floor windows above the ground.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "firstHeight": {
+        "value": 2.2,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "Height of the first-floor windows.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "secondSill": {
+        "value": 8.4,
+        "unit": "m",
+        "min": 5,
+        "max": 12,
+        "doc": "Height of the sills of the second-floor windows above the ground.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "secondHeight": {
+        "value": 3.0,
+        "unit": "m",
+        "min": 1,
+        "max": 4.5,
+        "doc": "Height of the second-floor windows, the tallest.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "thirdSill": {
+        "value": 12.3,
+        "unit": "m",
+        "min": 8,
+        "max": 16,
+        "doc": "Height of the sills of the third-floor windows, under the cornice, above the ground.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      },
+      "thirdHeight": {
+        "value": 1.3,
+        "unit": "m",
+        "min": 0.5,
+        "max": 3,
+        "doc": "Height of the low third-floor windows.",
+        "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
+      }
     }
   },
   "audio": {

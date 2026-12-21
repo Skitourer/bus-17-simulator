@@ -1,11 +1,13 @@
 // @ts-check
 /**
  * Mansions drawn by hand (#298), from the `mansions` of data/grenoble/landmarks.json: the Hôtel de
- * Lesdiguières (1602) and the Hôtel de préfecture de l'Isère (1866). Walls on the whole outline and round its
- * courts, each part up to the eaves of its wing with a bay of windows on one to three storeys over a plinth:
- * render with shutters, or ashlar between pilasters under the bands of the storeys; the slate slopes of the
- * hipped roofs of its wings, cut at the outline by the build, and the walls closing them where they are cut
- * above the eaves; dormers with a pediment along the facades;
+ * Lesdiguières (1602), the Hôtel de préfecture de l'Isère (1866) and the former bishop's palace, the Musée de
+ * l'Ancien Évêché. Walls on the whole outline and round its courts, each part up to the eaves of its wing with
+ * a bay of windows on one to three storeys over a plinth: render with shutters, or ashlar between pilasters
+ * under the bands of the storeys; or on one to four storeys over a banded ground floor, render with framed
+ * windows; the slopes of the hipped roofs of its wings, of slate (of canal tiles over rusticated walls), cut
+ * at the outline by the build, and the walls closing them where they are cut above the eaves; dormers with a
+ * pediment along the facades;
  * a frontispiece of dressed stone with its arched doors, balcony and carved band, under a dormer with a
  * clock; round towers of two stones under a slate cone.
  */
@@ -18,7 +20,8 @@ import { insideRings } from './ground.js';
 
 /**
  * @typedef {object} MansionData
- * @property {string} name @property {'render' | 'ashlar'} facade the drawing of the walls
+ * @property {string} name @property {'render' | 'ashlar' | 'rusticated'} facade the drawing of the walls
+ *   and the cover of the roofs
  * @property {number[][]} outline [x, y] (m)
  * @property {{eave: number, storeys: number, along: number, line: number[][]}[]} walls the outline in parts
  *   from its first corner, each up to the eaves of its wing (m) with its rows of windows; the length of the
@@ -92,7 +95,8 @@ function mansion(ground, m, p) {
   const v = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => [x, low + z, -y];
 
   // the walls, a bay of the drawing repeated along each part: one mesh for each height and rows of windows
-  const bay = m.facade === 'ashlar' ? p.ashlar.bayLength : p.bayLength;
+  const look = facadeLook(m.facade, p);
+  const bay = look.bay;
   /** @type {Map<string, {eave: number, storeys: number, P: number[], U: number[]}>} */ const walls =
     new Map();
   for (const wall of m.walls) {
@@ -110,7 +114,7 @@ function mansion(ground, m, p) {
     }
   }
 
-  // the slate: the tops of the walls under the roofs, the slopes as the build cut them
+  // the slate (or the tiles): the tops of the walls under the roofs, the slopes as the build cut them
   /** @type {number[]} */ const slate = [];
   /** @type {number[]} */ const render = [];
   /** @type {number[]} */ const stone = [];
@@ -140,10 +144,21 @@ function mansion(ground, m, p) {
   group.add(textured(dormerFronts, dormerDrawing(p)));
   if (m.front) group.add(...frontispiece(m.front, base, v, stone, p));
   for (const t of m.towers) group.add(tower(t, base, v, slate, p));
-  const plain = m.facade === 'ashlar' ? p.ashlar.wallColor : p.renderColor;
-  group.add(lambert(slate, p.slateColor, true), lambert(render, plain, true));
+  group.add(lambert(slate, look.roof, true), lambert(render, look.plain, true));
   if (stone.length) group.add(lambert(stone, p.stoneColor, true));
   return group;
+}
+
+/**
+ * The length of a bay of the walls of a drawing, the colour of its plain walls (the walls closing the
+ * roofs, the cheeks of the dormers) and of its roofs.
+ * @param {MansionData['facade']} facade @param {MansionSettings} p
+ */
+function facadeLook(facade, p) {
+  if (facade === 'ashlar') return { bay: p.ashlar.bayLength, plain: p.ashlar.wallColor, roof: p.slateColor };
+  if (facade === 'rusticated')
+    return { bay: p.rusticated.bayLength, plain: p.rusticated.wallColor, roof: p.rusticated.roofColor };
+  return { bay: p.bayLength, plain: p.renderColor, roof: p.slateColor };
 }
 
 /**
@@ -327,7 +342,51 @@ function shutteredWindow(g, x, y, height, p) {
  */
 function wallDrawing(facade, height, foot, count, p) {
   if (facade === 'ashlar') return ashlarDrawing(height, foot, storeyRows(p.ashlar, count), p);
+  if (facade === 'rusticated') return rusticatedDrawing(height, foot, rusticatedRows(p.rusticated, count), p);
   return bayDrawing(height, foot, storeyRows(p, count), p);
+}
+
+/**
+ * A bay of render over a banded ground floor: a window on each storey, framed in white stone on the ground
+ * floor and in molasse above, on a white sill; the cornice under the eaves.
+ * @param {number} height @param {number} foot @param {number[][]} rows sill and height of the windows of
+ *   each storey @param {MansionSettings} p
+ */
+function rusticatedDrawing(height, foot, rows, p) {
+  const r = p.rusticated,
+    width = r.bayLength;
+  const { c, g } = canvasOf(width, height, p.texel);
+  g.fillStyle = r.wallColor;
+  g.fillRect(0, 0, width, height);
+  g.fillStyle = r.bandColor;
+  g.fillRect(0, 0, width, foot + r.bandedHeight);
+  g.fillStyle = r.channelColor;
+  for (let z = foot + r.course; z < foot + r.bandedHeight; z += r.course) g.fillRect(0, z, width, p.texel);
+  rows.forEach(([sill, tall], k) => {
+    const x = width / 2 - r.windowWidth / 2,
+      y = foot + sill;
+    g.fillStyle = k ? r.frameColor : r.stoneColor;
+    g.fillRect(x - r.frame, y, r.windowWidth + 2 * r.frame, tall + r.frame);
+    // the sill sticks out a little on both sides of the frame
+    g.fillStyle = r.stoneColor;
+    g.fillRect(
+      x - r.frame - r.sillHeight,
+      y - r.sillHeight,
+      r.windowWidth + 2 * (r.frame + r.sillHeight),
+      r.sillHeight,
+    );
+    g.fillStyle = p.windowColor;
+    g.fillRect(x, y, r.windowWidth, tall);
+    // the mullion and the transom of the casement
+    g.fillStyle = r.stoneColor;
+    g.fillRect(width / 2 - p.texel / 2, y, p.texel, tall);
+    g.fillRect(x, y + tall * 0.7, r.windowWidth, p.texel);
+  });
+  g.fillStyle = r.stoneColor;
+  g.fillRect(0, height - r.corniceHeight, width, r.corniceHeight);
+  g.fillStyle = r.channelColor;
+  g.fillRect(0, height - r.corniceHeight, width, p.texel);
+  return c;
 }
 
 /**
@@ -416,6 +475,25 @@ export function storeyRows(p, count) {
       [p.upperSill, p.upperHeight],
     ];
   throw new Error(`walls of ${count} storeys`);
+}
+
+/**
+ * The sill and the height of the windows of each storey of rusticated walls, from the ground up: the
+ * first `count` of the ground floor and the three storeys over it (#298).
+ * @param {Pick<MansionSettings['rusticated'], 'lowerSill' | 'lowerHeight' | 'firstSill' | 'firstHeight' |
+ *   'secondSill' | 'secondHeight' | 'thirdSill' | 'thirdHeight'>} r
+ * @param {number} count 1 to 4
+ * @returns {number[][]}
+ */
+export function rusticatedRows(r, count) {
+  const rows = [
+    [r.lowerSill, r.lowerHeight],
+    [r.firstSill, r.firstHeight],
+    [r.secondSill, r.secondHeight],
+    [r.thirdSill, r.thirdHeight],
+  ];
+  if (count < 1 || count > rows.length) throw new Error(`rusticated walls of ${count} storeys`);
+  return rows.slice(0, count);
 }
 
 /**
