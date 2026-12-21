@@ -20,7 +20,8 @@ export const PAD_BINDINGS = Object.freeze({
   replace: 13,
   map: 8,
   pause: 9,
-  // B, the back button of the gamepads: the pause screen, then the menu, like Escape (#232)
+  // B, the back button of the gamepads: back to the menu from the pause screen only; while playing it does
+  // nothing, a press by mistake paused the game (owner, 2026-12-21; was like Escape, #232)
   menu: 1,
   resetView: 11,
   // the press of the left stick, the last free button of the standard layout (16 is kept by the system)
