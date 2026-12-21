@@ -7891,6 +7891,34 @@
       "max": 20,
       "doc": "The junction is free once the vehicle is this far past it."
     },
+    "trackMargin": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Room kept between a car and a tram: a car whose path comes within half a tram, half a car and this margin of a track axis stands on the tracks."
+    },
+    "trackSample": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.25,
+      "max": 5,
+      "doc": "Step along the lanes when looking for where they cross the tram tracks (at load)."
+    },
+    "trackCrossAngle": {
+      "value": 30,
+      "unit": "degrees",
+      "min": 5,
+      "max": 80,
+      "doc": "A lane meeting a tram track at this angle or more crosses it: cars never wait there. Below it the lane runs along the track (the tram in the middle of the street) and the cars queue as usual."
+    },
+    "trackClearMargin": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "A car enters a tram crossing only if, stopped behind what is beyond, its rear would stand this far past the tracks."
+    },
     "stopBack": {
       "value": 1.5,
       "unit": "m",

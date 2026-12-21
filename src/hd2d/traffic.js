@@ -7,12 +7,15 @@
  * before any obstacle on their path (the player's bus, the other buses of the line). The player's bus is a
  * priority vehicle (#95): they keep a larger gap from it and leave it the junctions it drives to; one that
  * stays stuck against it, or waits for it across its way, backs off or is removed, so that no deadlock lasts.
+ * They never wait on the tram tracks where a road crosses them: they enter a crossing only with the room to
+ * clear it beyond.
  * They appear and disappear out of sight around the bus. Pure logic, world metres (x east, y north), headings
  * in radians.
  */
 
 import { carSignal, turnSide } from './indicators.js';
 import { mustStop } from './signals.js';
+import { crossingZones, holdBeforeTracks, mergeZones } from './trackCrossings.js';
 
 /** @typedef {import('../settings/settings.js').Settings['traffic']} TrafficSettings */
 /** @typedef {import('../common/types.js').RoadsData} RoadsData */
@@ -319,6 +322,115 @@ export class Traffic {
     this.lastObstacles = [];
     /** @type {{key: string, count: number} | null} vehicles wanted around the cell of the bus */
     this.wantedCache = null;
+    /** @type {number[][]} stretches of each lane crossing the tram tracks, flat [start, end, ...] (m) */
+    this.trackZones = [];
+  }
+
+  /**
+   * Find where the lanes cross the tram tracks on the ground, so that no car waits on them.
+   * @param {number[][]} trackEdges tracks.json edges [from, to, oneway, level, x, y, ...] in decimetres
+   * @param {number} tramWidth width of a tram (m)
+   */
+  crossTracks(trackEdges, tramWidth) {
+    const ground = trackEdges
+      .filter((e) => e[3] === 0)
+      .map((e) => Float64Array.from(e.slice(4), (v) => v / 10));
+    const p = this.p;
+    this.trackZones = crossingZones(
+      this.network.lanes,
+      ground,
+      (lane) => (lane.twoWay ? lane.width / 4 : 0),
+      {
+        // a car body this close to the axis of a track overlaps a tram on it
+        reach: tramWidth / 2 + p.carWidth / 2 + p.trackMargin,
+        sample: p.trackSample,
+        crossAngle: p.trackCrossAngle,
+        merge: p.carLength + p.minGap,
+      },
+    );
+  }
+
+  /**
+   * Stretches of tram tracks on the path ahead of a vehicle, flat [start, end, ...] from its front: on its
+   * lane, then on the next one, joined where they meet across the junction.
+   * @param {Vehicle} v
+   */
+  zonesAhead(v) {
+    const lane = this.network.lanes[v.lane];
+    const front = v.s + v.length / 2;
+    /** @type {number[]} */
+    const out = [];
+    const own = this.trackZones[v.lane] ?? [];
+    for (let k = 0; k < own.length; k += 2)
+      if (own[k + 1] > front) out.push(own[k] - front, own[k + 1] - front);
+    const next = v.next >= 0 ? (this.trackZones[v.next] ?? []) : [];
+    for (let k = 0; k < next.length; k += 2)
+      out.push(next[k] + lane.length - front, next[k + 1] + lane.length - front);
+    return out.length ? mergeZones(out, this.p.carLength + this.p.minGap) : out;
+  }
+
+  /**
+   * Start of the tram tracks that lie just before the end of a lane, too close to its junction for a vehicle
+   * to wait between them; -1 when there are none.
+   * @param {number} id lane @param {number} length of the vehicle
+   */
+  tracksBeforeJunction(id, length) {
+    const zones = this.trackZones[id] ?? [];
+    const line = this.network.lanes[id].length - this.p.stopBack;
+    for (let k = 0; k < zones.length; k += 2)
+      if (line - zones[k + 1] < length + this.p.minGap) return zones[k];
+    return -1;
+  }
+
+  /**
+   * Distance before the end of a lane where a vehicle asks for its turn at the junction: further back when
+   * tram tracks lie just before the junction, so that it gets its turn before it drives on to them.
+   * @param {Vehicle} v @param {Lane} lane
+   */
+  junctionReach(v, lane) {
+    const start = this.tracksBeforeJunction(v.lane, v.length);
+    if (start < 0) return this.p.junctionApproach;
+    return Math.max(this.p.junctionApproach, lane.length - start + v.length / 2 + this.p.junctionApproach);
+  }
+
+  /**
+   * Free distance from the front of a vehicle to the stop line of a red light at the end of its next lane,
+   * Infinity without one: the vehicle only looks at the lights of its own lane, which on a short road full
+   * of tram tracks is seen once it already stands on them.
+   * @param {Vehicle} v
+   */
+  redAfterNext(v) {
+    const signals = this.signals;
+    const approach = v.next >= 0 ? signals?.approaches.get(v.next) : undefined;
+    if (!signals || !approach) return Infinity;
+    const lanes = this.network.lanes;
+    const toLine = lanes[v.lane].length - v.s + lanes[v.next].length - approach.stopLine - v.length / 2;
+    if (toLine > this.p.lookahead) return Infinity;
+    const light = signals.light(approach.group, approach.phase);
+    return mustStop(light, toLine, v.v, this.p.braking, this.p.maxBraking) ? toLine : Infinity;
+  }
+
+  /**
+   * Free distance to the tram tracks ahead when the next lane runs from them straight into a junction that
+   * another vehicle is crossing (short roads of a large junction, tracks in its middle): the vehicle could
+   * not ask for that junction before standing on the tracks, so it waits before them while it is taken.
+   * Infinity when it may go on.
+   * @param {Vehicle} v @param {number[]} zones stretches ahead of its front (zonesAhead)
+   */
+  holdForJunction(v, zones) {
+    if (v.next < 0) return Infinity;
+    const next = this.network.lanes[v.next];
+    if (!this.network.junctions.has(next.to)) return Infinity;
+    const start = this.tracksBeforeJunction(v.next, v.length);
+    if (start < 0) return Infinity;
+    const held = this.reservations.get(next.to);
+    if (!held || held.owner === v.id || this.time - held.since >= this.p.reservationTimeout) return Infinity;
+    const at = start + this.network.lanes[v.lane].length - v.s - v.length / 2;
+    // from the start of the stretch these tracks belong to
+    let k = 0;
+    while (k < zones.length && zones[k + 1] < at) k += 2;
+    const from = k < zones.length ? Math.min(zones[k], at) : at;
+    return from > 0 && from >= (v.v * v.v) / (2 * this.p.maxBraking) ? from : Infinity;
   }
 
   /** Offset of a vehicle right of its lane centre line. @param {Vehicle} v @param {Lane} lane */
@@ -357,10 +469,33 @@ export class Traffic {
   }
 
   /**
-   * The nearest thing a vehicle must keep its distance to: gap (m) and speed.
+   * The nearest thing a vehicle must keep its distance to: gap (m) and speed; the tram tracks before it when
+   * it would come to a halt on them.
    * @param {Vehicle} v @param {Map<number, Vehicle[]>} byLane @param {Obstacle[]} obstacles
    */
   leader(v, byLane, obstacles) {
+    const ahead = this.ahead(v, byLane, obstacles);
+    if (!this.trackZones.length) return ahead;
+    const zones = this.zonesAhead(v);
+    // a red light at the end of the next lane is seen from here when tracks lie before it
+    const red = this.redAfterNext(v);
+    const hold = Math.min(
+      red < ahead.gap
+        ? holdBeforeTracks(zones, red, 0, v.length, v.v, this.p)
+        : holdBeforeTracks(zones, ahead.gap, ahead.speed, v.length, v.v, this.p),
+      this.holdForJunction(v, zones),
+    );
+    if (hold >= ahead.gap) return ahead;
+    // waiting before the tracks, it does not hold the junction beyond them
+    if (v.reserved === this.network.lanes[v.lane].to) this.release(v);
+    return { gap: hold, speed: 0, bus: ahead.bus };
+  }
+
+  /**
+   * The nearest vehicle, stop line or obstacle ahead: gap (m) and speed.
+   * @param {Vehicle} v @param {Map<number, Vehicle[]>} byLane @param {Obstacle[]} obstacles
+   */
+  ahead(v, byLane, obstacles) {
     const lane = this.network.lanes[v.lane];
     let gap = Infinity,
       speed = 0;
@@ -410,7 +545,7 @@ export class Traffic {
       }
     }
     // a junction is crossed only with its reservation: else stop before it
-    if (this.network.junctions.has(lane.to) && toEnd < this.p.junctionApproach) {
+    if (this.network.junctions.has(lane.to) && toEnd < this.junctionReach(v, lane)) {
       const toLine = toEnd - this.p.stopBack - v.length / 2;
       // it leaves the junction to the bus while it can still stop before it
       const yields = toLine > (v.v * v.v) / (2 * this.p.maxBraking) && this.busAtJunction(lane, obstacles);
