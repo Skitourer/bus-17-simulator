@@ -938,6 +938,7 @@
   "tramCar.glassColor": "Vitres du tram.",
   "tramCar.cameraZoom": "Distance de départ des caméras extérieures derrière le tram, en multiple de leur distance derrière un bus : un tram est plus de trois fois plus long.",
   "tramCar.bellowsColor": "Soufflets entre les modules.",
+  "tramSignals.signalLookAhead": "Les tableaux de bord du tram répètent le prochain signal tram dans cette distance devant l'avant, avec son feu et la distance restante (demande du propriétaire) ; la même portée que la prochaine vitesse limite.",
   "tramSignals.limitLookAhead": "Les tableaux de bord du tram montrent la prochaine vitesse limite plus basse dans cette distance devant l'avant, avec la distance restante (#190) ; environ la distance de freinage depuis 70 km/h à la décélération de service, avec le temps de réagir.",
   "tramSignals.defaultSpeedLimit": "Vitesse limite d'une voie de tram sans `maxspeed` OSM (#139).",
   "tramSignals.overspeedTolerance": "Le tram n'est en excès de vitesse qu'au-delà de sa vitesse limite plus cette marge.",

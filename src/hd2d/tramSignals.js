@@ -146,3 +146,17 @@ export function runAtStop(lines, before, after, light) {
     if (before < line.s && after >= line.s && light(line.group) === 'stop') return line;
   return null;
 }
+
+/**
+ * The next signal on the way of the tram, repeated in the cab, with the distance left to it (m), or null
+ * beyond `reach`: the first stop line ahead of the front, or the one the tram stands at (its front stops a
+ * little past the line).
+ * @template {{s: number}} Line a tram stop line, as `TramStopLine`
+ * @param {readonly Line[]} lines in order along the track @param {number} front m
+ * @param {number} reach m @returns {{line: Line, distance: number} | null}
+ */
+export function nextSignal(lines, front, reach) {
+  const line = lines.find((l) => l.s >= front - 1);
+  if (!line || line.s - front >= reach) return null;
+  return { line, distance: Math.max(0, line.s - front) };
+}

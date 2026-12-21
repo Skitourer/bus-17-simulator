@@ -259,7 +259,7 @@ body {
   box-sizing: border-box;
 }
 .limit[hidden],
-.tramSignal[hidden] {
+.nextSignal[hidden] {
   display: none;
 }
 .limit.over {
@@ -297,15 +297,25 @@ body {
   align-self: center;
   color: #e8e8e8;
 }
-/* next tram signal (#139): a white bar on black, horizontal at stop, vertical to go (R17) */
-.tramSignal {
-  width: 30px;
-  height: 30px;
+/* next tram signal (#139) repeated in the cab with the distance left to it: a white bar on black,
+   horizontal at stop, vertical to go (R17) */
+.nextSignal {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 0 6px;
   background: #111214;
   border: 2px solid #3b3f44;
   border-radius: 4px;
+  color: #f4f4f0;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tramSignal {
+  width: 26px;
+  height: 26px;
   position: relative;
-  box-sizing: border-box;
 }
 .tramSignal::after {
   content: '';
@@ -321,13 +331,13 @@ body {
   width: 4px;
   height: 18px;
 }
-.speed .tramSignal {
+.speed .nextSignal {
   position: absolute;
-  right: 15px;
+  right: 10px;
   top: 54px;
 }
 .cab .limit,
-.cab .tramSignal {
+.cab .nextSignal {
   align-self: center;
 }
 .cab .blinker {
@@ -1115,6 +1125,12 @@ body.compact .speed > .limit {
   top: 50%;
   margin-top: -20px;
   right: 6px;
+}
+/* the short panel has no room under the speed limit: the next signal sits just above the panel */
+body.compact .speed .nextSignal {
+  top: auto;
+  bottom: calc(100% + 4px);
+  right: 0;
 }
 body.compact .speed .v {
   font-size: 30px;

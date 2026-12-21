@@ -5,6 +5,7 @@ import {
   distinctPoles,
   limitAt,
   nextLimit,
+  nextSignal,
   runAtStop,
   speedLimits,
   tramStopLines,
@@ -123,5 +124,25 @@ describe('repeated tram signals (#235)', () => {
       [11, 3],
       [12, 4],
     ]);
+  });
+});
+
+describe('nextSignal', () => {
+  /** @param {number} s @param {number} group */
+  const line = (s, group) => ({ s, clear: s + 20, group });
+  const lines = [line(100, 0), line(250, 1), line(600, 2)];
+
+  it('gives the first signal ahead of the front and the distance left to it', () => {
+    expect(nextSignal(lines, 40, 300)).toEqual({ line: lines[0], distance: 60 });
+    expect(nextSignal(lines, 120, 300)).toEqual({ line: lines[1], distance: 130 });
+  });
+
+  it('keeps the signal the tram stands at, its front a little past the stop line', () => {
+    expect(nextSignal(lines, 100.5, 300)).toEqual({ line: lines[0], distance: 0 });
+  });
+
+  it('shows nothing when the next signal is beyond the reach', () => {
+    expect(nextSignal(lines, 260, 300)).toBeNull();
+    expect(nextSignal([], 0, 300)).toBeNull();
   });
 });

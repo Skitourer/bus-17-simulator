@@ -6807,6 +6807,13 @@
     }
   },
   "tramSignals": {
+    "signalLookAhead": {
+      "value": 300,
+      "unit": "m",
+      "min": 50,
+      "max": 1000,
+      "doc": "The tram dashboards repeat the next tram signal within this distance ahead of the front, with its light and the distance left (owner's request); the same reach as the next speed limit."
+    },
     "limitLookAhead": {
       "value": 300,
       "unit": "m",

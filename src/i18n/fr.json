@@ -250,7 +250,8 @@
     "speedLimit": "Vitesse limite de la voie (km/h)",
     "nextSpeedLimit": "Prochaine limitation de vitesse et distance avant elle",
     "nextLimitDistance": "{distance} m",
-    "tramSignal": "Prochain signal tram : barre horizontale à l'arrêt, verticale pour passer",
+    "tramSignal": "Prochain signal tram et distance restante : barre horizontale à l'arrêt, verticale pour passer",
+    "nextSignalDistance": "{distance} m",
     "onBoard": "{count} voyageurs à bord",
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
