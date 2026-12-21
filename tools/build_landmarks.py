@@ -12,11 +12,16 @@ Output (local frame of the lines, metres):
                      "spire" } ],
                   (buildings drawn by hand; the game leaves out the BD TOPO buildings inside them)
     "stadiums": [ { "name", "height", "sections": [[px, py, ox, oy], ...],
-                    "annexes": [ { "ring": [[x, y], ...], "height" } ] } ] }
+                    "annexes": [ { "ring": [[x, y], ...], "height" } ] } ],
                   (stadiums drawn by hand, #298: on each ray from the centre of the pitch, counter-clockwise,
                    the edge of the pitch (px, py) and the outline (ox, oy); the game draws the pitch, the
                    stands and the roof between them, the light BD TOPO structures around in `annexes` plain,
                    and leaves out the BD TOPO buildings inside the outline and the annexes)
+    "gates": [ { "name", "ring": [[x, y] x 4], "facade", "height", "top", "arch": [width, height],
+                 "pediment" } ]
+                  (city gates drawn by hand, #298: a block on the four corners, the passage through the edge
+                   `facade` (corner k to k + 1) and the opposite one, walls up to `height`, roof up to `top`,
+                   a pediment rising above the arched faces; the BD TOPO buildings inside are left out)
 """
 
 import os
@@ -25,11 +30,13 @@ from geo import make_proj
 from landmarks import (
     CABLE_CAR_WAY,
     FORT_NODE,
+    GATES,
     PARTS,
     SITES,
     STADIUMS,
     TOWER_WAY,
     Footprint,
+    gates,
     landmarks,
     monuments,
     stadiums,
@@ -46,6 +53,7 @@ ELEMENTS = sorted(
     | {s.osm for s in SITES}
     | {s.outline for s in STADIUMS}
     | {s.pitch for s in STADIUMS}
+    | {g.osm for g in GATES}
     | {('way', CABLE_CAR_WAY), ('way', TOWER_WAY), ('node', FORT_NODE)}
 )
 CITY_WALLS = Selector('way', 'barrier', '^city_wall$')
@@ -71,9 +79,11 @@ def main() -> None:
     bd = bd_topo()
     doc['monuments'] = monuments(found, to_xy, bd)
     doc['stadiums'] = stadiums(found, to_xy, bd)
+    doc['gates'] = gates(found, to_xy)
     print(
         f'{len(doc["walls"])} murs, {len(doc["cable_car"]["pylons"])} pylones, '
-        f'{len(doc["monuments"])} blocs, {len(doc["stadiums"])} stades'
+        f'{len(doc["monuments"])} blocs, {len(doc["stadiums"])} stades, '
+        f'{len(doc["gates"])} portes'
     )
     attribution = '(c) OpenStreetMap contributors, ODbL; IGN BD TOPO, Licence Ouverte 2.0'
     write_json(OUT, {'attribution': attribution, **doc})

@@ -1,7 +1,7 @@
 """Landmarks drawn by hand in the game (#16): the Bastille cable car, the walls and buildings of the Bastille
 fort and the stations, the Tour Perret, the Collégiale Saint-André, the cathedral and the town hall, and
-the Stade des Alpes (#298), read from OpenStreetMap elements with wall heights from the IGN BD TOPO. Pure
-functions; local frame in metres."""
+the Stade des Alpes and the Porte de France (#298), read from OpenStreetMap elements with wall heights from
+the IGN BD TOPO. Pure functions; local frame in metres."""
 
 import math
 from collections.abc import Sequence
@@ -313,3 +313,54 @@ def stadiums(
             }
         )
     return out
+
+
+@dataclass(frozen=True)
+class Gate:
+    """A city gate drawn by hand (#298): a block on a four-corner OSM outline, with a passage through two
+    opposite faces (`facade`: index of the first one, edge from corner k to corner k + 1), walls `height` up
+    to the cornice, the roof up to `top`, the passage `arch_width` wide and `arch_height` high to the crown
+    of its arch, and a `pediment` rising above the cornice of both arched faces (m)."""
+
+    name: str
+    osm: tuple[str, int]
+    facade: int
+    height: float
+    top: float
+    arch_width: float
+    arch_height: float
+    pediment: float
+
+
+# Porte de France (1620, Lesdiguières; Mérimée PA00117199, "Pavillon de la Porte de France"): 21 m high
+# (Wikipédia FR, Porte de France (Grenoble); OSM height=21, source:height=survey), "pierres calcaires à patine
+# blanche" (same article); the BD TOPO holds a 10.9 m block. The passage of the old road to Lyon runs
+# north-west to south-east, along the Place Aristide-Briand: through edges 0 (north-west) and 2 of the OSM
+# outline. The proportions of the cornice, the arch and the pediment are measured on Wikimedia Commons,
+# File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0), scaled to the 21 m and to the
+# 11.1 m of the facade: cornice at 0.66 of the height, the arch 3.4 m wide and 3.9 m high, the pediment 3.2 m.
+GATES: tuple[Gate, ...] = (Gate('Porte de France', ('way', 43899570), 0, 13.9, 21.0, 3.4, 3.9, 3.2),)
+
+
+def gate_record(gate: Gate, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
+    """The gate document: {name, ring (four corners), facade, height, top, arch: [width, height],
+    pediment}."""
+    ring = geometry(element, to_xy)
+    corners = ring[:-1] if ring[0] == ring[-1] else ring
+    if len(corners) != 4:
+        raise ValueError(f'{gate.name}: the outline has {len(corners)} corners, a gate needs 4')
+    return {
+        'name': gate.name,
+        'ring': [list(c) for c in corners],
+        'facade': gate.facade,
+        'height': gate.height,
+        'top': gate.top,
+        'arch': [gate.arch_width, gate.arch_height],
+        'pediment': gate.pediment,
+    }
+
+
+def gates(elements: Sequence[dict[str, Any]], to_xy: Projection) -> list[dict[str, Any]]:
+    """The city gates drawn by hand, those whose outline is among the elements."""
+    by_key = {(e['type'], e['id']): e for e in elements}
+    return [gate_record(g, by_key[g.osm], to_xy) for g in GATES if g.osm in by_key]
