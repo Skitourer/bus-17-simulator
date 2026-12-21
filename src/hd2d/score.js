@@ -21,6 +21,15 @@ export function newRecord() {
 }
 
 /**
+ * Gap to the timetable that counts at a stop (s, negative when early): none for being early at the first
+ * stop, where the driver takes the service before the departure and waits there for it.
+ * @param {number} index of the stop @param {number} gap s
+ */
+export function stopGap(index, gap) {
+  return index === 0 ? Math.max(0, gap) : gap;
+}
+
+/**
  * Count a stop in the record: served with its gap to the timetable (s, negative when early), or missed.
  * @param {ServiceRecord} record changed in place @param {'served' | 'missed' | 'passed'} type
  * @param {number} gap s @param {number} tolerance a gap under this is on time (s)

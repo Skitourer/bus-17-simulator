@@ -52,7 +52,7 @@ PLATFORM_REACH = 25.0  # m from the GTFS stop position to its platform (the stop
 PLATFORM_CLEARANCE = 1.3
 PLATFORM_WIDTH = 3.0  # m: an OSM platform drawn as a line becomes a band this wide beside its track
 # m of track kept behind the start of a route: the 44 m tram, the approach to its first stop
-# (tramCar.startApproach, 50 m) and room for a second player's tram queued behind it
+# (gameplay.startApproach, 50 m) and room for a second player's tram queued behind it
 LEAD_REACH = 150.0
 LEAD_TURN = (
     0.8  # rad (46 deg): sharper than any switch or curve at a node, so a track running back is left out

@@ -274,10 +274,14 @@ export function readParams() {
 
 /** Service clock: departure time + elapsed game time. */
 export class ServiceClock {
-  /** @param {string} dep departure time "HH:MM" */
-  constructor(dep) {
+  /**
+   * @param {string} dep departure time "HH:MM"
+   * @param {number} [lead] the service is taken this long before the departure (s): time to reach the first
+   * stop; the timetable still counts from the departure
+   */
+  constructor(dep, lead = 0) {
     this.t0 = toSec(dep);
-    this.t = this.t0;
+    this.t = this.t0 - lead;
   }
   /** @param {number} dt */
   tick(dt) {
@@ -287,4 +291,14 @@ export class ServiceClock {
   sched(stop) {
     return this.t0 + (stop.t || 0);
   }
+}
+
+/**
+ * Where a vehicle starts its service, along its track (m): `approach` m before its place at the first stop
+ * (`stop`), so that the driver drives up to it, as far as the `room` behind that place allows (none at a
+ * track end), and behind the `queue` m taken by the vehicles that leave before it.
+ * @param {number} stop @param {number} room @param {number} queue @param {number} approach
+ */
+export function startAt(stop, room, queue, approach) {
+  return stop - queue - Math.min(approach, Math.max(0, room - queue));
 }

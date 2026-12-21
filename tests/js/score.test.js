@@ -1,6 +1,15 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { breakdown, maxPoints, newRecord, points, ranking, recordStop, stars } from '../../src/hd2d/score.js';
+import {
+  breakdown,
+  maxPoints,
+  newRecord,
+  points,
+  ranking,
+  recordStop,
+  stars,
+  stopGap,
+} from '../../src/hd2d/score.js';
 
 const P = {
   servedStop: 100,
@@ -15,6 +24,14 @@ const P = {
   threeStars: 0.9,
 };
 const clean = { redLights: 0, bumps: 0 };
+
+describe('stopGap', () => {
+  it('counts no early departure at the first stop, where the driver waits for the departure', () => {
+    expect(stopGap(0, -45)).toBe(0);
+    expect(stopGap(0, 30)).toBe(30);
+    expect(stopGap(1, -45)).toBe(-45);
+  });
+});
 
 describe('recordStop (#51)', () => {
   it('counts the stops served, on time or off time early or late, and the missed ones', () => {

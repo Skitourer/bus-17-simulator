@@ -92,6 +92,95 @@ export function railChain(tracks, lineId, routeIndex) {
 }
 
 /**
+ * @typedef {object} TrackEnd where a track ends at a terminus, for its buffer stop
+ * @property {number} x @property {number} y the end of the track (m)
+ * @property {number} h heading of a tram running into the end
+ */
+
+/**
+ * The track ends at the start and at the end of the tram routes: where a route starts or ends, or where its
+ * track runs straight on to an end within `reach` m (a stub beyond the terminus platform). Each track
+ * arrives at the next one turning less than `maxTurn` (rad); the ends of the other tracks are left out, as
+ * the tracks read from OSM stop at the edge of the area around the routes, or where a depot track begins.
+ * @param {TracksData} tracks @param {number} reach m @param {number} maxTurn rad @returns {TrackEnd[]}
+ */
+export function trackEnds(tracks, reach, maxTurn) {
+  const edges = tracks.edges;
+  /** @type {Map<number, number[]>} the edges at each node */
+  const at = new Map();
+  edges.forEach((edge, index) => {
+    for (const node of edge.slice(0, 2)) at.set(node, [...(at.get(node) ?? []), index]);
+  });
+  /** @param {number} code @returns {number[][]} points of an edge in running order (m) */
+  const pointsOf = (code) => {
+    const edge = edges[code >= 0 ? code : -code - 1];
+    const pts = [];
+    for (let k = 4; k + 1 < edge.length; k += 2) pts.push([edge[k] / 10, edge[k + 1] / 10]);
+    return code >= 0 ? pts : pts.reverse();
+  };
+  /** @param {number} code */
+  const endNode = (code) => (code >= 0 ? edges[code][1] : edges[-code - 1][0]);
+  /** @param {number[]} a @param {number[]} b */
+  const heading = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  /** @type {Map<number, TrackEnd>} */
+  const ends = new Map();
+  /** Walk on beyond the end of `code` (any direction of the tracks), keeping the end found. @param {number} code */
+  const walk = (code) => {
+    let length = 0;
+    for (;;) {
+      const pts = pointsOf(code);
+      const node = endNode(code);
+      const arriving = heading(pts[pts.length - 2], pts[pts.length - 1]);
+      const index = code >= 0 ? code : -code - 1;
+      const others = (at.get(node) ?? []).filter((k) => k !== index);
+      if (!others.length) {
+        const [x, y] = pts[pts.length - 1];
+        ends.set(node, { x, y, h: arriving });
+        return;
+      }
+      let best = null,
+        bestTurn = maxTurn;
+      for (const k of others) {
+        const next = edges[k][0] === node ? k : -k - 1;
+        const q = pointsOf(next);
+        const turn = Math.abs(
+          Math.atan2(Math.sin(heading(q[0], q[1]) - arriving), Math.cos(heading(q[0], q[1]) - arriving)),
+        );
+        if (turn < bestTurn) {
+          best = next;
+          bestTurn = turn;
+        }
+      }
+      if (best === null) return;
+      const q = pointsOf(best);
+      for (let k = 0; k + 1 < q.length; k++)
+        length += Math.hypot(q[k + 1][0] - q[k][0], q[k + 1][1] - q[k][1]);
+      if (length > reach) return;
+      code = best;
+    }
+  };
+  for (const routes of Object.values(tracks.routes))
+    for (const { edges: codes } of routes) {
+      if (!codes.length) continue;
+      walk(-codes[0] - 1);
+      walk(codes[codes.length - 1]);
+    }
+  return [...ends.values()];
+}
+
+/**
+ * Progress along the route (m) of a tram whose front stands behind its place at the first stop, where the
+ * route has not begun: measured back along the track, never before the start of the route; null once the
+ * tram is at or past that place, where the nearest point of the route gives it. A loop terminus brings the
+ * route back beside the track behind the first stop: its nearest point would put the tram at its end.
+ * @param {number} front of the tram along its track (m) @param {number} firstFront its place at the first stop
+ * @param {number} firstS the first stop along the route (m)
+ */
+export function progressBehindStart(front, firstFront, firstS) {
+  return front < firstFront ? Math.max(0, firstS - (firstFront - front)) : null;
+}
+
+/**
  * A polyline resampled every `step` m from its start (the last point closes it), with the level (and the
  * speed limit) of the segment under each sample: that of the point ending the segment, as railChain gives
  * the level of its track to the points it adds (a joint keeps the track before it, #164).

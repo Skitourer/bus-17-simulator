@@ -450,6 +450,20 @@
       "max": 600,
       "doc": "A stop served within this delay of its timetable is on time; the SAE colours larger delays. Middle choice of the player (default); presets.difficulty holds the others."
     },
+    "serviceLeadTime": {
+      "value": 60,
+      "unit": "s",
+      "min": 0,
+      "max": 300,
+      "doc": "The service is taken this long before the departure of the timetable: the game clock starts that much earlier, so that the driver has time to reach the first stop and open the doors. The timetable still counts from the departure, and being early at the first stop is no fault."
+    },
+    "startApproach": {
+      "value": 50,
+      "unit": "m",
+      "min": 0,
+      "max": 100,
+      "doc": "At the start of a service the vehicle stands this far before its place at the first stop, so that the driver drives up to it, as far as the track (tram) or the route (bus) runs on behind that place; at a track end it starts at the stop. The tram tracks run on 150 m behind the start of a route at most (tools/build_tracks.py LEAD_REACH): this, a tram and a queued tram fit in it. Most bus routes begin at their first stop, so most buses start at it."
+    },
     "saeDeltaThreshold": {
       "value": 30,
       "unit": "s",
@@ -6777,6 +6791,79 @@
       "min": 0,
       "max": 5,
       "doc": "Slower than this when its front passes a tram signal at stop, the tram is not counted as running it (it is being placed)."
+    }
+  },
+  "bufferStops": {
+    "reach": {
+      "value": 150,
+      "unit": "m",
+      "min": 0,
+      "max": 500,
+      "doc": "Buffer stops: a track end counts as that of a terminus when the track runs straight on to it this far at most beyond the start or the end of a tram route (a stub beyond the platform); the other track ends are the edges of the area read from OSM or the start of a depot track."
+    },
+    "maxTurn": {
+      "value": 0.8,
+      "unit": "rad",
+      "min": 0,
+      "max": 1.6,
+      "doc": "Buffer stops: sharpest turn from one track to the next on the way to a track end (46 deg), more than any switch: a track running back is no way on."
+    },
+    "setback": {
+      "value": 1.0,
+      "unit": "m",
+      "min": 0,
+      "max": 10,
+      "doc": "Buffer stops: the buffer stands this far before the end of the track."
+    },
+    "beamHeight": {
+      "value": 0.9,
+      "unit": "m",
+      "min": 0.3,
+      "max": 2,
+      "doc": "Buffer stops: height of the middle of the striped beam, about that of the tram coupler."
+    },
+    "width": {
+      "value": 2.6,
+      "unit": "m",
+      "min": 1,
+      "max": 5,
+      "doc": "Buffer stops: width of the beam across the track, a little more than the 2.4 m tram."
+    },
+    "signOffset": {
+      "value": 2.2,
+      "unit": "m",
+      "min": 1,
+      "max": 6,
+      "doc": "Buffer stops: the end-of-track sign stands this far right of the track axis, clear of the tram."
+    },
+    "signHeight": {
+      "value": 2.0,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Buffer stops: height of the bottom of the end-of-track sign."
+    },
+    "signSize": {
+      "value": 0.7,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Buffer stops: side of the square end-of-track sign."
+    },
+    "beamColor": {
+      "value": "#c8302c",
+      "unit": "colour",
+      "doc": "Buffer stops: red of the beam stripes and of the sign squares."
+    },
+    "stripeColor": {
+      "value": "#f2f0ea",
+      "unit": "colour",
+      "doc": "Buffer stops: white of the beam stripes and of the sign squares."
+    },
+    "frameColor": {
+      "value": "#3b3f44",
+      "unit": "colour",
+      "doc": "Buffer stops: steel of the legs and of the sign post."
     }
   },
   "tramBlocks": {
