@@ -1,6 +1,8 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { insideChurch, prism, runningLengths } from '../../src/hd2d/church.js';
+import { insideChurch, prism, runningLengths, upperStorey } from '../../src/hd2d/church.js';
+import { parseSettings } from '../../src/settings/settings.js';
+import game from '../../src/settings/game.json';
 import { skips } from '../../src/hd2d/landmarks.js';
 
 describe('runningLengths', () => {
@@ -72,5 +74,20 @@ describe('prism', () => {
     const heights = P.filter((_, k) => k % 3 === 1);
     expect(Math.min(...heights)).toBe(0);
     expect(Math.max(...heights)).toBe(3);
+  });
+});
+
+describe('upperStorey', () => {
+  it('rises from the eaves to the apex of the pediment, symmetric about the axis of the facade', () => {
+    const p = parseSettings(game).churches;
+    const top = upperStorey(13, 21, p);
+    expect(top[0]).toEqual([13 + p.classicalFrontWidth / 2, 21]);
+    expect(top.at(-1)).toEqual([13 - p.classicalFrontWidth / 2, 21]);
+    expect(Math.max(...top.map(([, z]) => z))).toBe(p.classicalPedimentTop);
+    for (const [k, [s, z]] of top.entries()) {
+      const [s1, z1] = top[top.length - 1 - k];
+      expect(s + s1).toBeCloseTo(26);
+      expect(z).toBe(z1);
+    }
   });
 });

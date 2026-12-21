@@ -300,3 +300,35 @@ def test_a_chapel_has_no_transept_and_its_portal_stands_out_of_the_walls() -> No
     assert front.distance(Polygon(found['outline'])) > 0.4
     with pytest.raises(ValueError, match='road'):
         churches([way(chapel.osm[1], degrees)], flat, front.buffer(0.1))
+
+
+def test_a_classical_church_stops_its_walls_at_the_front_and_roofs_its_chevet_up_the_hipped_nave() -> None:
+    church = next(c for c in CHURCHES if c.style == 'classical')
+    assert church.front_t is not None and church.steps is not None
+    a = math.radians(church.facade_heading)
+    along, across = (math.cos(a), math.sin(a)), (math.sin(a), -math.cos(a))
+    # a fictitious church 40.1 x 26.5 m, a chevet 4 m deep before the nave, a pilaster 0.9 m out of the front
+    corners = [(4.0, 0.0), (40.1, 0.0), (40.1, 2.0), (41.0, 2.0), (41.0, 3.6), (40.1, 3.6), (40.1, 26.5)]
+    corners += [(4.0, 26.5), (4.0, 19.5), (0.0, 16.0), (0.0, 10.5), (4.0, 7.0)]
+    xy = [(t * along[0] + u * across[0], t * along[1] + u * across[1]) for t, u in corners]
+    degrees = [(x / 1000, y / 1000) for x, y in [*xy, xy[0]]]
+    (found,) = churches([way(church.osm[1], degrees)], flat)
+    assert (found['style'], found['roof'], found['tower']['roof']) == ('classical', 'hipped', 'dome')
+    # the pilaster is left out of the walls, drawn on the facade
+    wall_area = 36.1 * 26.5 + Polygon([(4, 19.5), (0, 16), (0, 10.5), (4, 7)]).area
+    assert Polygon(found['outline']).area == pytest.approx(wall_area, rel=0.01)
+    # the chevet: its roof rises to the end of the ridge, half the width of the nave behind its start
+    assert Polygon(found['apse']['ring']).area == pytest.approx(Polygon(corners[8:]).area, rel=0.02)
+    end = 4.0 + (church.nave_u[1] - church.nave_u[0]) / 2
+    middle = sum(church.nave_u) / 2
+    apex = (end * along[0] + middle * across[0], end * along[1] + middle * across[1])
+    assert found['apse']['apex'] == pytest.approx(apex, abs=0.15)
+    assert found['apse']['top'] == church.ridge
+    # the steps on the axis, in front of the facade
+    steps = Polygon(found['steps'])
+    assert steps.area == pytest.approx(church.steps[0] * church.steps[1], rel=0.02)
+    assert steps.distance(Polygon(found['outline'])) < 0.1
+    edge = (40.1 + church.steps[1] - 0.2, middle)
+    point = (edge[0] * along[0] + edge[1] * across[0], edge[0] * along[1] + edge[1] * across[1])
+    with pytest.raises(ValueError, match='road'):
+        churches([way(church.osm[1], degrees)], flat, LineString([point, point]).buffer(0.05))

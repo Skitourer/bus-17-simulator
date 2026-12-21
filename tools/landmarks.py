@@ -5,12 +5,12 @@ Saint-Joseph and the Chapelle Sainte-Marie-d'en-Bas (#298), read from OpenStreet
 elements with wall heights from the IGN BD TOPO. Pure functions; local frame in metres."""
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from geo import Point, Projection, join_rings
-from shapely import LineString, Polygon
+from shapely import LineString, MultiPolygon, Polygon
 from shapely.geometry.base import BaseGeometry
 
 # OSM ways and node of the landmarks (stable identifiers, checked on 2026-11-28)
@@ -628,9 +628,13 @@ class Church:
     apse to the facade, `u` across to the right, from the left edge seen from the apse (m). The walls rise
     from the whole outline; the nave carries a gabled roof (its facade a gable) or a hipped one (its facade
     flat under the eaves), the transept a gabled roof, the apse a roof fanning up to its apex, the tower a
-    pyramid; a church has a transept, an apse and a tower only when it gives their measures. `style` names
-    the drawings of the walls and the facade: "basilica" (rubble stone, a rose window) or "chapel" (render
-    over an ashlar base, a portal with columns and a clock)."""
+    pyramid or a dome; a church has a transept, an apse and a tower only when it gives their measures. The
+    apse roof rises to `apse_top`: at the start of the transept, or up a hipped nave to the height it reaches
+    there. `style` names the drawings of the walls and the facade: "basilica" (rubble stone, a rose window),
+    "chapel" (render over an ashlar base, a portal with columns and a clock) or "classical" (an order of
+    pilasters across the whole front, an upper storey with a clock and a pediment between two scrolls).
+    With `front_t`, the walls stop at that t: the OSM outline ends on pilasters drawn on the facade; `steps`
+    (width, depth) stand in front of the facade on its axis."""
 
     name: str
     osm: tuple[str, int]
@@ -649,6 +653,9 @@ class Church:
     style: str = 'basilica'
     roof: str = 'gabled'
     portal: Portal | None = None
+    tower_roof: str = 'pyramid'  # or "dome"
+    front_t: float | None = None
+    steps: tuple[float, float] | None = None
 
 
 # The Basilique Saint-Joseph, consecrated in 1924 (Wikipédia FR, Basilique Saint-Joseph de Grenoble): 55 m
@@ -695,7 +702,38 @@ SAINTE_MARIE_D_EN_BAS = Church(
     roof='hipped',
     portal=Portal(0.9, (1.3, 8.4), ((1.6, 3.3), (6.4, 8.1))),
 )
-CHURCHES = (BASILIQUE_SAINT_JOSEPH, SAINTE_MARIE_D_EN_BAS)
+# The Église Saint-Louis, built 1689-1699 by Claude Mollard de Dieulamant for bishop Le Camus, its portal on
+# the rue Félix-Poulat (Wikipédia FR, Église Saint-Louis de Grenoble: a Latin cross that its OSM outline,
+# way 23100587, does not show). In the frame of the outline: 40.1 x 26.5 m from the round chevet (t 0 to 4)
+# to the front wall, the pilasters of the outline standing up to 0.9 m out of it; the facade looks north-east
+# onto the street and its tram. The tower stands on its BD TOPO block at the rear corner beside the chevet
+# (t 5.6 to 13.7, u 0.2 to 6.8; drawn from u 0.6, inside the side wall), its belfry up to the 34.3 m of that
+# block, the walls up to the 21.1 m of the main block (BD TOPO heights, taken at the gutters). The facade,
+# its steps and the belfry are scaled on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg
+# (AnonymousGuyFawkes 2022, CC BY-SA 4.0) by the 26.5 m of the front; the slate roof, hipped behind the
+# pediment, rises 3 m over its apex (30 m) on the postcard
+# File:Grenoble.Église_Saint-Louis.Rue_Félix-Poulat.jpg (1903, public domain).
+SAINT_LOUIS = Church(
+    'Église Saint-Louis',
+    ('way', 23100587),
+    45.0,
+    21.1,
+    33.0,
+    (4.0, 40.1),
+    (0.2, 26.7),
+    apse_top=33.0,
+    tower_t=(5.6, 13.7),
+    tower_u=(0.6, 6.8),
+    shaft=28.2,
+    belfry=34.3,
+    spire=38.5,
+    style='classical',
+    roof='hipped',
+    tower_roof='dome',
+    front_t=40.1,
+    steps=(8.0, 3.0),
+)
+CHURCHES = (BASILIQUE_SAINT_JOSEPH, SAINTE_MARIE_D_EN_BAS, SAINT_LOUIS)
 
 
 def church_frame(outline: Polygon, heading: float) -> tuple[Point, Point, Point]:
@@ -733,10 +771,32 @@ def ring_of(polygon: BaseGeometry, what: str) -> list[list[float]]:
     return out[:-1] if len(out) > 1 and out[-1] == out[0] else out
 
 
+def apse_of(
+    church: Church, outline: Polygon, at: Callable[[float, float], list[float]], width: float
+) -> dict[str, Any]:
+    """The apse: the outline before the transept, or before the nave without one, its roof fanning up to
+    `apse_top` on the axis; after a transept at its start, up a hipped nave where its back slope reaches
+    that height."""
+    start = church.transept_t[0] if church.transept_t is not None else church.nave_t[0]
+    before = Polygon([at(-1, -1), at(start, -1), at(start, width + 1), at(-1, width + 1)])
+    piece = outline.intersection(before)
+    # a wall running along the cut leaves slivers beside the apse
+    pieces = list(piece.geoms) if isinstance(piece, MultiPolygon) else [piece]
+    largest = max(pieces, key=lambda g: g.area)
+    ring = ring_of(largest.simplify(0.2), f'{church.name}: the apse before the nave')
+    middle = sum(church.nave_u) / 2
+    apex_t = start
+    if church.transept_t is None and church.roof == 'hipped':
+        half = (church.nave_u[1] - church.nave_u[0]) / 2
+        apex_t += half * (church.apse_top - church.eave) / (church.ridge - church.eave)
+    return {'ring': ring, 'apex': at(apex_t, middle), 'top': church.apse_top}
+
+
 def church_record(church: Church, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
     """The church document: {name, style, roof, outline, eave, ridge, nave (four corners, the facade from
     corner 0 to 1), transept (its gables from corner 0 to 1 and 2 to 3), apse: {ring, apex, top}, tower:
-    {ring, shaft, belfry, spire}, portal: {ring, plinths, columns}}; a part the church lacks is None."""
+    {ring, shaft, belfry, spire, roof}, portal: {ring, plinths, columns}, steps (four corners, the front
+    from corner 0 to 1)}; a part the church lacks is None."""
     outline = Polygon(geometry(element, to_xy))
     origin, along, across = church_frame(outline, church.facade_heading)
 
@@ -768,28 +828,33 @@ def church_record(church: Church, element: dict[str, Any], to_xy: Projection) ->
         'apse': None,
         'tower': None,
         'portal': None,
+        'steps': None,
     }
     if church.transept_t is not None:
         transept = rect(church.transept_t, (0.0, width))
         record['transept'] = transept[1:] + transept[:1]
-        start = church.transept_t[0]
-        before = Polygon([at(-1, -1), at(start, -1), at(start, width + 1), at(-1, width + 1)])
-        apse = outline.intersection(before).simplify(0.2)
-        ring = ring_of(apse, f'{church.name}: the apse before the transept')
-        record['apse'] = {'ring': ring, 'apex': at(start, middle), 'top': church.apse_top}
+    if church.apse_top > 0:
+        record['apse'] = apse_of(church, outline, at, width)
     if church.tower_t is not None and church.tower_u is not None:
         record['tower'] = {
             'ring': rect(church.tower_t, church.tower_u),
             'shaft': church.shaft,
             'belfry': church.belfry,
             'spire': church.spire,
+            'roof': church.tower_roof,
         }
+    # the walls stop at the facade wall; what stands out of it is drawn with the facade or the portal
+    wall = length - church.portal.depth if church.portal is not None else church.front_t
+    if wall is not None:
+        behind = Polygon([at(-1, -1), at(wall, -1), at(wall, width + 1), at(-1, width + 1)])
+        record['outline'] = ring_of(outline.intersection(behind).simplify(0.05), f'{church.name}: the walls')
+    if church.steps is not None:
+        steps_width, depth = church.steps
+        front = church.nave_t[1]
+        record['steps'] = rect((front, front + depth), (middle - steps_width / 2, middle + steps_width / 2))
     if church.portal is not None:
         portal = church.portal
         wall = length - portal.depth
-        # the walls stop at the facade wall; the plinths of the columns stand out of it
-        behind = Polygon([at(-1, -1), at(wall, -1), at(wall, width + 1), at(-1, width + 1)])
-        record['outline'] = ring_of(outline.intersection(behind).simplify(0.05), f'{church.name}: the walls')
         front = (wall, length)
         record['portal'] = {
             'ring': rect(front, portal.entablature_u),
@@ -806,12 +871,13 @@ def churches(
     elements: Sequence[dict[str, Any]], to_xy: Projection, keep_out: BaseGeometry | None = None
 ) -> list[dict[str, Any]]:
     """The churches drawn by hand whose outline is among the elements; with `keep_out` (carriageway, tram
-    tracks), a church is refused if its outline or its portal overlaps it."""
+    tracks), a church is refused if its outline, its portal or its steps overlap it."""
     by_key = {(e['type'], e['id']): e for e in elements}
     out = [church_record(c, by_key[c.osm], to_xy) for c in CHURCHES if c.osm in by_key]
     if keep_out is not None:
         for record in out:
             parts = [record['outline'], *([record['portal']['ring']] if record['portal'] else [])]
+            parts += [record['steps']] if record['steps'] else []
             if any(Polygon(ring).intersects(keep_out) for ring in parts):
                 raise ValueError(f'{record["name"]}: over a road or a track')
     return out
