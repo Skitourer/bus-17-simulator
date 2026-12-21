@@ -12,6 +12,7 @@ Output (local frame of the lines, decimetres):
     "maxspeed": [km/h, ...]                      speed limit of each edge (OSM `maxspeed`), 0 when unknown
     "platforms": [[x0, y0, x1, y1, ...], ...]   platform outlines (closed) or lines
     "routes": { line id: [ { "edges": [k, ...]  (k >= 0: edge k from a to b; k < 0: edge -k-1 from b to a),
+                                                the matched tracks after the tracks leading into them
                              "stops": [[platform, "left" | "right"], ...] }, ... ] } }
                                                 one entry per route of the line file, stops in its order;
                                                 [-1, ""] when no platform was found
@@ -33,6 +34,7 @@ from tracks import (
     clear_platform,
     directions,
     is_running_track,
+    lead_in,
     match_route,
     platform_side,
     speed_limit,
@@ -49,6 +51,12 @@ PLATFORM_REACH = 25.0  # m from the GTFS stop position to its platform (the stop
 # a platform edge stands half a 2.4 m Citadis and a 0.1 m boarding gap from the track axis (#179)
 PLATFORM_CLEARANCE = 1.3
 PLATFORM_WIDTH = 3.0  # m: an OSM platform drawn as a line becomes a band this wide beside its track
+# m of track kept behind the start of a route: the 44 m tram, the approach to its first stop
+# (tramCar.startApproach, 50 m) and room for a second player's tram queued behind it
+LEAD_REACH = 150.0
+LEAD_TURN = (
+    0.8  # rad (46 deg): sharper than any switch or curve at a node, so a track running back is left out
+)
 
 
 def platform_shape(coords: list[tuple[float, float]]) -> BaseGeometry:
@@ -121,8 +129,10 @@ def main() -> None:
                 f'  ligne {line["id"]} parcours {k} : {len(match.edges)} troncons, trous : {gaps}, ', end=''
             )
             print(f'arrets sans quai : {missing or "aucun"}')
+            # the platform sides are read on the matched tracks: the lead-in may pass near other stops
+            path = [*lead_in(match.edges, edges, LEAD_REACH, LEAD_TURN), *match.edges]
             routes[line['id']].append(
-                {'edges': [e if forward else -e - 1 for e, forward in match.edges], 'stops': stops}
+                {'edges': [e if forward else -e - 1 for e, forward in path], 'stops': stops}
             )
     write_json(
         OUT,
