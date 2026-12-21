@@ -1,6 +1,6 @@
 # ADR 0021: Touch input beside the keyboard and the gamepad
 
-_[Français](0021-touch-input.fr.md)_ · Status: accepted · Date: 2026-12-20
+_[Français](0021-touch-input.fr.md)_ · Status: accepted · Date: 2026-12-20 · Amended: 2026-12-21 (the tram lever springs back)
 
 ## Context
 
@@ -18,8 +18,11 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
   from there turns the wheel (dead zone and curve like the left stick); lifting it lets the wheel come
   back by itself. Two pedals on the right, fully pressed while a finger is on them.
 - A tram gets a lever instead of the wheel and the pedals: the finger sets its position (up traction,
-  down brake, a neutral notch in the middle) and it stays there when the finger lifts, like the real
-  manipulator, so that the thumb is free for the doors and the gong.
+  down brake, a neutral notch in the middle). Amended 2026-12-21 at the owner's request: when the finger
+  lifts, the lever springs back to neutral, with a speed proportional to its distance from neutral
+  (`src/common/lever.js`, `tramLever` in `game.json`), as it does on a PC when the key is released (a
+  held key moves it at a limited rate, so a short press gives partial traction or braking). Lifting the
+  thumb for the doors or the gong therefore cuts the traction, like a dead man's handle.
 - Buttons run the same game actions as their keys (`runAction`): doors, horn or gong (held), view,
   pause, map; a fullscreen button where the browser has page fullscreen, which also locks landscape
   where it can. A phone held upright shows a hint to turn it.
@@ -37,7 +40,8 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
   button that brings the view back are placed clear of the touch buttons.
 - Rejected: hiding the top of the cab and the pillars on a phone (tried first): the owner found it felt
   like driving a convertible.
-- Sizes, dead zone and travel in `game.json` (`touch`), texts in `fr.json` (`touch`). No dependency.
+- Sizes, dead zone and travel in `game.json` (`touch`, and `tramLever` for the lever), texts in `fr.json`
+  (`touch`). No dependency.
 
 ## Consequences
 
@@ -51,5 +55,7 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
 - Tilting the phone (device orientation): needs a permission on iOS and a calibration, and makes the
   screen move under the eyes.
 - A virtual joystick library: a dependency for a few dozen lines.
-- A tram lever in notches (like the keys) or springing back to neutral: the thumb would have to hold it
-  all the way, and a held lever covers the doors and gong buttons.
+- A tram lever in notches (like the keys).
+- A tram lever that stays where the finger left it (the first choice, until 2026-12-21): the owner
+  preferred it to come back to neutral by itself, on a phone as on a PC, even if the thumb has to hold
+  it to keep pulling.

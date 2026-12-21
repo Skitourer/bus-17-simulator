@@ -1,6 +1,6 @@
 # ADR 0021 : Commandes tactiles à côté du clavier et de la manette
 
-_[English](0021-touch-input.md)_ · Statut : acceptée · Date : 2026-12-20
+_[English](0021-touch-input.md)_ · Statut : acceptée · Date : 2026-12-20 · Modifiée : 2026-12-21 (le manipulateur du tram revient au neutre)
 
 ## Contexte
 
@@ -19,8 +19,12 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
   côté depuis ce point tourne le volant (zone morte et courbe comme le stick gauche) ; en levant le
   pouce, le volant revient seul. Deux pédales à droite, enfoncées à fond tant qu'un doigt les touche.
 - Un tram reçoit un manipulateur au lieu du volant et des pédales : le doigt règle sa position (en haut
-  traction, en bas freinage, un cran neutre au milieu) et il y reste quand le doigt se lève, comme le
-  vrai manipulateur, pour que le pouce reste libre pour les portes et le gong.
+  traction, en bas freinage, un cran neutre au milieu). Modifié le 2026-12-21 à la demande du
+  propriétaire : quand le doigt se lève, le manipulateur revient au neutre, à une vitesse proportionnelle
+  à sa distance au neutre (`src/common/lever.js`, `tramLever` dans `game.json`), comme sur PC quand on
+  relâche la touche (une touche tenue le déplace à vitesse limitée, un appui bref donne donc une traction
+  ou un freinage partiel). Lever le pouce pour les portes ou le gong coupe donc la traction, comme une
+  veille automatique.
 - Les boutons lancent les mêmes actions du jeu que leurs touches (`runAction`) : portes, klaxon ou gong
   (tenu), vue, pause, carte ; un bouton plein écran là où le navigateur a le plein écran de page, qui
   verrouille aussi l'horizontale quand il le peut. Un téléphone tenu debout affiche une invitation à le
@@ -41,8 +45,8 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
   de retour à la vue sont placés à l'écart des boutons tactiles.
 - Rejeté : masquer le haut de la cabine et les montants sur téléphone (essayé d'abord) : le
   propriétaire avait l'impression de conduire une décapotable.
-- Tailles, zone morte et course dans `game.json` (`touch`), textes dans `fr.json` (`touch`). Aucune
-  dépendance.
+- Tailles, zone morte et course dans `game.json` (`touch`, et `tramLever` pour le manipulateur), textes
+  dans `fr.json` (`touch`). Aucune dépendance.
 
 ## Conséquences
 
@@ -57,5 +61,7 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
 - L'inclinaison du téléphone (orientation de l'appareil) : demande une autorisation sur iOS et un
   étalonnage, et fait bouger l'écran sous les yeux.
 - Une bibliothèque de joystick virtuel : une dépendance pour quelques dizaines de lignes.
-- Un manipulateur à crans (comme les touches) ou qui revient au neutre : le pouce devrait le tenir tout
-  du long, et un manipulateur tenu cache les boutons des portes et du gong.
+- Un manipulateur à crans (comme les touches).
+- Un manipulateur qui reste où le doigt l'a laissé (le premier choix, jusqu'au 2026-12-21) : le
+  propriétaire a préféré qu'il revienne seul au neutre, sur téléphone comme sur PC, même si le pouce doit
+  le tenir pour continuer à tirer.

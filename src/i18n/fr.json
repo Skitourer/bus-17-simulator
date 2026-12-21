@@ -254,11 +254,23 @@
     "onBoard": "{count} voyageurs à bord",
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
+  "news": {
+    "version": "0.6.0",
+    "title": "Nouveau dans la v{version}",
+    "versionOnly": "v{version}",
+    "details": "v{version} · Tout le détail",
+    "items": {
+      "1": "Plus de monde aux heures de pointe et le samedi après-midi",
+      "2": "Le manipulateur du tram revient tout seul au neutre",
+      "3": "Les nouveautés de chaque version s’affichent pendant le chargement"
+    },
+    "also": "Et aussi : écran de chargement adapté aux téléphones, poteaux de ligne bien posés sur les ponts du tram B"
+  },
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
     "brake": "Frein",
     "accelerate": "Accélérateur",
-    "lever": "Manipulateur : vers le haut traction, vers le bas freinage ; il reste où le doigt le laisse",
+    "lever": "Manipulateur : vers le haut traction, vers le bas freinage ; lâché, il revient au neutre",
     "traction": "Traction",
     "leverBrake": "Frein",
     "doors": "Portes",
@@ -306,7 +318,7 @@
   },
   "debug": {
     "panelShort": "{fps} i/s · {calls} appels · {triangles} k triangles · {tiles} tuiles",
-    "panel": "x {x} · y {y} · s {s} m · sol {ground} m · eau {water} · {fps} i/s · {calls} appels · {triangles} k triangles · {models} modèles · {sprites} sprites · {buses} autres bus en service · {tiles} tuiles détaillées · soleil {sun}° · {traffic} véhicules · {walkers} piétons",
+    "panel": "x {x} · y {y} · s {s} m · sol {ground} m · eau {water} · {fps} i/s · {calls} appels · {triangles} k triangles · {models} modèles · {sprites} sprites · {buses} autres bus en service · {tiles} tuiles détaillées · soleil {sun}° · manipulateur {lever} · {traffic} véhicules · {walkers} piétons",
     "noWater": "—",
     "keys": "<b>DEBUG</b> · <b>{keyTurbo}</b> turbo · <b>{keyNextStop} / {keyPreviousStop}</b> arrêt suivant/précédent · <b>clic carte</b> téléporter n'importe où · <b>&stress=200</b> dans l'adresse : 200 véhicules de test · <b>&at=x,y,cap</b> : départ à un point (coordonnées du panneau) · <b>&eye=x,y,hauteur,cap,plongée</b> : vol libre depuis un point de vue · <b>{keyGhost}</b> collisions · <b>{keyReport}</b> signaler un défaut · <b>{keyFly}</b> vol libre (<b>{keyMove}</b>, <b>{keyFlyUp} / {keyFlyDown}</b> monter/descendre, <b>souris</b> regarder, <b>{keyLand}</b> poser le bus) · <b>{keyEarlierLight} / {keyLaterLight}</b> lumière plus tôt / plus tard · <b>{keyDebug}</b> quitter le debug",
     "on": "Mode debug",
