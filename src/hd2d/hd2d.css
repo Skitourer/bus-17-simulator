@@ -718,8 +718,8 @@ body {
 #loadVersion[hidden] {
   display: none;
 }
-/* short screens (a phone held flat): a tighter loading screen, the news card on one line, and no card at
-   all when even that would not fit */
+/* short screens (a phone held flat): a tighter loading screen, the news card on one line; on the shortest
+   ones the line badge and the stage message give way to it */
 @media (max-height: 480px) {
   #loading {
     gap: 8px;
@@ -737,7 +737,8 @@ body {
     display: flex;
     gap: 0.6em;
     max-width: 80vw;
-    font-size: 11px;
+    font-size: 12px;
+    opacity: 0.9;
   }
   #loadNews .title {
     flex: none;
@@ -751,7 +752,8 @@ body {
   }
 }
 @media (max-height: 300px) {
-  #loadNews {
+  #loading .badge,
+  #loadMsg {
     display: none;
   }
 }
