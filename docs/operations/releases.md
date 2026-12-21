@@ -19,7 +19,8 @@ The first release, 0.2.0, was set this way.
    notes.
 
 The configuration is in `release-please-config.json` (release type `node`, one package at the root);
-the manifest holds the current version, 0.1.0 at the start.
+the manifest holds the current version, 0.1.0 at the start. `changelog-sections` lists every commit
+type, so that every merged change, docs, tests and CI included, appears in `CHANGELOG.md`.
 
 The workflow writes with the token of a dedicated GitHub App, never with `GITHUB_TOKEN` (pull requests
 it opens would not run CI) nor with the owner's account. Without the App setup (its id and private

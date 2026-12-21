@@ -20,7 +20,8 @@ suivante propose alors cette version. La première version, 0.2.0, a été fixé
    avec ses notes.
 
 La configuration est dans `release-please-config.json` (type `node`, un seul paquet à la racine) ; le
-manifeste garde la version courante, 0.1.0 au départ.
+manifeste garde la version courante, 0.1.0 au départ. `changelog-sections` liste tous les types de
+commit, pour que chaque changement fusionné, documentation, tests et CI compris, figure dans `CHANGELOG.md`.
 
 Le workflow écrit avec le jeton d'une GitHub App dédiée, jamais avec `GITHUB_TOKEN` (les PR qu'il
 ouvrirait ne lanceraient pas la CI) ni avec le compte du propriétaire. Sans la configuration de l'App
