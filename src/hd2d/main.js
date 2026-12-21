@@ -3566,7 +3566,9 @@ function showControls(/** @type {boolean} */ pad) {
  */
 function showHelp(pad) {
   const help = $('keys');
-  const solo = walker ? (pad ? 'game.walkPadKeys' : 'game.walkKeys') : pad ? 'game.padKeys' : 'game.keys';
+  // a tram cannot leave its rails: no key to put it back on the route, nor a route guidance to show
+  const kind = walker ? 'walk' : player.isTram ? 'tram' : '';
+  const solo = kind ? `game.${kind}${pad ? 'PadKeys' : 'Keys'}` : pad ? 'game.padKeys' : 'game.keys';
   help.dataset.i18nHtml = players.length > 1 ? 'game.seatKeys' : solo;
   help.innerHTML = t(help.dataset.i18nHtml);
 }
@@ -3854,7 +3856,7 @@ function runAction(action, repeat) {
     strip.visible = !strip.visible;
     toast(t(strip.visible ? 'toast.guidanceOn' : 'toast.guidanceOff'));
   } else if (action === 'replace' && player.walk) replaceWalker(player.walk, true);
-  else if (action === 'replace') {
+  else if (action === 'replace' && !player.isTram) {
     placeOnRoute(player.progress - player.shape.rearOverhang);
     toast(t('toast.busReplaced'));
   } else return false;
