@@ -7798,6 +7798,13 @@
       "min": 10,
       "max": 500,
       "doc": "The player's bus is looked for along each route within this distance of where it was last found."
+    },
+    "trackClearMargin": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "A bus enters a tram crossing only if, stopped behind what is beyond (red light, bus or player ahead), its rear would stand this far past the tracks."
     }
   },
   "signals": {

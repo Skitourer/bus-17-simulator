@@ -908,6 +908,7 @@ async function load() {
       track: new Track(drivingRoute(owner.line.routes[i], g), owner.line.step),
       lines: stopLinesOf(g),
       limits: limitsOf(g),
+      ground: g.ground,
     };
   });
   if (networkData)
@@ -925,7 +926,12 @@ async function load() {
           laneOffsets(routeTrack, kerbs, laneParamsOf(first)),
           guideParamsOf(first),
         );
-        return { track: new Track(drivingRoute(route, g), step), lines: stopLinesOf(g), limits: limitsOf(g) };
+        return {
+          track: new Track(drivingRoute(route, g), step),
+          lines: stopLinesOf(g),
+          limits: limitsOf(g),
+          ground: g.ground,
+        };
       },
       get,
       // the trams take the last part of the stage; a task break draws the bar
@@ -1013,8 +1019,9 @@ async function load() {
   for (const one of players)
     one.redLights = new RedLightWatch(signals, S.signals.redMinSpeed, S.signals.redLineMargin);
   traffic = new Traffic(network, S.traffic, Math.random, signals);
-  // the cars never wait on the tram tracks where a road crosses them
+  // the cars and the other buses never wait on the tram tracks where a road crosses them
   if (tracks) traffic.crossTracks(tracks.edges, S.tramCar.bodyWidth);
+  if (tracks) fleet.crossTracks(tracks.edges, S.tramCar.bodyWidth, S.traffic);
   // cars on a bridge drive on its deck, the others on the ground below it (#75)
   traffic.indicators = S.indicators;
   traffic.heightAt = (x, y, lane) =>
@@ -1213,7 +1220,7 @@ function followPrecipitation(inside, viewHeight) {
  * players' own routes always, with the services the players drive set apart. A player's route is driven along
  * its own guidance line; `drivable` makes the line of another route of a player's line.
  * @param {string} serviceDay
- * @param {(owner: Player, route: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array}} drivable
+ * @param {(owner: Player, route: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array, ground: Uint8Array}} drivable
  */
 function playerLineFleet(serviceDay, drivable) {
   /** @type {import('./fleet.js').FleetDirection[]} */
@@ -1234,7 +1241,12 @@ function playerLineFleet(serviceDay, drivable) {
       const driver = owners.find((one) => !one.isWalker && one.seat.route === i);
       if (!driver && !departures.length) return;
       const drive = driver
-        ? { track: driver.driveTrack, lines: driver.ownStopLines, limits: driver.busLimits }
+        ? {
+            track: driver.driveTrack,
+            lines: driver.ownStopLines,
+            limits: driver.busLimits,
+            ground: driver.guide.ground,
+          }
         : drivable(owners[0], i);
       directions.push({ ...drive, departures, lane: () => 0 });
       fleetLines.push(id);
@@ -3164,7 +3176,7 @@ function renderView(dt, rect) {
  * @param {import('./lineNetwork.js').NetworkData} network @param {{x0: number, y0: number, size: number}} tileIndex
  * @param {Map<string, unknown>} tiles loaded tiles @param {string} serviceDay "YYYYMMDD"
  * @param {import('./fleet.js').FleetDirection[]} directions completed in place
- * @param {(route: import('../common/types.js').Route, step: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array}} drivable
+ * @param {(route: import('../common/types.js').Route, step: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array, ground: Uint8Array}} drivable
  * @param {(file: string) => Promise<import('../common/types.js').LineData>} get
  * @param {(done: number, count: number) => Promise<void>} lineDone after each line: the loading goes on (#201)
  */

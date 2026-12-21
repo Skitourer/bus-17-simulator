@@ -15,7 +15,7 @@
 
 import { carSignal, turnSide } from './indicators.js';
 import { mustStop } from './signals.js';
-import { crossingZones, holdBeforeTracks, mergeZones } from './trackCrossings.js';
+import { clearsTracks, crossingZones, holdBeforeTracks, mergeZones } from './trackCrossings.js';
 
 /** @typedef {import('../settings/settings.js').Settings['traffic']} TrafficSettings */
 /** @typedef {import('../common/types.js').RoadsData} RoadsData */
@@ -370,6 +370,21 @@ export class Traffic {
   }
 
   /**
+   * Whether a vehicle stopping at the light `toLine` m ahead would wait on the tram tracks of its lane that
+   * it is already on, or too close to stop before.
+   * @param {Vehicle} v @param {number} toLine
+   */
+  clearsTracks(v, toLine) {
+    const own = this.trackZones[v.lane] ?? [];
+    const front = v.s + v.length / 2;
+    /** @type {number[]} */
+    const zones = [];
+    for (let k = 0; k < own.length; k += 2)
+      if (own[k + 1] > front - v.length) zones.push(own[k] - front, own[k + 1] - front);
+    return clearsTracks(zones, toLine, v.length, v.v, this.p);
+  }
+
+  /**
    * Start of the tram tracks that lie just before the end of a lane, too close to its junction for a vehicle
    * to wait between them; -1 when there are none.
    * @param {number} id lane @param {number} length of the vehicle
@@ -537,7 +552,8 @@ export class Traffic {
         signal.group,
         signal.phase,
       );
-      if (mustStop(light, toLine, v.v, this.p.braking, this.p.maxBraking)) {
+      // a car on the tracks when the light turns red drives on to clear them
+      if (mustStop(light, toLine, v.v, this.p.braking, this.p.maxBraking) && !this.clearsTracks(v, toLine)) {
         this.release(v);
         keep(toLine, 0);
         this.probe(v, obstacles, keep);

@@ -1070,6 +1070,7 @@
   "fleet.laneTolerance": "Le bus du joueur bloque un sens quand son centre est à moins de cette distance de ce tracé.",
   "fleet.headingTolerance": "Le bus du joueur ne bloque un sens que s'il va dans la même direction que ce tracé, à cet angle près.",
   "fleet.searchWindow": "Le bus du joueur est cherché le long de chaque tracé dans cette distance autour de l'endroit où il a été trouvé la dernière fois.",
+  "fleet.trackClearMargin": "Un bus ne s'engage sur une traversée des voies de tram que si, arrêté derrière ce qui le précède (feu rouge, bus ou joueur devant), son arrière serait à cette distance au-delà des voies.",
   "signals.green": "Durée du vert de chaque phase d'un carrefour à feux (deux phases par cycle).",
   "signals.amber": "Durée de l'orange après chaque vert.",
   "signals.allRed": "Durée pendant laquelle les deux phases restent au rouge, pour que le carrefour se vide avant que l'autre phase parte.",

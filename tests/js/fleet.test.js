@@ -240,6 +240,99 @@ describe('Fleet', () => {
   });
 });
 
+/**
+ * A tram track across the straight route at `x` m, as an edge of tracks.json (decimetres, on the ground).
+ * @param {number} x
+ */
+const trackAcross = (x) => [0, 1, 0, 0, x * 10, -500, x * 10, 500];
+
+/**
+ * Fleet on the straight route with a tram track across it at `x` m, its crossing stretch, and the light.
+ * @param {number} x @param {number[]} departures @param {readonly {name: string, s: number, t: number}[]} [served]
+ */
+function crossingFleet(x, departures = [0], served = []) {
+  const state = { light: /** @type {import('../../src/hd2d/signals.js').Light} */ ('red') };
+  const fleet = fleetOf(departures, undefined, {
+    light: () => state.light,
+    braking: 1.5,
+    maxBraking: 4,
+    atLine: 0.5,
+  });
+  const track = fleet.directions[0].track;
+  if (served.length)
+    track.stops = [
+      track.stops[0],
+      ...served.map((stop) => ({ commune: 'V', off: 0, x: stop.s, y: 0, ...stop })),
+      track.stops[track.stops.length - 1],
+    ];
+  fleet.crossTracks([trackAcross(x)], SETTINGS.tramCar.bodyWidth, SETTINGS.traffic);
+  const [start, end] = /** @type {number[]} */ (fleet.directions[0].trackZones);
+  return { fleet, state, start, end };
+}
+
+/** Front of a bus of the fleet along its route. @param {import('../../src/hd2d/fleet.js').FleetBus} b */
+const frontOf = (b) => b.s + bus.frontDoorSetback;
+
+describe('Fleet at the tram crossings', () => {
+  it('finds where its route crosses the tracks, as wide as a tram and a bus on either side of the axis', () => {
+    const { fleet, start, end } = crossingFleet(595);
+    const reach = SETTINGS.tramCar.bodyWidth / 2 + bus.bodyWidth / 2 + SETTINGS.traffic.trackMargin;
+    expect(fleet.directions[0].trackZones).toHaveLength(2);
+    expect(start).toBeCloseTo(595 - reach, 0);
+    expect(end).toBeCloseTo(595 + reach, 0);
+  });
+
+  it('waits for a red light before the tracks when the light stands just beyond them', () => {
+    const { fleet, start } = crossingFleet(595);
+    for (let t = 30; t < 200; t += 0.1) fleet.update(t, 0.1, [far]);
+    const waiting = fleet.buses[0];
+    expect(waiting.v).toBeCloseTo(0);
+    expect(frontOf(waiting)).toBeLessThanOrEqual(start + 1e-6);
+    expect(frontOf(waiting)).toBeGreaterThan(start - 3);
+  });
+
+  it('drives on to clear the tracks when the light turns red with the bus already on them', () => {
+    const { fleet, state, end } = crossingFleet(595);
+    state.light = 'green';
+    fleet.update(30, 0.1, [far]);
+    let t = 30.1;
+    for (; frontOf(fleet.buses[0]) < 594; t += 0.1) fleet.update(t, 0.1, [far]);
+    state.light = 'red';
+    for (const stop = t + 30; t < stop; t += 0.1) fleet.update(t, 0.1, [far]);
+    expect(frontOf(fleet.buses[0]) - bus.bodyLength).toBeGreaterThan(end);
+  });
+
+  it('queues before the tracks behind a player standing just beyond them', () => {
+    const { fleet, state, start, end } = crossingFleet(595);
+    state.light = 'green';
+    const player = { x: end + 3 + 6, y: 0, h: 0, length: 12 };
+    for (let t = 30; t < 200; t += 0.1) fleet.update(t, 0.1, [player]);
+    expect(frontOf(fleet.buses[0])).toBeLessThanOrEqual(start + 1e-6);
+  });
+
+  it('crosses the tracks behind a player with room to wait beyond them', () => {
+    const { fleet, state, end } = crossingFleet(595);
+    state.light = 'green';
+    const player = { x: end + bus.bodyLength + params.gap + 2 + 6, y: 0, h: 0, length: 12 };
+    for (let t = 30; t < 200; t += 0.1) fleet.update(t, 0.1, [player]);
+    expect(frontOf(fleet.buses[0]) - bus.bodyLength).toBeGreaterThan(end);
+  });
+
+  it('still serves a stop just beyond the tracks, its body on them', () => {
+    // the pole 2 m past the tracks: the bus cannot stand clear of them there
+    const stop = crossingFleet(595).end + 2;
+    const { fleet, state } = crossingFleet(595, [0], [{ name: 'Voies', s: stop, t: 150 }]);
+    state.light = 'green';
+    let served = false;
+    for (let t = 30; t < 250; t += 0.1) {
+      fleet.update(t, 0.1, [far]);
+      served ||= fleet.buses[0]?.dwelling && Math.abs(fleet.buses[0].s - stop) < 1;
+    }
+    expect(served).toBe(true);
+    expect(fleet.buses[0].s).toBeGreaterThan(stop);
+  });
+});
+
 describe('Fleet.hold (#205)', () => {
   it('keeps a service at its stop until the given time, then it catches up with its timetable', () => {
     const fleet = fleetOf([0]);

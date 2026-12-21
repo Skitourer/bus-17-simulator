@@ -143,13 +143,13 @@ Structure of a theme (to be kept in the code):
 
 ### 4.2 Traffic
 
-| ID      | Requirement                                                                                                     | Priority | Status                               |
-| ------- | --------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------ |
-| TRAF-01 | Buses of the same line **in the opposite direction**, set on the real timetables if possible.                   | P0       | DONE (without timetables)            |
-| TRAF-02 | Buses of the same line **ahead and behind**, also on the real timetables.                                       | P0       | DONE (without timetables)            |
-| TRAF-03 | Cars in both directions; a vehicle behind the player does not drive through them, it waits.                     | P0       | DONE                                 |
-| TRAF-04 | After a bump, **the bus never stays stuck**: reverse available + "put the bus back on the road" button.         | P0       | Partial (reverse done, button to do) |
-| TRAF-05 | Cars **never wait on the tram tracks**: at a crossing they enter only with the room to clear the tracks beyond. | P0       | DONE                                 |
+| ID      | Requirement                                                                                                                                                                                                  | Priority | Status                               |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------------------------ |
+| TRAF-01 | Buses of the same line **in the opposite direction**, set on the real timetables if possible.                                                                                                                | P0       | DONE (without timetables)            |
+| TRAF-02 | Buses of the same line **ahead and behind**, also on the real timetables.                                                                                                                                    | P0       | DONE (without timetables)            |
+| TRAF-03 | Cars in both directions; a vehicle behind the player does not drive through them, it waits.                                                                                                                  | P0       | DONE                                 |
+| TRAF-04 | After a bump, **the bus never stays stuck**: reverse available + "put the bus back on the road" button.                                                                                                      | P0       | Partial (reverse done, button to do) |
+| TRAF-05 | Cars and the other buses **never wait on the tram tracks**: at a crossing they enter only with the room to clear the tracks beyond, and one caught on them when the light turns red drives on to clear them. | P0       | DONE                                 |
 
 ### 4.3 Vehicles and progression
 
