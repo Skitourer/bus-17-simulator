@@ -97,7 +97,8 @@ export function settingPaths(file, prefix = '') {
 
 /** Fetch src/settings/game.json as it is (not yet validated). @returns {Promise<Record<string, unknown>>} */
 export async function fetchSettingsFile() {
-  const res = await fetch(new URL('./game.json', import.meta.url));
+  // revalidated at each load: a copy cached before a deploy would miss the keys of the new modules
+  const res = await fetch(new URL('./game.json', import.meta.url), { cache: 'no-cache' });
   if (!res.ok) throw new Error(`settings: game.json: HTTP ${res.status}`);
   try {
     return await res.json();

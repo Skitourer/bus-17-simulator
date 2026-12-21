@@ -235,7 +235,7 @@ async function importOverrides() {
 async function fetchDescriptions() {
   const lang = document.documentElement.lang;
   try {
-    const res = await fetch(new URL(`./i18n/params.${lang}.json`, import.meta.url));
+    const res = await fetch(new URL(`./i18n/params.${lang}.json`, import.meta.url), { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } catch (e) {

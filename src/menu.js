@@ -160,7 +160,7 @@ async function pickLine(id) {
 async function readLine(id) {
   if (lineFiles.has(id)) return false;
   try {
-    const res = await fetch(`data/grenoble/lines/${encodeURIComponent(id)}.json`);
+    const res = await fetch(`data/grenoble/lines/${encodeURIComponent(id)}.json`, { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     lineFiles.set(id, await res.json());
   } catch (e) {
@@ -840,7 +840,7 @@ async function start() {
     departureWindow = settings.gameplay.seatDepartureWindow;
     audioSettings = settings.audio;
     playMenuMusic();
-    const res = await fetch('data/grenoble/lines/index.json');
+    const res = await fetch('data/grenoble/lines/index.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const index = /** @type {import('./common/types.js').LineIndex} */ (await res.json());
     lineIndex = index;
