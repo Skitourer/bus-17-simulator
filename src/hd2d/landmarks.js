@@ -2,13 +2,14 @@
 /**
  * Landmarks drawn by hand (#16), from data/grenoble/landmarks.json (tools/build_landmarks.py): the Tour
  * Perret, the walls of the Bastille fortifications and the Bastille cable car with its two trains of
- * spherical cabins, the Stade des Alpes, the city gates and the Halle Sainte-Claire (#298). The buildings of
- * the BD TOPO at the place of the tower, of the monuments, the stadiums, the gates and the halls are left out
- * (see `skips`).
+ * spherical cabins, the Stade des Alpes, the city gates, the Halle Sainte-Claire and the Basilique Saint-Joseph
+ * (#298). The buildings of the BD TOPO at the place of the tower, of the monuments, the stadiums, the gates,
+ * the halls and the churches are left out (see `skips`).
  */
 import * as THREE from 'three';
 import { cablePath, shuttle } from './cablecar.js';
 import { buildMonuments, insideMonument } from './monuments.js';
+import { buildChurches, insideChurch } from './church.js';
 import { buildGates, insideGate } from './gate.js';
 import { buildHalls, insideHall } from './hall.js';
 import { buildStadiums, insideStadium } from './stadium.js';
@@ -25,6 +26,7 @@ import { buildStadiums, insideStadium } from './stadium.js';
  * @property {import('./stadium.js').StadiumData[]} [stadiums] stadiums drawn by hand
  * @property {import('./gate.js').GateData[]} [gates] city gates drawn by hand
  * @property {import('./hall.js').HallData[]} [halls] covered markets drawn by hand
+ * @property {import('./church.js').ChurchData[]} [churches] churches drawn by hand
  */
 
 /**
@@ -38,7 +40,8 @@ export function skips(data, x, y) {
     insideMonument(data.monuments ?? [], x, y) ||
     insideStadium(data.stadiums ?? [], x, y) ||
     insideGate(data.gates ?? [], x, y) ||
-    insideHall(data.halls ?? [], x, y)
+    insideHall(data.halls ?? [], x, y) ||
+    insideChurch(data.churches ?? [], x, y)
   );
 }
 
@@ -49,13 +52,15 @@ export function skips(data, x, y) {
  * @param {import('../settings/settings.js').Settings['stadium']} stadium shape and colours of the stadiums
  * @param {import('../settings/settings.js').Settings['gates']} gates shape and colours of the city gates
  * @param {import('../settings/settings.js').Settings['halls']} halls shape and colours of the covered markets
+ * @param {import('../settings/settings.js').Settings['churches']} churches shape and colours of the churches
  */
-export function buildLandmarks(scene, ground, data, p, materials, stadium, gates, halls) {
+export function buildLandmarks(scene, ground, data, p, materials, stadium, gates, halls, churches) {
   for (const t of data.towers) scene.add(towerPerret(ground, t, p));
   scene.add(buildMonuments(ground, data.monuments ?? [], materials));
   scene.add(buildStadiums(ground, data.stadiums ?? [], stadium));
   scene.add(buildGates(ground, data.gates ?? [], gates));
   scene.add(buildHalls(ground, data.halls ?? [], halls));
+  scene.add(buildChurches(ground, data.churches ?? [], churches));
   scene.add(walls(ground, data.walls, p));
   const cable = cableCar(ground, data.cable_car, p);
   scene.add(cable.group);

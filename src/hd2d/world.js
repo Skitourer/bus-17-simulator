@@ -2005,6 +2005,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
         settings.stadium,
         settings.gates,
         settings.halls,
+        settings.churches,
       )
     : null;
   const blocked = data.stops.map((place) => shelterBlocked(footprints, place));

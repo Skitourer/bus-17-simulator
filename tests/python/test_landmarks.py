@@ -7,6 +7,7 @@ import pytest
 from landmarks import (
     ANNEX_REACH,
     CABLE_CAR_WAY,
+    CHURCHES,
     DEFAULT_HEIGHT,
     FORT_NODE,
     GATES,
@@ -20,6 +21,8 @@ from landmarks import (
     WALL_REACH,
     Footprint,
     centroid,
+    church_frame,
+    churches,
     clear_of_road,
     four_corners,
     gates,
@@ -247,3 +250,30 @@ def test_halls_start_on_a_gable_and_keep_clear_of_roads_and_tracks() -> None:
         halls([way(hall.osm[1], rect)], flat, track)
     far = LineString([(-20.0, 30.0), (50.0, 30.0)]).buffer(1.0)
     assert len(halls([way(hall.osm[1], rect)], flat, far)) == 1
+
+
+def test_a_church_frame_runs_from_the_apse_to_the_facade() -> None:
+    outline = Polygon([(0.0, 0.0), (60.0, 0.0), (60.0, 20.0), (0.0, 20.0)])
+    origin, along, across = church_frame(outline, 180.0)
+    # the facade looks west: t runs west, u to its right (north), from the east end and the south edge
+    assert along == pytest.approx((-1.0, 0.0)) and across == pytest.approx((0.0, 1.0))
+    assert origin == pytest.approx((60.0, 0.0))
+
+
+def test_a_church_places_its_parts_and_keeps_off_the_roads() -> None:
+    church = CHURCHES[0]
+    # a fictitious outline 62 x 35 m, its long axis along the heading of the facade
+    a = math.radians(church.facade_heading)
+    along, across = (math.cos(a), math.sin(a)), (math.sin(a), -math.cos(a))
+    corners = [(0.0, 0.0), (62.0, 0.0), (62.0, 35.0), (0.0, 35.0)]
+    rect = [(t * along[0] + u * across[0], t * along[1] + u * across[1]) for t, u in corners]
+    degrees = [(x / 1000, y / 1000) for x, y in [*rect, rect[0]]]
+    (found,) = churches([way(church.osm[1], degrees)], flat)
+    nave = found['nave']
+    assert math.dist(nave[0], nave[1]) == pytest.approx(church.nave_u[1] - church.nave_u[0], abs=0.2)
+    assert math.dist(nave[1], nave[2]) == pytest.approx(church.nave_t[1] - church.nave_t[0], abs=0.2)
+    assert Polygon(found['apse']['ring']).area == pytest.approx(church.transept_t[0] * 35, rel=0.02)
+    assert found['tower']['spire'] == church.spire
+    road = LineString([(-100.0, 0.0), (100.0, 0.0)]).buffer(1.0)
+    with pytest.raises(ValueError, match='road'):
+        churches([way(church.osm[1], degrees)], flat, road)

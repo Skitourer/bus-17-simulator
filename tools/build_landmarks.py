@@ -30,6 +30,13 @@ Output (local frame of the lines, metres):
                   (covered markets drawn by hand, #298: the gables from corner 0 to 1 and 2 to 3, a brick
                    plinth, glazed sides to the eaves, a louvred lantern along the ridge, low annexes; the BD
                    TOPO buildings inside the body are left out)
+    "churches": [ { "name", "outline": [[x, y], ...], "eave", "ridge", "nave": [[x, y] x 4],
+                    "transept": [[x, y] x 4], "apse": { "ring", "apex": [x, y], "top" },
+                    "tower": { "ring": [[x, y] x 4], "shaft", "belfry", "spire" } } ]
+                  (churches drawn by hand, #298: walls on the whole outline, the nave from its facade
+                   (corner 0 to 1) under a gabled roof, the transept with its gables from corner 0 to 1 and 2
+                   to 3, the apse roof fanning up to its apex, the tower; the BD TOPO buildings inside are
+                   left out)
 """
 
 import os
@@ -38,6 +45,7 @@ from typing import Any
 from geo import make_proj
 from landmarks import (
     CABLE_CAR_WAY,
+    CHURCHES,
     FORT_NODE,
     GATES,
     HALLS,
@@ -46,6 +54,7 @@ from landmarks import (
     STADIUMS,
     TOWER_WAY,
     Footprint,
+    churches,
     gates,
     halls,
     landmarks,
@@ -72,6 +81,7 @@ ELEMENTS = sorted(
     | {g.osm for g in GATES}
     | {g.passage for g in GATES if g.passage}
     | {h.osm for h in HALLS}
+    | {c.osm for c in CHURCHES}
     | {('way', CABLE_CAR_WAY), ('way', TOWER_WAY), ('node', FORT_NODE)}
 )
 CITY_WALLS = Selector('way', 'barrier', '^city_wall$')
@@ -114,11 +124,14 @@ def main() -> None:
     # the gates stand beside the carriageway drawn by build_streets from the same roads
     roads = carriageway(load_edges(read_json(ROADS)))
     doc['gates'] = gates(found, to_xy, roads)
-    doc['halls'] = halls(found, to_xy, unary_union([roads, *tram_zone(read_json(TRACKS))]))
+    keep_out = unary_union([roads, *tram_zone(read_json(TRACKS))])
+    doc['halls'] = halls(found, to_xy, keep_out)
+    doc['churches'] = churches(found, to_xy, keep_out)
     print(
         f'{len(doc["walls"])} murs, {len(doc["cable_car"]["pylons"])} pylones, '
         f'{len(doc["monuments"])} blocs, {len(doc["stadiums"])} stades, '
-        f'{len(doc["gates"])} portes, {len(doc["halls"])} halles'
+        f'{len(doc["gates"])} portes, {len(doc["halls"])} halles, '
+        f'{len(doc["churches"])} eglises'
     )
     attribution = '(c) OpenStreetMap contributors, ODbL; IGN BD TOPO, Licence Ouverte 2.0'
     write_json(OUT, {'attribution': attribution, **doc})

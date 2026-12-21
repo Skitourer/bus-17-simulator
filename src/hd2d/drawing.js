@@ -18,8 +18,11 @@ export function lambert(P, colour, flat = false) {
   return mesh;
 }
 
-/** @param {{P: number[], U: number[]}} w @param {HTMLCanvasElement} canvas */
-export function textured(w, canvas) {
+/**
+ * @param {{P: number[], U: number[]}} w @param {HTMLCanvasElement} canvas
+ * @param {boolean} [repeat] the drawing repeats along u (a bay along a wall)
+ */
+export function textured(w, canvas, repeat = false) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(w.P, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(w.U, 2));
@@ -28,6 +31,7 @@ export function textured(w, canvas) {
   t.magFilter = THREE.NearestFilter;
   t.minFilter = THREE.NearestMipmapNearestFilter;
   t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.wrapS = THREE.RepeatWrapping;
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }));
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
