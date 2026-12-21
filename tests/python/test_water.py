@@ -134,3 +134,14 @@ def test_water_cut_ignores_triangles_only_touched_by_the_water() -> None:
     assert len(wet) == 4  # the cells at x in [0, 10]
     assert sum(p.area for p in water) == pytest.approx(200)
     assert dry == []
+
+
+def test_water_cut_of_a_dry_tile_is_empty() -> None:
+    assert water_cut(box(100, 100, 120, 120), 0, 0, 3, 10) == ([], [], [])
+
+
+def test_water_cut_leaves_no_dry_piece_under_deep_water() -> None:
+    wet, water, dry = water_cut(box(-5, -5, 25, 25), 0, 0, 3, 10)
+    assert sorted(wet) == list(range(8))
+    assert sum(p.area for p in water) == pytest.approx(400)
+    assert dry == []

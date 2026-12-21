@@ -79,6 +79,11 @@ def contains(geom: BaseGeometry, pts: GeometryArray) -> npt.NDArray[np.bool_]:
     return np.asarray(shapely.contains(geom, pts), dtype=np.bool_)
 
 
+def contains_properly(geom: BaseGeometry, others: GeometryArray) -> npt.NDArray[np.bool_]:
+    """Which geometries of `others` lie inside `geom` without touching its boundary."""
+    return np.asarray(shapely.contains_properly(geom, others), dtype=np.bool_)
+
+
 def polygon_parts(geom: BaseGeometry) -> list[Polygon]:
     """Polygons of a geometry (empty for lines and points)."""
     if isinstance(geom, Polygon):
