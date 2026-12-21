@@ -2004,7 +2004,9 @@ function pushWalker(one) {
   const by = /** @type {{kind: 'bus' | 'tram' | 'car'}} */ (
     around.find((v) => overlaps(v.box, walk.x, walk.y, r))
   );
-  walk.place(out.x, out.y, walk.h, hf.surface(out.x, out.y, walk.z));
+  // with no free place around the vehicle the walker stays, still walking: it may step out by itself
+  if (out.x !== walk.x || out.y !== walk.y)
+    walk.place(out.x, out.y, walk.h, hf.surface(out.x, out.y, walk.z));
   one.busZ = walk.z;
   if (clock.t - pushedAt < S.walk.pushWarningInterval) return;
   pushedAt = clock.t;
