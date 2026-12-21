@@ -37,6 +37,7 @@ export const REMAPPABLE = Object.freeze(
     'indicatorRight',
     'horn',
     'wipers',
+    'headlights',
     'camera',
     'resetView',
     'guidance',

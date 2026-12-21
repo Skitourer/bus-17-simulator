@@ -2938,6 +2938,39 @@
       "doc": "Loudness of the relay tick of the bus indicator."
     }
   },
+  "headlights": {
+    "autoNight": {
+      "value": 0.5,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Darkness of the sky (0 day, 1 night) from which the automatic headlights of the player count as lit: the dashboard lamp shows, and the first press of the headlight switch puts them off rather than on."
+    },
+    "dayBeam": {
+      "value": 0.15,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Beam of the headlights switched on by day, as a share of their night beam (lights.headlightIntensity): a weak cone, the sun outshines them."
+    },
+    "lampGlow": {
+      "value": 1.6,
+      "unit": "ratio",
+      "min": 0,
+      "max": 4,
+      "doc": "Brightness of the lamps of the player's vehicle while its headlights are switched on, day or night; 1 is the plain lamp colour."
+    },
+    "lampColor": {
+      "value": "#fff6e0",
+      "unit": "colour",
+      "doc": "Colour of the lit headlamps of the player's vehicle."
+    },
+    "offColor": {
+      "value": "#b9b7ad",
+      "unit": "colour",
+      "doc": "Colour of the headlamps of the player's vehicle switched off: grey glass, lit only by the light around."
+    }
+  },
   "wipers": {
     "columns": {
       "value": 40,

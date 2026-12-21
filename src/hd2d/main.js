@@ -32,7 +32,7 @@ import { dayOfYear, seasonLook } from './season.js';
 import { Ground } from './ground.js';
 import { buildWorld } from './world.js';
 import { BuiltUpStreets } from './lamps.js';
-import { makeBus, setBusLights } from './bus3d.js';
+import { busHeadlampGeometry, makeBus, makeHeadlamps, setBusLights } from './bus3d.js';
 import { busGeometry } from './trailer.js';
 import { obstacles } from './drive.js';
 import { Post } from './post.js';
@@ -154,7 +154,7 @@ import {
 import { LoadProgress } from './loading.js';
 import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { showLoadingNews } from './loadingNews.js';
-import { makeTram } from './tram3d.js';
+import { makeTram, tramHeadlampGeometry } from './tram3d.js';
 import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
 import {
   cabinBoxes,
@@ -1334,6 +1334,11 @@ function addVehicle(one) {
     light.layers.enable(INTERIOR_LAYER);
     return light;
   });
+  const lamps = one.tramShape
+    ? tramHeadlampGeometry(S.tramCar, one.tramShape.tram.modules[0])
+    : busHeadlampGeometry(one.shape);
+  one.headlamps = makeHeadlamps(lamps, S.headlights);
+  one.bus.body.add(one.headlamps.mesh);
   if (one.bus.trailer) scene.add(one.bus.trailer.group);
   const glass = one.isTram ? S.wipers.tram : S.wipers.bus;
   one.glass = new Glass(glass, S.wipers, weather);
@@ -2794,6 +2799,16 @@ function showIndicators() {
   player.blinkWasOn = on;
 }
 
+/** The beams and lamps of the player's headlights and the lamp of the dashboard, as its switch says. */
+function showHeadlights() {
+  const night = daylight?.night ?? 0,
+    lights = player.lightSwitch;
+  for (const light of player.headlights)
+    light.intensity = (lights.beam(night) * S.lights.headlightIntensity) / 2;
+  player.headlamps.set(lights.lamps());
+  for (const id of ['headlamp', 'cabHeadlamp']) player.hud[id].classList.toggle('on', lights.lit(night));
+}
+
 /**
  * Where the stops and the vehicle front are along the route, as the SAE measures them: a tram along its
  * track (before the start of its route, the route gives no distance), a bus along its route.
@@ -2893,6 +2908,7 @@ function placeVehicle(dt) {
   player.bus.body.rotation.set(roll, 0, pitch);
   player.bus.setBrake(player.drive.braking || !player.doors.closed);
   showIndicators();
+  showHeadlights();
   for (const w of player.bus.wheels) w.rotation.z -= (player.drive.v * dt) / 0.5;
   renderRearBody(dt, sh);
   if (player.rail && player.tramLook) {
@@ -3335,8 +3351,6 @@ function updateDaylight() {
   setBillboardLight(look.billboard);
   trafficLook.setNight(look.night);
   setBusLights(look.night * S.lights.vehicleLightGlow);
-  for (const one of players)
-    for (const light of one.headlights) light.intensity = (look.night * S.lights.headlightIntensity) / 2;
   daylight = look;
 }
 
@@ -4191,6 +4205,9 @@ function runAction(action, repeat) {
     if (repeat) return true;
     player.wipers.press();
     toast(t('toast.wipers_' + player.wipers.mode));
+  } else if (action === 'headlights') {
+    if (repeat) return true;
+    toast(t(player.lightSwitch.press(daylight?.night ?? 0) ? 'toast.headlights_on' : 'toast.headlights_off'));
   } else if (action === 'indicatorLeft' && !player.isTram) player.indicators.press('left');
   else if (action === 'indicatorRight' && !player.isTram) player.indicators.press('right');
   else if (action === 'map') minimap.cycleSize();

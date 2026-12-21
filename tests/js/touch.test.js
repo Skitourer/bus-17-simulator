@@ -42,6 +42,7 @@ describe('touchLayout', () => {
       'doors',
       'horn',
       'wipers',
+      'headlights',
       'camera',
       'pause',
       'map',
@@ -59,6 +60,8 @@ describe('touchLayout', () => {
         'fullscreen',
         'camera',
         'wipers',
+        'headlights',
+        'headlights',
       ]))
         expect(overlap(rects[name], mirrors[side]), `${name} and the ${side} mirror`).toBe(false);
   });
@@ -71,6 +74,7 @@ describe('touchLayout', () => {
       'doors',
       'horn',
       'wipers',
+      'headlights',
       'camera',
       'pause',
       'map',

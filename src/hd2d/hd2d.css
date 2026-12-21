@@ -320,6 +320,30 @@ body {
 .cab .blinker.on {
   color: #3ddc5a;
 }
+/* dipped-beam telltale (ISO 2575): grey, green while the headlights are on */
+.headlamp {
+  color: #3a3f47;
+}
+.headlamp svg {
+  width: 1.4em;
+  height: 0.95em;
+  vertical-align: middle;
+}
+.headlamp path:first-child {
+  fill: currentColor;
+}
+.headlamp path:last-child {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.headlamp.on {
+  color: #3ddc5a;
+}
+.cab .headlamp {
+  align-self: center;
+  font-size: 26px;
+}
 /* tram speed limit (#139): a French round sign, red ring, black figures; flashing red when speeding */
 .limit {
   width: 40px;
@@ -341,7 +365,7 @@ body {
 /* the next limit and the next signal of a tram keep their place while there is none ahead, so that the
    other read-outs do not move when one appears (asked by the owner) */
 /* a tram has no turn signals (owner, 2026-12-21): their arrows keep their place, unseen */
-.seat[data-vehicle='tram'] :is(.blinkers, .blinker) {
+.seat[data-vehicle='tram'] :is(.blinkers > :not(.headlamp), .blinker) {
   visibility: hidden;
 }
 .seat[data-vehicle='tram'] .nextLimit[hidden],
