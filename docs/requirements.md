@@ -206,8 +206,10 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
 - The camera stays behind the walker (third person), in front of a wall behind it.
 - The cars brake for it; a bus or a tram that drives onto it pushes it aside with a warning (no game over).
 - "Replace" (R) puts it back on the nearest free sidewalk.
-- Coming next: riding the buses and trams as a passenger, the departures board of a stop, the eye-level
-  view, the seated view.
+- At a bus pole or along a tram platform (`walk.stopReach`), a "Prochains passages" board lists the next
+  departures of every line of the stop by time (`departures.shown`, within `departures.horizon`): line,
+  terminus, time, "dans N min" or "à l'approche".
+- Coming next: riding the buses and trams as a passenger, the eye-level view, the seated view.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
 

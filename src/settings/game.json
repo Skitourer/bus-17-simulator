@@ -9192,6 +9192,14 @@
       "max": 60,
       "doc": "Pedestrian mode: shortest time between two warnings of the walker pushed by a bus or a tram."
     },
+    "stopReach": {
+      "value": 5,
+      "unit": "m",
+      "min": 1,
+      "max": 20,
+      "doc": "Pedestrian mode: the board of the next departures of a stop shows while the walker stands this close to where its buses or trams stop (along the whole stopped vehicle, so the whole length of a tram platform counts).",
+      "source": "The middle of a bus lane is about 1.7 m from the kerb and the far edge of a 3 m sidewalk 4.7 m; the middle of the lane the other way is 5 m farther, so 5 m keeps the opposite pole of a street out"
+    },
     "camera": {
       "distance": {
         "value": 4.5,

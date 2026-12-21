@@ -299,6 +299,12 @@
     "fullscreen": "Plein écran",
     "turnPhone": "Tourne ton téléphone à l’horizontale pour conduire"
   },
+  "departures": {
+    "title": "Prochains passages",
+    "inMinutes": "dans {minutes} min",
+    "approaching": "à l'approche",
+    "none": "Aucun passage prochainement"
+  },
   "toast": {
     "serviceStart": "Service de {time} vers {stop}",
     "walkStart": "À pied à l'arrêt {stop} : départ de {time} vers {terminus}",

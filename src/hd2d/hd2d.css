@@ -209,6 +209,82 @@ body {
   color: var(--yellow);
 }
 
+/* the board of the next departures at a stop (#205), where the SAE of a driver is: a stop display, the
+   lines mixed by time */
+.departures {
+  position: absolute;
+  left: 16px;
+  top: 80px;
+  width: min(420px, 44cqw);
+  box-sizing: border-box;
+  background: var(--sae);
+  border: 3px solid var(--line);
+  border-radius: 14px;
+  padding: 8px 14px;
+  color: var(--saeTxt);
+  font-family: 'Share Tech Mono', ui-monospace, Consolas, monospace;
+}
+.departures[hidden] {
+  display: none;
+}
+.departures .row {
+  font-size: 14px;
+  color: #7aa88a;
+}
+.departures .stop {
+  font-size: 22px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 2px 0 6px;
+}
+.departures ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: center;
+}
+.departures li {
+  display: contents;
+  font-size: 16px;
+}
+.departures li.none {
+  display: block;
+  grid-column: 1 / -1;
+  color: #7aa88a;
+  font-size: 14px;
+}
+.departures .badge {
+  width: 32px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-family: system-ui, sans-serif;
+}
+.departures .badge.long {
+  font-size: 10px;
+}
+.departures .terminus {
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.departures .time {
+  font-variant-numeric: tabular-nums;
+}
+.departures .left {
+  color: var(--yellow);
+  text-align: right;
+  white-space: nowrap;
+}
+
 .speed {
   position: absolute;
   left: 16px;
@@ -955,6 +1031,7 @@ body {
 @container (max-height: 560px) {
   .syn,
   .sae,
+  .departures,
   .speed,
   .toasts,
   .offroute,
@@ -1053,6 +1130,7 @@ body {
    touchControls.js) instead of the fixed zoom of a split-screen view */
 body.compact .syn,
 body.compact .sae,
+body.compact .departures,
 body.compact .speed,
 body.compact .toasts,
 body.compact .offroute,
@@ -1150,6 +1228,33 @@ body.compact .sae .lights span:not(.on) {
 }
 body.compact .sae .lights span {
   font-size: 11px;
+}
+/* on a phone the board stays a short list under the header, clear of the walking stick below it */
+body.compact .departures {
+  width: min(360px, 52vw);
+  padding: 4px 10px;
+  border-width: 2px;
+  border-radius: 10px;
+  top: 48px;
+}
+body.compact .departures .row {
+  display: none;
+}
+body.compact .departures .stop {
+  font-size: 16px;
+  margin: 0 0 4px;
+}
+body.compact .departures li {
+  font-size: 13px;
+}
+body.compact .departures ol {
+  column-gap: 6px;
+  row-gap: 2px;
+}
+body.compact .departures .badge {
+  width: 26px;
+  height: 18px;
+  font-size: 12px;
 }
 body.compact .speed {
   width: 160px;

@@ -10,12 +10,14 @@
 /**
  * @typedef {object} DepartureDirection a direction the fleet simulates
  * @property {string} line line id, e.g. "17" or "A"
- * @property {{stops: import('../common/types.js').Stop[], headsign: string,
- *   pos: (s: number) => {x: number, y: number, h: number}}} track its route; for a tram, `stop.s` is where the
- *   front of the tram stops at the platform
+ * @property {{stops: import('../common/types.js').Stop[], headsign: string, step: number,
+ *   pos: (s: number) => {x: number, y: number, h: number}}} track its route, a point every `step` m; for a
+ *   tram, `stop.s` is where the front of the tram stops at the platform
  * @property {number[]} departures departure times on the service clock (s since the midnight of the service
  *   date, past 86400 after midnight)
  * @property {boolean} [tram]
+ * @property {number} [length] body length of its vehicles (m): a vehicle stopped at a stop covers its route
+ *   this far back from the stopping point (0 when left out)
  */
 
 /**
@@ -91,4 +93,71 @@ export function nextDepartures(directions, group, now, count, horizon) {
   }
   out.sort((a, b) => a.time - b.time || a.line.localeCompare(b.line) || a.terminus.localeCompare(b.terminus));
   return out.slice(0, count);
+}
+
+/**
+ * The stop group a walker at (x, y) stands at (#205), or null: the nearest group whose vehicles, stopped
+ * there, pass within `reach` of it, with the other groups of the same name in reach merged in (the two
+ * edges of an island platform, a narrow street with both poles: one board lists them all). A stopped vehicle
+ * covers its route from the stopping point back by its `length`, so that the whole length of a tram
+ * platform counts, not only the place where the front of the tram stops.
+ * @param {readonly DepartureDirection[]} directions @param {readonly StopGroup[]} groups
+ * @param {number} x @param {number} y @param {number} reach m
+ * @returns {StopGroup | null}
+ */
+export function groupAt(directions, groups, x, y, reach) {
+  const near = groups
+    .map((group) => ({ group, distance: stoppedDistance(directions, group, x, y, reach) }))
+    .filter((one) => one.distance <= reach)
+    .sort((a, b) => a.distance - b.distance);
+  if (!near.length) return null;
+  const nearest = near[0].group;
+  const members = near.filter((one) => one.group.name === nearest.name).flatMap((one) => one.group.members);
+  return { ...nearest, members };
+}
+
+/**
+ * Distance from (x, y) to the route a stopped vehicle of the group covers, Infinity when it is surely
+ * farther than `reach` (its stopping point farther than its length plus `reach`).
+ * @param {readonly DepartureDirection[]} directions @param {StopGroup} group
+ * @param {number} x @param {number} y @param {number} reach
+ */
+function stoppedDistance(directions, group, x, y, reach) {
+  const { dir, stop } = group.members[0];
+  const direction = directions[dir];
+  const length = direction.length ?? 0;
+  if (Math.hypot(group.x - x, group.y - y) > length + reach) return Infinity;
+  const track = direction.track;
+  const end = track.stops[stop].s;
+  const start = Math.max(0, end - length);
+  // the route of the stopped vehicle, point by point of its track
+  /** @type {{x: number, y: number}} */
+  let previous = track.pos(end);
+  let best = Math.hypot(previous.x - x, previous.y - y);
+  /** @param {{x: number, y: number}} point */
+  const reachTo = (point) => {
+    best = Math.min(best, segmentDistance(x, y, previous, point));
+    previous = point;
+  };
+  for (let s = end - track.step; s > start - track.step; s -= track.step)
+    reachTo(track.pos(Math.max(start, s)));
+  // at the first stop of a route the vehicle waits with its rear before the start of its track
+  if (end < length) {
+    const first = track.pos(0);
+    const behind = length - end;
+    reachTo({ x: first.x - Math.cos(first.h) * behind, y: first.y - Math.sin(first.h) * behind });
+  }
+  return best;
+}
+
+/**
+ * Distance from (x, y) to the segment from a to b.
+ * @param {number} x @param {number} y @param {{x: number, y: number}} a @param {{x: number, y: number}} b
+ */
+function segmentDistance(x, y, a, b) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  const squared = dx * dx + dy * dy;
+  const f = squared ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / squared)) : 0;
+  return Math.hypot(a.x + f * dx - x, a.y + f * dy - y);
 }
