@@ -92,6 +92,20 @@ export function doorChimeNotes(p) {
 }
 
 /**
+ * Whether the next stop is announced now: once per stop, when the front of the vehicle passes the point
+ * `share` of the way from the stop it left to the next one (halfway, owner's request 2026-12-21), as the
+ * on-board announcements of Grenoble do between two stops rather than on leaving one. Nothing before the
+ * first stop, where no stop has been left yet.
+ * @param {{index: number, announced: number, from: number | null, to: number, front: number, share: number}} p
+ *   index of the next stop, index last announced, distances along the route (m) of the stop left (null
+ *   before the first stop) and of the next one, of the vehicle front, and the share of the leg
+ */
+export function announceDue({ index, announced, from, to, front, share }) {
+  if (index <= announced || from === null) return false;
+  return front >= from + share * (to - from);
+}
+
+/**
  * Whether the line and its direction are announced with the next stop (#233): on leaving the first stop,
  * then every `every` stops, as on board the buses of Grenoble.
  * @param {number} next index of the next stop of the service @param {number} every period (stops)

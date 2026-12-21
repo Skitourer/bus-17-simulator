@@ -1,6 +1,7 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import {
+  announceDue,
   announcesDirection,
   doorChimeNotes,
   viewPan,
@@ -167,6 +168,28 @@ describe('doorChimeNotes', () => {
   it('leaves out a harmonic turned off', () => {
     const [first] = doorChimeNotes({ ...A, doorChimeOvertone2: 0, doorChimeOvertone3: 0 });
     expect(first.partials.length).toBe(1);
+  });
+});
+
+describe('announceDue', () => {
+  const leg = { index: 3, announced: 2, from: 100, to: 500, share: 0.5 };
+
+  it('announces the next stop halfway between the two stops, not on leaving the last one', () => {
+    expect(announceDue({ ...leg, front: 120 })).toBe(false);
+    expect(announceDue({ ...leg, front: 299 })).toBe(false);
+    expect(announceDue({ ...leg, front: 300 })).toBe(true);
+  });
+
+  it('announces a stop only once', () => {
+    expect(announceDue({ ...leg, announced: 3, front: 400 })).toBe(false);
+  });
+
+  it('announces at once a stop whose halfway point is already behind', () => {
+    expect(announceDue({ ...leg, front: 480 })).toBe(true);
+  });
+
+  it('says nothing before the first stop: there is no leg yet', () => {
+    expect(announceDue({ ...leg, index: 0, announced: -1, from: null, front: 50 })).toBe(false);
   });
 });
 

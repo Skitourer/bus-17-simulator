@@ -66,6 +66,8 @@ export class Player {
     /** state of the doors and people asking for the next stop at the last step, for their sounds */
     this.soundDoors = 'closed';
     this.soundAlight = 0;
+    /** index of the last stop announced, so that each is announced once, halfway to it */
+    this.announced = -1;
     /** accelerator pressed, 0 to 1, for the engine sound */
     this.throttle = 0;
     /** tram manipulator position, 1 traction, 0 neutral, -1 brake (#139, #51); it springs back when let go */
