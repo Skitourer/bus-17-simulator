@@ -20,6 +20,8 @@ export const BINDINGS = Object.freeze({
   horn: ['KeyT'],
   // windscreen wipers: H reads the same on AZERTY, QWERTY and QWERTZ, beside the guidance key
   wipers: ['KeyH'],
+  // headlights: L (lights) reads the same on AZERTY, QWERTY and QWERTZ
+  headlights: ['KeyL'],
   camera: ['KeyC'],
   resetView: ['KeyV'],
   guidance: ['KeyG'],
@@ -72,6 +74,7 @@ export const SEAT_ACTIONS = Object.freeze(
     'indicatorRight',
     'horn',
     'wipers',
+    'headlights',
     'camera',
     'resetView',
     'guidance',
@@ -98,8 +101,10 @@ export const SECOND_SEAT = /** @type {SeatBindings} */ (
     indicatorRight: ['Period'],
     horn: ['Quote'],
     wipers: ['BracketRight'],
+    headlights: ['Backslash'],
     camera: ['Semicolon'],
-    resetView: ['KeyL'],
+    // J, the L being the first player's headlights
+    resetView: ['KeyJ'],
     guidance: ['KeyO'],
     replace: ['BracketLeft'],
   })
@@ -145,6 +150,7 @@ const QWERTY_PUNCTUATION = Object.freeze({
   Quote: "'",
   BracketLeft: '[',
   BracketRight: ']',
+  Backslash: '\\',
 });
 
 /**
@@ -166,6 +172,7 @@ const LAYOUT_DIFFERENCES = Object.freeze({
     Quote: 'Ù',
     BracketLeft: '^',
     BracketRight: '$',
+    Backslash: '*',
   },
   qwertz: {
     KeyY: 'Z',
@@ -175,6 +182,7 @@ const LAYOUT_DIFFERENCES = Object.freeze({
     Quote: 'Ä',
     BracketLeft: 'Ü',
     BracketRight: '+',
+    Backslash: '#',
   },
 });
 

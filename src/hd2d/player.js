@@ -15,6 +15,7 @@ import { busGeometry } from './trailer.js';
 import { toSec } from '../common/service.js';
 import { newRecord } from './score.js';
 import { WiperStalk } from './wipers.js';
+import { HeadlightSwitch } from './headlights.js';
 
 /** @typedef {import('../settings/settings.js').Settings} Settings */
 /** @typedef {import('../world/track.js').Track} Track */
@@ -112,6 +113,10 @@ export class Player {
     this.redLights = /** @type {any} */ (null);
     /** the two beams of its headlights, left and right @type {import('three').SpotLight[]} */
     this.headlights = [];
+    /** the headlight switch: automatic, or forced on or off by the player */
+    this.lightSwitch = new HeadlightSwitch(S.headlights);
+    /** the lamps the switch lights, set by main.js with the vehicle @type {ReturnType<typeof import('./bus3d.js').makeHeadlamps>} */
+    this.headlamps = /** @type {any} */ (null);
     /** the input of the last simulation step @type {import('../common/types.js').DriveInput} */
     this.input = { up: false, down: false, left: false, right: false };
     /** a bump of the last step, told once the world has moved @type {'bump' | null} */

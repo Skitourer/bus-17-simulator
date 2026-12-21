@@ -57,6 +57,10 @@ describe('keyLabel', () => {
     expect(keyLabel('KeyZ', null, 'qwertz', named)).toBe('Y');
     expect(keyLabel('Digit1', null, 'qwerty', named)).toBe('1');
     expect(keyLabel('Backquote', null, 'qwerty', named)).toBe('Backquote');
+    // the second player's headlight key, printed differently on each layout
+    expect(keyLabel('Backslash', null, 'qwerty', named)).toBe('\\');
+    expect(keyLabel('Backslash', null, 'azerty', named)).toBe('*');
+    expect(keyLabel('Backslash', null, 'qwertz', named)).toBe('#');
   });
 
   it('draws the arrows and names the other keys', () => {
@@ -98,6 +102,9 @@ describe('seatBindings (#51)', () => {
     expect(seats[0].left).toEqual(['KeyA']);
     expect(seats[1].accelerate).toEqual(['ArrowUp']);
     expect(seats[1].doors).toContain('Slash');
+    // both players keep their own headlight key
+    expect(seats[0].headlights).toEqual(['KeyL']);
+    expect(seats[1].headlights).toEqual(['Backslash']);
   });
 
   it('keeps a moved main key, or gives back its default when the second player has it', () => {

@@ -12,7 +12,13 @@ import * as THREE from 'three';
 import { digits } from './sprites.js';
 import { INTERIOR_LAYER } from './interior.js';
 import { eyePosition } from './views.js';
-import { brakeMaterial, glowAtNight, indicatorGeometry, indicatorMaterial } from './bus3d.js';
+import {
+  brakeMaterial,
+  faceLampGeometry,
+  glowAtNight,
+  indicatorGeometry,
+  indicatorMaterial,
+} from './bus3d.js';
 import { boxes } from './instances.js';
 import { ROOM, bellowsShell, boxOf, doorsOf, endFrames, moduleKinds, passengerRoom } from './tramBody.js';
 
@@ -422,6 +428,27 @@ function placeRooms(first, others, rooms) {
     rooms[k].matrix.multiplyMatrices(toFront, part.body.matrixWorld);
     rooms[k].matrixWorldNeedsUpdate = true;
   });
+}
+
+/**
+ * The two headlamps that `face` paints on the cab of the front module (rows 45 to 48, 3 to 8 pixels from
+ * each side), in the frame of its body.
+ * @param {Settings['tramCar']} car @param {number} length of the front module (m)
+ */
+export function tramHeadlampGeometry(car, length) {
+  const PPM = car.texturePixelsPerMetre;
+  const columns = Math.round(car.bodyWidth * PPM) * 2,
+    rows = Math.round(car.bodyHeight * PPM) * 2;
+  const face = { width: car.bodyWidth, height: car.bodyHeight - 0.3, bottom: 0.3, columns, rows };
+  const lamps = faceLampGeometry(
+    face,
+    [
+      [3, 8, 45, 48],
+      [columns - 8, columns - 3, 45, 48],
+    ],
+    1,
+  );
+  return lamps.translate(length, 0, 0);
 }
 
 /** @type {THREE.SpriteMaterial | null} glow of a flashing headlight, shared by every tram and bus */

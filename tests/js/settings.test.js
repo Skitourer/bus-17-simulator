@@ -48,13 +48,15 @@ describe('game.json', () => {
     const constant = /^(?:export )?const ([A-Z][A-Z0-9_]*) = -?[\d.]+(?:\s*[-+*/]\s*[\d.]+)*\s*[;,]/gm;
     // not tunable: layout of the facade texture, calendar and astronomical constants (#55), golden ratio,
     // render layer ids, codes of the data files, pixel size of the wall patterns, size of the standard gamepad
-    // layout and the half-travel that counts as a press, the four views of a split screen (#51), gravity
+    // layout, the half-travel that counts as a press and the mark of an unbound button, the four views of a
+    // split screen (#51), gravity
     const allowed = [
       'GRAVITY',
       'CABIN_BOXES',
       'MAX_PLAYERS',
       'PAD_BUTTON_COUNT',
       'PRESSED',
+      'UNBOUND',
       'PLAIN_U',
       'FACADE_BAYS',
       'UNIX_EPOCH_JD',

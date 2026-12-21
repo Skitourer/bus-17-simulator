@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PAD_BINDINGS,
+  UNBOUND,
   assignPads,
   combineInput,
   deadZone,
@@ -120,6 +121,14 @@ describe('padChanges', () => {
     expect(padChanges(doorsDown, pad(), PAD_BINDINGS)).toEqual({ pressed: [], released: ['doors'] });
   });
 
+  it('never fires an action bound to no button, until the player binds one', () => {
+    expect(PAD_BINDINGS.headlights).toBe(UNBOUND);
+    const every = pad(Object.fromEntries(Array.from({ length: 17 }, (_, i) => [i, 1])));
+    expect(padChanges(null, every, PAD_BINDINGS).pressed).not.toContain('headlights');
+    const bound = padBindingsWith({ headlights: 16 });
+    expect(padChanges(null, pad({ 16: 1 }), bound).pressed).toEqual(['headlights']);
+  });
+
   it('leaves the pedals and the wheel to padDrive', () => {
     expect(padChanges(null, pad({ 7: 1, 14: 1 }), PAD_BINDINGS).pressed).toEqual([]);
   });
@@ -167,6 +176,7 @@ describe('bindings', () => {
     expect(padLabel(0)).toBe('A');
     expect(padLabel(7)).toBe('RT');
     expect(padLabel(20)).toBe('20');
+    expect(padLabel(UNBOUND)).toBe('—');
     const labels = padPlaceholders(PAD_BINDINGS);
     expect(labels.padDoors).toBe('A');
     expect(labels.padAccelerate).toBe('RT');

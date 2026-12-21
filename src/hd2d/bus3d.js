@@ -206,25 +206,106 @@ export function indicatorGeometry(bus, side, end) {
  * @param {BusSettings} bus
  */
 export function brakeLampGeometry(bus) {
+  const face = busFace(bus);
+  const w = face.columns;
+  return faceLampGeometry(
+    face,
+    [
+      [1, 5, 36, 40],
+      [w - 5, w - 1, 36, 40],
+      [w / 2 - 7, w / 2 + 7, 10, 12],
+    ],
+    -1,
+  );
+}
+
+/**
+ * The front or back face of a body and its texture: `width` × `height` m from `bottom` up, the texture
+ * `columns` × `rows` pixels laid over it.
+ * @typedef {{width: number, height: number, bottom: number, columns: number, rows: number}} Face
+ */
+
+/** The front and back faces of a bus, as `front`, `rear` and `glow` paint them. @param {BusSettings} bus @returns {Face} */
+function busFace(bus) {
   const PPM = bus.texturePixelsPerMetre;
-  const w = Math.round(bus.bodyWidth * PPM) * 2,
-    h = Math.round(bus.bodyHeight * PPM) * 2;
-  const face = bus.bodyHeight - 0.35;
+  return {
+    width: bus.bodyWidth,
+    height: bus.bodyHeight - 0.35,
+    bottom: 0.35,
+    columns: Math.round(bus.bodyWidth * PPM) * 2,
+    rows: Math.round(bus.bodyHeight * PPM) * 2,
+  };
+}
+
+/**
+ * Lamps standing out of a face over rectangles of its texture, so that they light up apart from it. Origin:
+ * middle of the face on the road, `out` +1 for lamps in front of it (+X), -1 behind it.
+ * @param {Face} face @param {[number, number, number, number][]} rects left, right, top and bottom pixels
+ * @param {1 | -1} out
+ */
+export function faceLampGeometry(face, rects, out) {
   /** @param {number} py texture row */
-  const y = (py) => 0.35 + face * (1 - py / h);
+  const y = (py) => face.bottom + face.height * (1 - py / face.rows);
   /** @param {number} px texture column */
-  const z = (px) => bus.bodyWidth * (px / w - 0.5);
+  const z = (px) => face.width * (px / face.columns - 0.5);
   const depth = 0.05;
-  /** @param {number} left @param {number} right @param {number} top @param {number} bottom texture pixels */
-  const lamp = (left, right, top, bottom) => [
-    depth,
-    y(top) - y(bottom),
-    z(right) - z(left),
-    -depth / 2,
-    y(bottom),
-    (z(left) + z(right)) / 2,
-  ];
-  return boxes(lamp(1, 5, 36, 40), lamp(w - 5, w - 1, 36, 40), lamp(w / 2 - 7, w / 2 + 7, 10, 12));
+  return boxes(
+    ...rects.map(([left, right, top, bottom]) => [
+      depth,
+      y(top) - y(bottom),
+      z(right) - z(left),
+      (out * depth) / 2,
+      y(bottom),
+      (z(left) + z(right)) / 2,
+    ]),
+  );
+}
+
+/** @type {{lit: THREE.MeshBasicMaterial, unlit: THREE.MeshLambertMaterial} | null} */
+let headlampLooks = null;
+
+/**
+ * The headlamps of the player's vehicle, over those its front face paints: lit or unlit as the headlight
+ * switch says, whatever the hour; hidden while it is automatic, the face glowing at night with every other
+ * vehicle.
+ * @param {THREE.BufferGeometry} geometry @param {import('../settings/settings.js').Settings['headlights']} p
+ */
+export function makeHeadlamps(geometry, p) {
+  headlampLooks ??= {
+    lit: new THREE.MeshBasicMaterial({ color: new THREE.Color(p.lampColor).multiplyScalar(p.lampGlow) }),
+    unlit: new THREE.MeshLambertMaterial({ color: p.offColor }),
+  };
+  const looks = headlampLooks;
+  /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.Material>} */
+  const mesh = new THREE.Mesh(geometry, looks.lit);
+  mesh.visible = false;
+  return {
+    mesh,
+    /** @param {'auto' | 'lit' | 'unlit'} state from HeadlightSwitch.lamps */
+    set(state) {
+      mesh.visible = state !== 'auto';
+      if (state !== 'auto') mesh.material = looks[state];
+    },
+  };
+}
+
+/**
+ * The two headlamps that `headlights` paints on the front of a bus, in the frame of its body (origin on the
+ * rear axle).
+ * @param {BusSettings} bus
+ */
+export function busHeadlampGeometry(bus) {
+  const face = busFace(bus);
+  const w = face.columns;
+  const geometry = faceLampGeometry(
+    face,
+    [
+      [2, 8, 42, 46],
+      [w - 8, w - 2, 42, 46],
+    ],
+    1,
+  );
+  return geometry.translate(bus.bodyLength - bus.rearOverhang, 0, 0);
 }
 
 /**

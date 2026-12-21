@@ -53,7 +53,14 @@
         <div class="u">km/h</div>
         <div class="alt"><span data-hud="alt">— m</span><span data-hud="slope"></span></div>
         <div class="doors closed" data-hud="doorsState"></div>
-        <div class="blinkers"><span data-hud="blinkL">◀</span><span data-hud="blinkR">▶</span></div>
+        <div class="blinkers">
+          <span data-hud="blinkL">◀</span
+          ><span class="headlamp" data-hud="headlamp" data-i18n-title="game.headlightsLamp"
+            ><svg viewBox="0 0 24 16" aria-hidden="true">
+              <path d="M11 2H8a6 6 0 0 0 0 12h3z" />
+              <path d="M14 3l8 2M14 7l8 2M14 11l8 2" /></svg></span
+          ><span data-hud="blinkR">▶</span>
+        </div>
         <div class="limit" data-hud="limitSign" hidden data-i18n-title="game.speedLimit"></div>
         <div class="nextLimit" data-hud="nextLimit" hidden data-i18n-title="game.nextSpeedLimit">
           <span class="limit"></span><span class="distance"></span>
@@ -77,6 +84,12 @@
         <div class="dash">
           <div class="lamp cabStop" data-hud="cabStop" data-i18n="game.stopRequested"></div>
           <div class="blinker" data-hud="cabBlinkL">◀</div>
+          <div class="headlamp" data-hud="cabHeadlamp" data-i18n-title="game.headlightsLamp">
+            <svg viewBox="0 0 24 16" aria-hidden="true">
+              <path d="M11 2H8a6 6 0 0 0 0 12h3z" />
+              <path d="M14 3l8 2M14 7l8 2M14 11l8 2" />
+            </svg>
+          </div>
           <div class="limit" data-hud="cabLimit" hidden data-i18n-title="game.speedLimit"></div>
           <div class="nextLimit" data-hud="cabNextLimit" hidden data-i18n-title="game.nextSpeedLimit">
             <span class="limit"></span><span class="distance"></span>
@@ -128,6 +141,7 @@
       <button class="drive" data-action="horn">
         <span class="bus" data-i18n="touch.horn"></span><span class="tram" data-i18n="touch.gong"></span>
       </button>
+      <button class="drive" data-action="headlights" data-i18n="touch.headlights"></button>
       <button class="drive" data-action="wipers" data-i18n="touch.wipers"></button>
       <button class="drive" data-action="camera" data-i18n="touch.camera"></button>
       <button data-action="pause" data-i18n="touch.pause"></button>

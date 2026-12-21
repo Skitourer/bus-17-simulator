@@ -5,6 +5,9 @@
  * analog: the triggers press the pedals, the left stick turns the wheel. Pure logic, no DOM.
  */
 
+/** Button of an action bound to none (UNBOUND): the player may bind one in the settings. */
+export const UNBOUND = -1;
+
 /** Button of each action; accelerate and brake read the analog value of their button (the triggers). */
 export const PAD_BINDINGS = Object.freeze({
   accelerate: 7,
@@ -28,6 +31,8 @@ export const PAD_BINDINGS = Object.freeze({
   wipers: 10,
   // the passenger's stop request (#205): the horn button, a pedestrian having no horn
   stopRequest: 2,
+  // no button left free: the player binds one in the settings if they want it
+  headlights: UNBOUND,
 });
 
 /** @typedef {keyof typeof PAD_BINDINGS} PadAction */
@@ -96,10 +101,11 @@ const PRESSED = 0.5;
  */
 
 /**
- * Label of a button for the player.
- * @param {number} index standard button index
+ * Label of a button for the player; a dash for an action bound to none.
+ * @param {number} index standard button index, or UNBOUND
  */
 export function padLabel(index) {
+  if (index === UNBOUND) return '—';
   return XBOX_LABELS[index] ?? String(index);
 }
 
