@@ -73,7 +73,9 @@ export function touchLayout(width, height, p, hud) {
   const pedalTop = height - m - pedalHeight;
   const accelerate = { x: right - pedalWidth, y: pedalTop, w: pedalWidth, h: pedalHeight };
   const brake = { x: accelerate.x - gap - pedalWidth, y: pedalTop, w: pedalWidth, h: pedalHeight };
-  const lever = { x: right - pedalWidth, y: pedalTop, w: pedalWidth, h: pedalHeight };
+  // the tram lever under the left thumb, where a bus has its wheel (owner's choice, 2026-12-21): the right
+  // thumb stays on the doors and the gong
+  const lever = { x: m, y: pedalTop, w: pedalWidth, h: pedalHeight };
   const rowTop = pedalTop - gap - b;
   /** @param {number} k buttons from the right edge, 0 the last one @param {number} y */
   const button = (k, y) => ({ x: right - (k + 1) * b - k * gap, y, w: b, h: b });

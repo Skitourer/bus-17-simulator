@@ -23,8 +23,8 @@ describe('touchLayout', () => {
     expect(brake.x + brake.w + p.gap).toBeCloseTo(accelerate.x);
   });
 
-  it('puts the tram lever in the place of the accelerator', () => {
-    expect(rects.lever).toEqual(rects.accelerate);
+  it('puts the tram lever at the bottom left, the size of a pedal', () => {
+    expect(rects.lever).toEqual({ ...rects.accelerate, x: p.margin });
   });
 
   it('gives every control at least the 44 px of a touch target', () => {
