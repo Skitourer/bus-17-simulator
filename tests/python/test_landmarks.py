@@ -612,3 +612,27 @@ def test_the_ancien_eveche_has_its_range_its_west_end_and_its_lower_east_block()
     for w, half in ((range_, 5.0), (west, 7.9 / 2), (east, 12.7 / 2)):
         assert (w.ridge - (w.eave or eveche.eave)) / half == pytest.approx(0.45, abs=0.04)
     assert all(w.dormers == 0 for w in eveche.wings)
+
+
+def test_museum_walls_have_one_or_two_storeys() -> None:
+    block, wing = L_SHAPED.wings
+    museum = replace(L_SHAPED, wings=(replace(block, storeys=2), replace(wing, storeys=1)), facade='museum')
+    found = mansion_record(museum, l_shaped_way(9), flat, [])
+    assert found['facade'] == 'museum'
+    assert {(w['eave'], w['storeys']) for w in found['walls']} == {(16.0, 2), (16.0, 1)}
+    with pytest.raises(ValueError, match='3 storeys'):
+        mansion_record(replace(L_SHAPED, facade='museum'), l_shaped_way(9), flat, [])
+
+
+def test_the_musee_bibliotheque_has_its_pavilions_its_central_body_and_its_lower_galleries() -> None:
+    museum = MANSIONS[3]
+    assert museum.osm == ('way', 28710703)
+    assert (museum.facade, museum.eave) == ('museum', 17.2)
+    north, south, central, galleries = museum.wings
+    # the pavilions at both ends of the front rise over the central body, the galleries far lower
+    assert north.face == south.face and (north.ridge, north.eave) == (south.ridge, south.eave) == (19.6, None)
+    assert north.ridge > central.ridge and museum.eave > (central.eave or 0) > (galleries.eave or 0)
+    assert (central.storeys, galleries.storeys) == (2, 1)
+    # the galleries run from the back of the pavilions (13.3 m deep) along the 85.2 m of the north side
+    assert galleries.span is not None and galleries.span[1] + north.depth == pytest.approx(85.2)
+    assert all(w.dormers == 0 for w in museum.wings)

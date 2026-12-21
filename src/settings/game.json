@@ -5788,6 +5788,134 @@
         "doc": "Height of the low third-floor windows.",
         "source": "Measured on Wikimedia Commons, File:At_Musée_de_l'Ancien_Évêché,_Grenoble_2025_003.jpg (Mike Peel, CC BY-SA 4.0), scaled by the 14.6 m of the BD TOPO gutters"
       }
+    },
+    "museum": {
+      "wallColor": {
+        "value": "#d3c09c",
+        "unit": "colour",
+        "doc": "Warm limestone ashlar of the walls, and of the walls closing the roofs over the eaves.",
+        "source": "Colour picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0), #d3c09c on the north pavilion"
+      },
+      "jointColor": {
+        "value": "#c0ad8a",
+        "unit": "colour",
+        "doc": "Joints between the courses of the ashlar, and the shadow under the entablature.",
+        "source": "Colour picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
+      },
+      "plinthColor": {
+        "value": "#e1d8c8",
+        "unit": "colour",
+        "doc": "White stone of the tall plinth along the foot of the walls.",
+        "source": "Colour picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0), #e1d8c8"
+      },
+      "pilasterColor": {
+        "value": "#d9c7a4",
+        "unit": "colour",
+        "doc": "Pilasters between the bays, lit a little more than the walls behind them.",
+        "source": "Colour picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
+      },
+      "bandColor": {
+        "value": "#ddd0b4",
+        "unit": "colour",
+        "doc": "Bands between the storeys, the entablature under the eaves, the frames and the mullions of the windows.",
+        "source": "Colour picked in the sun on Wikimedia Commons, File:Ancien_musée-bibliothèque_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
+      },
+      "course": {
+        "value": 0.55,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Height of a course of the ashlar.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      },
+      "plinthHeight": {
+        "value": 3.8,
+        "unit": "m",
+        "min": 0,
+        "max": 6,
+        "doc": "Height of the white plinth above the ground, the building raised over the square.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      },
+      "pilasterWidth": {
+        "value": 1.0,
+        "unit": "m",
+        "min": 0,
+        "max": 2,
+        "doc": "Width of a pilaster between two bays.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      },
+      "bandHeight": {
+        "value": 1.2,
+        "unit": "m",
+        "min": 0,
+        "max": 2,
+        "doc": "Height of the entablature between the two storeys.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      },
+      "corniceHeight": {
+        "value": 1.5,
+        "unit": "m",
+        "min": 0.2,
+        "max": 3,
+        "doc": "Height of the entablature under the eaves.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      },
+      "bayLength": {
+        "value": 3.8,
+        "unit": "m",
+        "min": 2,
+        "max": 8,
+        "doc": "Length of a bay of the walls, one window on each storey; three across a pavilion.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM): 11.4 m"
+      },
+      "windowWidth": {
+        "value": 1.6,
+        "unit": "m",
+        "min": 0.5,
+        "max": 3,
+        "doc": "Width of a window inside its frame.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      },
+      "frame": {
+        "value": 0.25,
+        "unit": "m",
+        "min": 0,
+        "max": 1,
+        "doc": "Width of the stone frame around the windows.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      },
+      "lowerSill": {
+        "value": 3.9,
+        "unit": "m",
+        "min": 0,
+        "max": 6,
+        "doc": "Height of the sills of the tall ground-floor windows above the ground, over the plinth.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      },
+      "lowerHeight": {
+        "value": 3.8,
+        "unit": "m",
+        "min": 1,
+        "max": 6,
+        "doc": "Height of the tall ground-floor windows.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      },
+      "upperSill": {
+        "value": 13.2,
+        "unit": "m",
+        "min": 6,
+        "max": 16,
+        "doc": "Height of the sills of the upper windows above the ground, over the entablature between the storeys.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      },
+      "upperHeight": {
+        "value": 1.7,
+        "unit": "m",
+        "min": 1,
+        "max": 5,
+        "doc": "Height of the low upper windows, under the cornice.",
+        "source": "Measured on Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0), scaled by the 11.4 m of the north pavilion (OSM)"
+      }
     }
   },
   "audio": {

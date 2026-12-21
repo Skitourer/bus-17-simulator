@@ -1,11 +1,11 @@
 // @ts-check
 /**
  * Mansions drawn by hand (#298), from the `mansions` of data/grenoble/landmarks.json: the Hôtel de
- * Lesdiguières (1602), the Hôtel de préfecture de l'Isère (1866) and the former bishop's palace, the Musée de
- * l'Ancien Évêché. Walls on the whole outline and round its courts, each part up to the eaves of its wing with
- * a bay of windows on one to three storeys over a plinth: render with shutters, or ashlar between pilasters
- * under the bands of the storeys; or on one to four storeys over a banded ground floor, render with framed
- * windows; the slopes of the hipped roofs of its wings, of slate (of canal tiles over rusticated walls), cut
+ * Lesdiguières (1602), the Hôtel de préfecture de l'Isère (1866), the former bishop's palace, the Musée de
+ * l'Ancien Évêché, and the Musée-bibliothèque (1870). Walls on the whole outline and round its courts, each part
+ * up to the eaves of its wing with a bay of windows on one to three storeys over a plinth: render with
+ * shutters, or ashlar between pilasters under the bands of the storeys (the museum's on one or two storeys over
+ * a tall plinth); or on one to four storeys over a banded ground floor, render with framed windows; the slopes of the hipped roofs of its wings, of slate (of canal tiles over rusticated walls), cut
  * at the outline by the build, and the walls closing them where they are cut above the eaves; dormers with a
  * pediment along the facades;
  * a frontispiece of dressed stone with its arched doors, balcony and carved band, under a dormer with a
@@ -20,7 +20,7 @@ import { insideRings } from './ground.js';
 
 /**
  * @typedef {object} MansionData
- * @property {string} name @property {'render' | 'ashlar' | 'rusticated'} facade the drawing of the walls
+ * @property {string} name @property {'render' | 'ashlar' | 'rusticated' | 'museum'} facade the drawing of the walls
  *   and the cover of the roofs
  * @property {number[][]} outline [x, y] (m)
  * @property {{eave: number, storeys: number, along: number, line: number[][]}[]} walls the outline in parts
@@ -156,6 +156,7 @@ function mansion(ground, m, p) {
  */
 function facadeLook(facade, p) {
   if (facade === 'ashlar') return { bay: p.ashlar.bayLength, plain: p.ashlar.wallColor, roof: p.slateColor };
+  if (facade === 'museum') return { bay: p.museum.bayLength, plain: p.museum.wallColor, roof: p.slateColor };
   if (facade === 'rusticated')
     return { bay: p.rusticated.bayLength, plain: p.rusticated.wallColor, roof: p.rusticated.roofColor };
   return { bay: p.bayLength, plain: p.renderColor, roof: p.slateColor };
@@ -341,7 +342,8 @@ function shutteredWindow(g, x, y, height, p) {
  * @param {MansionSettings} p
  */
 function wallDrawing(facade, height, foot, count, p) {
-  if (facade === 'ashlar') return ashlarDrawing(height, foot, storeyRows(p.ashlar, count), p);
+  if (facade === 'ashlar') return ashlarDrawing(height, foot, storeyRows(p.ashlar, count), p.ashlar, p);
+  if (facade === 'museum') return ashlarDrawing(height, foot, museumRows(p.museum, count), p.museum, p);
   if (facade === 'rusticated') return rusticatedDrawing(height, foot, rusticatedRows(p.rusticated, count), p);
   return bayDrawing(height, foot, storeyRows(p, count), p);
 }
@@ -393,11 +395,11 @@ function rusticatedDrawing(height, foot, rows, p) {
  * A bay of ashlar between two pilasters (half of each at its sides) over a plinth: a framed casement on each
  * storey, a band between the storeys, the entablature under the eaves.
  * @param {number} height @param {number} foot @param {number[][]} rows sill and height of the windows of
- *   each storey @param {MansionSettings} p
+ *   each storey @param {MansionSettings['ashlar'] | MansionSettings['museum']} a the stones and their sizes
+ * @param {MansionSettings} p
  */
-function ashlarDrawing(height, foot, rows, p) {
-  const a = p.ashlar,
-    width = a.bayLength;
+function ashlarDrawing(height, foot, rows, a, p) {
+  const width = a.bayLength;
   const { c, g } = canvasOf(width, height, p.texel);
   ashlar(g, width, height, a.wallColor, a.course, a.jointColor, p.texel);
   g.fillStyle = a.plinthColor;
@@ -493,6 +495,22 @@ export function rusticatedRows(r, count) {
     [r.thirdSill, r.thirdHeight],
   ];
   if (count < 1 || count > rows.length) throw new Error(`rusticated walls of ${count} storeys`);
+  return rows.slice(0, count);
+}
+
+/**
+ * The sill and the height of the windows of each storey of the museum's walls, from the ground up: the tall
+ * ground-floor windows alone (the galleries), or the low upper windows over them (#298).
+ * @param {Pick<MansionSettings['museum'], 'lowerSill' | 'lowerHeight' | 'upperSill' | 'upperHeight'>} m
+ * @param {number} count 1 or 2
+ * @returns {number[][]}
+ */
+export function museumRows(m, count) {
+  const rows = [
+    [m.lowerSill, m.lowerHeight],
+    [m.upperSill, m.upperHeight],
+  ];
+  if (count < 1 || count > rows.length) throw new Error(`museum walls of ${count} storeys`);
   return rows.slice(0, count);
 }
 
