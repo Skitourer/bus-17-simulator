@@ -2,8 +2,8 @@
 /**
  * Landmarks drawn by hand (#16), from data/grenoble/landmarks.json (tools/build_landmarks.py): the Tour
  * Perret, the walls of the Bastille fortifications and the Bastille cable car with its two trains of
- * spherical cabins, the Stade des Alpes, the city gates, the Halle Sainte-Claire and the Basilique Saint-Joseph
- * (#298). The buildings of the BD TOPO at the place of the tower, of the monuments, the stadiums, the gates,
+ * spherical cabins, the Stade des Alpes, the city gates, the Halle Sainte-Claire, the Basilique Saint-Joseph
+ * and the Chapelle Sainte-Marie-d'en-Bas (#298). The buildings of the BD TOPO at the place of the tower, of the monuments, the stadiums, the gates,
  * the halls and the churches are left out (see `skips`).
  */
 import * as THREE from 'three';
