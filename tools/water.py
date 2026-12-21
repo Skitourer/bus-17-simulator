@@ -11,7 +11,7 @@ import numpy as np
 import shapely
 from shapely import LineString, MultiLineString, Polygon, box
 from shapely.geometry.base import BaseGeometry
-from shapes import FloatArray, clip, intersections, intersects, polygon_parts
+from shapes import FloatArray, clip, contains_properly, intersections, intersects, polygon_parts
 from streets import grid_triangles
 
 MIN_AREA = 20.0  # m2: smaller OSM water areas (fountains, basins) are left painted on the ground
@@ -152,18 +152,25 @@ def water_cut(
     Returns the wet triangle indices (in grid_triangles order: every cell's first triangle, then every
     cell's second), the water pieces, and the dry pieces of the wet triangles (drawn instead of them).
     """
-    tris = grid_triangles(ox, oy, n, step)
     shapely.prepare(area)
-    hit = np.flatnonzero(intersects(area, tris))
     wet: list[int] = []
     water: list[Polygon] = []
     dry: list[Polygon] = []
+    # most tiles are dry: one test of the whole tile spares the test of each of its triangles
+    if not area.intersects(box(ox, oy, ox + (n - 1) * step, oy + (n - 1) * step)):
+        return wet, water, dry
+    tris = grid_triangles(ox, oy, n, step)
+    hit = np.flatnonzero(intersects(area, tris))
+    # a triangle inside the water leaves no dry piece: the difference is only cut on the banks
+    inside = set(hit[contains_properly(area, tris[hit])].tolist())
     for k, geom in zip(hit, intersections(tris[hit], area), strict=True):
         wet_parts = [p for p in polygon_parts(geom) if p.area > MIN_PIECE]
         if not wet_parts:
             continue
         wet.append(int(k))
         water += wet_parts
+        if k in inside:
+            continue
         rest = tris[k].difference(area)
         dry += [p for p in polygon_parts(rest) if p.area > MIN_PIECE]
     return wet, water, dry

@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from shapely import LineString, MultiPoint, Point, Polygon
+from shapely import LineString, MultiPoint, MultiPolygon, Point, Polygon
 from streets import SIDEWALK, Profile, RoadEdge
 from terraces import (
     TERRACE_PAD,
@@ -66,6 +66,16 @@ def test_terraces_stop_before_junctions_and_stay_where_the_roads_are_close() -> 
         pytest.approx((65 - TERRACE_PAD, 95.0), abs=1.0),
         pytest.approx((105.0, 135 + TERRACE_PAD), abs=1.0),
     ]
+
+
+def test_junctions_far_from_a_road_change_none_of_its_terraces() -> None:
+    # outside only measures the junctions around each stretch: the others must not count
+    low, high = straight(1, 2, 0.0, 100.0, 100.0), straight(3, 4, 10.0, 102.0, 102.0)
+    near = Polygon([(-5, 0), (5, 0), (5, 20), (-5, 20)])
+    far = Polygon([(5000, 0), (5010, 0), (5010, 20), (5000, 20)])
+    alone = terrace_runs([low[0], high[0]], [low[1], high[1]], near)
+    assert len(alone) == 2
+    assert terrace_runs([low[0], high[0]], [low[1], high[1]], MultiPolygon([far, near])) == alone
 
 
 def test_runs_merge_and_stay_on_the_road() -> None:
