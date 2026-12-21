@@ -1,16 +1,18 @@
 """Landmarks drawn by hand in the game (#16): the Bastille cable car, the walls and buildings of the Bastille
 fort and the stations, the Tour Perret, the Collégiale Saint-André, the cathedral and the town hall, and
-the Stade des Alpes, the Porte de France, the Porte Saint-Laurent, the Halle Sainte-Claire, the Basilique
-Saint-Joseph and the Chapelle Sainte-Marie-d'en-Bas (#298), read from OpenStreetMap
+the Stade des Alpes, the Porte de France, the Porte Saint-Laurent, the Halle Sainte-Claire, the churches
+and the Hôtel de Lesdiguières (#298), read from OpenStreetMap
 elements with wall heights from the IGN BD TOPO. Pure functions; local frame in metres."""
 
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 from geo import Point, Projection, join_rings
-from shapely import LineString, MultiPolygon, Polygon
+from shapely import LineString, MultiPolygon, Polygon, unary_union
+from shapely import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
 
 # OSM ways and node of the landmarks (stable identifiers, checked on 2026-11-28)
@@ -879,5 +881,381 @@ def churches(
             parts = [record['outline'], *([record['portal']['ring']] if record['portal'] else [])]
             parts += [record['steps']] if record['steps'] else []
             if any(Polygon(ring).intersects(keep_out) for ring in parts):
+                raise ValueError(f'{record["name"]}: over a road or a track')
+    return out
+
+
+@dataclass(frozen=True)
+class Wing:
+    """A wing of a mansion under a hipped roof of one pitch on its four sides: a rectangle on the facade line
+    from the OSM node `face[0]` to `face[1]` of the outline, `depth` into the outline. Its `span` (m along
+    the face from the first node; None: the whole face) bounds its dormers; its roof `reach`es past the span
+    at both ends (m), to run into the roof of a neighbouring wing. The roof rises to `ridge`, and `dormers`
+    stand evenly along the span on its facade slope, where the facade is a wall of the outline (m)."""
+
+    face: tuple[int, int]
+    depth: float
+    ridge: float
+    span: tuple[float, float] | None = None
+    reach: tuple[float, float] = (0.0, 0.0)
+    dormers: int = 0
+
+
+@dataclass(frozen=True)
+class RoundTower:
+    """A round tower against a mansion, the outline curving around it from the OSM node `arc[0]` to `arc[1]`:
+    its circle passes through both, its centre outside the outline; a base of other stone up to `base`, its
+    walls up to `wall`, a cone up to `top` (m)."""
+
+    arc: tuple[int, int]
+    radius: float
+    base: float
+    wall: float
+    top: float
+
+
+@dataclass(frozen=True)
+class Frontispiece:
+    """A bay of dressed stone standing `depth` out of the facade from the OSM node `face[0]` to `face[1]`,
+    over `span` (m along it from the first node), up to the eaves, under a dormer with a clock."""
+
+    face: tuple[int, int]
+    span: tuple[float, float]
+    depth: float
+
+
+@dataclass(frozen=True)
+class Mansion:
+    """A mansion drawn by hand: walls on the whole OSM outline up to `eave`, its wings under hipped roofs that
+    stay inside the outline (out to the eaves, never over a neighbouring building), round towers, and a
+    frontispiece (m)."""
+
+    name: str
+    osm: tuple[str, int]
+    eave: float
+    wings: tuple[Wing, ...]
+    towers: tuple[RoundTower, ...] = ()
+    frontispiece: Frontispiece | None = None
+
+
+# The Hôtel de Lesdiguières, begun in 1602 by Pierre La Cuisse for François de Bonne, duc de Lesdiguières,
+# the town hall of Grenoble from 1719 to 1967; its slate roofs, the Créqui wing with its balcony and the
+# clock on its roof, and the Tour de la Trésorerie at its corner (Wikipédia FR, Hôtel de Lesdiguières;
+# Mérimée PA38000042). OSM way 32521582: the garden block faces the Jardin de Ville from node 365715037
+# (south) to node 713845657, the north-west wing the garden from node 365715422 to node 365715415, the
+# street range the rue Hector-Berlioz from the tower (node 365715352) to node 365715345. One BD TOPO block
+# covers it, 16.8 m to the gutters: the eaves. The rest is scaled on Wikimedia Commons,
+# File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0) by those 16.8 m, with the bays
+# of the postcard File:Grenoble_hotel_ville_Hôtel_de_Lesdiguières_(23349719929).jpg (Léo Mabmacien,
+# CC BY-SA 2.0): the garden block is twelve bays of 3.9 m, a pavilion of three at each end under a roof
+# 2 m higher, and the white frontispiece of three bays beside the north pavilion. The tower, round in its
+# notch of the outline (nodes 365715352 to 10015781521), is scaled on its windows on
+# File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0): 6.6 m across, its walls 2.5
+# times that, its cone once, white limestone up to 10 m under the yellow molasse.
+LESDIGUIERES_GARDEN = (365715037, 713845657)
+HOTEL_DE_LESDIGUIERES = Mansion(
+    'Hôtel de Lesdiguières',
+    ('way', 32521582),
+    16.8,
+    (
+        Wing(LESDIGUIERES_GARDEN, 16.2, 27.5, (0.0, 11.8), dormers=1),
+        Wing(LESDIGUIERES_GARDEN, 16.2, 25.5, (11.8, 35.4), (8.0, 8.0), dormers=4),
+        Wing(LESDIGUIERES_GARDEN, 16.2, 27.5, (35.4, 47.3), dormers=1),
+        Wing((365715422, 365715415), 20.0, 26.0, (0.0, 40.0), (6.0, 0.0), dormers=6),
+        Wing((365715352, 365715345), 9.0, 21.5, (0.0, 19.0), (0.0, 6.0), dormers=4),
+        Wing((365715239, 365715330), 7.0, 21.0),
+    ),
+    (RoundTower((365715352, 10015781521), 3.3, 10.0, 17.0, 23.6),),
+    # on the wall from node 713845659, which the straight garden facade misses by 0.7 m
+    Frontispiece((713845659, 713845657), (-2.3, 9.5), 0.3),
+)
+MANSIONS = (HOTEL_DE_LESDIGUIERES,)
+MANSION_OVERHANG = 0.4  # m, the eaves out of the walls (churches.eaveOverhang of game.json)
+# m, a dormer stands on the facade where the outline runs this close to it: the walls of the cadastre bend
+# by up to 0.7 m off the straight facade of a wing (Hôtel de Lesdiguières, node 713845659)
+ON_WALL = 1.0
+# m up the slope from the facade: a dormer runs back to here (mansions.dormerHeight + dormerGable of
+# game.json over a pitch of 1), its own roof the highest all the way
+DORMER_REACH = 3.0
+DORMER_HALF = 1.0  # m, half the width of a dormer (mansions.dormerWidth) and its little overhang
+NEIGHBOUR_GAP = 0.3  # m, a BD TOPO building this close to an outline stands against it
+
+
+def node_point(element: dict[str, Any], node: int, to_xy: Projection) -> Point:
+    """The local point of one node of an OSM way."""
+    nodes: list[int] = element['nodes']
+    if node not in nodes:
+        raise ValueError(f'node {node} is not on way {element["id"]}')
+    return geometry(element, to_xy)[nodes.index(node)]
+
+
+def face_frame(
+    element: dict[str, Any], face: tuple[int, int], to_xy: Projection
+) -> tuple[Point, Point, Point, float]:
+    """The facade from the first node to the second: its start, unit direction, unit normal into the outline
+    and length."""
+    a, b = (node_point(element, n, to_xy) for n in face)
+    length = math.dist(a, b)
+    d = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+    n = (d[1], -d[0])
+    middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    if not Polygon(geometry(element, to_xy)).contains(ShapelyPoint(middle[0] + n[0], middle[1] + n[1])):
+        n = (-n[0], -n[1])
+    return a, d, n, length
+
+
+def hipped_faces(
+    corners: Sequence[Point], eave: float, ridge: float
+) -> list[tuple[list[Point], Callable[[float, float], float]]]:
+    """The four slopes of a hipped roof of one pitch over a rectangle (corner 0 to 1 a long or short side):
+    each its outline in plan and its height, the eaves at `eave` on the sides, up to `ridge`; out of the
+    rectangle the slopes go on down."""
+    o = corners[0]
+    sa, sb = math.dist(corners[0], corners[1]), math.dist(corners[0], corners[3])
+    a = ((corners[1][0] - o[0]) / sa, (corners[1][1] - o[1]) / sa)
+    b = ((corners[3][0] - o[0]) / sb, (corners[3][1] - o[1]) / sb)
+    half = min(sa, sb) / 2
+    pitch = (ridge - eave) / half
+    centre = ((corners[0][0] + corners[2][0]) / 2, (corners[0][1] + corners[2][1]) / 2)
+
+    def at(s: float, w: float) -> Point:
+        return (o[0] + a[0] * s + b[0] * w, o[1] + a[1] * s + b[1] * w)
+
+    # the ridge, from one end to the other along the long side (a point over a square)
+    if sa >= sb:
+        r0, r1 = at(half, half), at(sa - half, half)
+        ends = (r0, r1, r1, r0)  # the end of the ridge nearest each corner
+    else:
+        r0, r1 = at(half, half), at(half, sb - half)
+        ends = (r0, r0, r1, r1)
+    out: list[tuple[list[Point], Callable[[float, float], float]]] = []
+    for k in range(4):
+        p, q = corners[k], corners[(k + 1) % 4]
+        # the slope rising from the side p-q: the height grows with the distance from that side
+        ex, ey = q[0] - p[0], q[1] - p[1]
+        side = math.hypot(ex, ey)
+        nx, ny = -ey / side, ex / side
+        if (centre[0] - p[0]) * nx + (centre[1] - p[1]) * ny < 0:
+            nx, ny = -nx, -ny
+        top = [ends[(k + 1) % 4], ends[k]] if ends[k] != ends[(k + 1) % 4] else [ends[k]]
+        ring = [p, q, *top]
+        out.append(
+            (
+                ring,
+                lambda x, y, p=p, nx=nx, ny=ny: eave + pitch * ((x - p[0]) * nx + (y - p[1]) * ny),
+            )
+        )
+    return out
+
+
+def neighbours_of(outline: Polygon, bd: Sequence[Footprint]) -> BaseGeometry:
+    """The BD TOPO buildings against an outline but not inside it: its roofs never reach over them."""
+    near = [b.polygon for b in bd if b.polygon.distance(outline) < NEIGHBOUR_GAP]
+    return unary_union([p for p in near if not outline.contains(p.representative_point())])
+
+
+def roof_of(
+    wing: Wing, element: dict[str, Any], eave: float, clip: BaseGeometry, to_xy: Projection
+) -> tuple[list[list[list[float]]], list[list[list[float]]], float]:
+    """The slopes of one wing out to its eaves, cut by `clip` ([[x, y, z], ...] each, planar); the walls
+    closing them where a cut leaves them above the eaves (four corners up from the eaves); and their pitch."""
+    a, d, n, length = face_frame(element, wing.face, to_xy)
+    s0, s1 = wing.span if wing.span is not None else (0.0, length)
+    s0, s1 = s0 - wing.reach[0], s1 + wing.reach[1]
+    pitch = (wing.ridge - eave) / (min(s1 - s0, wing.depth) / 2)
+    o = MANSION_OVERHANG
+
+    def at(s: float, w: float) -> Point:
+        return (a[0] + d[0] * s + n[0] * w, a[1] + d[1] * s + n[1] * w)
+
+    corners = [at(s0 - o, -o), at(s1 + o, -o), at(s1 + o, wing.depth + o), at(s0 - o, wing.depth + o)]
+    low = eave - pitch * o
+    slopes: list[list[list[float]]] = []
+    closing: list[list[list[float]]] = []
+    boundary = clip.boundary
+    for ring, height in hipped_faces(corners, low, wing.ridge):
+        cut = Polygon(ring).intersection(clip)
+        for part in getattr(cut, 'geoms', [cut]):
+            if not isinstance(part, Polygon) or part.area < 0.01:
+                continue
+            points = [(round(x, 1), round(y, 1)) for x, y in list(part.exterior.coords)[:-1]]
+            face = [[x, y, round(height(x, y), 2)] for x, y in points]
+            slopes.append(face)
+            for k, p in enumerate(face):
+                q = face[(k + 1) % len(face)]
+                middle = ShapelyPoint((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+                if max(p[2], q[2]) > low + 0.05 and boundary.distance(middle) < 0.05:
+                    closing.append([[p[0], p[1], low], [q[0], q[1], low], q, p])
+    return slopes, closing, pitch
+
+
+def roof_top(slopes: Sequence[Sequence[Sequence[float]]], point: Point) -> float | None:
+    """The height of the highest of the planar slopes over a point, None when none is over it."""
+    top: float | None = None
+    for face in slopes:
+        if not Polygon([(x, y) for x, y, _ in face]).contains(ShapelyPoint(point)):
+            continue
+        # the plane through the first corner, the one farthest from it and the one farthest off their line
+        x0, y0, z0 = face[0]
+        x1, y1, z1 = max(face, key=lambda c: math.dist(c[:2], (x0, y0)))
+        x2, y2, z2 = max(face, key=lambda c: abs((x1 - x0) * (c[1] - y0) - (y1 - y0) * (c[0] - x0)))
+        det = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+        gx = ((z1 - z0) * (y2 - y0) - (z2 - z0) * (y1 - y0)) / det
+        gy = ((x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0)) / det
+        z = z0 + gx * (point[0] - x0) + gy * (point[1] - y0)
+        top = z if top is None else max(top, z)
+    return top
+
+
+def on_wall(outline: Polygon, point: Point, direction: Point) -> bool:
+    """Whether a point lies within ON_WALL of an edge of the outline running along `direction` (a unit
+    vector), within 15 degrees."""
+    ring = list(outline.exterior.coords)
+    for p, q in pairwise(ring):
+        length = math.dist(p, q)
+        if length == 0:
+            continue
+        along = abs((q[0] - p[0]) * direction[0] + (q[1] - p[1]) * direction[1]) / length
+        if along > math.cos(math.radians(15)) and LineString([p, q]).distance(ShapelyPoint(point)) < ON_WALL:
+            return True
+    return False
+
+
+def dormers_of(
+    wing: Wing,
+    element: dict[str, Any],
+    pitch: float,
+    walls: tuple[Polygon, Polygon | None],
+    roofs: tuple[float, Callable[[Point], tuple[float | None, float | None]]],
+    to_xy: Projection,
+) -> list[dict[str, Any]]:
+    """The dormers of a wing, evenly along its span on the facade: {at: [x, y] the foot of the front on the
+    facade, out: [x, y] the unit normal out of it, pitch of the slope}; none where the facade is no wall of
+    the outline, nor on the frontispiece, which carries its clock (`walls`: the outline and the
+    frontispiece), nor where the slope behind it is cut, turns into a hip or lies under the roof of another
+    wing (`roofs`: the eaves, and the heights of the roof of the wing and of the others over a point)."""
+    a, d, n, length = face_frame(element, wing.face, to_xy)
+    s0, s1 = wing.span if wing.span is not None else (0.0, length)
+    outline, front = walls
+    eave, heights = roofs
+
+    def on_slope(x: float, y: float, w: float) -> bool:
+        mine, over = heights((x, y))
+        if mine is None or mine < eave + pitch * w - 0.05:
+            return False
+        return over is None or over <= mine + 0.05
+
+    out: list[dict[str, Any]] = []
+    for k in range(wing.dormers):
+        s = s0 + (k + 0.5) * (s1 - s0) / wing.dormers
+        foot = (a[0] + d[0] * s, a[1] + d[1] * s)
+        if not on_wall(outline, foot, d):
+            continue
+        if front is not None and front.distance(ShapelyPoint(foot)) < ON_WALL:
+            continue
+        probes = [(s + side, w) for side in (-DORMER_HALF, DORMER_HALF) for w in (1.0, DORMER_REACH)]
+        if not all(on_slope(a[0] + d[0] * u + n[0] * w, a[1] + d[1] * u + n[1] * w, w) for u, w in probes):
+            continue
+        out.append(
+            {
+                'at': [round(foot[0], 1), round(foot[1], 1)],
+                'out': [round(-n[0], 3), round(-n[1], 3)],
+                'pitch': round(pitch, 3),
+            }
+        )
+    return out
+
+
+def round_tower(
+    tower: RoundTower, element: dict[str, Any], outline: Polygon, to_xy: Projection
+) -> dict[str, Any]:
+    """A round tower: {centre: [x, y], radius, base, wall, top}, its circle through both ends of its arc of
+    the outline, its centre on the side away from the outline."""
+    p, q = (node_point(element, n, to_xy) for n in tower.arc)
+    half = math.dist(p, q) / 2
+    if half > tower.radius:
+        raise ValueError(f'{tower.radius} m is too small a radius for the arc of {2 * half:.1f} m')
+    middle = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+    nx, ny = (q[1] - p[1]) / (2 * half), -(q[0] - p[0]) / (2 * half)
+    rise = math.sqrt(tower.radius**2 - half**2)
+    centres = [(middle[0] + nx * rise * k, middle[1] + ny * rise * k) for k in (1, -1)]
+    centre = max(centres, key=lambda c: outline.distance(ShapelyPoint(c)))
+    return {
+        'centre': [round(centre[0], 1), round(centre[1], 1)],
+        'radius': tower.radius,
+        'base': tower.base,
+        'wall': tower.wall,
+        'top': tower.top,
+    }
+
+
+def frontispiece_of(front: Frontispiece, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
+    """The frontispiece: {ring: four corners, its front from corner 0 to 1 and its back on the facade,
+    clock: {at: [x, y] on the facade, out: [x, y] unit normal out of it}}."""
+    a, d, n, _ = face_frame(element, front.face, to_xy)
+
+    def at(s: float, w: float) -> list[float]:
+        return [round(a[0] + d[0] * s + n[0] * w, 1), round(a[1] + d[1] * s + n[1] * w, 1)]
+
+    s0, s1 = front.span
+    return {
+        'ring': [at(s0, -front.depth), at(s1, -front.depth), at(s1, 0), at(s0, 0)],
+        'clock': {'at': at((s0 + s1) / 2, 0), 'out': [round(-n[0], 3), round(-n[1], 3)]},
+    }
+
+
+def mansion_record(
+    mansion: Mansion, element: dict[str, Any], to_xy: Projection, bd: Sequence[Footprint]
+) -> dict[str, Any]:
+    """The mansion document: {name, outline, eave, roofs: [[[x, y, z], ...]] planar slopes, closing: walls
+    over the eaves where a slope is cut, [[x, y, z] x 4], dormers, front (the frontispiece) or None,
+    towers}."""
+    outline = Polygon(geometry(element, to_xy))
+    clip = outline.buffer(MANSION_OVERHANG, join_style='mitre').difference(neighbours_of(outline, bd))
+    record: dict[str, Any] = {
+        'name': mansion.name,
+        'outline': ring_of(outline.simplify(0.05), f'{mansion.name}: the walls'),
+        'eave': mansion.eave,
+        'roofs': [],
+        'closing': [],
+        'dormers': [],
+        'front': None,
+        'towers': [round_tower(t, element, outline, to_xy) for t in mansion.towers],
+    }
+    if mansion.frontispiece is not None:
+        record['front'] = frontispiece_of(mansion.frontispiece, element, to_xy)
+    front = Polygon(record['front']['ring']) if record['front'] else None
+    roofs = [roof_of(wing, element, mansion.eave, clip, to_xy) for wing in mansion.wings]
+    for k, (wing, (slopes, closing, pitch)) in enumerate(zip(mansion.wings, roofs, strict=True)):
+        record['roofs'] += slopes
+        record['closing'] += closing
+        others = [face for j, (faces, _, _) in enumerate(roofs) if j != k for face in faces]
+
+        def heights(
+            point: Point, own: list[list[list[float]]] = slopes, others: list[Any] = others
+        ) -> tuple[float | None, float | None]:
+            return roof_top(own, point), roof_top(others, point)
+
+        walls = (outline, front)
+        record['dormers'] += dormers_of(wing, element, pitch, walls, (mansion.eave, heights), to_xy)
+    return record
+
+
+def mansions(
+    elements: Sequence[dict[str, Any]],
+    to_xy: Projection,
+    bd: Sequence[Footprint],
+    keep_out: BaseGeometry | None = None,
+) -> list[dict[str, Any]]:
+    """The mansions drawn by hand whose outline is among the elements; with `keep_out` (carriageway, tram
+    tracks), a mansion is refused if its outline, its towers or its frontispiece overlap it."""
+    by_key = {(e['type'], e['id']): e for e in elements}
+    out = [mansion_record(m, by_key[m.osm], to_xy, bd) for m in MANSIONS if m.osm in by_key]
+    if keep_out is not None:
+        for record in out:
+            parts = [Polygon(record['outline'])]
+            parts += [ShapelyPoint(t['centre']).buffer(t['radius']) for t in record['towers']]
+            parts += [Polygon(record['front']['ring'])] if record['front'] else []
+            if any(part.intersects(keep_out) for part in parts):
                 raise ValueError(f'{record["name"]}: over a road or a track')
     return out

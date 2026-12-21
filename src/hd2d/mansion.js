@@ -1,0 +1,474 @@
+// @ts-check
+/**
+ * Mansions drawn by hand (#298), from the `mansions` of data/grenoble/landmarks.json: the Hôtel de
+ * Lesdiguières (1602). Render walls on the whole outline with a bay of shuttered windows on three storeys
+ * over a stone plinth; the slate slopes of the hipped roofs of its wings, cut at the outline by the build,
+ * and the walls closing them where they are cut above the eaves; dormers with a pediment along the facades;
+ * a frontispiece of dressed stone with its arched doors, balcony and carved band, under a dormer with a
+ * clock; round towers of two stones under a slate cone.
+ */
+import * as THREE from 'three';
+import { archedOpening, ashlar, canvasOf, clockOn, lambert, runningLengths, textured } from './drawing.js';
+import { insideRings } from './ground.js';
+
+/** @typedef {import('./ground.js').Ground} Ground */
+/** @typedef {import('../settings/settings.js').Settings['mansions']} MansionSettings */
+
+/**
+ * @typedef {object} MansionData
+ * @property {string} name @property {number[][]} outline [x, y] (m) @property {number} eave top of the walls (m)
+ * @property {number[][][]} roofs planar slopes, [[x, y, z], ...] (m)
+ * @property {number[][][]} closing walls over the eaves where a slope is cut, four corners [x, y, z]
+ * @property {{at: number[], out: number[], pitch: number}[]} dormers the foot of each on its facade, the unit
+ *   normal out of it and the pitch of the slope behind it
+ * @property {{ring: number[][], clock: {at: number[], out: number[]}} | null} front the frontispiece: four
+ *   corners, its front from corner 0 to 1, its back on the facade; the foot of its clock on the facade
+ * @property {{centre: number[], radius: number, base: number, wall: number, top: number}[]} towers round
+ *   towers: the top of the base of other stone, of the walls and of the cone (m)
+ */
+
+/**
+ * Whether a point lies in a mansion or one of its towers (its building of the data is then left out).
+ * @param {MansionData[]} mansions @param {number} x @param {number} y
+ */
+export function insideMansion(mansions, x, y) {
+  return mansions.some(
+    (m) =>
+      insideRings([m.outline.flat()], x, y) ||
+      m.towers.some((t) => Math.hypot(x - t.centre[0], y - t.centre[1]) < t.radius),
+  );
+}
+
+/**
+ * The outline of a dormer with a clock, from its left foot over its scrolls to its top and down to its
+ * right foot: [across from the middle, height] (m).
+ * @param {number} width at its feet @param {number} height
+ * @returns {number[][]}
+ */
+export function cartouche(width, height) {
+  const half = width / 2;
+  // one side, from the foot up: the scroll curls in, then the shoulder rounds up to the crown
+  const side = [
+    [half, 0],
+    [half, height * 0.2],
+    [half * 0.7, height * 0.35],
+    [half * 0.62, height * 0.6],
+    [half * 0.45, height * 0.82],
+    [half * 0.2, height * 0.96],
+  ];
+  return [...side.map(([u, z]) => [-u, z]), [0, height], ...side.reverse()];
+}
+
+/**
+ * Every mansion in one group.
+ * @param {Ground} ground @param {MansionData[]} mansions @param {MansionSettings} p
+ */
+export function buildMansions(ground, mansions, p) {
+  const group = new THREE.Group();
+  for (const m of mansions) group.add(mansion(ground, m, p));
+  return group;
+}
+
+/** @param {number[]} P @param {number[][]} q */
+const quad = (P, q) => P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
+
+/**
+ * One mansion.
+ * @param {Ground} ground @param {MansionData} m @param {MansionSettings} p
+ */
+function mansion(ground, m, p) {
+  const low = Math.min(...m.outline.map(([x, y]) => ground.h(x, y)));
+  const base = -0.5;
+  const v = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => [x, low + z, -y];
+
+  // the walls, a bay of the drawing repeated along the outline
+  /** @type {{P: number[], U: number[]}} */ const walls = { P: [], U: [] };
+  const lengths = runningLengths(m.outline);
+  m.outline.forEach(([x0, y0], k) => {
+    const [x1, y1] = m.outline[(k + 1) % m.outline.length];
+    quad(walls.P, [v(x0, y0, base), v(x1, y1, base), v(x1, y1, m.eave), v(x0, y0, m.eave)]);
+    const u0 = lengths[k] / p.bayLength,
+      u1 = lengths[k + 1] / p.bayLength;
+    walls.U.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
+  });
+
+  // the slate: the tops of the walls under the roofs, the slopes as the build cut them
+  /** @type {number[]} */ const slate = [];
+  /** @type {number[]} */ const render = [];
+  /** @type {number[]} */ const stone = [];
+  const flat = m.outline.map(([x, y]) => new THREE.Vector2(x, y));
+  for (const t of THREE.ShapeUtils.triangulateShape(flat, []))
+    for (const i of t) slate.push(...v(m.outline[i][0], m.outline[i][1], m.eave));
+  for (const face of m.roofs) {
+    const plan = face.map(([x, y]) => new THREE.Vector2(x, y));
+    for (const t of THREE.ShapeUtils.triangulateShape(plan, []))
+      for (const i of t) slate.push(...v(face[i][0], face[i][1], face[i][2]));
+  }
+  for (const q of m.closing)
+    quad(
+      render,
+      q.map(([x, y, z]) => v(x, y, z)),
+    );
+
+  /** @type {{P: number[], U: number[]}} */ const dormerFronts = { P: [], U: [] };
+  for (const d of m.dormers) dormer(d, m.eave, v, dormerFronts, slate, render, p);
+
+  const group = new THREE.Group();
+  group.add(
+    textured(walls, bayDrawing(m.eave - base, -base, p), true),
+    textured(dormerFronts, dormerDrawing(p)),
+  );
+  if (m.front) group.add(...frontispiece(m.front, m.eave, base, v, stone, p));
+  for (const t of m.towers) group.add(tower(t, base, v, slate, p));
+  group.add(lambert(slate, p.slateColor, true), lambert(render, p.renderColor, true));
+  if (stone.length) group.add(lambert(stone, p.stoneColor, true));
+  return group;
+}
+
+/**
+ * A dormer on the slope behind its foot: the front with its pediment (drawn), the cheeks down to the slope
+ * and its small gabled roof running back into the slope.
+ * @param {MansionData['dormers'][number]} d @param {number} eave
+ * @param {(x: number, y: number, z: number) => number[]} v @param {{P: number[], U: number[]}} fronts
+ * @param {number[]} slate @param {number[]} render @param {MansionSettings} p
+ */
+function dormer(d, eave, v, fronts, slate, render, p) {
+  const [ox, oy] = d.out;
+  const half = p.dormerWidth / 2,
+    tall = p.dormerHeight,
+    gable = p.dormerGable;
+  const z0 = eave + d.pitch * p.dormerSetback;
+  /** `w` back from the facade into the roof, `s` across to the left seen from outside, at z */
+  const at = (/** @type {number} */ w, /** @type {number} */ s, /** @type {number} */ z) =>
+    v(d.at[0] - ox * w - oy * s, d.at[1] - oy * w + ox * s, z);
+  const front = p.dormerSetback,
+    back = front + (tall + gable) / d.pitch;
+  const contour = [
+    [-half, 0],
+    [half, 0],
+    [half, tall],
+    [0, tall + gable],
+    [-half, tall],
+  ].map(([s, z]) => new THREE.Vector2(s, z));
+  for (const t of THREE.ShapeUtils.triangulateShape(contour, []))
+    for (const i of t) {
+      const q = contour[i];
+      fronts.P.push(...at(front, q.x, z0 + q.y));
+      fronts.U.push((q.x + half) / p.dormerWidth, q.y / (tall + gable));
+    }
+  // the cheeks: from the front down the slope to where it reaches their top
+  const reach = front + tall / d.pitch;
+  for (const s of [-half, half])
+    render.push(...at(front, s, z0), ...at(front, s, z0 + tall), ...at(reach, s, z0 + tall));
+  const o = p.dormerOverhang;
+  for (const s of [-half - o, half + o])
+    quad(slate, [
+      at(front - o, s, z0 + tall - (gable * o) / half),
+      at(back, s, z0 + tall - (gable * o) / half),
+      at(back, 0, z0 + tall + gable),
+      at(front - o, 0, z0 + tall + gable),
+    ]);
+}
+
+/**
+ * The frontispiece: a block of dressed stone standing out of the facade up to the cornice, its drawn front,
+ * and the dormer with its clock standing on the cornice over its middle.
+ * @param {NonNullable<MansionData['front']>} f @param {number} eave @param {number} base
+ * @param {(x: number, y: number, z: number) => number[]} v @param {number[]} stone @param {MansionSettings} p
+ */
+function frontispiece(f, eave, base, v, stone, p) {
+  const [c0, c1, c2, c3] = f.ring;
+  const top = eave + p.corniceHeight;
+  // the sides and the top of the block
+  for (const [a, b] of [
+    [c1, c2],
+    [c3, c0],
+  ])
+    quad(stone, [v(a[0], a[1], base), v(b[0], b[1], base), v(b[0], b[1], top), v(a[0], a[1], top)]);
+  quad(stone, [v(c0[0], c0[1], top), v(c1[0], c1[1], top), v(c2[0], c2[1], top), v(c3[0], c3[1], top)]);
+  const width = Math.hypot(c1[0] - c0[0], c1[1] - c0[1]);
+  const [ox, oy] = f.clock.out;
+  // a hair out of the block, so that the drawing does not flicker with its front
+  const e = p.texel / 4;
+  /** @type {{P: number[], U: number[]}} */ const face = { P: [], U: [] };
+  quad(face.P, [
+    v(c0[0] + ox * e, c0[1] + oy * e, base),
+    v(c1[0] + ox * e, c1[1] + oy * e, base),
+    v(c1[0] + ox * e, c1[1] + oy * e, top),
+    v(c0[0] + ox * e, c0[1] + oy * e, top),
+  ]);
+  face.U.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+
+  // the dormer with the clock, its front over the front of the block
+  const depth = Math.hypot(c3[0] - c0[0], c3[1] - c0[1]);
+  const at = (/** @type {number} */ w, /** @type {number} */ s, /** @type {number} */ z) =>
+    v(f.clock.at[0] + ox * (depth + e - w) - oy * s, f.clock.at[1] + oy * (depth + e - w) + ox * s, z);
+  const outline = cartouche(p.clockWidth, p.clockHeight);
+  const shape = outline.map(([s, z]) => new THREE.Vector2(s, z));
+  const triangles = THREE.ShapeUtils.triangulateShape(shape, []);
+  /** @type {{P: number[], U: number[]}} */ const clock = { P: [], U: [] };
+  for (const t of triangles)
+    for (const i of t) {
+      const q = shape[i];
+      clock.P.push(...at(0, q.x, top + q.y));
+      clock.U.push(q.x / p.clockWidth + 0.5, q.y / p.clockHeight);
+      stone.push(...at(p.clockDepth, q.x, top + q.y));
+    }
+  for (let k = 0; k + 1 < outline.length; k++) {
+    const [s0, z0] = outline[k],
+      [s1, z1] = outline[k + 1];
+    quad(stone, [
+      at(0, s0, top + z0),
+      at(0, s1, top + z1),
+      at(p.clockDepth, s1, top + z1),
+      at(p.clockDepth, s0, top + z0),
+    ]);
+  }
+  return [
+    textured(face, frontDrawing(width, top - base, -base, eave, p)),
+    textured(clock, clockDrawing(outline, p)),
+  ];
+}
+
+/**
+ * A round tower: the walls of two stones, drawn round it, and its cone of slate with a finial (added to
+ * `slate`).
+ * @param {MansionData['towers'][number]} t @param {number} base
+ * @param {(x: number, y: number, z: number) => number[]} v @param {number[]} slate @param {MansionSettings} p
+ */
+function tower(t, base, v, slate, p) {
+  const n = p.towerSegments;
+  const [cx, cy] = t.centre;
+  /** @type {{P: number[], U: number[]}} */ const walls = { P: [], U: [] };
+  const around = (/** @type {number} */ k, /** @type {number} */ r) => {
+    const a = (k / n) * 2 * Math.PI;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  };
+  const o = p.towerOverhang,
+    eaves = t.wall - (o * (t.top - t.wall)) / t.radius;
+  for (let k = 0; k < n; k++) {
+    const [x0, y0] = around(k, t.radius),
+      [x1, y1] = around(k + 1, t.radius);
+    quad(walls.P, [v(x0, y0, base), v(x1, y1, base), v(x1, y1, t.wall), v(x0, y0, t.wall)]);
+    walls.U.push(k / n, 0, (k + 1) / n, 0, (k + 1) / n, 1, k / n, 0, (k + 1) / n, 1, k / n, 1);
+    const [e0, f0] = around(k, t.radius + o),
+      [e1, f1] = around(k + 1, t.radius + o);
+    slate.push(...v(e0, f0, eaves), ...v(e1, f1, eaves), ...v(cx, cy, t.top));
+  }
+  // the finial: a thin square spike over the tip
+  const s = p.finialWidth / 2;
+  const ring = [
+    [cx - s, cy - s],
+    [cx + s, cy - s],
+    [cx + s, cy + s],
+    [cx - s, cy + s],
+  ];
+  for (let k = 0; k < 4; k++) {
+    const [x0, y0] = ring[k],
+      [x1, y1] = ring[(k + 1) % 4];
+    slate.push(...v(x0, y0, t.top - 0.5), ...v(x1, y1, t.top - 0.5), ...v(cx, cy, t.top + p.finialHeight));
+  }
+  return textured(walls, towerDrawing(2 * Math.PI * t.radius, t, base, p));
+}
+
+/**
+ * A window with its stone frame between two shutters, its sill at y.
+ * @param {CanvasRenderingContext2D} g @param {number} x middle @param {number} y @param {number} height
+ * @param {MansionSettings} p
+ */
+function shutteredWindow(g, x, y, height, p) {
+  const half = p.windowWidth / 2;
+  g.fillStyle = p.shutterColor;
+  g.fillRect(x - half - p.shutterWidth, y, p.shutterWidth, height);
+  g.fillRect(x + half, y, p.shutterWidth, height);
+  // the slats of the shutters, a shadow every few texels
+  g.fillStyle = p.slatColor;
+  for (let z = y; z < y + height; z += p.texel * 3) {
+    g.fillRect(x - half - p.shutterWidth, z, p.shutterWidth, p.texel);
+    g.fillRect(x + half, z, p.shutterWidth, p.texel);
+  }
+  g.fillStyle = p.stoneColor;
+  g.fillRect(x - half, y - p.frame, p.windowWidth, height + 2 * p.frame);
+  g.fillStyle = p.windowColor;
+  g.fillRect(x - half + p.frame, y, p.windowWidth - 2 * p.frame, height);
+  // the mullion and the transom of the casement
+  g.fillStyle = p.stoneColor;
+  g.fillRect(x - p.texel / 2, y, p.texel, height);
+  g.fillRect(x - half + p.frame, y + height * 0.7, p.windowWidth - 2 * p.frame, p.texel);
+}
+
+/**
+ * A bay of the walls: render over a stone plinth, a shuttered window on each of the three storeys, the
+ * cornice.
+ * @param {number} height @param {number} foot @param {MansionSettings} p
+ */
+function bayDrawing(height, foot, p) {
+  const width = p.bayLength;
+  const { c, g } = canvasOf(width, height, p.texel);
+  g.fillStyle = p.renderColor;
+  g.fillRect(0, 0, width, height);
+  g.fillStyle = p.plinthColor;
+  g.fillRect(0, 0, width, foot + p.plinthHeight);
+  for (const [sill, tall] of storeys(p)) shutteredWindow(g, width / 2, foot + sill, tall, p);
+  g.fillStyle = p.stoneColor;
+  g.fillRect(0, height - p.corniceHeight, width, p.corniceHeight);
+  return c;
+}
+
+/**
+ * The sill and the height of the windows of each storey, from the ground up.
+ * @param {MansionSettings} p
+ */
+function storeys(p) {
+  return [
+    [p.lowerSill, p.lowerHeight],
+    [p.middleSill, p.middleHeight],
+    [p.upperSill, p.upperHeight],
+  ];
+}
+
+/**
+ * The front of a dormer: its stone frame and pediment around the casement.
+ * @param {MansionSettings} p
+ */
+function dormerDrawing(p) {
+  const width = p.dormerWidth,
+    height = p.dormerHeight + p.dormerGable;
+  const { c, g } = canvasOf(width, height, p.texel);
+  g.fillStyle = p.stoneColor;
+  g.fillRect(0, 0, width, height);
+  const glass = p.dormerWidth - 2 * p.dormerFrame;
+  g.fillStyle = p.windowColor;
+  g.fillRect(p.dormerFrame, p.dormerFrame, glass, p.dormerHeight - 2 * p.dormerFrame);
+  g.fillStyle = p.stoneColor;
+  g.fillRect(width / 2 - p.texel / 2, p.dormerFrame, p.texel, p.dormerHeight - 2 * p.dormerFrame);
+  // the cornice of the pediment, in the shade of its rakes
+  g.fillStyle = p.slatColor;
+  g.fillRect(0, p.dormerHeight, width, p.texel);
+  return c;
+}
+
+/**
+ * The front of the frontispiece: courses of dressed stone, three bays of arched doors under the balcony,
+ * tall windows behind its railing, the carved band, the upper windows, the cornice.
+ * @param {number} width @param {number} height @param {number} foot @param {number} eave
+ * @param {MansionSettings} p
+ */
+function frontDrawing(width, height, foot, eave, p) {
+  const { c, g } = canvasOf(width, height, p.texel);
+  ashlar(g, width, height, p.stoneColor, p.frontCourse, p.jointColor, p.texel);
+  const bay = width / p.frontBays;
+  const [, [middleSill, middleHeight], [upperSill, upperHeight]] = storeys(p);
+  for (let k = 0; k < p.frontBays; k++) {
+    const x = (k + 0.5) * bay;
+    archedOpening(g, x, foot, p.frontArchWidth, p.frontArchHeight, p.windowColor, p.frame, p.stoneColor);
+    for (const [sill, tall] of [
+      [middleSill, middleHeight],
+      [upperSill, upperHeight],
+    ])
+      archedOpening(g, x, foot + sill, p.windowWidth, tall, p.windowColor, p.frame, p.stoneColor);
+  }
+  // the balcony: its slab across the front, the iron railing over it
+  const floor = foot + middleSill;
+  g.fillStyle = p.jointColor;
+  g.fillRect(0, floor - p.texel * 2, width, p.texel * 2);
+  g.fillStyle = p.ironColor;
+  g.fillRect(0, floor + p.railHeight, width, p.texel);
+  for (let x = 0; x < width; x += p.texel * 2) g.fillRect(x, floor, p.texel, p.railHeight);
+  // the carved band between the upper storeys: a row of garlands
+  const band = foot + (middleSill + middleHeight + upperSill) / 2;
+  g.fillStyle = p.jointColor;
+  for (let x = bay / 4; x < width; x += bay / 2) {
+    g.beginPath();
+    g.arc(x, band, p.garland, Math.PI, 0, true);
+    g.lineTo(x + p.garland - p.texel, band);
+    g.arc(x, band, p.garland - p.texel, 0, Math.PI, false);
+    g.fill();
+  }
+  g.fillStyle = p.stoneColor;
+  g.fillRect(0, foot + eave, width, height - foot - eave);
+  g.fillStyle = p.jointColor;
+  g.fillRect(0, foot + eave, width, p.texel);
+  return c;
+}
+
+/**
+ * The dormer with the clock: stone in the outline of its scrolls, the clock in its middle.
+ * @param {number[][]} outline @param {MansionSettings} p
+ */
+function clockDrawing(outline, p) {
+  const width = p.clockWidth,
+    height = p.clockHeight;
+  const { c, g } = canvasOf(width, height, p.texel);
+  g.fillStyle = p.stoneColor;
+  g.fillRect(0, 0, width, height);
+  // the scrolls, a carved line inside the outline
+  g.strokeStyle = p.jointColor;
+  g.lineWidth = p.texel;
+  g.beginPath();
+  outline.forEach(([s, z], k) => {
+    const x = width / 2 + s * 0.85,
+      y = z * 0.9 + p.texel;
+    if (k) g.lineTo(x, y);
+    else g.moveTo(x, y);
+  });
+  g.stroke();
+  clockOn(
+    g,
+    width / 2,
+    height * 0.5,
+    {
+      radius: p.clockRadius,
+      ring: p.clockRing,
+      stone: p.stoneColor,
+      dial: p.dialColor,
+      marks: p.windowColor,
+    },
+    p.texel,
+  );
+  return c;
+}
+
+/**
+ * The walls of a round tower unrolled: white courses up to its base, the yellow ones above, a band between
+ * them, small windows under the cone and barred ones over the base.
+ * @param {number} width the girth @param {MansionData['towers'][number]} t @param {number} base
+ * @param {MansionSettings} p
+ */
+function towerDrawing(width, t, base, p) {
+  const height = t.wall - base,
+    foot = -base;
+  const { c, g } = canvasOf(width, height, p.texel);
+  ashlar(g, width, height, p.towerColor, p.towerCourse, p.jointColor, p.texel);
+  ashlar(g, width, foot + t.base, p.towerBaseColor, p.towerCourse, p.jointColor, p.texel);
+  g.fillStyle = p.towerBaseColor;
+  g.fillRect(0, foot + t.base, width, p.towerCourse / 2);
+  for (const f of [0.1, 0.35]) {
+    g.fillStyle = p.windowColor;
+    const x = width * f;
+    g.fillRect(
+      x - p.towerWindowWidth / 2,
+      height - p.towerWindowTop,
+      p.towerWindowWidth,
+      p.towerWindowHeight,
+    );
+    g.fillRect(
+      x - p.towerWindowWidth / 2,
+      foot + t.base - p.towerWindowTop,
+      p.towerWindowWidth,
+      p.towerWindowHeight,
+    );
+    // the bars of the lower windows
+    g.fillStyle = p.ironColor;
+    for (let k = 1; k < 4; k++)
+      g.fillRect(
+        x - p.towerWindowWidth / 2 + (k * p.towerWindowWidth) / 4,
+        foot + t.base - p.towerWindowTop,
+        p.texel,
+        p.towerWindowHeight,
+      );
+  }
+  g.fillStyle = p.towerBaseColor;
+  g.fillRect(0, height - p.corniceHeight, width, p.corniceHeight);
+  return c;
+}

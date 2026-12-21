@@ -13,7 +13,7 @@
  * its clock and pediment between two scrolls, standing over the hipped roof.
  */
 import * as THREE from 'three';
-import { canvasOf, lambert, textured } from './drawing.js';
+import { archedOpening, ashlar, canvasOf, clockOn, lambert, runningLengths, textured } from './drawing.js';
 import { insideRings } from './ground.js';
 
 /** @typedef {import('./ground.js').Ground} Ground */
@@ -42,20 +42,6 @@ export function insideChurch(churches, x, y) {
   return churches.some(
     (c) => insideRings([c.outline.flat()], x, y) || (!!c.tower && insideRings([c.tower.ring.flat()], x, y)),
   );
-}
-
-/**
- * Lengths along a ring from its first corner, closing back to it: [0, |p0p1|, ..., perimeter].
- * @param {number[][]} ring @returns {number[]}
- */
-export function runningLengths(ring) {
-  const out = [0];
-  for (let k = 0; k < ring.length; k++) {
-    const [x0, y0] = ring[k],
-      [x1, y1] = ring[(k + 1) % ring.length];
-    out.push(out[k] + Math.hypot(x1 - x0, y1 - y0));
-  }
-  return out;
 }
 
 /**
@@ -409,28 +395,6 @@ function rubble(g, width, height, p) {
 }
 
 /**
- * A dark arched opening in a frame of dressed stone, its feet at y, `width` wide and `height` high to its crown.
- * @param {CanvasRenderingContext2D} g @param {number} x middle @param {number} y @param {number} width
- * @param {number} height @param {string} colour @param {ChurchSettings} p
- */
-function archedOpening(g, x, y, width, height, colour, p) {
-  for (const [grow, fill] of [
-    [p.frame, p.dressedColor],
-    [0, colour],
-  ]) {
-    const r = width / 2 + /** @type {number} */ (grow);
-    g.fillStyle = /** @type {string} */ (fill);
-    g.beginPath();
-    g.moveTo(x - r, y - /** @type {number} */ (grow));
-    g.lineTo(x - r, y + height - width / 2);
-    g.arc(x, y + height - width / 2, r, Math.PI, 0, true);
-    g.lineTo(x + r, y - /** @type {number} */ (grow));
-    g.closePath();
-    g.fill();
-  }
-}
-
-/**
  * A bay of the walls: rubble over a dressed plinth, a tall arched window, the cornice.
  * @param {number} height @param {number} foot @param {ChurchSettings} p
  */
@@ -441,7 +405,16 @@ function bayDrawing(height, foot, p) {
   g.fillStyle = p.dressedColor;
   g.fillRect(0, 0, width, foot + p.plinthHeight);
   g.fillRect(0, height - p.corniceHeight, width, p.corniceHeight);
-  archedOpening(g, width / 2, foot + p.windowSill, p.windowWidth, p.windowHeight, p.windowColor, p);
+  archedOpening(
+    g,
+    width / 2,
+    foot + p.windowSill,
+    p.windowWidth,
+    p.windowHeight,
+    p.windowColor,
+    p.frame,
+    p.dressedColor,
+  );
   return c;
 }
 
@@ -468,7 +441,8 @@ function facadeDrawing(width, ch, base, p) {
     2 * r,
     spring + r - foot - p.plinthHeight,
     p.stoneDarkColor,
-    p,
+    p.frame,
+    p.dressedColor,
   );
   g.fillStyle = p.dressedColor;
   g.beginPath();
@@ -486,13 +460,32 @@ function facadeDrawing(width, ch, base, p) {
       p.windowWidth * 0.6,
       p.windowHeight * 0.5,
       p.windowColor,
-      p,
+      p.frame,
+      p.dressedColor,
     );
-  archedOpening(g, mid, foot, p.portalWidth, p.portalHeight, p.windowColor, p);
+  archedOpening(g, mid, foot, p.portalWidth, p.portalHeight, p.windowColor, p.frame, p.dressedColor);
   // the side bays, a door under a window
   for (const x of [mid - r - (mid - r) / 2, mid + r + (mid - r) / 2]) {
-    archedOpening(g, x, foot, p.portalWidth * 0.7, p.portalHeight * 0.75, p.windowColor, p);
-    archedOpening(g, x, foot + p.windowSill + 1, p.windowWidth, p.windowHeight * 0.8, p.windowColor, p);
+    archedOpening(
+      g,
+      x,
+      foot,
+      p.portalWidth * 0.7,
+      p.portalHeight * 0.75,
+      p.windowColor,
+      p.frame,
+      p.dressedColor,
+    );
+    archedOpening(
+      g,
+      x,
+      foot + p.windowSill + 1,
+      p.windowWidth,
+      p.windowHeight * 0.8,
+      p.windowColor,
+      p.frame,
+      p.dressedColor,
+    );
   }
   // the cornice at the eaves, and the small windows stepping up under the rakes
   const eave = foot + ch.eave;
@@ -503,7 +496,8 @@ function facadeDrawing(width, ch, base, p) {
     const rake = eave + rise * (1 - Math.abs(x - mid) / mid);
     const sill = eave + 0.3;
     const h = Math.min(p.clerestoryHeight, rake - sill - 0.6);
-    if (h > p.clerestoryWidth) archedOpening(g, x, sill, p.clerestoryWidth, h, p.windowColor, p);
+    if (h > p.clerestoryWidth)
+      archedOpening(g, x, sill, p.clerestoryWidth, h, p.windowColor, p.frame, p.dressedColor);
   }
   return c;
 }
@@ -525,7 +519,8 @@ function shaftDrawing(width, height, foot, p) {
       p.windowWidth,
       p.towerWindowHeight,
       p.windowColor,
-      p,
+      p.frame,
+      p.dressedColor,
     );
   const clock = height - p.clockRadius * 2;
   g.fillStyle = p.dressedColor;
@@ -564,7 +559,16 @@ function belfryDrawing(width, height, colour, n, p) {
   g.fillRect(0, 0, width, height);
   const step = width / (n + 1);
   for (let k = 1; k <= n; k++)
-    archedOpening(g, k * step, height * 0.2, step * 0.55, height * 0.6, p.windowColor, p);
+    archedOpening(
+      g,
+      k * step,
+      height * 0.2,
+      step * 0.55,
+      height * 0.6,
+      p.windowColor,
+      p.frame,
+      p.dressedColor,
+    );
   g.fillStyle = p.dressedColor;
   g.fillRect(0, height - p.corniceHeight, width, p.corniceHeight);
   return c;
@@ -586,24 +590,10 @@ function chapelBayDrawing(height, foot, p) {
     p.chapelWindowWidth,
     p.chapelWindowHeight,
     p.windowColor,
-    p,
+    p.frame,
+    p.dressedColor,
   );
   return c;
-}
-
-/**
- * Courses of ashlar of `colour` from the bottom of the canvas up to `top`, the joints staggered.
- * @param {CanvasRenderingContext2D} g @param {number} width @param {number} top @param {string} colour
- * @param {number} course height of a course @param {ChurchSettings} p
- */
-function ashlar(g, width, top, colour, course, p) {
-  g.fillStyle = colour;
-  g.fillRect(0, 0, width, top);
-  g.fillStyle = p.dressedColor;
-  for (let row = 0, y = 0; y < top; y += course, row++) {
-    g.fillRect(0, y, width, p.texel);
-    for (let x = row % 2 ? course : 0; x < width; x += 2 * course) g.fillRect(x, y, p.texel, course);
-  }
 }
 
 /**
@@ -619,7 +609,7 @@ function chapelFacadeDrawing(width, axis, urns, ch, base, p) {
   const { c, g } = canvasOf(width, height, p.texel);
   g.fillStyle = p.chapelRenderColor;
   g.fillRect(0, 0, width, height);
-  ashlar(g, width, foot + p.chapelAshlarHeight, p.chapelAshlarColor, p.chapelCourse, p);
+  ashlar(g, width, foot + p.chapelAshlarHeight, p.chapelAshlarColor, p.chapelCourse, p.dressedColor, p.texel);
   /** a block of ashlar colour from y0 to y1, `w` wide on the axis, with an outline of dressed stone */
   const panel = (/** @type {number} */ w, /** @type {number} */ y0, /** @type {number} */ y1) => {
     g.fillStyle = p.dressedColor;
@@ -684,44 +674,9 @@ function chapelFacadeDrawing(width, axis, urns, ch, base, p) {
     axis,
     foot + p.chapelClockHeight,
     { ...clock, dial: p.chapelDialColor, marks: p.windowColor },
-    p,
+    p.texel,
   );
   return c;
-}
-
-/**
- * A clock: its dial in a stone ring, the hour marks and two hands.
- * @param {CanvasRenderingContext2D} g @param {number} x @param {number} y middle
- * @param {{radius: number, ring: number, stone: string, dial: string, marks: string}} k
- * @param {ChurchSettings} p
- */
-function clockOn(g, x, y, k, p) {
-  const r = k.radius;
-  g.fillStyle = k.stone;
-  g.beginPath();
-  g.arc(x, y, r + k.ring, 0, 2 * Math.PI);
-  g.fill();
-  g.fillStyle = k.dial;
-  g.beginPath();
-  g.arc(x, y, r, 0, 2 * Math.PI);
-  g.fill();
-  g.fillStyle = k.marks;
-  for (let h = 0; h < 12; h++) {
-    const a = (h * Math.PI) / 6;
-    g.fillRect(
-      x + Math.cos(a) * r * 0.8 - p.texel / 2,
-      y + Math.sin(a) * r * 0.8 - p.texel / 2,
-      p.texel,
-      p.texel,
-    );
-  }
-  g.strokeStyle = k.marks;
-  g.lineWidth = p.texel;
-  g.beginPath();
-  g.moveTo(x - r * 0.35, y + r * 0.2);
-  g.lineTo(x, y);
-  g.lineTo(x + r * 0.15, y + r * 0.6);
-  g.stroke();
 }
 
 /**
@@ -808,12 +763,29 @@ function classicalBayDrawing(height, foot, p) {
   const { c, g } = canvasOf(width, height, p.texel);
   g.fillStyle = p.classicalRenderColor;
   g.fillRect(0, 0, width, height);
-  ashlar(g, width, foot + p.classicalBaseHeight, p.classicalAshlarColor, p.classicalCourse, p);
+  ashlar(
+    g,
+    width,
+    foot + p.classicalBaseHeight,
+    p.classicalAshlarColor,
+    p.classicalCourse,
+    p.dressedColor,
+    p.texel,
+  );
   for (const [sill, tall] of [
     [p.classicalLowerSill, p.classicalLowerHeight],
     [p.classicalUpperSill, p.classicalUpperHeight],
   ])
-    archedOpening(g, width / 2, foot + sill, p.classicalWindowWidth, tall, p.windowColor, p);
+    archedOpening(
+      g,
+      width / 2,
+      foot + sill,
+      p.classicalWindowWidth,
+      tall,
+      p.windowColor,
+      p.frame,
+      p.dressedColor,
+    );
   g.fillStyle = p.classicalAshlarColor;
   g.fillRect(0, height - p.classicalCorniceHeight, width, p.classicalCorniceHeight);
   return c;
@@ -874,7 +846,7 @@ function classicalFacadeDrawing(width, top, base, p) {
   g.fillStyle = p.classicalAshlarColor;
   quoins(g, mid - half, mid + half, attic, foot + p.classicalPedimentBase, p.classicalCourse * 2, p);
   // the lower order: ashlar, the pilasters, the entablature with its frieze of blocks, the attic
-  ashlar(g, width, attic, p.classicalAshlarColor, p.classicalCourse, p);
+  ashlar(g, width, attic, p.classicalAshlarColor, p.classicalCourse, p.dressedColor, p.texel);
   const frieze = order - p.classicalEntablatureHeight;
   g.fillStyle = p.dressedColor;
   const pilaster = p.classicalPilasterWidth;
@@ -919,7 +891,8 @@ function classicalFacadeDrawing(width, top, base, p) {
       p.classicalNicheWidth,
       p.classicalNicheHeight,
       p.classicalShadeColor,
-      p,
+      p.frame,
+      p.dressedColor,
     );
   // the balls on the attic, on their pedestals
   const ball = p.classicalBallRadius;
@@ -943,7 +916,7 @@ function classicalFacadeDrawing(width, top, base, p) {
       dial: p.classicalDialColor,
       marks: p.classicalGiltColor,
     },
-    p,
+    p.texel,
   );
   const pediment = foot + p.classicalPedimentBase,
     out = half + p.classicalPedimentOverhang;

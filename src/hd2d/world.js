@@ -2023,6 +2023,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
         settings.gates,
         settings.halls,
         settings.churches,
+        settings.mansions,
       )
     : null;
   const blocked = data.stops.map((place) => shelterBlocked(footprints, place));
