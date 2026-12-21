@@ -39,7 +39,7 @@ import { Post } from './post.js';
 import { splitRender, splitScreen, viewAt } from './split.js';
 import { TouchControls } from './touchControls.js';
 import { leverDrive, stepLever } from '../common/lever.js';
-import { breakdown, maxPoints, points, ranking, recordStop, stars, stopGap } from './score.js';
+import { breakdown, maxPoints, points, positionGap, ranking, recordStop, stars, stopGap } from './score.js';
 import {
   keepRecord,
   readRecords,
@@ -2647,17 +2647,27 @@ function playerHud() {
   player.hud.cabDoors.classList.toggle('on', !player.doors.closed);
   if (st) {
     player.hud.saeStop.textContent = st.name;
+    const next = player.service.next;
     // a tram measures along its track: before the start of its route, the route gives no distance
-    const d = Math.max(
-      0,
-      player.isTram
-        ? player.tramStopList[player.service.next].front - player.tramFront
-        : st.s - player.progress - (player.shape.bodyLength - player.shape.rearOverhang),
-    );
+    const along = player.isTram
+      ? /** @param {number} i */ (i) => player.tramStopList[i].front
+      : /** @param {number} i */ (i) => player.track.stops[i].s;
+    const front = player.isTram
+      ? player.tramFront
+      : player.progress + player.shape.bodyLength - player.shape.rearOverhang;
+    const remaining = along(next) - front;
+    const d = Math.max(0, remaining);
     player.hud.saeDist.textContent =
       d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m';
     player.hud.saeSched.textContent = t('game.scheduled', { time: hm(player.sched(st)) });
-    const late = stopGap(player.service.next, player.time(clock.t) - player.sched(st));
+    const late = positionGap({
+      index: next,
+      now: player.time(clock.t),
+      previous: next > 0 ? player.sched(player.track.stops[next - 1]) : null,
+      next: player.sched(st),
+      remaining,
+      length: next > 0 ? along(next) - along(next - 1) : 0,
+    });
     const e = player.hud.saeDelta;
     const shown = S.gameplay.saeDeltaThreshold,
       coloured = S.gameplay.onTimeTolerance;

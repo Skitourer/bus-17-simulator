@@ -5,6 +5,7 @@ import {
   maxPoints,
   newRecord,
   points,
+  positionGap,
   ranking,
   recordStop,
   stars,
@@ -30,6 +31,32 @@ describe('stopGap', () => {
     expect(stopGap(0, -45)).toBe(0);
     expect(stopGap(0, 30)).toBe(30);
     expect(stopGap(1, -45)).toBe(-45);
+  });
+});
+
+describe('positionGap', () => {
+  // stop 3 at 12:10:00, stop 4 at 12:12:00, 600 m apart
+  const leg = { index: 4, previous: 43800, next: 43920, remaining: 600, length: 600 };
+
+  it('measures the gap where the vehicle is, between the times of the stops behind and ahead', () => {
+    // asked by the owner: just after stop 3, on time, the SAE showed 2 min early
+    expect(positionGap({ ...leg, now: 43800 })).toBe(0);
+    expect(positionGap({ ...leg, now: 43860, remaining: 300 })).toBe(0);
+    expect(positionGap({ ...leg, now: 43890, remaining: 300 })).toBe(30);
+    expect(positionGap({ ...leg, now: 43830, remaining: 300 })).toBe(-30);
+    expect(positionGap({ ...leg, now: 43920, remaining: 0 })).toBe(0);
+  });
+
+  it('keeps between the two stops when the distances run past them', () => {
+    expect(positionGap({ ...leg, now: 43800, remaining: 650 })).toBe(0);
+    expect(positionGap({ ...leg, now: 43920, remaining: -5 })).toBe(0);
+    expect(positionGap({ ...leg, now: 43920, length: 0, remaining: 0 })).toBe(0);
+  });
+
+  it('before the first stop, compares with its departure and shows no advance', () => {
+    const first = { index: 0, previous: null, next: 43800, remaining: 120, length: 0 };
+    expect(positionGap({ ...first, now: 43740 })).toBe(0);
+    expect(positionGap({ ...first, now: 43830 })).toBe(30);
   });
 });
 

@@ -30,6 +30,21 @@ export function stopGap(index, gap) {
 }
 
 /**
+ * Gap to the timetable where the vehicle is now (s, negative when early), shown by the SAE: the time it
+ * should pass here runs from the time of the stop behind to that of the stop ahead along the leg between
+ * them, so that leaving a stop on time reads on time rather than as early as the time to the next stop.
+ * Before the first stop there is no stop behind: the gap is that of the first stop (no advance).
+ * @param {{index: number, now: number, previous: number | null, next: number, remaining: number,
+ *   length: number}} leg `index` of the stop ahead; `now` the clock, `previous` and `next` the times of the
+ *   stops behind and ahead (s); `remaining` m to the stop ahead along a leg `length` m long
+ */
+export function positionGap({ index, now, previous, next, remaining, length }) {
+  if (previous === null) return stopGap(index, now - next);
+  const done = length > 0 ? Math.min(1, Math.max(0, 1 - remaining / length)) : 1;
+  return now - (previous + done * (next - previous));
+}
+
+/**
  * Count a stop in the record: served with its gap to the timetable (s, negative when early), or missed.
  * @param {ServiceRecord} record changed in place @param {'served' | 'missed' | 'passed'} type
  * @param {number} gap s @param {number} tolerance a gap under this is on time (s)
