@@ -11,6 +11,7 @@ import functools
 import http.server
 import json
 import os
+import socket
 import sys
 import threading
 from typing import Any
@@ -21,6 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_PORT = 8017
 LOCAL_HOSTS = ('localhost', '127.0.0.1')
 WRITE_LOCK = threading.Lock()
+# how long a refused request may keep sending its body before the server closes (#291)
+DRAIN_SECONDS = 1.0
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
@@ -32,17 +35,17 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self) -> None:
         if self.path != '/reports':
-            self.send_error(404)
+            self._refuse(404)
             return
         # only the game served by this server may write: a page of another site gets no access
         origin = self.headers.get('Origin', '')
         host = origin.split('://')[-1].split(':')[0]
         if origin and host not in LOCAL_HOSTS:
-            self.send_error(403)
+            self._refuse(403)
             return
         length = int(self.headers.get('Content-Length') or 0)
         if length <= 0 or length > MAX_BODY:
-            self.send_error(413)
+            self._refuse(413)
             return
         try:
             report, shot = checked_report(json.loads(self.rfile.read(length)))
@@ -51,6 +54,21 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
             self.send_error(400, str(error))
             return
         self._reply(201, {'id': store_report(os.path.join(self.directory, 'reports'), report, shot)})
+
+    def _refuse(self, status: int) -> None:
+        """Refuse a request whose body was not read, so that the client still gets the status."""
+        self.send_error(status)
+        # closing a socket with unread bytes resets the connection (Windows), and the client can lose the
+        # response (#291): finish sending, then discard what the client still sends, bounded in size and time
+        self.wfile.flush()
+        self.connection.shutdown(socket.SHUT_WR)
+        self.connection.settimeout(DRAIN_SECONDS)
+        try:
+            discarded = 0
+            while discarded <= MAX_BODY and (chunk := self.connection.recv(65536)):
+                discarded += len(chunk)
+        except (TimeoutError, ConnectionError):
+            pass  # the client is slow or already gone: the status was sent, closing is all that is left
 
     def _reply(self, status: int, body: dict[str, Any]) -> None:
         data = json.dumps(body).encode()

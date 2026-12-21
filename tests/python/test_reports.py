@@ -112,3 +112,14 @@ def test_the_server_refuses_other_sites_bad_and_large_requests(server: tuple[int
     assert post(port, '/reports', b'{}', length=MAX_BODY + 1) == 413
     assert post(port, '/elsewhere', good) == 404
     assert not (root / 'reports').exists()
+
+
+def test_a_refusal_reaches_the_client_even_with_its_body_unread(server: tuple[int, Path]) -> None:
+    # #291: closing with unread bytes resets the connection on Windows, and the client could lose the status;
+    # repeated so that the race shows within one run
+    port, _ = server
+    good = json.dumps(payload()).encode()
+    for _ in range(30):
+        assert post(port, '/reports', good, origin='https://example.org') == 403
+        assert post(port, '/elsewhere', good) == 404
+        assert post(port, '/reports', b'{}', length=MAX_BODY + 1) == 413
