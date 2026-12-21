@@ -6672,6 +6672,22 @@
       "doc": "Steering response to the slide: wheel = slide^steerCurve; 1 is linear, above 1 gives finer control near the centre (like gamepad.steerCurve)."
     }
   },
+  "news": {
+    "itemPeriod": {
+      "value": 4,
+      "unit": "s",
+      "min": 1,
+      "max": 30,
+      "doc": "Time each news item of the current version stays on the loading screen before the next one; long enough to read one short sentence."
+    },
+    "fade": {
+      "value": 0.6,
+      "unit": "s",
+      "min": 0,
+      "max": 2,
+      "doc": "Duration of the cross-fade between two news items on the loading screen; none when the player asks for reduced motion."
+    }
+  },
   "terminus": {
     "returnGap": {
       "value": 300,

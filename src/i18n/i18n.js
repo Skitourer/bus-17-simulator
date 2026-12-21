@@ -43,12 +43,31 @@ export function setGlobalParams(params) {
   globals = params;
 }
 
-/** @param {string} key @returns {string | undefined} */
-function lookup(key) {
+/** @param {string} key @returns {string | Messages | undefined} */
+function nodeAt(key) {
   /** @type {string | Messages | undefined} */
   let node = messages;
   for (const part of key.split('.')) node = typeof node === 'object' ? node[part] : undefined;
+  return node;
+}
+
+/** @param {string} key @returns {string | undefined} */
+function lookup(key) {
+  const node = nodeAt(key);
   return typeof node === 'string' ? node : undefined;
+}
+
+/**
+ * Keys of the texts directly under `key`, in their order in the file, such as the items of a list
+ * ("news.items" → ["news.items.1", "news.items.2"]); none when `key` is not a group.
+ * @param {string} key dotted path @returns {string[]}
+ */
+export function childKeys(key) {
+  const node = nodeAt(key);
+  if (typeof node !== 'object') return [];
+  return Object.entries(node)
+    .filter(([, text]) => typeof text === 'string')
+    .map(([name]) => `${key}.${name}`);
 }
 
 /**

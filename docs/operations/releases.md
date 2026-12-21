@@ -26,6 +26,29 @@ The workflow writes with the token of a dedicated GitHub App, never with `GITHUB
 it opens would not run CI) nor with the owner's account. Without the App setup (its id and private
 key), the workflow fails with a message pointing here.
 
+## News of a release
+
+The loading screen of the game shows the news of the current version, one line at a time, until one
+loading has gone to its end with it (then only `vx.y.z` in a corner). The menu links to the GitHub
+release notes of that version ("Tout le détail"). The texts live in the language files,
+`src/i18n/<lang>.json`, group `news`: `version`, the list of highlights `items` and the summary line
+`also`, shown last.
+
+**Rule for the card**: 4 lines at most besides the summary, never a verbatim copy of the changelog.
+
+- 2 to 4 **highlights**: what a player sees, hears or does differently, one plain sentence about the
+  effect (never a commit title).
+- Then one **summary line** "Et aussi : …" that groups the rest: performance becomes "plus fluide" or
+  "chargement plus rapide", data and rendering fixes are counted and grouped (for example "6
+  corrections de la carte et des ponts").
+- Docs, tests, CI and internal work never appear on the card; they stay in `CHANGELOG.md`.
+
+**Release checklist step**: from the release PR (its changelog lists what is in the version), merge
+before it a PR that sets `news.version` to the version the release PR proposes and rewrites
+`news.items` and `news.also` following this rule, in every language file. Do not push to the
+release-please branch: it is rewritten at each push on `main`. A test fails while `news.version` is
+older than `package.json`, so a release PR whose news were forgotten stays red.
+
 ## One-time setup (owner)
 
 1. Create a GitHub App (Settings → Developer settings → GitHub Apps → New GitHub App), for example
