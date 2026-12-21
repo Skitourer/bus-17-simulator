@@ -190,7 +190,10 @@ export class Fleet {
     /** @type {Map<string, FleetBus>} */
     const next = new Map();
     this.directions.forEach((direction, dir) => {
-      /** @type {{back: number, v: number}[]} back of what blocks the buses of this direction, along its route (m), and its speed (m/s) */
+      /**
+       * Back of what blocks the buses of this direction, along its route (m), and its speed (m/s).
+       * @type {{back: number, v: number}[]}
+       */
       const blockers = [];
       players.forEach((player, k) => {
         const hints = (this.hints[k] ??= this.directions.map(() => 0));
@@ -245,7 +248,11 @@ export class Fleet {
         const length = this.bus.bodyLength;
         if (previous && signals) {
           const zones = this.zonesAround(direction, wasFront);
-          const hold = { minGap: this.p.gap, trackClearMargin: this.p.trackClearMargin, ...signals };
+          const hold = {
+            minGap: this.p.gap,
+            trackClearMargin: this.p.trackClearMargin,
+            maxBraking: signals.maxBraking,
+          };
           // a bus that has come to the tracks stands there, as at a stop line: its last step ended its stop
           const atTracks = zones.some((start, k) => k % 2 === 0 && start >= 0 && start <= signals.atLine);
           const speed = atTracks ? 0 : previous.v;
