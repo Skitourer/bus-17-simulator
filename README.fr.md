@@ -12,11 +12,15 @@ librement dans les rues.
 
 ![Le tram E traverse l'Isère sous la neige, le téléphérique de la Bastille derrière, avec le panneau du prochain arrêt et la mini-carte](docs/screenshot-hd2d.png)
 
-**Jouer en ligne : <https://skitourer.github.io/bus-17-simulator/>** (navigateur sur PC).
+**Jouer en ligne : <https://skitourer.github.io/bus-17-simulator/>**, dans un navigateur sur ordinateur ou
+sur téléphone tenu à l'horizontale.
 
 ## Fonctionnalités
 
 - Choisir une ligne, un sens, un jour et un départ de l'horaire réel, puis desservir les arrêts à l'heure.
+- Sur téléphone, un joueur conduit au doigt : glissière de direction et pédales pour un bus, manipulateur
+  qui revient au neutre pour un tram, boutons des portes, du klaxon, de la vue et de la carte, et un
+  préréglage allégé pour garder un jeu fluide (#281, #286, #287, #299).
 - Écran partagé de 1 à 4 joueurs (choisir leur nombre en haut du menu) : le premier joueur conduit sur
   ZQSD, le second sur les flèches, les autres à la manette. Chacun entend son véhicule du côté de sa vue,
   et la carte montre tous les joueurs.
