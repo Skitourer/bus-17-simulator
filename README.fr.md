@@ -10,7 +10,7 @@ horaires. Pensé d'abord pour un passionné de bus de 12 ans, puis pour tous.
 La ville est dessinée en **HD-2D**, un monde en 3D basse résolution au rendu pixel art, où l'on conduit
 librement dans les rues.
 
-![Le tram A sous la pluie vers Polesud – Alpexpo, avec le panneau du prochain arrêt et la mini-carte](docs/screenshot-hd2d.png)
+![Le tram E traverse l'Isère sous la neige, le téléphérique de la Bastille derrière, avec le panneau du prochain arrêt et la mini-carte](docs/screenshot-hd2d.png)
 
 **Jouer en ligne : <https://skitourer.github.io/bus-17-simulator/>** (navigateur sur PC).
 

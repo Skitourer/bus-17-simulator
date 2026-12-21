@@ -10,7 +10,7 @@ the M réso area (17, 18, N62, the Chrono lines…) and the five tram lines A to
 The city is drawn in **HD-2D**, a low-resolution 3D world with a pixel-art look, where you drive freely in
 the streets.
 
-![Tram A in the rain towards Polesud – Alpexpo, with the next-stop panel and the minimap](docs/screenshot-hd2d.png)
+![Tram E crossing the Isère under the snow, the Bastille cable car behind, with the next-stop panel and the minimap](docs/screenshot-hd2d.png)
 
 **Play online: <https://skitourer.github.io/bus-17-simulator/>** (desktop browser).
 
