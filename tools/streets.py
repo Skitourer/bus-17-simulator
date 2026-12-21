@@ -717,6 +717,10 @@ TREE_CLEARANCE = 1.0  # m: no tree trunk closer than this to the carriageway
 PASSAGE_CLEARANCE = 4.5  # m
 TREE_DENSITY = {'park': 1 / 700, 'forest': 1 / 160}  # trees per m2 seeded in OSM parks and woods
 MAX_SEEDED_TREES = 800  # per OSM area, keeps big forests cheap to draw
+# Share of a footprint on the tram tracks and platforms from which it is the canopy or a shelter of a stop
+# that BD TOPO lists as a building (a light construction): on the data, the canopies and shelters lie 58 to
+# 100 % on them, the buildings beside a stop 22 % at most (#348)
+CANOPY_SHARE = 0.4
 
 
 def keep_out_zone(surface: BaseGeometry, clearance: float) -> BaseGeometry:
@@ -724,6 +728,18 @@ def keep_out_zone(surface: BaseGeometry, clearance: float) -> BaseGeometry:
     zone = surface.buffer(clearance, quad_segs=2)
     prepare(zone)
     return zone
+
+
+def over_tram_stop(ring: Sequence[Point], tram_area: BaseGeometry) -> bool:
+    """Whether a footprint lies mostly on the tram tracks and platforms (`tram_area`, see keep_out_zone): a
+    canopy or a shelter, drawn by the game as a solid block where people wait for the tram (#348)."""
+    footprint = Polygon(ring)
+    if not footprint.is_valid:
+        footprint = footprint.buffer(0)
+    if footprint.area <= 0 or not tram_area.intersects(footprint):
+        return False
+    local = clip(tram_area, box(*footprint.bounds))
+    return footprint.intersection(local).area >= CANOPY_SHARE * footprint.area
 
 
 def clip_building(ring: Sequence[Point], keep_out: BaseGeometry) -> list[list[Point]]:
