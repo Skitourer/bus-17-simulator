@@ -1271,5 +1271,6 @@
   "walk.camera.minDistance": "Mode piéton : distance la plus courte entre la caméra et le piéton quand un mur se trouve derrière lui.",
   "walk.camera.wallMargin": "Mode piéton : la caméra s'arrête à cette distance devant un mur situé derrière le piéton.",
   "walk.camera.rayStep": "Mode piéton : distance entre deux points essayés sur la ligne du piéton à la caméra pour trouver un mur.",
+  "walk.stopReach": "Mode piéton : le tableau des prochains passages d'un arrêt s'affiche quand le piéton se tient à moins de cette distance de l'endroit où ses bus ou ses trams s'arrêtent (le long de tout le véhicule arrêté, donc tout le quai d'un tram compte).",
   "walk.startBehind": "Mode piéton : au départ, le piéton se tient à cette distance avant l'endroit où l'on attend à son arrêt (le milieu de l'abri), du côté d'où viennent les véhicules, face à l'arrêt : hors du toit de l'abri (un abri de bus mesure 4,8 m), avec l'arrêt et son véhicule en vue."
 }

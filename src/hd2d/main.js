@@ -168,6 +168,8 @@ import { setSurfaceLook } from './surfaces.js';
 import { createPrecipitation } from './precipitation.js';
 import { Glass, buildUpRate } from './wipers.js';
 import { GlassLook } from './glass3d.js';
+import { groupAt, nextDepartures, stopGroups } from './stopDepartures.js';
+import { DeparturesBoard } from './walkHud.js';
 
 /** @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -527,6 +529,14 @@ let runHeld = false;
 let pushedAt = -Infinity;
 /** @type {BillboardPool} */
 let walkerSprites;
+/** the bus and tram directions of the fleets, for the boards of the stops (#205) @type {import('./stopDepartures.js').DepartureDirection[]} */
+let departureDirections = [];
+/** the stops the pedestrian reads a board at, one per pole or platform edge @type {import('./stopDepartures.js').StopGroup[]} */
+let stopBoards = [];
+/** the badge colours of the loaded lines, by line id (#205) @type {Map<string, import('./walkHud.js').LineLook>} */
+const lineLooks = new Map();
+/** the board of the next departures of the pedestrian, made at its first HUD @type {DeparturesBoard | null} */
+let departuresBoard = null;
 /** what stops the player's bus besides the water: buildings and the other buses @type {{hit: (x: number, y: number) => boolean}} */
 let solid;
 /** called with the game canvas right after the next frame is drawn, for a report screenshot (#193) @type {((canvas: HTMLCanvasElement) => void) | null} */
@@ -932,6 +942,7 @@ async function load() {
       appear: (dir, key, front) => blocks?.appear(dir, key, front, TRAM_SHAPE.tram.length) ?? true,
     },
   );
+  if (walker) stopBoardsOf(fleetDirections);
   const otherPlaces = placePlayerStops(kerbs, tracks);
   if (tracks) blocks = tramBlocks(tracks);
   loadProgress.step('world', 0, 1);
@@ -1184,6 +1195,7 @@ function playerLineFleet(serviceDay, drivable) {
   for (const id of new Set(busPlayers.map((one) => one.line.id))) {
     const owners = busPlayers.filter((one) => one.line.id === id);
     const data = owners[0].line;
+    lineLooks.set(id, { color: data.color, text: data.text_color });
     owners[0].routes.forEach((_, i) => {
       const departures = departuresOf(data, [i], serviceDay).map((d) => toSec(d.time));
       const driver = owners.find((one) => !one.isWalker && one.seat.route === i);
@@ -2074,9 +2086,29 @@ function walkerCamera(dt, walk) {
   );
 }
 
-/** The HUD of the pedestrian: the clock of the game (#205). */
+/**
+ * The stops of the buses and trams of the fleets, where the pedestrian reads their next departures (#205):
+ * every simulated direction, the bus ones with the line of each.
+ * @param {import('./fleet.js').FleetDirection[]} busDirections
+ */
+function stopBoardsOf(busDirections) {
+  departureDirections = [
+    ...busDirections.map((d, k) => ({ ...d, line: fleetLines[k], length: S.bus.bodyLength })),
+    ...tramDirections.map((d) => ({ ...d, tram: true, length: TRAM_SHAPE.tram.length })),
+  ];
+  stopBoards = stopGroups(departureDirections, S.departures);
+}
+
+/** The HUD of the pedestrian (#205): the clock of the game, the board of the stop it stands at. */
 function walkerHud() {
-  player.hud.clk.textContent = hms(player.time(clock.t));
+  const now = player.time(clock.t);
+  player.hud.clk.textContent = hms(now);
+  const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
+  departuresBoard ??= new DeparturesBoard(player.hud.departures);
+  const group = groupAt(departureDirections, stopBoards, walk.x, walk.y, S.walk.stopReach);
+  if (!group) return departuresBoard.hide();
+  const next = nextDepartures(departureDirections, group, now, S.departures.shown, S.departures.horizon);
+  departuresBoard.show(group.name, next, (line) => lineLooks.get(line));
 }
 
 /** @param {number} dt */
@@ -2788,6 +2820,7 @@ async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, 
   );
   const others = await Promise.all(ids.map((id) => get(`lines/${encodeURIComponent(id)}.json`)));
   for (const [k, other] of others.entries()) {
+    lineLooks.set(other.id, { color: other.color, text: other.text_color });
     other.routes.forEach((route, i) => {
       const departures = departuresOf(other, [i], serviceDay).map((d) => toSec(d.time));
       if (!departures.length) return;
@@ -2830,7 +2863,8 @@ async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
   );
   /** @type {TramDirection[]} */
   const out = [];
-  for (const data of datas)
+  for (const data of datas) {
+    lineLooks.set(data.id, { color: data.color, text: data.text_color });
     data.routes.forEach((route, i) => {
       const departures = departuresOf(data, [i], serviceDay).map((d) => toSec(d.time));
       const bare = departures.length ? railOf(tracks, data, i, []) : null;
@@ -2857,6 +2891,7 @@ async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
         waits: fronts.map((stop) => stop.wait),
       });
     });
+  }
   return out;
 }
 

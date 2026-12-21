@@ -208,8 +208,10 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
 - Les voitures freinent pour lui ; un bus ou un tram qui roule sur lui le pousse de côté avec un
   avertissement (pas de fin de partie).
 - « Replacer » (R) le remet sur le trottoir libre le plus proche.
-- À venir : voyager en bus et en tram comme passager, le tableau des départs d'un arrêt, la vue à hauteur
-  d'yeux, la vue assise.
+- Près d'un poteau de bus ou le long d'un quai de tram (`walk.stopReach`), un tableau « Prochains
+  passages » liste les prochains départs de toutes les lignes de l'arrêt par heure (`departures.shown`,
+  dans `departures.horizon`) : ligne, terminus, heure, « dans N min » ou « à l'approche ».
+- À venir : voyager en bus et en tram comme passager, la vue à hauteur d'yeux, la vue assise.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)
 
