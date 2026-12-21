@@ -5224,6 +5224,22 @@
       "doc": "Height of the second-floor windows.",
       "source": "Measured on Wikimedia Commons, File:Hôtel_de_Lesdiguières_-_Juin_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by the 16.8 m of its eaves (BD TOPO)"
     },
+    "twoStoreySill": {
+      "value": 7.3,
+      "unit": "m",
+      "min": 4,
+      "max": 10,
+      "doc": "Height of the sills of the first-floor windows of a wing of two storeys above the ground.",
+      "source": "Measured on Wikimedia Commons, File:At_Grenoble_2025_288.jpg (Mike Peel, CC BY-SA 4.0), the north-west wing of the Hôtel de Lesdiguières scaled by its doors, of one size with those of the garden block (16.8 m eaves, BD TOPO)"
+    },
+    "twoStoreyHeight": {
+      "value": 3.9,
+      "unit": "m",
+      "min": 1,
+      "max": 5,
+      "doc": "Height of the first-floor windows of a wing of two storeys.",
+      "source": "Measured on Wikimedia Commons, File:At_Grenoble_2025_288.jpg (Mike Peel, CC BY-SA 4.0), the north-west wing of the Hôtel de Lesdiguières scaled by its doors, of one size with those of the garden block (16.8 m eaves, BD TOPO)"
+    },
     "dormerWidth": {
       "value": 1.6,
       "unit": "m",

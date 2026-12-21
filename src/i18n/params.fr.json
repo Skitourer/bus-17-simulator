@@ -731,6 +731,8 @@
   "mansions.middleHeight": "Hauteur des fenêtres du premier étage.",
   "mansions.upperSill": "Hauteur des appuis des fenêtres du deuxième étage au-dessus du sol.",
   "mansions.upperHeight": "Hauteur des fenêtres du deuxième étage.",
+  "mansions.twoStoreySill": "Hauteur des appuis des fenêtres du premier étage d'une aile de deux niveaux au-dessus du sol.",
+  "mansions.twoStoreyHeight": "Hauteur des fenêtres du premier étage d'une aile de deux niveaux.",
   "mansions.dormerWidth": "Largeur d'une lucarne.",
   "mansions.dormerHeight": "Hauteur de la face d'une lucarne jusqu'à son fronton.",
   "mansions.dormerGable": "Hauteur du fronton triangulaire au-dessus d'une lucarne.",

@@ -419,6 +419,36 @@ def test_a_mansion_roofs_its_wings_inside_its_outline_and_never_over_a_neighbour
     assert not outline.contains(ShapelyPoint(centre))
 
 
+def test_each_wing_of_a_mansion_rises_to_its_own_eaves() -> None:
+    block, wing = L_SHAPED.wings
+    lower = replace(L_SHAPED, wings=(block, replace(wing, eave=12.0, storeys=2)))
+    found = mansion_record(lower, l_shaped_way(9), flat, [])
+    # the walls of the north wing (west, north and east sides, 20 + 14 + 20 m) stop at its eaves
+    lengths: dict[tuple[float, int], float] = {}
+    for wall in found['walls']:
+        key = (wall['eave'], wall['storeys'])
+        lengths[key] = lengths.get(key, 0.0) + LineString(wall['line']).length
+    assert lengths == pytest.approx({(12.0, 2): 54.0, (16.0, 3): 150.24 - 54.0}, abs=0.1)
+    tops = {top['eave']: Polygon(top['ring']).area for top in found['tops']}
+    assert tops == pytest.approx({12.0: 14 * 20, 16.0: 40 * 16 - 4.5}, abs=0.5)
+    # the north face of the block rises out of the wing's roof: a wall from 12 to 16 m closes it
+    steps = [q for q in found['closing'] if {q[0][2], q[2][2]} == {12.0, 16.0}]
+    assert sum(math.dist(q[0][:2], q[1][:2]) for q in steps) == pytest.approx(14.0, abs=0.1)
+    assert all(q[0][1] == pytest.approx(16.0) for q in steps)
+    # the dormers and the frontispiece stand on the eaves of their own wing
+    assert sorted({(d['at'][0] == 0, d['eave']) for d in found['dormers']}) == [(False, 16.0), (True, 12.0)]
+    assert found['front']['eave'] == 16.0
+    # a lower wing reaching into the block leaves it its eaves; walls are drawn with two or three rows
+    longer = replace(lower, wings=(block, replace(wing, span=(0.0, 26.0), eave=12.0, storeys=2)))
+    tops = {
+        top['eave']: Polygon(top['ring']).area
+        for top in mansion_record(longer, l_shaped_way(9), flat, [])['tops']
+    }
+    assert tops == pytest.approx({12.0: 14 * 20, 16.0: 40 * 16 - 4.5}, abs=0.5)
+    with pytest.raises(ValueError, match='4 storeys'):
+        mansion_record(replace(lower, wings=(block, replace(wing, storeys=4))), l_shaped_way(9), flat, [])
+
+
 def test_a_mansion_over_a_road_is_refused_and_its_faces_name_nodes_of_its_way(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -441,7 +471,11 @@ def test_the_hotel_de_lesdiguieres_has_its_garden_block_its_wings_and_its_tower(
     # the pavilions at both ends of the garden block rise over the roof between them
     garden = [w for w in hotel.wings if w.face == hotel.wings[0].face]
     assert [w.ridge for w in garden] == [27.5, 25.5, 27.5]
-    assert all(w.ridge > hotel.eave for w in hotel.wings)
+    assert all(w.ridge > (w.eave or hotel.eave) for w in hotel.wings)
+    # the north-west wing and the street range are two storeys under lower eaves
+    lower = [w for w in hotel.wings if w.eave is not None]
+    assert [w.face for w in lower] == [(365715422, 365715415), (365715352, 365715345)]
+    assert {(w.eave, w.storeys) for w in lower} == {(13.0, 2)}
     (tower,) = hotel.towers
     assert tower.base < tower.wall < tower.top
 
