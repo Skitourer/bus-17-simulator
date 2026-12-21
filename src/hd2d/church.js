@@ -609,6 +609,17 @@ function chapelFacadeDrawing(width, axis, urns, ch, base, p) {
     g.fill();
     g.fillRect(x - u / 16, foot + entablature + u * 0.75, u / 8, u * 0.25);
   }
+  // the cornice and its consoles, spaced on the axis of the portal; the clock ring stands over them
+  const cornice = p.chapelCorniceHeight;
+  g.fillStyle = p.chapelAshlarColor;
+  g.fillRect(0, height - cornice, width, cornice);
+  g.fillStyle = p.dressedColor;
+  g.fillRect(0, height - cornice, width, p.texel);
+  for (let k = 0; k < p.chapelConsoles; k++) {
+    const x = axis + ((k + 0.5) / p.chapelConsoles - 0.5) * width;
+    g.fillStyle = p.chapelAshlarColor;
+    g.fillRect(x - cornice / 4, height - cornice * 2, cornice / 2, cornice);
+  }
   // the clock: its dial in a stone ring, the hour marks and two hands
   const cy = foot + p.chapelClockHeight,
     r = p.chapelClockRadius;
@@ -637,16 +648,5 @@ function chapelFacadeDrawing(width, axis, urns, ch, base, p) {
   g.lineTo(axis, cy);
   g.lineTo(axis + r * 0.15, cy + r * 0.6);
   g.stroke();
-  // the cornice and its consoles
-  const cornice = p.chapelCorniceHeight;
-  g.fillStyle = p.chapelAshlarColor;
-  g.fillRect(0, height - cornice, width, cornice);
-  g.fillStyle = p.dressedColor;
-  g.fillRect(0, height - cornice, width, p.texel);
-  for (let k = 0; k < p.chapelConsoles; k++) {
-    const x = ((k + 0.5) / p.chapelConsoles) * width;
-    g.fillStyle = p.chapelAshlarColor;
-    g.fillRect(x - cornice / 4, height - cornice * 2, cornice / 2, cornice);
-  }
   return c;
 }
