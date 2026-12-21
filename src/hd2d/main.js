@@ -37,6 +37,7 @@ import { obstacles } from './drive.js';
 import { Post } from './post.js';
 import { splitRender, splitScreen, viewAt } from './split.js';
 import { TouchControls } from './touchControls.js';
+import { leverDrive, stepLever } from '../common/lever.js';
 import { breakdown, maxPoints, points, ranking, recordStop, stars } from './score.js';
 import {
   keepRecord,
@@ -171,6 +172,7 @@ const touch =
     ? new TouchControls(
         /** @type {HTMLElement} */ (document.getElementById('touch')),
         S.touch,
+        S.tramLever,
         players[0].isTram ? 'tram' : 'bus',
         touchAction,
       )
@@ -1799,10 +1801,35 @@ function playerInput(k) {
 }
 
 /**
+ * The current player's tram lever after `dt`, and the traction or brake it gives in place of the pedals:
+ * the keys and the gamepad push it at a limited rate, a finger on the touch lever puts it where it is, and
+ * let go it springs back to neutral (`src/common/lever.js`). The test pilot keeps its own pedals: its speed
+ * control expects them without delay.
+ * @param {import('../common/types.js').DriveInput} inp @param {number} dt
+ * @returns {import('../common/types.js').DriveInput}
+ */
+function moveLever(inp, dt) {
+  const asked = Number(inp.up) - Number(inp.down);
+  const first = player === players[0];
+  if (P.auto) player.lever = asked;
+  else
+    player.lever = stepLever(
+      player.lever,
+      asked,
+      first ? (touch?.leverFinger ?? null) : null,
+      dt,
+      S.tramLever,
+    );
+  if (first) touch?.showLever(player.lever);
+  return P.auto ? inp : { ...inp, ...leverDrive(player.lever) };
+}
+
+/**
  * One step of the current player's vehicle: its doors and their sounds, then the drive itself.
  * @param {number} dt
  */
 function drivePlayer(dt) {
+  if (player.isTram) player.input = moveLever(player.input, dt);
   const inp = player.input;
   const wasClosed = player.doors.closed;
   player.doors.update(dt);
@@ -1812,7 +1839,6 @@ function drivePlayer(dt) {
   player.soundDoors = player.doors.state;
   player.indicators.update(player.drive.delta);
   player.throttle = player.doors.closed ? Number(inp.up) : 0;
-  player.lever = Number(inp.up) - Number(inp.down);
   const alight = player.service.request.alight;
   if (!player.isTram && stopBell(player.soundAlight, alight)) sound().bell();
   player.soundAlight = alight;
@@ -2117,7 +2143,7 @@ function placeVehicle(dt) {
   renderRearBody(dt, sh);
   if (player.rail && player.tramLook) {
     player.tramLook.placeModules(player.rail.modules(), sh);
-    player.tramLook.setCab(player.lever, dt, Math.abs(player.drive.v) * 3.6, !player.doors.closed);
+    player.tramLook.setCab(player.lever, Math.abs(player.drive.v) * 3.6, !player.doors.closed);
   }
 
   player.tunnelDark = tunnelShade(
@@ -2972,6 +2998,7 @@ function debugPanel() {
     buses: fleet.buses.length,
     tiles: world.tiles.count,
     sun: sunElevation.toFixed(1),
+    lever: player.lever.toFixed(2),
     traffic: traffic.vehicles.length,
     walkers: walkers.people.length,
     sprites: (stress?.shown.sprites ?? 0) + player.crowd.pool.geometry.instanceCount,
