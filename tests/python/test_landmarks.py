@@ -11,6 +11,7 @@ from landmarks import (
     FORT_NODE,
     GATES,
     PARTS,
+    ROAD_CLEARANCE,
     SITES,
     STADIUM_SECTIONS,
     STADIUMS,
@@ -18,6 +19,7 @@ from landmarks import (
     WALL_REACH,
     Footprint,
     centroid,
+    clear_of_road,
     four_corners,
     gates,
     landmarks,
@@ -27,7 +29,7 @@ from landmarks import (
     sections,
     stadiums,
 )
-from shapely import Polygon
+from shapely import LineString, Polygon
 
 
 def flat(lat: float, lon: float) -> tuple[float, float]:
@@ -185,3 +187,29 @@ def test_a_gate_with_a_passage_needs_it_among_the_elements() -> None:
     (found,) = gates([way(gate.osm[1], rect), passage], flat)
     assert found['facade'] == 2  # the outer face looks north
     assert found['features'] == list(gate.features)
+
+
+def test_a_gate_over_the_carriageway_moves_clear_of_it() -> None:
+    corners = [(0.0, 0.0), (8.0, 0.0), (8.0, 10.0), (0.0, 10.0)]
+    # a road 6 m wide along the east face, its edge 1.4 m inside the gate
+    road = LineString([(9.6, -20.0), (9.6, 30.0)]).buffer(3.0)
+    moved = clear_of_road('Gate', corners, road)
+    assert Polygon(moved).distance(road) >= ROAD_CLEARANCE
+    assert Polygon(moved).distance(road) < ROAD_CLEARANCE + 0.1
+    assert Polygon(moved).area == pytest.approx(80, rel=0.01)
+    assert all(y == pytest.approx(y0, abs=0.1) for (_, y), (_, y0) in zip(moved, corners, strict=True))
+
+
+def test_a_gate_clear_of_the_road_stays_and_one_too_far_over_it_is_refused() -> None:
+    corners = [(0.0, 0.0), (8.0, 0.0), (8.0, 10.0), (0.0, 10.0)]
+    assert clear_of_road('Gate', corners, LineString([(20.0, 0.0), (20.0, 10.0)]).buffer(3.0)) == corners
+    with pytest.raises(ValueError, match='carriageway'):
+        clear_of_road('Gate', corners, LineString([(4.0, -20.0), (4.0, 30.0)]).buffer(3.0))
+
+
+def test_gates_keep_their_clearance_from_the_carriageway() -> None:
+    gate = GATES[0]
+    square = [(0.0, 0.0), (0.01, 0.0), (0.01, 0.01), (0.0, 0.01), (0.0, 0.0)]
+    road = LineString([(11.0, -20.0), (11.0, 30.0)]).buffer(2.0)
+    (found,) = gates([way(gate.osm[1], square)], flat, road)
+    assert Polygon(found['ring']).distance(road) >= ROAD_CLEARANCE

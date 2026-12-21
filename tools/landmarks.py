@@ -10,6 +10,7 @@ from typing import Any
 
 from geo import Point, Projection, join_rings
 from shapely import LineString, Polygon
+from shapely.geometry.base import BaseGeometry
 
 # OSM ways and node of the landmarks (stable identifiers, checked on 2026-11-28)
 CABLE_CAR_WAY = 342018458  # aerialway=cable_car "Bastille", lower station first
@@ -390,6 +391,13 @@ PORTE_SAINT_LAURENT = Gate(
 GATES: tuple[Gate, ...] = (PORTE_DE_FRANCE, PORTE_SAINT_LAURENT)
 SQUARE_ENOUGH = 0.9  # outline area over its smallest rectangle: a near-rectangle is squared, not a triangle
 PASSAGE_REACH = 3.0  # m, a passage way ends on the outline: lengthened to cross its squared faces
+# The cornice stands 0.4 m out of the walls (gates.corniceDepth of game.json), and build_streets keeps
+# 0.3 m between buildings and the carriageway (BUILDING_CLEARANCE): a gate keeps both from the drawn road.
+ROAD_CLEARANCE = 0.7  # m
+# The road widths of OSM are estimates (lanes x 3.25 m, see roads.py): a gate whose outline reaches over the
+# drawn carriageway is moved away from it by the overlap, never more than this.
+MAX_ROAD_SHIFT = 3.0  # m
+ROAD_SHIFT_STEP = 0.05  # m, the shift is searched by steps of this length
 
 
 def four_corners(name: str, ring: Sequence[Point]) -> list[Point]:
@@ -451,11 +459,41 @@ def gate_record(gate: Gate, by_key: dict[tuple[str, int], Any], to_xy: Projectio
     }
 
 
-def gates(elements: Sequence[dict[str, Any]], to_xy: Projection) -> list[dict[str, Any]]:
-    """The city gates drawn by hand, those whose outline (and passage) are among the elements."""
+def clear_of_road(name: str, corners: Sequence[Point], carriageway: BaseGeometry) -> list[Point]:
+    """The corners moved away from the carriageway until they keep ROAD_CLEARANCE from it: straight from the
+    middle of the overlap towards the middle of the gate, by the shortest shift found."""
+    ring = Polygon(corners)
+    if ring.distance(carriageway) >= ROAD_CLEARANCE:
+        return list(corners)
+    inside = ring.buffer(ROAD_CLEARANCE, join_style='mitre').intersection(carriageway)
+    centre, middle = ring.centroid, inside.centroid
+    dx, dy = centre.x - middle.x, centre.y - middle.y
+    norm = math.hypot(dx, dy)
+    if norm == 0:
+        raise ValueError(f'{name}: the carriageway covers the middle of the gate')
+    steps = math.ceil(MAX_ROAD_SHIFT / ROAD_SHIFT_STEP)
+    for k in range(1, steps + 1):
+        # one shift for every corner, at the 0.1 m of the data, so that the outline keeps its shape
+        sx, sy = (round(k * ROAD_SHIFT_STEP * d / norm, 1) for d in (dx, dy))
+        moved = [(round(x + sx, 1), round(y + sy, 1)) for x, y in corners]
+        if Polygon(moved).distance(carriageway) >= ROAD_CLEARANCE:
+            return moved
+    raise ValueError(f'{name}: more than {MAX_ROAD_SHIFT} m over the carriageway')
+
+
+def gates(
+    elements: Sequence[dict[str, Any]], to_xy: Projection, carriageway: BaseGeometry | None = None
+) -> list[dict[str, Any]]:
+    """The city gates drawn by hand, those whose outline (and passage) are among the elements, kept clear
+    of the carriageway when it is given."""
     by_key = {(e['type'], e['id']): e for e in elements}
-    return [
+    out = [
         gate_record(g, by_key, to_xy)
         for g in GATES
         if g.osm in by_key and (g.passage is None or g.passage in by_key)
     ]
+    if carriageway is not None:
+        for record in out:
+            corners = [(x, y) for x, y in record['ring']]
+            record['ring'] = [list(c) for c in clear_of_road(record['name'], corners, carriageway)]
+    return out
