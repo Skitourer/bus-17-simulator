@@ -262,6 +262,7 @@ def test_a_church_frame_runs_from_the_apse_to_the_facade() -> None:
 
 def test_a_church_places_its_parts_and_keeps_off_the_roads() -> None:
     church = CHURCHES[0]
+    assert church.transept_t is not None
     # a fictitious outline 62 x 35 m, its long axis along the heading of the facade
     a = math.radians(church.facade_heading)
     along, across = (math.cos(a), math.sin(a)), (math.sin(a), -math.cos(a))
@@ -277,3 +278,25 @@ def test_a_church_places_its_parts_and_keeps_off_the_roads() -> None:
     road = LineString([(-100.0, 0.0), (100.0, 0.0)]).buffer(1.0)
     with pytest.raises(ValueError, match='road'):
         churches([way(church.osm[1], degrees)], flat, road)
+
+
+def test_a_chapel_has_no_transept_and_its_portal_stands_out_of_the_walls() -> None:
+    chapel = next(c for c in CHURCHES if c.portal is not None)
+    a = math.radians(chapel.facade_heading)
+    along, across = (math.cos(a), math.sin(a)), (math.sin(a), -math.cos(a))
+    # a fictitious nave 33.1 x 10.1 m, its two plinths 0.9 m out of the facade wall
+    corners = [(0.0, 0.0), (33.1, 0.0), (33.1, 1.6), (34.0, 1.6), (34.0, 3.3), (33.1, 3.3), (33.1, 6.4)]
+    corners += [(34.0, 6.4), (34.0, 8.1), (33.1, 8.1), (33.1, 10.1), (0.0, 10.1)]
+    xy = [(t * along[0] + u * across[0], t * along[1] + u * across[1]) for t, u in corners]
+    degrees = [(x / 1000, y / 1000) for x, y in [*xy, xy[0]]]
+    (found,) = churches([way(chapel.osm[1], degrees)], flat)
+    assert (found['transept'], found['apse'], found['tower']) == (None, None, None)
+    assert (found['style'], found['roof']) == ('chapel', 'hipped')
+    # the walls stop at the facade wall, the plinths are drawn with the portal
+    assert Polygon(found['outline']).area == pytest.approx(33.1 * 10.1, rel=0.01)
+    assert [Polygon(r).area for r in found['portal']['plinths']] == pytest.approx([1.7 * 0.9] * 2, rel=0.1)
+    assert len(found['portal']['columns']) == 4
+    front = LineString([(33.6 * along[0] + u * across[0], 33.6 * along[1] + u * across[1]) for u in (-5, 15)])
+    assert front.distance(Polygon(found['outline'])) > 0.4
+    with pytest.raises(ValueError, match='road'):
+        churches([way(chapel.osm[1], degrees)], flat, front.buffer(0.1))

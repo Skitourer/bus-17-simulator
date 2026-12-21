@@ -30,13 +30,17 @@ Output (local frame of the lines, metres):
                   (covered markets drawn by hand, #298: the gables from corner 0 to 1 and 2 to 3, a brick
                    plinth, glazed sides to the eaves, a louvred lantern along the ridge, low annexes; the BD
                    TOPO buildings inside the body are left out)
-    "churches": [ { "name", "outline": [[x, y], ...], "eave", "ridge", "nave": [[x, y] x 4],
-                    "transept": [[x, y] x 4], "apse": { "ring", "apex": [x, y], "top" },
-                    "tower": { "ring": [[x, y] x 4], "shaft", "belfry", "spire" } } ]
+    "churches": [ { "name", "style": "basilica" | "chapel", "roof": "gabled" | "hipped",
+                    "outline": [[x, y], ...], "eave", "ridge", "nave": [[x, y] x 4],
+                    "transept": [[x, y] x 4] | null, "apse": { "ring", "apex": [x, y], "top" } | null,
+                    "tower": { "ring": [[x, y] x 4], "shaft", "belfry", "spire" } | null,
+                    "portal": { "ring": [[x, y] x 4], "plinths": [[[x, y] x 4], ...],
+                                "columns": [[x, y], ...] } | null } ]
                   (churches drawn by hand, #298: walls on the whole outline, the nave from its facade
-                   (corner 0 to 1) under a gabled roof, the transept with its gables from corner 0 to 1 and 2
-                   to 3, the apse roof fanning up to its apex, the tower; the BD TOPO buildings inside are
-                   left out)
+                   (corner 0 to 1) under a gabled or hipped roof, the transept with its gables from corner 0
+                   to 1 and 2 to 3, the apse roof fanning up to its apex, the tower, the portal standing out
+                   of the facade (the outline then stops at the facade wall); the BD TOPO buildings inside
+                   are left out)
 """
 
 import os

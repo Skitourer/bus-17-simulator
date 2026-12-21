@@ -4080,6 +4080,225 @@
       "max": 5,
       "doc": "Height of the crosses on the facade and on the spire.",
       "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "chapelRenderColor": {
+      "value": "#d8ccad",
+      "unit": "colour",
+      "doc": "Cream render of the facade of the chapel above its ashlar base.",
+      "source": "Wikimedia Commons, File:Théatre_Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2008, CC BY-SA 3.0)"
+    },
+    "chapelAshlarColor": {
+      "value": "#e3ddd0",
+      "unit": "colour",
+      "doc": "White ashlar of the base of the facade, the portal, its columns, the cornice and the frames of the chapel.",
+      "source": "Wikimedia Commons, File:Théatre_Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2008, CC BY-SA 3.0)"
+    },
+    "chapelWallColor": {
+      "value": "#8b8780",
+      "unit": "colour",
+      "doc": "Grey render of the side and back walls of the chapel.",
+      "source": "Wikimedia Commons, File:Théatre_Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2008, CC BY-SA 3.0)"
+    },
+    "chapelRoofColor": {
+      "value": "#7d4a3a",
+      "unit": "colour",
+      "doc": "Brown flat tiles of the hipped roof of the chapel (the roof:colour of OSM, the same pink as the basilica, does not match the photos).",
+      "source": "Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain)"
+    },
+    "chapelDoorColor": {
+      "value": "#6b3f26",
+      "unit": "colour",
+      "doc": "Carved wooden doors of the portal of the chapel.",
+      "source": "Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain)"
+    },
+    "chapelDialColor": {
+      "value": "#f2f0ea",
+      "unit": "colour",
+      "doc": "White dial of the clock of the chapel (its numerals and hands in windowColor).",
+      "source": "Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain)"
+    },
+    "chapelAshlarHeight": {
+      "value": 5.8,
+      "unit": "m",
+      "min": 1,
+      "max": 12,
+      "doc": "Top of the ashlar base of the facade of the chapel above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelCourse": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Height of a course of the ashlar of the chapel, its blocks twice as long.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelBayLength": {
+      "value": 5.5,
+      "unit": "m",
+      "min": 2,
+      "max": 12,
+      "doc": "Length of a bay of the walls of the chapel, one tall round-arched window each, repeated along the outline.",
+      "source": "Measured on Wikimedia Commons, File:Théatre_Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2008, CC BY-SA 3.0)"
+    },
+    "chapelWindowWidth": {
+      "value": 1.6,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Width of the tall windows of the chapel.",
+      "source": "Measured on Wikimedia Commons, File:Théatre_Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2008, CC BY-SA 3.0)"
+    },
+    "chapelWindowSill": {
+      "value": 7.0,
+      "unit": "m",
+      "min": 1,
+      "max": 12,
+      "doc": "Height of the sill of the tall windows of the chapel above the ground, over the neighbouring houses.",
+      "source": "Measured on Wikimedia Commons, File:Théatre_Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2008, CC BY-SA 3.0)"
+    },
+    "chapelWindowHeight": {
+      "value": 4.5,
+      "unit": "m",
+      "min": 1,
+      "max": 10,
+      "doc": "Height of the tall windows of the chapel to their crown.",
+      "source": "Measured on Wikimedia Commons, File:Théatre_Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2008, CC BY-SA 3.0)"
+    },
+    "chapelPlinthHeight": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Height of the plinths under the columns of the portal of the chapel.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelColumnRadius": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0.1,
+      "max": 1,
+      "doc": "Radius of the Doric columns of the portal of the chapel.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelColumnSides": {
+      "value": 8,
+      "unit": "count",
+      "min": 4,
+      "max": 16,
+      "doc": "Sides of the columns of the portal of the chapel, enough for a round shaft at the HD-2D resolution."
+    },
+    "chapelColumnTop": {
+      "value": 4.9,
+      "unit": "m",
+      "min": 2,
+      "max": 10,
+      "doc": "Top of the columns of the portal of the chapel, under the entablature, above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelEntablatureTop": {
+      "value": 6.1,
+      "unit": "m",
+      "min": 3,
+      "max": 12,
+      "doc": "Top of the entablature of the portal of the chapel above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelDoorWidth": {
+      "value": 1.9,
+      "unit": "m",
+      "min": 0.8,
+      "max": 4,
+      "doc": "Width of the doors of the portal of the chapel.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelDoorHeight": {
+      "value": 3.9,
+      "unit": "m",
+      "min": 2,
+      "max": 6,
+      "doc": "Height of the doors of the portal of the chapel.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelCartoucheWidth": {
+      "value": 2.6,
+      "unit": "m",
+      "min": 0.5,
+      "max": 6,
+      "doc": "Width of the inscribed panel on the entablature of the portal of the chapel.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelCartoucheTop": {
+      "value": 7.7,
+      "unit": "m",
+      "min": 4,
+      "max": 14,
+      "doc": "Top of the inscribed panel of the portal of the chapel above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelArmsWidth": {
+      "value": 1.4,
+      "unit": "m",
+      "min": 0.3,
+      "max": 4,
+      "doc": "Width of the carved arms above the inscribed panel of the chapel.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelArmsTop": {
+      "value": 9.1,
+      "unit": "m",
+      "min": 5,
+      "max": 14,
+      "doc": "Top of the carved arms of the chapel above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelUrnHeight": {
+      "value": 1.7,
+      "unit": "m",
+      "min": 0.3,
+      "max": 4,
+      "doc": "Height of the two urns at the ends of the entablature of the chapel.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelClockHeight": {
+      "value": 11.0,
+      "unit": "m",
+      "min": 5,
+      "max": 20,
+      "doc": "Height of the centre of the clock of the chapel above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelClockRadius": {
+      "value": 0.93,
+      "unit": "m",
+      "min": 0.2,
+      "max": 3,
+      "doc": "Radius of the dial of the clock of the chapel.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelClockRing": {
+      "value": 0.35,
+      "unit": "m",
+      "min": 0,
+      "max": 1,
+      "doc": "Width of the stone ring around the dial of the chapel.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelCorniceHeight": {
+      "value": 0.7,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Height of the cornice of the facade of the chapel under the eaves.",
+      "source": "Measured on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain), scaled by the 10.1 m of the facade (OSM way 35074213)"
+    },
+    "chapelConsoles": {
+      "value": 4,
+      "unit": "count",
+      "min": 0,
+      "max": 12,
+      "doc": "Carved consoles under the cornice of the facade of the chapel, evenly spaced.",
+      "source": "Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain)"
     }
   },
   "audio": {

@@ -1,7 +1,7 @@
 """Landmarks drawn by hand in the game (#16): the Bastille cable car, the walls and buildings of the Bastille
 fort and the stations, the Tour Perret, the Collégiale Saint-André, the cathedral and the town hall, and
-the Stade des Alpes, the Porte de France, the Porte Saint-Laurent, the Halle Sainte-Claire and the Basilique
-Saint-Joseph (#298), read from OpenStreetMap
+the Stade des Alpes, the Porte de France, the Porte Saint-Laurent, the Halle Sainte-Claire, the Basilique
+Saint-Joseph and the Chapelle Sainte-Marie-d'en-Bas (#298), read from OpenStreetMap
 elements with wall heights from the IGN BD TOPO. Pure functions; local frame in metres."""
 
 import math
@@ -613,11 +613,24 @@ def halls(
 
 
 @dataclass(frozen=True)
+class Portal:
+    """A portal standing out of the facade wall: its pairs of columns on the plinths of the OSM outline, `u`
+    ranges in the frame of the church, `depth` out of the wall (m); the entablature spans `entablature_u`."""
+
+    depth: float
+    entablature_u: tuple[float, float]
+    pairs: tuple[tuple[float, float], ...]
+
+
+@dataclass(frozen=True)
 class Church:
     """A church drawn by hand, its parts placed in the frame of its outline: `t` along the long axis from the
     apse to the facade, `u` across to the right, from the left edge seen from the apse (m). The walls rise
-    from the whole outline; the nave and the transept carry gabled roofs, the apse a roof fanning up to its
-    apex, the tower a pyramid."""
+    from the whole outline; the nave carries a gabled roof (its facade a gable) or a hipped one (its facade
+    flat under the eaves), the transept a gabled roof, the apse a roof fanning up to its apex, the tower a
+    pyramid; a church has a transept, an apse and a tower only when it gives their measures. `style` names
+    the drawings of the walls and the facade: "basilica" (rubble stone, a rose window) or "chapel" (render
+    over an ashlar base, a portal with columns and a clock)."""
 
     name: str
     osm: tuple[str, int]
@@ -626,13 +639,16 @@ class Church:
     ridge: float  # ridge of the nave
     nave_t: tuple[float, float]
     nave_u: tuple[float, float]
-    transept_t: tuple[float, float]  # across the whole outline
-    apse_top: float  # apex of the roof of the apse, at the start of the transept
-    tower_t: tuple[float, float]
-    tower_u: tuple[float, float]
-    shaft: float  # top of the stone shaft of the tower
-    belfry: float  # top of its belfry
-    spire: float  # tip of its pyramid
+    transept_t: tuple[float, float] | None = None  # across the whole outline
+    apse_top: float = 0.0  # apex of the roof of the apse, at the start of the transept
+    tower_t: tuple[float, float] | None = None
+    tower_u: tuple[float, float] | None = None
+    shaft: float = 0.0  # top of the stone shaft of the tower
+    belfry: float = 0.0  # top of its belfry
+    spire: float = 0.0  # tip of its pyramid
+    style: str = 'basilica'
+    roof: str = 'gabled'
+    portal: Portal | None = None
 
 
 # The Basilique Saint-Joseph, consecrated in 1924 (Wikipédia FR, Basilique Saint-Joseph de Grenoble): 55 m
@@ -658,7 +674,28 @@ BASILIQUE_SAINT_JOSEPH = Church(
     28.4,
     38.0,
 )
-CHURCHES = (BASILIQUE_SAINT_JOSEPH,)
+# The Chapelle Sainte-Marie-d'en-Bas, chapel of the Visitation convent built from 1647 (Wikipédia FR,
+# Chapelle Sainte-Marie-d'en-Bas), its Doric portal a gift of Louis XV in the mid-18th century; a theatre
+# since 1988 (OSM way 35074213, rue Très-Cloîtres). One nave 33.1 x 10.1 m in the frame of the OSM outline,
+# no transept, apse or tower; the facade looks north-north-east onto the square with its steps, its two
+# pairs of columns mapped as plinths 0.9 m out of the wall (u 1.6 to 3.3 and 6.4 to 8.1 m), the portal
+# cut off the outline of the walls and drawn on its own. The eaves (12.7 m) and the entablature (7.1 m
+# wide) are scaled on Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public
+# domain) by the 10.1 m of the facade; the hipped roof is seen from below there, its ridge taken at the
+# BD TOPO block (17.2 m, flat), a pitch of 42 degrees.
+SAINTE_MARIE_D_EN_BAS = Church(
+    "Chapelle Sainte-Marie-d'en-Bas",
+    ('way', 35074213),
+    68.5,
+    12.7,
+    17.2,
+    (0.0, 33.1),
+    (0.0, 10.1),
+    style='chapel',
+    roof='hipped',
+    portal=Portal(0.9, (1.3, 8.4), ((1.6, 3.3), (6.4, 8.1))),
+)
+CHURCHES = (BASILIQUE_SAINT_JOSEPH, SAINTE_MARIE_D_EN_BAS)
 
 
 def church_frame(outline: Polygon, heading: float) -> tuple[Point, Point, Point]:
@@ -683,10 +720,23 @@ def church_frame(outline: Polygon, heading: float) -> tuple[Point, Point, Point]
     return origin, along, across
 
 
+def ring_of(polygon: BaseGeometry, what: str) -> list[list[float]]:
+    """The corners of a polygon, rounded to the decimetre, its closing corner and the corners that the
+    rounding merges left out."""
+    if not isinstance(polygon, Polygon) or polygon.is_empty:
+        raise ValueError(f'{what} is not one outline')
+    out: list[list[float]] = []
+    for x, y in list(polygon.exterior.coords)[:-1]:
+        corner = [round(x, 1), round(y, 1)]
+        if not out or corner != out[-1]:
+            out.append(corner)
+    return out[:-1] if len(out) > 1 and out[-1] == out[0] else out
+
+
 def church_record(church: Church, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
-    """The church document: {name, outline, eave, ridge, nave and transept (four corners, their gables from
-    corner 0 to 1 and 2 to 3, the nave starting at the facade), apse: {ring, apex, top}, tower: {ring, shaft,
-    belfry, spire}}."""
+    """The church document: {name, style, roof, outline, eave, ridge, nave (four corners, the facade from
+    corner 0 to 1), transept (its gables from corner 0 to 1 and 2 to 3), apse: {ring, apex, top}, tower:
+    {ring, shaft, belfry, spire}, portal: {ring, plinths, columns}}; a part the church lacks is None."""
     outline = Polygon(geometry(element, to_xy))
     origin, along, across = church_frame(outline, church.facade_heading)
 
@@ -702,42 +752,66 @@ def church_record(church: Church, element: dict[str, Any], to_xy: Projection) ->
     width = max(x * across[0] + y * across[1] for x, y in outline.exterior.coords) - min(
         x * across[0] + y * across[1] for x, y in outline.exterior.coords
     )
-    start = church.transept_t[0]
-    apse = outline.intersection(Polygon([at(-1, -1), at(start, -1), at(start, width + 1), at(-1, width + 1)]))
-    if not isinstance(apse, Polygon) or apse.is_empty:
-        raise ValueError(f'{church.name}: no apse before the transept')
+    length = max(x * along[0] + y * along[1] for x, y in outline.exterior.coords) - min(
+        x * along[0] + y * along[1] for x, y in outline.exterior.coords
+    )
     middle = sum(church.nave_u) / 2
-    simple = apse.simplify(0.2)
-    if not isinstance(simple, Polygon):
-        raise ValueError(f'{church.name}: the apse does not simplify to one outline')
-    ring = [[round(x, 1), round(y, 1)] for x, y in list(simple.exterior.coords)[:-1]]
-    transept = rect(church.transept_t, (0.0, width))
-    return {
+    record: dict[str, Any] = {
         'name': church.name,
+        'style': church.style,
+        'roof': church.roof,
         'outline': [list(c) for c in geometry(element, to_xy)[:-1]],
         'eave': church.eave,
         'ridge': church.ridge,
         'nave': rect(church.nave_t, church.nave_u),
-        'transept': transept[1:] + transept[:1],
-        'apse': {'ring': ring, 'apex': at(start, middle), 'top': church.apse_top},
-        'tower': {
+        'transept': None,
+        'apse': None,
+        'tower': None,
+        'portal': None,
+    }
+    if church.transept_t is not None:
+        transept = rect(church.transept_t, (0.0, width))
+        record['transept'] = transept[1:] + transept[:1]
+        start = church.transept_t[0]
+        before = Polygon([at(-1, -1), at(start, -1), at(start, width + 1), at(-1, width + 1)])
+        apse = outline.intersection(before).simplify(0.2)
+        ring = ring_of(apse, f'{church.name}: the apse before the transept')
+        record['apse'] = {'ring': ring, 'apex': at(start, middle), 'top': church.apse_top}
+    if church.tower_t is not None and church.tower_u is not None:
+        record['tower'] = {
             'ring': rect(church.tower_t, church.tower_u),
             'shaft': church.shaft,
             'belfry': church.belfry,
             'spire': church.spire,
-        },
-    }
+        }
+    if church.portal is not None:
+        portal = church.portal
+        wall = length - portal.depth
+        # the walls stop at the facade wall; the plinths of the columns stand out of it
+        behind = Polygon([at(-1, -1), at(wall, -1), at(wall, width + 1), at(-1, width + 1)])
+        record['outline'] = ring_of(outline.intersection(behind).simplify(0.05), f'{church.name}: the walls')
+        front = (wall, length)
+        record['portal'] = {
+            'ring': rect(front, portal.entablature_u),
+            'plinths': [rect(front, pair) for pair in portal.pairs],
+            # two columns on each plinth, at its quarters
+            'columns': [
+                at((wall + length) / 2, u0 + (u1 - u0) * k / 4) for u0, u1 in portal.pairs for k in (1, 3)
+            ],
+        }
+    return record
 
 
 def churches(
     elements: Sequence[dict[str, Any]], to_xy: Projection, keep_out: BaseGeometry | None = None
 ) -> list[dict[str, Any]]:
     """The churches drawn by hand whose outline is among the elements; with `keep_out` (carriageway, tram
-    tracks), a church is refused if its outline overlaps it."""
+    tracks), a church is refused if its outline or its portal overlaps it."""
     by_key = {(e['type'], e['id']): e for e in elements}
     out = [church_record(c, by_key[c.osm], to_xy) for c in CHURCHES if c.osm in by_key]
     if keep_out is not None:
         for record in out:
-            if Polygon(record['outline']).intersects(keep_out):
+            parts = [record['outline'], *([record['portal']['ring']] if record['portal'] else [])]
+            if any(Polygon(ring).intersects(keep_out) for ring in parts):
                 raise ValueError(f'{record["name"]}: over a road or a track')
     return out
