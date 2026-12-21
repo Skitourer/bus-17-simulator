@@ -262,6 +262,13 @@ body {
 .nextSignal[hidden] {
   display: none;
 }
+/* the next limit and the next signal of a tram keep their place while there is none ahead, so that the
+   other read-outs do not move when one appears (asked by the owner) */
+.seat[data-vehicle='tram'] .nextLimit[hidden],
+.seat[data-vehicle='tram'] .nextSignal[hidden] {
+  display: flex;
+  visibility: hidden;
+}
 .limit.over {
   background: #ffd5d5;
 }
@@ -1053,8 +1060,20 @@ body.touch .seat .cab .dash {
   left: calc(var(--touch-speed-x) / var(--hud-scale, 1));
   bottom: 16px;
 }
+/* an unlit lamp keeps its place, so that the gauge and the signs do not move when it lights (asked by the
+   owner) */
 body.compact .cab .dash .lamp:not(.on) {
-  display: none;
+  visibility: hidden;
+}
+/* narrow lamps on two lines: a lamp keeps its place, and the dashboard stays clear of the pedals */
+body.compact .cab .dash {
+  gap: 6px;
+}
+body.compact .cab .dash .lamp {
+  min-width: 0;
+  width: 56px;
+  padding: 4px;
+  font-size: 10px;
 }
 /* the button that brings the view back leaves the top right corner to the exterior mirror (#281) */
 body.touch .seat .camReset {
@@ -1129,6 +1148,17 @@ body.compact .speed > .limit {
   margin-top: -20px;
   right: 6px;
 }
+/* the next lower limit of the tram sits between the speed and the current limit: the panel of a tram is
+   wider for it, otherwise it covers "km/h" and the doors state (asked by the owner) */
+body.compact .seat[data-vehicle='tram'] .speed {
+  width: 198px;
+  padding-right: 88px;
+}
+body.compact .speed .nextLimit {
+  top: 50%;
+  right: 50px;
+  transform: translateY(-50%);
+}
 /* the short panel has no room under the speed limit: the next signal sits just above the panel */
 body.compact .speed .nextSignal {
   top: auto;
@@ -1138,9 +1168,11 @@ body.compact .speed .nextSignal {
 body.compact .speed .v {
   font-size: 30px;
 }
-body.compact .speed .alt,
-body.compact .speed .blinkers:not(:has(.on)) {
+body.compact .speed .alt {
   display: none;
+}
+body.compact .speed .blinkers:not(:has(.on)) {
+  visibility: hidden;
 }
 body.compact #debug {
   left: 8px;
