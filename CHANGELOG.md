@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.6.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.5.1...v0.6.0) (2026-12-21)
+
+
+### Features
+
+* **landmarks:** Porte de France ([#308](https://github.com/Skitourer/bus-17-simulator/issues/308)) ([6252fa6](https://github.com/Skitourer/bus-17-simulator/commit/6252fa64cff98b4f61328011c2a7088d82c79092)), refs [#298](https://github.com/Skitourer/bus-17-simulator/issues/298)
+* **landmarks:** Stade des Alpes ([#303](https://github.com/Skitourer/bus-17-simulator/issues/303)) ([737e6ca](https://github.com/Skitourer/bus-17-simulator/commit/737e6cacb8ff3893189ccd96068acf1e824147f6))
+* **loading:** news of the version on the loading screen, phone-sized loading vehicle ([#297](https://github.com/Skitourer/bus-17-simulator/issues/297)) ([b04d298](https://github.com/Skitourer/bus-17-simulator/commit/b04d298dadea8c02b771d61fbf4fb957f01b4489))
+* **passengers:** more people at rush hours and on saturday afternoons ([#295](https://github.com/Skitourer/bus-17-simulator/issues/295)) ([69da3da](https://github.com/Skitourer/bus-17-simulator/commit/69da3daecd8e45675c6ca7f9e9885b5571ae7c48))
+* **settings:** a chevron shows that a group of parameters opens on a click ([#296](https://github.com/Skitourer/bus-17-simulator/issues/296)) ([46e9029](https://github.com/Skitourer/bus-17-simulator/commit/46e9029ad8517a08e1b64d1c858f8950ecba543e))
+* **settings:** parameter descriptions in the game's language ([#300](https://github.com/Skitourer/bus-17-simulator/issues/300)) ([c5f3101](https://github.com/Skitourer/bus-17-simulator/commit/c5f310113ba60aabbf8abe53d1bc55047338e0b4))
+* **trams:** the controller springs back to neutral when released ([#299](https://github.com/Skitourer/bus-17-simulator/issues/299)) ([b311014](https://github.com/Skitourer/bus-17-simulator/commit/b31101422a30adec17b522ae11a9e59f009baf92))
+
+
+### Bug Fixes
+
+* **loading:** news card titled "Nouveautés de la version …" ([#302](https://github.com/Skitourer/bus-17-simulator/issues/302)) ([7a66a23](https://github.com/Skitourer/bus-17-simulator/commit/7a66a23956447ad310bf2f2dfa3647cd5b79f833))
+* **loading:** news shown on the shortest phone screens, counted as seen only once shown ([#301](https://github.com/Skitourer/bus-17-simulator/issues/301)) ([10bbe38](https://github.com/Skitourer/bus-17-simulator/commit/10bbe387f95687601407dcb315fbb0847064b4f7))
+* **serve:** a refused report request still gets its status on Windows ([#293](https://github.com/Skitourer/bus-17-simulator/issues/293)) ([cd5b2bd](https://github.com/Skitourer/bus-17-simulator/commit/cd5b2bd7e810a87a0d78759f3b20e30d52885bc0)), refs [#291](https://github.com/Skitourer/bus-17-simulator/issues/291)
+* settings, texts and data revalidated at each load, no crash after a deploy ([#304](https://github.com/Skitourer/bus-17-simulator/issues/304)) ([06b2ebf](https://github.com/Skitourer/bus-17-simulator/commit/06b2ebf063de0c384604e2a012d1b6476027bed7))
+* **trams:** bridge decks wide enough for their overhead-line poles ([#290](https://github.com/Skitourer/bus-17-simulator/issues/290)) ([8ac6adc](https://github.com/Skitourer/bus-17-simulator/commit/8ac6adc860006a218e1beb5ce425ccf9b8d71761)), refs [#277](https://github.com/Skitourer/bus-17-simulator/issues/277)
+* **trams:** signal poles at the height of their rail, on the deck of a bridge ([#306](https://github.com/Skitourer/bus-17-simulator/issues/306)) ([d85e892](https://github.com/Skitourer/bus-17-simulator/commit/d85e892096bf4f645210e57441535c1bda634608))
+
+
+### Documentation
+
+* **readme:** a snowy screenshot, tram E over the Isère below the Bastille cable car ([#305](https://github.com/Skitourer/bus-17-simulator/issues/305)) ([6f2e758](https://github.com/Skitourer/bus-17-simulator/commit/6f2e758cedb2843581a23802b29b634e37ca3b14))
+
+
+### Continuous Integration
+
+* **release:** every commit type in the changelog ([#294](https://github.com/Skitourer/bus-17-simulator/issues/294)) ([9b96ec6](https://github.com/Skitourer/bus-17-simulator/commit/9b96ec60ef3d0b6edb70a807a133ef34b53f3d03))
+
+
+### Miscellaneous Chores
+
+* **news:** news of version 0.6.0 on the loading screen ([#309](https://github.com/Skitourer/bus-17-simulator/issues/309)) ([0010a88](https://github.com/Skitourer/bus-17-simulator/commit/0010a88aa298fabb731fe024eb2f7f68cab36049))
+
 ## [0.5.1](https://github.com/Skitourer/bus-17-simulator/compare/v0.5.0...v0.5.1) (2026-12-20)
 
 
