@@ -152,7 +152,10 @@ function mansion(ground, m, p) {
   group.add(textured(dormerFronts, dormerDrawing(p)));
   if (m.front) group.add(...frontispiece(m.front, base, v, stone, p));
   for (const t of m.towers) group.add(tower(t, base, v, slate, p));
-  for (const l of m.lanterns ?? []) group.add(lantern(l, v, slate, p));
+  // the spires of the bell-cotes stay slate over roofs of tiles
+  /** @type {number[]} */ const spires = [];
+  for (const l of m.lanterns ?? []) group.add(lantern(l, v, spires, p));
+  if (spires.length) group.add(lambert(spires, p.slateColor, true));
   group.add(lambert(slate, look.roof, true), lambert(render, look.plain, true));
   if (stone.length) group.add(lambert(stone, p.stoneColor, true));
   return group;
@@ -293,12 +296,12 @@ function tower(t, base, v, slate, p) {
 
 /**
  * A bell-cote on a ridge: its walls hung with slate, an arched opening on each side, drawn once a side, and
- * its slate spire with a finial (added to `slate`).
+ * its slate spire with a finial (added to `spires`).
  * @param {NonNullable<MansionData['lanterns']>[number]} l
- * @param {(x: number, y: number, z: number) => number[]} v @param {number[]} slate @param {MansionSettings} p
+ * @param {(x: number, y: number, z: number) => number[]} v @param {number[]} spires @param {MansionSettings} p
  */
-function lantern(l, v, slate, p) {
-  const walls = roundWalls(l, l.sides, l.foot, p.convent.lanternOverhang, v, slate, p);
+function lantern(l, v, spires, p) {
+  const walls = roundWalls(l, l.sides, l.foot, p.convent.lanternOverhang, v, spires, p);
   const side = 2 * l.radius * Math.sin(Math.PI / l.sides);
   return textured(walls, lanternDrawing(side, l.wall - l.foot, p), true);
 }
