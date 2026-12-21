@@ -57,7 +57,8 @@ import { daySchedule, linesThrough, mapColours, networkBuses } from './lineNetwo
 import { OtherBuses } from './otherBuses.js';
 import { RoadNetwork, Traffic, nearestTo } from './traffic.js';
 import { TrafficLook } from './traffic3d.js';
-import { RedLightWatch, SignalMap, approachSpeed, routeStopLines, stopLineAhead } from './signals.js';
+import { RedLightWatch, SignalMap, routeStopLines, stopLineAhead } from './signals.js';
+import { autopilotSpeed } from './autopilot.js';
 import { SignalLook } from './signals3d.js';
 import {
   calledGroups,
@@ -2741,10 +2742,14 @@ function autopilot() {
   }
   // a tram brakes for the tram ahead on its track, which it may no longer run through (#236)
   if (player.rail) clear = Math.min(clear, roomAhead(player.rail.limits, front, S.fleet.gap));
-  // aim a metre before the line: the bus brakes progressively
-  const room = Math.min(gap === null ? Infinity : gap - 1, clear);
-  const top = Math.min(S.simulation.autopilotSpeed, player.rail ? currentLimit(player.rail) : busLimit());
-  const speed = Math.min(top, approachSpeed(room, S.traffic.braking));
+  const speed = autopilotSpeed({
+    stopLine: gap,
+    clear,
+    // a tram runs on along its track past its route, up to the tram ahead or the end of the track
+    toRouteEnd: player.rail ? Infinity : player.track.length - player.progress,
+    top: Math.min(S.simulation.autopilotSpeed, player.rail ? currentLimit(player.rail) : busLimit()),
+    braking: S.traffic.braking,
+  });
   // held by the traffic: waiting for a vehicle ahead, or wanting to go and not moving (pushed back)
   const held = (clear < 3 || speed > 1) && player.drive.v < S.traffic.stuckSpeed;
   player.trafficWait = held ? player.trafficWait + STEP : 0;
