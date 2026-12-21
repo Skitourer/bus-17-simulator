@@ -122,7 +122,10 @@ def main() -> None:
     results: list[dict[str, Any]] = []
     try:
         with sync_api.sync_playwright() as playwright:
-            browser = playwright.chromium.launch(channel=options.channel or None, headless=options.headless)
+            # Muted: the tour runs in the background and must not play the game sound on the speakers.
+            browser = playwright.chromium.launch(
+                channel=options.channel or None, headless=options.headless, args=['--mute-audio']
+            )
             for run in runs:
                 query = urlencode(
                     {'line': run.line, 'route': run.route, 'dep': options.dep, 'bus': run.vehicle}
