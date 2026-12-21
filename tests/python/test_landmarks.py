@@ -462,3 +462,12 @@ def test_no_dormer_stands_where_the_roof_of_another_wing_rises_over_its_slope() 
     found = mansion_record(replace(L_SHAPED, wings=(block, long_wing)), l_shaped_way(9), flat, [])
     west = sorted(d['at'][1] for d in found['dormers'] if d['at'][0] == 0)
     assert west == pytest.approx([22.5, 31.5])
+
+
+def test_no_dormer_stands_on_a_hip() -> None:
+    block, wing = L_SHAPED.wings
+    plain = replace(L_SHAPED, wings=(replace(block, dormers=6), wing), frontispiece=None)
+    found = mansion_record(plain, l_shaped_way(9), flat, [])
+    south = sorted(d['at'][0] for d in found['dormers'] if d['at'][1] == 0)
+    # the first one, 3.1 m from the west end, would reach over the hip rising from it
+    assert south == pytest.approx([9.2, 15.4, 21.6, 27.8, 33.9], abs=0.06)

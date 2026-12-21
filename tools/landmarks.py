@@ -961,8 +961,8 @@ HOTEL_DE_LESDIGUIERES = Mansion(
         Wing(LESDIGUIERES_GARDEN, 16.2, 27.5, (0.0, 11.8), dormers=1),
         Wing(LESDIGUIERES_GARDEN, 16.2, 25.5, (11.8, 35.4), (8.0, 8.0), dormers=4),
         Wing(LESDIGUIERES_GARDEN, 16.2, 27.5, (35.4, 47.3), dormers=1),
-        Wing((365715422, 365715415), 20.0, 26.0, (0.0, 40.0), dormers=6),
-        Wing((365715352, 365715345), 9.0, 21.5, (0.0, 19.0), (0.0, 6.0), dormers=3),
+        Wing((365715422, 365715415), 20.0, 26.0, (0.0, 40.0), (6.0, 0.0), dormers=6),
+        Wing((365715352, 365715345), 9.0, 21.5, (0.0, 19.0), (0.0, 6.0), dormers=4),
         Wing((365715239, 365715330), 7.0, 21.0),
     ),
     (RoundTower((365715352, 10015781521), 3.3, 10.0, 17.0, 23.6),),
@@ -974,7 +974,10 @@ MANSION_OVERHANG = 0.4  # m, the eaves out of the walls (churches.eaveOverhang o
 # m, a dormer stands on the facade where the outline runs this close to it: the walls of the cadastre bend
 # by up to 0.7 m off the straight facade of a wing (Hôtel de Lesdiguières, node 713845659)
 ON_WALL = 1.0
-DORMER_PROBE = 1.0  # m up the slope from the facade, where no other roof may stand over a dormer
+# m up the slope from the facade: a dormer runs back to here (mansions.dormerHeight + dormerGable of
+# game.json over a pitch of 1), its own roof the highest all the way
+DORMER_REACH = 3.0
+DORMER_HALF = 1.0  # m, half the width of a dormer (mansions.dormerWidth) and its little overhang
 NEIGHBOUR_GAP = 0.3  # m, a BD TOPO building this close to an outline stands against it
 
 
@@ -1123,16 +1126,25 @@ def dormers_of(
     element: dict[str, Any],
     pitch: float,
     walls: tuple[Polygon, Polygon | None],
-    covered: Callable[[Point], bool],
+    roofs: tuple[float, Callable[[Point], tuple[float | None, float | None]]],
     to_xy: Projection,
 ) -> list[dict[str, Any]]:
     """The dormers of a wing, evenly along its span on the facade: {at: [x, y] the foot of the front on the
     facade, out: [x, y] the unit normal out of it, pitch of the slope}; none where the facade is no wall of
     the outline, nor on the frontispiece, which carries its clock (`walls`: the outline and the
-    frontispiece), nor where the roof of another wing stands over the slope behind it (`covered`)."""
+    frontispiece), nor where the slope behind it is cut, turns into a hip or lies under the roof of another
+    wing (`roofs`: the eaves, and the heights of the roof of the wing and of the others over a point)."""
     a, d, n, length = face_frame(element, wing.face, to_xy)
     s0, s1 = wing.span if wing.span is not None else (0.0, length)
     outline, front = walls
+    eave, heights = roofs
+
+    def on_slope(x: float, y: float, w: float) -> bool:
+        mine, over = heights((x, y))
+        if mine is None or mine < eave + pitch * w - 0.05:
+            return False
+        return over is None or over <= mine + 0.05
+
     out: list[dict[str, Any]] = []
     for k in range(wing.dormers):
         s = s0 + (k + 0.5) * (s1 - s0) / wing.dormers
@@ -1141,7 +1153,8 @@ def dormers_of(
             continue
         if front is not None and front.distance(ShapelyPoint(foot)) < ON_WALL:
             continue
-        if covered((foot[0] + n[0] * DORMER_PROBE, foot[1] + n[1] * DORMER_PROBE)):
+        probes = [(s + side, w) for side in (-DORMER_HALF, DORMER_HALF) for w in (1.0, DORMER_REACH)]
+        if not all(on_slope(a[0] + d[0] * u + n[0] * w, a[1] + d[1] * u + n[1] * w, w) for u, w in probes):
             continue
         out.append(
             {
@@ -1218,11 +1231,13 @@ def mansion_record(
         record['closing'] += closing
         others = [face for j, (faces, _, _) in enumerate(roofs) if j != k for face in faces]
 
-        def covered(point: Point, own: list[list[list[float]]] = slopes, others: list[Any] = others) -> bool:
-            over, mine = roof_top(others, point), roof_top(own, point)
-            return over is not None and (mine is None or over > mine + 0.05)
+        def heights(
+            point: Point, own: list[list[list[float]]] = slopes, others: list[Any] = others
+        ) -> tuple[float | None, float | None]:
+            return roof_top(own, point), roof_top(others, point)
 
-        record['dormers'] += dormers_of(wing, element, pitch, (outline, front), covered, to_xy)
+        walls = (outline, front)
+        record['dormers'] += dormers_of(wing, element, pitch, walls, (mansion.eave, heights), to_xy)
     return record
 
 
