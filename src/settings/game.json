@@ -4299,6 +4299,418 @@
       "max": 12,
       "doc": "Carved consoles under the cornice of the facade of the chapel, evenly spaced.",
       "source": "Wikimedia Commons, File:Sainte_Marie_d'en_bas_-_Grenoble.JPG (Milky 2009, public domain)"
+    },
+    "classicalRenderColor": {
+      "value": "#d8d5cd",
+      "unit": "colour",
+      "doc": "Light render of the upper storey of the facade, its scrolls, the walls and the tower of the classical church.",
+      "source": "Wikimedia Commons, File:Eglise_Saint_Louis_-_Grenoble.JPG (Milky 2010, public domain)"
+    },
+    "classicalAshlarColor": {
+      "value": "#d0c7b9",
+      "unit": "colour",
+      "doc": "Ashlar of the lower order of the facade, its steps, the belfry, the cornices and the quoins of the classical church.",
+      "source": "Wikimedia Commons, File:Eglise_Saint_Louis_-_Grenoble.JPG (Milky 2010, public domain)"
+    },
+    "classicalShadeColor": {
+      "value": "#aca79e",
+      "unit": "colour",
+      "doc": "Render of the walls set back beside the upper storey of the facade, and of the niches of the lower order.",
+      "source": "Wikimedia Commons, File:Eglise_Saint_Louis_-_Grenoble.JPG (Milky 2010, public domain)"
+    },
+    "classicalRoofColor": {
+      "value": "#4a525c",
+      "unit": "colour",
+      "doc": "Slate of the roof of the classical church and of the dome of its tower (the OSM roof:colour, #6e8a95, is lighter than the photos).",
+      "source": "Wikimedia Commons, File:Eglise_Saint_Louis_-_Grenoble.JPG (Milky 2010, public domain)"
+    },
+    "classicalDoorColor": {
+      "value": "#6e1f2c",
+      "unit": "colour",
+      "doc": "Red doors of the classical church.",
+      "source": "Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0)"
+    },
+    "classicalDialColor": {
+      "value": "#2d3136",
+      "unit": "colour",
+      "doc": "Dark dial of the clock of the facade of the classical church.",
+      "source": "Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0)"
+    },
+    "classicalGiltColor": {
+      "value": "#b8964a",
+      "unit": "colour",
+      "doc": "Gilt hour marks and hands of the clock of the classical church.",
+      "source": "Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0)"
+    },
+    "classicalBayLength": {
+      "value": 7.2,
+      "unit": "m",
+      "min": 2,
+      "max": 20,
+      "doc": "Length of a bay of the side walls of the classical church, a window in each of its two tiers.",
+      "source": "Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0): five bays along the 36 m of the side wall"
+    },
+    "classicalWindowWidth": {
+      "value": 1.6,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Width of the arched windows of the side walls of the classical church.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalLowerSill": {
+      "value": 6.2,
+      "unit": "m",
+      "min": 0.5,
+      "max": 15,
+      "doc": "Sill of the lower tier of windows of the side walls, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalLowerHeight": {
+      "value": 4.7,
+      "unit": "m",
+      "min": 1,
+      "max": 10,
+      "doc": "Height of the lower windows of the side walls, sill to crown.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalUpperSill": {
+      "value": 13.5,
+      "unit": "m",
+      "min": 2,
+      "max": 25,
+      "doc": "Sill of the upper tier of windows of the side walls, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalUpperHeight": {
+      "value": 4.5,
+      "unit": "m",
+      "min": 1,
+      "max": 10,
+      "doc": "Height of the upper windows of the side walls, sill to crown.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalBaseHeight": {
+      "value": 1.2,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "Height of the ashlar base of the side walls of the classical church.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalCourse": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Height of a course of the ashlar of the classical church, its blocks twice as long.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalOrderTop": {
+      "value": 15.0,
+      "unit": "m",
+      "min": 5,
+      "max": 25,
+      "doc": "Top of the cornice of the lower order of the facade, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalEntablatureHeight": {
+      "value": 2.7,
+      "unit": "m",
+      "min": 0.5,
+      "max": 6,
+      "doc": "Height of the entablature of the lower order, under the top of its cornice: architrave, frieze of blocks, cornice.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalTriglyphSpacing": {
+      "value": 1.0,
+      "unit": "m",
+      "min": 0.3,
+      "max": 4,
+      "doc": "Spacing of the blocks of the frieze of the lower order.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalAtticTop": {
+      "value": 16.7,
+      "unit": "m",
+      "min": 5,
+      "max": 25,
+      "doc": "Top of the attic over the lower order, at the foot of the upper storey, the scrolls and the balls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalPilasterWidth": {
+      "value": 1.6,
+      "unit": "m",
+      "min": 0.3,
+      "max": 4,
+      "doc": "Width of the pilasters of the lower order.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalDoorPilaster": {
+      "value": 3.0,
+      "unit": "m",
+      "min": 1,
+      "max": 10,
+      "doc": "Distance from the axis of the facade to the middle of the pilasters beside the door frame.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalInnerPilaster": {
+      "value": 5.4,
+      "unit": "m",
+      "min": 1,
+      "max": 15,
+      "doc": "Distance from the axis of the facade to the middle of the next pilasters out.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalCornerPilaster": {
+      "value": 2.4,
+      "unit": "m",
+      "min": 0,
+      "max": 6,
+      "doc": "Width of the paired pilasters at the corners of the facade.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalSteps": {
+      "value": 9,
+      "unit": "count",
+      "min": 1,
+      "max": 30,
+      "integer": true,
+      "doc": "Steps up to the door of the classical church.",
+      "source": "Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0)"
+    },
+    "classicalStepsHeight": {
+      "value": 1.6,
+      "unit": "m",
+      "min": 0,
+      "max": 4,
+      "doc": "Height of the steps, the sill of the door over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalDoorWidth": {
+      "value": 2.4,
+      "unit": "m",
+      "min": 0.5,
+      "max": 6,
+      "doc": "Width of the doors of the classical church.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalDoorHeight": {
+      "value": 6.4,
+      "unit": "m",
+      "min": 1,
+      "max": 12,
+      "doc": "Height of the doors over their sill.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalDoorFrameWidth": {
+      "value": 4.4,
+      "unit": "m",
+      "min": 1,
+      "max": 10,
+      "doc": "Width of the stone frame of the door.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalDoorFrameTop": {
+      "value": 9.9,
+      "unit": "m",
+      "min": 2,
+      "max": 20,
+      "doc": "Top of the frame of the door, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalPanelWidth": {
+      "value": 2.6,
+      "unit": "m",
+      "min": 0.5,
+      "max": 8,
+      "doc": "Width of the panel of the inscription over the door.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalPanelBottom": {
+      "value": 10.0,
+      "unit": "m",
+      "min": 2,
+      "max": 20,
+      "doc": "Bottom of the panel of the inscription, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalPanelTop": {
+      "value": 11.5,
+      "unit": "m",
+      "min": 2,
+      "max": 20,
+      "doc": "Top of the panel of the inscription, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalNicheCentre": {
+      "value": 8.9,
+      "unit": "m",
+      "min": 1,
+      "max": 15,
+      "doc": "Distance from the axis of the facade to the middle of the two arched niches of the lower order.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalNicheWidth": {
+      "value": 1.8,
+      "unit": "m",
+      "min": 0.3,
+      "max": 4,
+      "doc": "Width of the niches.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalNicheSill": {
+      "value": 5.0,
+      "unit": "m",
+      "min": 0,
+      "max": 15,
+      "doc": "Bottom of the niches, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalNicheHeight": {
+      "value": 5.0,
+      "unit": "m",
+      "min": 1,
+      "max": 12,
+      "doc": "Height of the niches, bottom to crown.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalFrontWidth": {
+      "value": 13.4,
+      "unit": "m",
+      "min": 2,
+      "max": 30,
+      "doc": "Width of the upper storey of the facade, on its axis.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalFrontDepth": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.2,
+      "max": 5,
+      "doc": "Thickness of the upper storey and its pediment, standing over the roof behind the facade.",
+      "source": "Estimate: the roof behind the pediment is seen only from below"
+    },
+    "classicalPedimentBase": {
+      "value": 24.1,
+      "unit": "m",
+      "min": 5,
+      "max": 40,
+      "doc": "Top of the horizontal cornice of the pediment, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalPedimentTop": {
+      "value": 30.0,
+      "unit": "m",
+      "min": 5,
+      "max": 45,
+      "doc": "Apex of the pediment, the top of the facade, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalPedimentOverhang": {
+      "value": 0.8,
+      "unit": "m",
+      "min": 0,
+      "max": 3,
+      "doc": "How far the cornices of the pediment stand out beside the upper storey.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalCorniceHeight": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.1,
+      "max": 2,
+      "doc": "Height of the cornices of the classical church: the pediment, the top of the side walls, the belfry.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalScrollTop": {
+      "value": 19.6,
+      "unit": "m",
+      "min": 5,
+      "max": 40,
+      "doc": "Where the scrolls leave the sides of the upper storey, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalScrollReach": {
+      "value": 3.6,
+      "unit": "m",
+      "min": 0.5,
+      "max": 8,
+      "doc": "How far out of the upper storey the scrolls reach down to the attic.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalScrollThickness": {
+      "value": 0.7,
+      "unit": "m",
+      "min": 0.1,
+      "max": 2,
+      "doc": "Width of the stone band along the curve of the scrolls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalBallCentre": {
+      "value": 11.2,
+      "unit": "m",
+      "min": 1,
+      "max": 15,
+      "doc": "Distance from the axis of the facade to the two stone balls on the attic.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalBallRadius": {
+      "value": 0.45,
+      "unit": "m",
+      "min": 0.1,
+      "max": 1.5,
+      "doc": "Radius of the stone balls on the attic.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalClockHeight": {
+      "value": 21.1,
+      "unit": "m",
+      "min": 5,
+      "max": 40,
+      "doc": "Height of the middle of the clock of the facade, over the foot of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalClockRadius": {
+      "value": 1.8,
+      "unit": "m",
+      "min": 0.3,
+      "max": 4,
+      "doc": "Radius of the dial of the clock of the facade.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalClockRing": {
+      "value": 0.4,
+      "unit": "m",
+      "min": 0,
+      "max": 1.5,
+      "doc": "Width of the stone ring around the dial.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalArmsWidth": {
+      "value": 3.6,
+      "unit": "m",
+      "min": 0.5,
+      "max": 10,
+      "doc": "Width of the carved arms in the pediment.",
+      "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0), scaled by the 26.5 m of the front (OSM way 23100587)"
+    },
+    "classicalBelfryOpenings": {
+      "value": 2,
+      "unit": "count",
+      "min": 1,
+      "max": 6,
+      "integer": true,
+      "doc": "Louvred arched openings on each face of the belfry of the classical church.",
+      "source": "Wikimedia Commons, File:Eglise_Saint_Louis_in_Grenoble.jpg (AnonymousGuyFawkes 2022, CC BY-SA 4.0)"
+    },
+    "classicalDomeRings": {
+      "value": 6,
+      "unit": "count",
+      "min": 2,
+      "max": 24,
+      "integer": true,
+      "doc": "Rings of the dome of the tower from its eaves to its top (more: rounder)."
     }
   },
   "audio": {
