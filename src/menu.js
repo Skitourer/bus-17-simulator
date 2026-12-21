@@ -29,6 +29,7 @@ import { WEATHERS, drawWeather, weatherParam } from './hd2d/weather.js';
 import { menuMusicGain } from './hd2d/sounds.js';
 import { createMusic, playMusic } from './common/music.js';
 import { LANGUAGES, initI18n, keyLabelParams, t } from './i18n/i18n.js';
+import { releaseNotesUrl } from './hd2d/news.js';
 import {
   PAD_BINDINGS,
   firstPressed,
@@ -583,7 +584,16 @@ async function translate() {
     pad: padBindingsWith(preferences.pad),
   });
   document.title = t('menu.pageTitle');
+  showReleaseNotesLink();
   render();
+}
+
+/** The discreet link to the whole detail of the current version, on the forge. */
+function showReleaseNotesLink() {
+  const version = t('news.version');
+  const link = /** @type {HTMLAnchorElement} */ ($('releaseNotes'));
+  link.href = releaseNotesUrl(version);
+  link.textContent = t('news.details', { version });
 }
 
 function renderSettings() {

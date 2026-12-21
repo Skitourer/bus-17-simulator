@@ -27,6 +27,31 @@ Le workflow écrit avec le jeton d'une GitHub App dédiée, jamais avec `GITHUB_
 ouvrirait ne lanceraient pas la CI) ni avec le compte du propriétaire. Sans la configuration de l'App
 (son identifiant et sa clé privée), le workflow échoue avec un message qui renvoie ici.
 
+## Nouveautés d'une version
+
+L'écran de chargement du jeu montre les nouveautés de la version courante, une ligne à la fois,
+jusqu'à ce qu'un chargement soit allé au bout avec elle (ensuite seulement `vx.y.z` dans un coin). Le
+menu renvoie aux notes de la release GitHub de cette version (« Tout le détail »). Les textes sont
+dans les fichiers de langue, `src/i18n/<lang>.json`, groupe `news` : `version`, la liste des points
+forts `items` et la ligne de résumé `also`, montrée en dernier.
+
+**Règle de la carte** : 4 lignes au plus en plus du résumé, jamais une copie du changelog.
+
+- 2 à 4 **points forts** : ce qu'un joueur voit, entend ou fait autrement, une phrase simple sur
+  l'effet (jamais un titre de commit).
+- Puis une **ligne de résumé** « Et aussi : … » qui regroupe le reste : les performances deviennent
+  « plus fluide » ou « chargement plus rapide », les corrections de données et de rendu sont comptées
+  et regroupées (par exemple « 6 corrections de la carte et des ponts »).
+- La documentation, les tests, la CI et le travail interne n'apparaissent jamais sur la carte ; ils
+  restent dans `CHANGELOG.md`.
+
+**Étape de la liste de publication** : d'après la PR de version (son changelog liste ce que contient
+la version), fusionner avant elle une PR qui met dans `news.version` la version proposée par la PR de
+version et réécrit `news.items` et `news.also` selon cette règle, dans chaque fichier de langue. Ne
+pas pousser sur la branche de release-please : elle est réécrite à chaque push sur `main`. Un test
+échoue tant que `news.version` est plus ancienne que `package.json` : une PR de version dont les
+nouveautés ont été oubliées reste rouge.
+
 ## Mise en place, une fois (propriétaire)
 
 1. Créer une GitHub App (Settings → Developer settings → GitHub Apps → New GitHub App), par exemple

@@ -131,6 +131,7 @@ import { OtherTrams } from './otherTrams.js';
 import { flashLength, flashLevel, greetingGain, headOn, newGreetings, newGreetingState } from './greeting.js';
 import { LoadProgress } from './loading.js';
 import { showLoadingBus, showLoadingTram } from './loadingBus.js';
+import { showLoadingNews } from './loadingNews.js';
 import { makeTram } from './tram3d.js';
 import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
 import {
@@ -668,6 +669,7 @@ async function load() {
   loadBus.hidden = first.isTram;
   let releaseLoadBus = first.isTram ? () => {} : showLoadingBus(loadBus, first.shape, S, P.line);
   const loadProgress = new LoadProgress(S.loading, showLoadPercent);
+  const newsSeen = showLoadingNews(S.news, storage());
   /** @param {string} f */
   const get = (f) =>
     fetch('data/grenoble/' + f).then((r) => {
@@ -1009,6 +1011,7 @@ async function load() {
   loadProgress.step('world', 1, 1);
   $('loading').hidden = true;
   releaseLoadBus();
+  newsSeen();
   fadeOutMusic(music, S.audio.menuMusicFade);
   running = true;
   toast(

@@ -647,8 +647,12 @@ body {
 #pause button:hover {
   border-color: var(--green);
 }
+/* bounded by the height too (half of it: a 1280 × 720 screen keeps its 640 × 360 vehicle), so that on a
+   phone held flat the progress bar and the percentage stay on the screen; dvh follows the browser bars of a
+   phone, vh is the fallback */
 #loadBus {
-  width: min(640px, 80vw);
+  width: min(640px, 80vw, calc(50vh * 16 / 9));
+  width: min(640px, 80vw, calc(50dvh * 16 / 9));
   aspect-ratio: 16 / 9;
   image-rendering: pixelated;
 }
@@ -675,6 +679,86 @@ body {
 #loadPercent {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+/* news of the current version, under the progress bar: small and quiet, never over the vehicle */
+#loadNews {
+  max-width: min(420px, 86vw);
+  text-align: center;
+  font-size: 13px;
+  opacity: 0.75;
+}
+#loadNews p {
+  margin: 0;
+}
+#loadNews .title {
+  font-weight: 700;
+  color: var(--green);
+}
+#loadNews .item {
+  min-height: 2.6em;
+  transition: opacity var(--news-fade, 0.6s);
+}
+#loadNews .item.out {
+  opacity: 0;
+}
+/* the line that sums up the rest of the version, a little quieter than the highlights */
+#loadNews .item.also {
+  color: var(--muted, inherit);
+}
+/* the version alone, once its news has been seen */
+#loadVersion {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.45;
+}
+#loadNews[hidden],
+#loadVersion[hidden] {
+  display: none;
+}
+/* short screens (a phone held flat): a tighter loading screen, the news card on one line, and no card at
+   all when even that would not fit */
+@media (max-height: 480px) {
+  #loading {
+    gap: 8px;
+    font-size: 14px;
+  }
+  #loading .badge {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+  #loading .badge.long {
+    font-size: 10px;
+  }
+  #loadNews {
+    display: flex;
+    gap: 0.6em;
+    max-width: 80vw;
+    font-size: 11px;
+  }
+  #loadNews .title {
+    flex: none;
+    white-space: nowrap;
+  }
+  #loadNews .item {
+    min-height: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-height: 300px) {
+  #loadNews {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loadNews .item {
+    transition: none;
+  }
 }
 #loading[hidden],
 #pause[hidden] {

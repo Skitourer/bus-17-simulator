@@ -254,6 +254,18 @@
     "onBoard": "{count} voyageurs à bord",
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
+  "news": {
+    "version": "0.6.0",
+    "title": "Nouveau dans la v{version}",
+    "versionOnly": "v{version}",
+    "details": "v{version} · Tout le détail",
+    "items": {
+      "1": "Plus de monde aux heures de pointe et le samedi après-midi",
+      "2": "Le manipulateur du tram revient tout seul au neutre",
+      "3": "Les nouveautés de chaque version s’affichent pendant le chargement"
+    },
+    "also": "Et aussi : écran de chargement adapté aux téléphones, poteaux de ligne bien posés sur les ponts du tram B"
+  },
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
     "brake": "Frein",

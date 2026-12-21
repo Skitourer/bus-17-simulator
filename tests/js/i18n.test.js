@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   LANGUAGES,
+  childKeys,
   initI18n,
   keyLabelParams,
   pickLanguage,
@@ -11,6 +12,7 @@ import {
   translatePage,
 } from '../../src/i18n/i18n.js';
 import fr from '../../src/i18n/fr.json';
+import pkg from '../../package.json';
 import { BINDINGS } from '../../src/common/keys.js';
 
 /** @typedef {import('../../src/i18n/i18n.js').Messages} Messages */
@@ -68,6 +70,36 @@ describe('t', () => {
     expect(() => t('a')).toThrow();
     setMessages({ a: { b: 'x' } }, { strict: false });
     expect(t('a.c')).toBe('[a.c]');
+  });
+});
+
+describe('childKeys', () => {
+  afterEach(() => setMessages(fr));
+
+  it('lists the texts of a group in their order, without its subgroups', () => {
+    setMessages({ news: { items: { 1: 'a', 2: 'b', more: { x: 'c' } }, title: 't' } });
+    expect(childKeys('news.items')).toEqual(['news.items.1', 'news.items.2']);
+  });
+
+  it('is empty for a text or a missing key', () => {
+    setMessages({ news: { title: 't' } });
+    expect(childKeys('news.title')).toEqual([]);
+    expect(childKeys('news.items')).toEqual([]);
+  });
+
+  it('finds the news of the current version in fr.json', () => {
+    setMessages(fr);
+    expect(childKeys('news.items').length).toBeGreaterThanOrEqual(1);
+    expect(t('news.version')).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it('has news of the version being released, never of an older one', () => {
+    // the release PR bumps package.json: it fails here until the news of that version are written
+    /** @param {string} version */
+    const parts = (version) => version.split('.').map(Number);
+    const [news, released] = [parts(fr.news.version), parts(pkg.version)];
+    const order = news.map((n, k) => n - released[k]).find((d) => d !== 0) ?? 0;
+    expect(order).toBeGreaterThanOrEqual(0);
   });
 });
 

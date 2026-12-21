@@ -46,6 +46,7 @@ export default defineConfig({
         'src/hd2d/guidance.js',
         'src/hd2d/reports.js',
         'src/hd2d/loading.js',
+        'src/hd2d/news.js',
         'src/hd2d/platformShelters.js',
         'src/hd2d/budget.js',
         'src/hd2d/split.js',

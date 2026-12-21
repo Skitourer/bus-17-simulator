@@ -254,6 +254,15 @@ button {
   margin: 0;
   color: var(--muted);
 }
+/* link to the release notes of the current version, quiet under the menu */
+.release-notes {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.release-notes:hover {
+  color: var(--green);
+}
 .menu-buttons {
   display: flex;
   flex-direction: column;
