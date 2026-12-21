@@ -1,6 +1,6 @@
 # ADR 0021 : Commandes tactiles à côté du clavier et de la manette
 
-_[English](0021-touch-input.md)_ · Statut : acceptée · Date : 2026-12-20 · Modifiée : 2026-12-21 (le manipulateur du tram revient au neutre)
+_[English](0021-touch-input.md)_ · Statut : acceptée · Date : 2026-12-20 · Modifiée : 2026-12-21 (le manipulateur du tram revient au neutre ; la disposition à pied)
 
 ## Contexte
 
@@ -32,6 +32,16 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
 - Une seule disposition (`touchLayout`) place toutes les commandes et la minicarte, autour du bandeau et
   du panneau de vitesse mesurés sur la page, pour que rien n'en recouvre une autre ; le HUD est réduit
   sur les écrans peu hauts (`--hud-scale`).
+- À pied (mode piéton, #205, ADR 0022), ajouté le 2026-12-21 : une seconde disposition, `walkLayout`,
+  à côté de `touchLayout`. Un joystick flottant à gauche : le pouce gauche se pose n'importe où dans la
+  zone du joystick et le glissement depuis ce point fait marcher selon le cap (`stickFromSlide` : vers
+  le haut en avant, de côté un pas de côté), avec une zone morte et une courbe sur la longueur du
+  glissement et un résultat gardé dans le disque unité. Un grand bouton d'action en bas à droite
+  (monter, descendre), le bouton de vue au-dessus et, à sa gauche, le bouton « arrêt demandé » affiché à
+  bord. Entre le joystick et eux, une zone où un glissement du pouce droit tourne le cap et la vue,
+  comme la souris. La minicarte, les boutons pause, carte et plein écran et le bouton de retour à la vue
+  sont placés par le même code qu'au volant, pour qu'ils ne bougent pas quand le joueur monte ou
+  descend. Chaque cible fait au moins 44 px (`touch.stick*`, `touch.actionSize`).
 - Affichées seulement sur les écrans tactiles : dès le départ si le pointeur principal est grossier,
   sinon au premier toucher ; un seul joueur. Un appareil sans pointeur fin a un menu à un joueur (pas
   d'écran partagé).
@@ -62,6 +72,12 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
   étalonnage, et fait bouger l'écran sous les yeux.
 - Une bibliothèque de joystick virtuel : une dépendance pour quelques dizaines de lignes.
 - Un manipulateur à crans (comme les touches).
+- Un joystick de marche avec zone morte et limite sur chaque axe : marcher en diagonale serait plus
+  rapide (jusqu'à 1,41 fois) et la zone morte une croix au lieu d'un disque.
+- Un joystick de marche qui fait tourner le piéton au lieu du pas de côté : le propriétaire veut les
+  commandes d'un jeu d'action, le cap donné par le regard (souris, stick droit, glissement à droite).
+- Un joystick fixe à l'écran au lieu d'un joystick qui part sous le pouce : le pouce doit trouver son
+  centre sans regarder, et il s'en éloigne.
 - Un manipulateur qui reste où le doigt l'a laissé (le premier choix, jusqu'au 2026-12-21) : le
   propriétaire a préféré qu'il revienne seul au neutre, sur téléphone comme sur PC, même si le pouce doit
   le tenir pour continuer à tirer.

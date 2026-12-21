@@ -1,6 +1,14 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { hudScale, leverFromY, steerFromSlide, touchDrive, touchLayout } from '../../src/common/touch.js';
+import {
+  hudScale,
+  leverFromY,
+  steerFromSlide,
+  stickFromSlide,
+  touchDrive,
+  touchLayout,
+  walkLayout,
+} from '../../src/common/touch.js';
 import { mirrorRects } from '../../src/hd2d/views.js';
 import { SETTINGS } from './fixtures.js';
 
@@ -134,9 +142,9 @@ describe('touchDrive', () => {
   it('reads several fingers at once: both pedals and the wheel', () => {
     const drive = touchDrive(
       [
-        { zone: 'steer', dx: -p.steerTravel },
-        { zone: 'accelerate', dx: 40 },
-        { zone: 'brake', dx: 0 },
+        { zone: 'steer', dx: -p.steerTravel, dy: 0 },
+        { zone: 'accelerate', dx: 40, dy: 0 },
+        { zone: 'brake', dx: 0, dy: 0 },
       ],
       p,
     );
@@ -149,8 +157,8 @@ describe('touchDrive', () => {
   it('steers with the last finger that came down on the steering area', () => {
     const drive = touchDrive(
       [
-        { zone: 'steer', dx: -p.steerTravel },
-        { zone: 'steer', dx: p.steerTravel },
+        { zone: 'steer', dx: -p.steerTravel, dy: 0 },
+        { zone: 'steer', dx: p.steerTravel, dy: 0 },
       ],
       p,
     );
@@ -159,6 +167,110 @@ describe('touchDrive', () => {
   });
 
   it('leaves the tram lever to its own position (it springs back)', () => {
-    expect(touchDrive([{ zone: 'lever', dx: 0 }], p)).toEqual({ up: 0, down: 0, left: 0, right: 0 });
+    expect(touchDrive([{ zone: 'lever', dx: 0, dy: 0 }], p)).toEqual({ up: 0, down: 0, left: 0, right: 0 });
+  });
+});
+
+describe('walkLayout', () => {
+  // phones in landscape (CSS px) with the height of their header; the walker has no speed panel
+  const phones = /** @type {const} */ ([
+    [844, 390, 42],
+    [640, 320, 38],
+    [667, 375, 40],
+    [740, 360, 40],
+    [915, 412, 44],
+    [932, 430, 44],
+  ]);
+  const names = /** @type {const} */ ([
+    'stick',
+    'look',
+    'action',
+    'camera',
+    'stopRequest',
+    'pause',
+    'map',
+    'fullscreen',
+    'camReset',
+    'minimap',
+  ]);
+
+  for (const [width, height, top] of phones)
+    describe(`on a ${width} x ${height} phone`, () => {
+      const rects = walkLayout(width, height, p, { top });
+
+      it('keeps every control on the screen, under the header, clear of each other', () => {
+        for (const a of names) {
+          const r = rects[a];
+          expect(r.x, a).toBeGreaterThanOrEqual(0);
+          expect(r.y, a).toBeGreaterThanOrEqual(top);
+          expect(r.x + r.w, a).toBeLessThanOrEqual(width);
+          expect(r.y + r.h, a).toBeLessThanOrEqual(height);
+          for (const b of names) if (a < b) expect(overlap(rects[a], rects[b]), `${a} and ${b}`).toBe(false);
+        }
+      });
+
+      it('gives every control at least the 44 px of a touch target, the action button more', () => {
+        for (const name of names)
+          expect(Math.min(rects[name].w, rects[name].h), name).toBeGreaterThanOrEqual(44);
+        expect(Math.min(rects.action.w, rects.action.h)).toBeGreaterThan(p.buttonSize);
+        expect(rects.minimap.h).toBeGreaterThanOrEqual(2 * p.buttonSize);
+      });
+
+      it('puts the stick at the bottom left, the action button at the bottom right, the look zone between', () => {
+        expect(rects.stick.x).toBe(0);
+        expect(rects.stick.y + rects.stick.h).toBe(height);
+        expect(rects.stick.x + rects.stick.w).toBeLessThanOrEqual(width / 2);
+        expect(rects.action.x + rects.action.w).toBeCloseTo(width - p.margin);
+        expect(rects.action.y + rects.action.h).toBeCloseTo(height - p.margin);
+        expect(rects.look.x).toBeCloseTo(rects.stick.x + rects.stick.w + p.gap);
+        expect(rects.look.x + rects.look.w).toBeLessThan(rects.action.x);
+        // the thumb comes down in it and may slide off it: two buttons each way are room enough
+        expect(Math.min(rects.look.w, rects.look.h)).toBeGreaterThanOrEqual(2 * p.buttonSize);
+      });
+
+      it('keeps the top buttons and the minimap where they are when driving', () => {
+        const drive = touchLayout(width, height, p, { top, speed: { w: 124, h: 70 } });
+        for (const name of /** @type {const} */ (['pause', 'map', 'fullscreen', 'camReset']))
+          expect(rects[name], name).toEqual(drive[name]);
+        expect(rects.camera.x).toBe(drive.camera.x);
+        expect({ ...rects.minimap, h: 0 }).toEqual({ ...drive.minimap, h: 0 });
+      });
+    });
+});
+
+describe('stickFromSlide', () => {
+  it('asks nothing at rest and in the dead zone, on the axes and on a diagonal', () => {
+    expect(stickFromSlide(0, 0, p)).toEqual({ forward: 0, strafe: 0 });
+    const inside = p.stickTravel * p.stickDeadZone * 0.9;
+    expect(stickFromSlide(inside, 0, p)).toEqual({ forward: 0, strafe: 0 });
+    expect(stickFromSlide(0, -inside, p)).toEqual({ forward: 0, strafe: 0 });
+    const diagonal = stickFromSlide(inside / Math.SQRT2, inside / Math.SQRT2, p);
+    expect(Math.hypot(diagonal.forward, diagonal.strafe)).toBe(0);
+  });
+
+  it('walks forward for a slide up, back for a slide down, sideways for a slide across', () => {
+    expect(stickFromSlide(0, -p.stickTravel, p).forward).toBeCloseTo(1);
+    expect(stickFromSlide(0, p.stickTravel, p).forward).toBeCloseTo(-1);
+    expect(stickFromSlide(p.stickTravel, 0, p).strafe).toBeCloseTo(1);
+    expect(stickFromSlide(-p.stickTravel, 0, p).strafe).toBeCloseTo(-1);
+    expect(stickFromSlide(p.stickTravel, 0, p).forward).toBeCloseTo(0);
+  });
+
+  it('keeps the stick in the unit disc, a far diagonal as fast as a straight slide', () => {
+    const far = stickFromSlide(3 * p.stickTravel, -3 * p.stickTravel, p);
+    expect(Math.hypot(far.forward, far.strafe)).toBeCloseTo(1);
+    expect(far.forward).toBeCloseTo(Math.SQRT1_2);
+    expect(far.strafe).toBeCloseTo(Math.SQRT1_2);
+  });
+
+  it('grows with the slide, finer near the centre, the same on every side', () => {
+    const half = stickFromSlide(0, -p.stickTravel / 2, p).forward;
+    expect(half).toBeGreaterThan(0);
+    expect(half).toBeLessThan(0.5);
+    const slanted = stickFromSlide(30, -40, p);
+    const mirrored = stickFromSlide(-30, 40, p);
+    expect(mirrored.forward).toBeCloseTo(-slanted.forward);
+    expect(mirrored.strafe).toBeCloseTo(-slanted.strafe);
+    expect(slanted.strafe / slanted.forward).toBeCloseTo(30 / 40);
   });
 });

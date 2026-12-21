@@ -1,6 +1,6 @@
 # ADR 0021: Touch input beside the keyboard and the gamepad
 
-_[Français](0021-touch-input.fr.md)_ · Status: accepted · Date: 2026-12-20 · Amended: 2026-12-21 (the tram lever springs back)
+_[Français](0021-touch-input.fr.md)_ · Status: accepted · Date: 2026-12-20 · Amended: 2026-12-21 (the tram lever springs back; the walking layout)
 
 ## Context
 
@@ -29,6 +29,16 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
 - One layout (`touchLayout`) places every control and the minimap, around the header and the speed
   panel measured on the page, so that nothing covers anything else; the HUD is scaled down on short
   screens (`--hud-scale`).
+- On foot (pedestrian mode, #205, ADR 0022), added 2026-12-21: a second layout, `walkLayout`, beside
+  `touchLayout`. A floating stick on the left: the left thumb comes down anywhere in the stick area and
+  the slide from there walks along the heading (`stickFromSlide`: up forward, across a step aside), with
+  a dead zone and a curve on the length of the slide and the result kept in the unit disc. A big action
+  button at the bottom right (get on, get off), the view button over it and, on its left, the "stop
+  requested" button shown on board. Between the stick and them, a zone in which a swipe of the right
+  thumb turns the heading and the view, as the mouse does. The minimap, the pause, map and fullscreen
+  buttons and the button that brings the view back are placed by the same code as at the wheel, so that
+  they do not move when the player gets on or off. Every target is at least 44 px (`touch.stick*`,
+  `touch.actionSize`).
 - Shown only on touch screens: from the start when the main pointer is coarse, else from the first
   touch; one player only. A device with no fine pointer gets a one-player menu (no split screen).
 - On a touch screen or a short one (`touch.compactHeight`), a compact HUD: the next stop on two lines,
@@ -56,6 +66,12 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
   screen move under the eyes.
 - A virtual joystick library: a dependency for a few dozen lines.
 - A tram lever in notches (like the keys).
+- A walking stick with its dead zone and clamp on each axis: walking on a diagonal would be faster (up to
+  1.41 times) and the dead zone a cross instead of a disc.
+- A walking stick that turns the pedestrian instead of stepping aside: the owner wants the controls of
+  an action game, the heading set by the look (mouse, right stick, swipe on the right).
+- A stick fixed on the screen instead of one that starts under the thumb: the thumb has to find its
+  centre without looking, and it drifts off it.
 - A tram lever that stays where the finger left it (the first choice, until 2026-12-21): the owner
   preferred it to come back to neutral by itself, on a phone as on a PC, even if the thumb has to hold
   it to keep pulling.

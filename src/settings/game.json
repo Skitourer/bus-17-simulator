@@ -8183,6 +8183,48 @@
       "min": 1,
       "max": 3,
       "doc": "Steering response to the slide: wheel = slide^steerCurve; 1 is linear, above 1 gives finer control near the centre (like gamepad.steerCurve)."
+    },
+    "stickWidth": {
+      "value": 0.4,
+      "unit": "share",
+      "min": 0.2,
+      "max": 0.5,
+      "doc": "Share of the screen width taken by the walking stick area of a pedestrian on a touch screen (#205), from the left edge: the left thumb comes down anywhere in it and the stick starts there. At most the left half: the right thumb looks around beyond it."
+    },
+    "stickHeight": {
+      "value": 0.65,
+      "unit": "share",
+      "min": 0.2,
+      "max": 0.8,
+      "doc": "Share of the screen height taken at most by the walking stick area, from the bottom edge; it always stays under the header and the top row of touch buttons."
+    },
+    "stickTravel": {
+      "value": 70,
+      "unit": "px",
+      "min": 30,
+      "max": 200,
+      "doc": "Distance the thumb slides from where it came down on the stick area to walk at full speed (walk.speed); a slide straight up walks forward, across steps sideways. About the radius of the stick of a phone game, well inside the reach of a thumb."
+    },
+    "stickDeadZone": {
+      "value": 0.12,
+      "unit": "share",
+      "min": 0,
+      "max": 0.5,
+      "doc": "Share of the stick travel ignored around where the thumb came down, in every direction, so that a thumb at rest does not walk; larger than steerDeadZone because a thumb drifts both ways."
+    },
+    "stickCurve": {
+      "value": 1.5,
+      "unit": "exponent",
+      "min": 1,
+      "max": 3,
+      "doc": "Walking response to the length of the slide: speed = slide^stickCurve; 1 is linear, above 1 gives a slow stroll near the centre (like gamepad.steerCurve)."
+    },
+    "actionSize": {
+      "value": 0.3,
+      "unit": "share of the screen height",
+      "min": 0.12,
+      "max": 0.5,
+      "doc": "Side of the action button of a pedestrian on a touch screen (get on, get off), at the bottom right; about 117 px on a phone 390 px high in landscape, never below buttonSize, less when the view button and the minimap above it need the room."
     }
   },
   "news": {

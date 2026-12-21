@@ -28,7 +28,7 @@ export class TouchControls {
     this.leverSettings = leverSettings;
     this.onAction = onAction;
     root.dataset.vehicle = vehicle;
-    /** fingers down on a control, by pointer id, in the order they came down @type {Map<number, {zone: TouchZone, x0: number, dx: number}>} */
+    /** fingers down on a control, by pointer id, in the order they came down @type {Map<number, {zone: TouchZone, x0: number, y0: number, dx: number, dy: number}>} */
     this.fingers = new Map();
     /** tram lever position under the finger on it, -1 full brake to 1 full traction; null with no finger */
     this.leverFinger = /** @type {number | null} */ (null);
@@ -111,13 +111,14 @@ export class TouchControls {
     element.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       element.setPointerCapture(e.pointerId);
-      this.fingers.set(e.pointerId, { zone, x0: e.clientX, dx: 0 });
+      this.fingers.set(e.pointerId, { zone, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
       this.follow(zone, e);
     });
     element.addEventListener('pointermove', (e) => {
       const finger = this.fingers.get(e.pointerId);
       if (!finger) return;
       finger.dx = e.clientX - finger.x0;
+      finger.dy = e.clientY - finger.y0;
       this.follow(zone, e);
     });
     const lift = (/** @type {PointerEvent} */ e) => {
