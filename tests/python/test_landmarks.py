@@ -9,6 +9,7 @@ from landmarks import (
     CABLE_CAR_WAY,
     DEFAULT_HEIGHT,
     FORT_NODE,
+    GATES,
     PARTS,
     SITES,
     STADIUM_SECTIONS,
@@ -17,6 +18,7 @@ from landmarks import (
     WALL_REACH,
     Footprint,
     centroid,
+    gates,
     landmarks,
     monuments,
     ray_exit,
@@ -142,3 +144,19 @@ def test_stadiums_read_their_outline_and_pitch_and_skip_missing_ones() -> None:
 def square_at(x: float, y: float, side: float) -> Polygon:
     h = side / 2
     return Polygon([(x - h, y - h), (x + h, y - h), (x + h, y + h), (x - h, y + h)])
+
+
+def test_gates_read_their_four_corners_and_their_passage() -> None:
+    gate = GATES[0]
+    square = [(0.0, 0.0), (0.01, 0.0), (0.01, 0.01), (0.0, 0.01), (0.0, 0.0)]
+    (found,) = gates([way(gate.osm[1], square)], flat)
+    assert found['ring'] == [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]]
+    assert found['facade'] == gate.facade and found['top'] == gate.top
+    assert found['arch'] == [gate.arch_width, gate.arch_height]
+    assert gates([], flat) == []
+
+
+def test_a_gate_needs_four_corners() -> None:
+    gate = GATES[0]
+    with pytest.raises(ValueError, match='4'):
+        gates([way(gate.osm[1], [(0.0, 0.0), (0.01, 0.0), (0.0, 0.01), (0.0, 0.0)])], flat)

@@ -3379,6 +3379,160 @@
       "doc": "Light structures of the BD TOPO around the stadium (2-4 m high), drawn as plain blocks instead of buildings with windows."
     }
   },
+  "gates": {
+    "ashlarColor": {
+      "value": "#cfcac0",
+      "unit": "colour",
+      "doc": "Limestone ashlar of the arched faces (\"pierres calcaires à patine blanche\", Wikipédia FR, Porte de France (Grenoble)), lightened to daylight.",
+      "source": "Wikimedia Commons, File:Porte_de_France_2014_abc1.jpg (Patafisik, CC BY-SA 4.0), overcast, #b4afa6"
+    },
+    "jointColor": {
+      "value": "#b2aca1",
+      "unit": "colour",
+      "doc": "Joints of the ashlar and shadowed recess of the blind arch."
+    },
+    "trimColor": {
+      "value": "#e2ded6",
+      "unit": "colour",
+      "doc": "Lighter stone of the quoins, pilasters, entablature and voussoirs.",
+      "source": "Wikimedia Commons, File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0), quoins of the side wall in sunlight"
+    },
+    "renderColor": {
+      "value": "#d3c9b6",
+      "unit": "colour",
+      "doc": "Render of the side walls between their quoins.",
+      "source": "Wikimedia Commons, File:Porte_de_France_2014_abc1.jpg (Patafisik, CC BY-SA 4.0), overcast, #847c72; Wikimedia Commons, File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0), #eadec8 in sunlight"
+    },
+    "slateColor": {
+      "value": "#5f6670",
+      "unit": "colour",
+      "doc": "Slate of the roof.",
+      "source": "Wikimedia Commons, File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0), #5d6a79 in sunlight; Wikimedia Commons, File:Porte_de_France_2014_abc1.jpg (Patafisik, CC BY-SA 4.0), overcast, #82848c"
+    },
+    "passageColor": {
+      "value": "#5a5650",
+      "unit": "colour",
+      "doc": "Stone of the vault of the passage, in its own shade."
+    },
+    "texel": {
+      "value": 0.125,
+      "unit": "m",
+      "min": 0.05,
+      "max": 1,
+      "doc": "Size of one pixel of the face drawings (8 per metre, the HD-2D resolution of the facades)."
+    },
+    "courseHeight": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Height of one course of ashlar and of the quoins."
+    },
+    "blockLength": {
+      "value": 1.4,
+      "unit": "m",
+      "min": 0.3,
+      "max": 3,
+      "doc": "Length of one ashlar block (joints staggered every other course)."
+    },
+    "quoin": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0.1,
+      "max": 1,
+      "doc": "Half width of the pilasters and of the band of voussoirs; the long quoins are twice as wide, the short ones 0.6 of that."
+    },
+    "entablature": {
+      "value": 0.46,
+      "unit": "fraction",
+      "min": 0.2,
+      "max": 0.8,
+      "doc": "Height of the entablature across the faces, as a fraction of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "archSegments": {
+      "value": 8,
+      "unit": "count",
+      "min": 2,
+      "max": 24,
+      "integer": true,
+      "doc": "Segments of the half circle of the passage arch and of the top of the pediment."
+    },
+    "corniceDepth": {
+      "value": 0.4,
+      "unit": "m",
+      "min": 0,
+      "max": 1.5,
+      "doc": "How far the cornice stands out of the walls."
+    },
+    "corniceThickness": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.1,
+      "max": 2,
+      "doc": "Height of the band of the cornice."
+    },
+    "roofBreak": {
+      "value": 0.6,
+      "unit": "fraction",
+      "min": 0.1,
+      "max": 0.95,
+      "doc": "Height of the break between the steep lower tier and the pyramid of the roof, as a fraction of the roof.",
+      "source": "Measured on Wikimedia Commons, File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "roofInset": {
+      "value": 0.2,
+      "unit": "fraction",
+      "min": 0,
+      "max": 0.6,
+      "doc": "How far the break of the roof is set in from the cornice towards its apex.",
+      "source": "Measured on Wikimedia Commons, File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "finialRadius": {
+      "value": 0.25,
+      "unit": "m",
+      "min": 0.05,
+      "max": 1,
+      "doc": "Radius of the finial on the apex of the roof."
+    },
+    "finialHeight": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "Height of the finial on the apex of the roof.",
+      "source": "Measured on Wikimedia Commons, File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "pedimentWidth": {
+      "value": 0.5,
+      "unit": "fraction",
+      "min": 0.1,
+      "max": 1,
+      "doc": "Width of the pediment above an arched face, as a fraction of the face.",
+      "source": "Measured on Wikimedia Commons, File:Porte_de_France_-_Grenoble_-_2011.jpg (Matthieu Riegler, CC BY 3.0)"
+    },
+    "pedimentShoulder": {
+      "value": 0.45,
+      "unit": "fraction",
+      "min": 0,
+      "max": 1,
+      "doc": "Height of the straight sides of the pediment, as a fraction of its height (a segmental top above)."
+    },
+    "pedimentDepth": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.1,
+      "max": 2,
+      "doc": "Thickness of the pediment."
+    },
+    "trophySize": {
+      "value": 1.2,
+      "unit": "m",
+      "min": 0.2,
+      "max": 3,
+      "doc": "Height of the military trophies at both ends of the pediments (bas-reliefs by Jacob Richier, Wikipédia FR, Porte de France (Grenoble)): a block under a point."
+    }
+  },
   "audio": {
     "splitPan": {
       "value": 0.7,
