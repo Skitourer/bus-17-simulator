@@ -1129,6 +1129,17 @@ body.compact .speed > .limit {
   margin-top: -20px;
   right: 6px;
 }
+/* the next lower limit of the tram sits between the speed and the current limit: the panel widens for
+   it, otherwise it covers "km/h" and the doors state (asked by the owner) */
+body.compact .speed:has(> .nextLimit:not([hidden])) {
+  width: 198px;
+  padding-right: 88px;
+}
+body.compact .speed .nextLimit {
+  top: 50%;
+  right: 50px;
+  transform: translateY(-50%);
+}
 /* the short panel has no room under the speed limit: the next signal sits just above the panel */
 body.compact .speed .nextSignal {
   top: auto;
