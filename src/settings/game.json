@@ -6077,7 +6077,7 @@
       "unit": "m",
       "min": 0.3,
       "max": 5,
-      "doc": "Distance from the side of the body to where the pedestrian is put off; the next tries go one more step out, then to the other doors and the other side, until a free place (#205)."
+      "doc": "Distance from the side of the body to where the pedestrian is put off; each round of tries goes one more step out from every door, then the other side is tried, until a free place (#205)."
     },
     "alightTries": {
       "value": 3,
@@ -6085,7 +6085,7 @@
       "min": 1,
       "max": 10,
       "integer": true,
-      "doc": "Places tried outwards from each door, alightOffset apart, before the next door (#205)."
+      "doc": "Rounds of places tried outwards from the doors, alightOffset apart, on each side (#205)."
     },
     "stopTolerance": {
       "value": 1,
