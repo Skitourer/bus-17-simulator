@@ -239,3 +239,28 @@ def test_poles_off_decks_counts_the_bridge_poles_beyond_every_deck() -> None:
         [50.0, -6.0, 0.0, 0],  # a ground pole is not counted
     ]
     assert poles_off_decks(poles, [deck]) == 1
+
+
+def test_a_bridge_track_split_in_two_shares_the_deck_of_the_other_track() -> None:
+    # OSM splits one track of the bridge at a node no other track reaches, not the other (#317)
+    records = [
+        record(0, 1, 1, [(0, 0), (100, 0)]),
+        record(3, 4, 1, [(100, 3.5), (60, 3.5)]),
+        record(4, 2, 1, [(60, 3.5), (0, 3.5)]),
+    ]
+    bridges = bridge_edges(records)
+    [deck] = bridges.edges
+    assert deck.width == pytest.approx(3.5 + BED_WIDTH + 2 * POLE_ROOM)
+    assert bridges.ends[2 + TRAM_NODE_OFFSET] == (0, True)
+    assert bridges.ends[3 + TRAM_NODE_OFFSET] == (0, False)
+    assert 4 + TRAM_NODE_OFFSET not in bridges.ends
+
+
+def test_bridge_tracks_stay_apart_at_a_switch() -> None:
+    # a third track leaves at node 1: the two pieces of the track meet there at a switch, not a split
+    records = [
+        record(0, 1, 1, [(0, 0), (50, 0)]),
+        record(1, 2, 1, [(50, 0), (100, 0)]),
+        record(1, 5, 0, [(50, 0), (100, 20)]),
+    ]
+    assert len(bridge_edges(records).edges) == 2
