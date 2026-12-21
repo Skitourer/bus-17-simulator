@@ -4017,6 +4017,269 @@
       "doc": "Loudness of the bus horn."
     }
   },
+  "vehicleSounds": {
+    "voices": {
+      "value": 6,
+      "unit": "voices",
+      "min": 0,
+      "max": 16,
+      "integer": true,
+      "doc": "Vehicles around a player heard at once (cars, buses, trams): the nearest ones within `radius`, one voice each; 0 turns these sounds off. In a split-screen game each player hears its own (players x voices in all)."
+    },
+    "radius": {
+      "value": 120,
+      "unit": "m",
+      "min": 20,
+      "max": 500,
+      "doc": "Hearing radius of the vehicles around a player: farther ones are not heard; the sound fades out smoothly towards it."
+    },
+    "referenceDistance": {
+      "value": 8,
+      "unit": "m",
+      "min": 1,
+      "max": 50,
+      "doc": "Distance within which a vehicle is heard at its full loudness; beyond, its level falls as 1/distance (-6 dB per doubling, spherical spreading)."
+    },
+    "doppler": {
+      "value": 1,
+      "unit": "on/off",
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "doc": "Doppler effect on the vehicles heard (1 on, 0 off): higher pitch while they draw nearer, lower once they part."
+    },
+    "soundSpeed": {
+      "value": 343,
+      "unit": "m/s",
+      "min": 300,
+      "max": 400,
+      "doc": "Speed of sound in the Doppler formula f' = f * c / (c - v), v the closing speed (dry air at 20 °C: 343 m/s)."
+    },
+    "maxClosingSpeed": {
+      "value": 60,
+      "unit": "m/s",
+      "min": 10,
+      "max": 150,
+      "doc": "Highest closing speed taken into the Doppler shift, so that a jump of the simulation (a teleport, a respawn) never gives an absurd pitch."
+    },
+    "pan": {
+      "value": 0.6,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Stereo pan of a vehicle wholly on the left or the right of the player's heading (0: every vehicle in the middle)."
+    },
+    "detune": {
+      "value": 0.04,
+      "unit": "ratio",
+      "min": 0,
+      "max": 0.2,
+      "doc": "Spread of the pitch between vehicles of a kind, so that two cars side by side do not sound as one (each vehicle keeps its own)."
+    },
+    "glide": {
+      "value": 0.06,
+      "unit": "s",
+      "min": 0.01,
+      "max": 1,
+      "doc": "Time constant of the changes of pitch, loudness and pan of a vehicle heard, so that they glide without clicks."
+    },
+    "fadeTime": {
+      "value": 0.25,
+      "unit": "s",
+      "min": 0,
+      "max": 2,
+      "doc": "A voice left by its vehicle stays silent this long before it plays another one, so that its pitch never jumps while it is heard."
+    },
+    "carTopSpeed": {
+      "value": 14,
+      "unit": "m/s",
+      "min": 3,
+      "max": 30,
+      "doc": "Other cars: speed at which their engine and the tyres on the road reach their highest pitch and loudness."
+    },
+    "carLowHz": {
+      "value": 26,
+      "unit": "Hz",
+      "min": 10,
+      "max": 1000,
+      "doc": "Other cars: pitch of their engine at a standstill (a four-cylinder petrol engine fires twice per turn: about 26 Hz at 800 rpm idling, 70 Hz at 2100 rpm)."
+    },
+    "carHighHz": {
+      "value": 70,
+      "unit": "Hz",
+      "min": 20,
+      "max": 4000,
+      "doc": "Other cars: pitch of their engine at `carTopSpeed`."
+    },
+    "carToneGain": {
+      "value": 0.06,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Other cars: loudness of their engine at `carTopSpeed`, within `referenceDistance`."
+    },
+    "carIdleShare": {
+      "value": 0.3,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Other cars: share of the loudness of their engine left at a standstill."
+    },
+    "carFilterRatio": {
+      "value": 5,
+      "unit": "ratio",
+      "min": 1,
+      "max": 20,
+      "doc": "Other cars: frequency of the filter of their engine tone, as a multiple of its pitch (low-pass: a muffled rumble)."
+    },
+    "carNoiseLowHz": {
+      "value": 300,
+      "unit": "Hz",
+      "min": 50,
+      "max": 5000,
+      "doc": "Other cars: cutoff of the noise of the tyres on the road at a slow pace."
+    },
+    "carNoiseHighHz": {
+      "value": 1400,
+      "unit": "Hz",
+      "min": 100,
+      "max": 8000,
+      "doc": "Other cars: cutoff of the noise of the tyres on the road at `carTopSpeed` (brighter with the speed)."
+    },
+    "carNoiseGain": {
+      "value": 0.25,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Other cars: loudness of the noise of the tyres on the road at `carTopSpeed` (silent at a standstill), within `referenceDistance`."
+    },
+    "busTopSpeed": {
+      "value": 14,
+      "unit": "m/s",
+      "min": 3,
+      "max": 30,
+      "doc": "Other buses: speed at which their diesel engine and the tyres on the road reach their highest pitch and loudness."
+    },
+    "busLowHz": {
+      "value": 35,
+      "unit": "Hz",
+      "min": 10,
+      "max": 1000,
+      "doc": "Other buses: pitch of their diesel engine at a standstill (a six-cylinder diesel fires three times per turn: about 35 Hz at 700 rpm idling, 85 Hz at 1700 rpm)."
+    },
+    "busHighHz": {
+      "value": 85,
+      "unit": "Hz",
+      "min": 20,
+      "max": 4000,
+      "doc": "Other buses: pitch of their diesel engine at `busTopSpeed`."
+    },
+    "busToneGain": {
+      "value": 0.09,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Other buses: loudness of their diesel engine at `busTopSpeed`, within `referenceDistance`."
+    },
+    "busIdleShare": {
+      "value": 0.45,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Other buses: share of the loudness of their diesel engine left at a standstill."
+    },
+    "busFilterRatio": {
+      "value": 4,
+      "unit": "ratio",
+      "min": 1,
+      "max": 20,
+      "doc": "Other buses: frequency of the filter of their diesel engine tone, as a multiple of its pitch (low-pass: a muffled rumble)."
+    },
+    "busNoiseLowHz": {
+      "value": 250,
+      "unit": "Hz",
+      "min": 50,
+      "max": 5000,
+      "doc": "Other buses: cutoff of the noise of the tyres on the road at a slow pace."
+    },
+    "busNoiseHighHz": {
+      "value": 1100,
+      "unit": "Hz",
+      "min": 100,
+      "max": 8000,
+      "doc": "Other buses: cutoff of the noise of the tyres on the road at `busTopSpeed` (brighter with the speed)."
+    },
+    "busNoiseGain": {
+      "value": 0.3,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Other buses: loudness of the noise of the tyres on the road at `busTopSpeed` (silent at a standstill), within `referenceDistance`."
+    },
+    "tramTopSpeed": {
+      "value": 14,
+      "unit": "m/s",
+      "min": 3,
+      "max": 30,
+      "doc": "Other trams: speed at which their traction motors and the wheels on the rails reach their highest pitch and loudness."
+    },
+    "tramLowHz": {
+      "value": 170,
+      "unit": "Hz",
+      "min": 10,
+      "max": 1000,
+      "doc": "Other trams: pitch of their traction motors at a standstill (as the player's tram, audio.tramWhineLowHz and audio.tramWhineHighHz)."
+    },
+    "tramHighHz": {
+      "value": 1250,
+      "unit": "Hz",
+      "min": 20,
+      "max": 4000,
+      "doc": "Other trams: pitch of their traction motors at `tramTopSpeed`."
+    },
+    "tramToneGain": {
+      "value": 0.025,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Other trams: loudness of their traction motors at `tramTopSpeed`, within `referenceDistance`."
+    },
+    "tramIdleShare": {
+      "value": 0.05,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Other trams: share of the loudness of their traction motors left at a standstill."
+    },
+    "tramFilterRatio": {
+      "value": 2,
+      "unit": "ratio",
+      "min": 1,
+      "max": 20,
+      "doc": "Other trams: frequency of the filter of their traction motors tone, as a multiple of its pitch (band-pass: the whine of the inverters)."
+    },
+    "tramNoiseLowHz": {
+      "value": 250,
+      "unit": "Hz",
+      "min": 50,
+      "max": 5000,
+      "doc": "Other trams: cutoff of the noise of the wheels on the rails at a slow pace."
+    },
+    "tramNoiseHighHz": {
+      "value": 900,
+      "unit": "Hz",
+      "min": 100,
+      "max": 8000,
+      "doc": "Other trams: cutoff of the noise of the wheels on the rails at `tramTopSpeed` (brighter with the speed)."
+    },
+    "tramNoiseGain": {
+      "value": 0.4,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Other trams: loudness of the noise of the wheels on the rails at `tramTopSpeed` (silent at a standstill), within `referenceDistance`."
+    }
+  },
   "announcements": {
     "directionEvery": {
       "value": 3,

@@ -104,6 +104,8 @@ import {
 } from '../common/gamepad.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { Mixer, SoundPlayer } from './audio.js';
+import { Kind } from './passingSounds.js';
+import { PassingVoices } from './passingVoices.js';
 import {
   announcesDirection,
   doorSound,
@@ -225,6 +227,14 @@ const sounds = players.map((one) => new SoundPlayer(S.audio, mixer, speech, one.
 /** the sounds of the current player */
 const sound = () => sounds[players.indexOf(player)];
 for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => mixer.wake());
+/**
+ * the vehicles around each player, heard on its own side of a split screen like its own vehicle; none when
+ * the player turned them off in the settings
+ */
+const passing =
+  preferences.vehicleSounds && S.vehicleSounds.voices > 0
+    ? players.map(() => new PassingVoices(S.vehicleSounds))
+    : null;
 
 // ------------------------------------------------------------------ rendering
 const canvas = /** @type {HTMLCanvasElement} */ ($('view'));
@@ -3037,7 +3047,8 @@ function debugKeyUp(e) {
 
 function debugPanel() {
   const c = player.drive.center,
-    water = hf.waterLevel(c.x, c.y);
+    water = hf.waterLevel(c.x, c.y),
+    heard = passing?.[players.indexOf(player)];
   const figures = {
     x: c.x.toFixed(1),
     y: c.y.toFixed(1),
@@ -3055,6 +3066,9 @@ function debugPanel() {
     traffic: traffic.vehicles.length,
     walkers: walkers.people.length,
     sprites: (stress?.shown.sprites ?? 0) + player.crowd.pool.geometry.instanceCount,
+    heard: heard?.heard ?? 0,
+    nearest: heard?.heard ? heard.nearest.distance.toFixed(0) : '-',
+    doppler: (heard?.heard ? heard.nearest.factor : 1).toFixed(3),
   };
   const info = $('debugInfo');
   // a compact HUD (phone) shows one short line of figures, the whole panel stays in the tooltip (#281)
@@ -3172,9 +3186,50 @@ function frame(t) {
     }
   }
   players.forEach((one, k) => sounds[k].setEngine(one.drive.v, one.throttle, paused, one.drive.braking));
+  hearVehicles();
   render(el);
 }
 requestAnimationFrame(frame);
+
+// keys of the vehicles heard, one range per source: players, cars by id, buses and trams by direction and
+// departure (a vehicle of the fleet is a new object at each frame)
+const KEY_CAR = 1e3,
+  KEY_BUS = 1e12,
+  KEY_TRAM = 2e12;
+/** @param {import('./fleet.js').FleetBus} b */
+const serviceKey = (b) => b.dir * 1e6 + b.dep;
+
+/** The cars, buses and trams around each player, offered to its voices (nothing before the audio starts). */
+function hearVehicles() {
+  if (!passing || !mixer.context) return;
+  for (let k = 0; k < players.length; k++) {
+    const voices = passing[k],
+      output = sounds[k],
+      me = players[k].drive;
+    if (!output.context || !output.master) continue;
+    if (!voices.context) voices.start(output.context, output.master);
+    voices.begin(me.center.x, me.center.y, me.v, me.h);
+    for (let j = 0; j < players.length; j++) {
+      const other = players[j];
+      if (j !== k)
+        voices.offer(
+          j,
+          other.isTram ? Kind.TRAM : Kind.BUS,
+          other.drive.center.x,
+          other.drive.center.y,
+          other.drive.v,
+          other.drive.h,
+        );
+    }
+    for (const v of traffic.vehicles)
+      if (!v.bike && !v.gone) voices.offer(KEY_CAR + v.id, Kind.CAR, v.x, v.y, v.v, v.h);
+    for (const b of fleet.running.values())
+      voices.offer(KEY_BUS + serviceKey(b), Kind.BUS, b.x, b.y, b.v, b.h);
+    for (const b of trams.running.values())
+      voices.offer(KEY_TRAM + serviceKey(b), Kind.TRAM, b.x, b.y, b.v, b.h);
+    voices.play(paused);
+  }
+}
 
 /** the players of a split-screen game all reached their terminus (#51) */
 let gameOver = false;

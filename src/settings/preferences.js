@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * Player preferences (#46): language, graphics quality, view distance, difficulty, traffic (#49),
- * pedestrians (#50), sound volume and announcements, key
+ * pedestrians (#50), sound volume, announcements and the sounds of the other vehicles, key
  * bindings and the debug mode (#67), chosen
  * in the settings screen and kept in the browser. They are applied on top of the game.json values: a
  * preset replaces some parameters, the middle choice of each keeps game.json as is.
@@ -55,6 +55,7 @@ export const REMAPPABLE = Object.freeze(
  * @property {'none' | 'low' | 'medium' | 'high'} pedestrians people walking in the streets (#50)
  * @property {'off' | 'low' | 'medium' | 'high'} volume of the sounds
  * @property {boolean} announcements spoken announcement of the next stop
+ * @property {boolean} vehicleSounds the cars, buses and trams around are heard, with the Doppler effect
  * @property {'sideBySide' | 'stacked'} split views of two players side by side or one above the other (#51)
  * @property {'auto' | 'on' | 'off'} phone lighter graphics and fewer cars and people for a phone (#281); auto on
  *   a touch-only device
@@ -74,6 +75,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   pedestrians: 'medium',
   volume: 'medium',
   announcements: true,
+  vehicleSounds: true,
   split: 'sideBySide',
   phone: 'auto',
   keys: {},
@@ -119,6 +121,7 @@ export function parsePreferences(raw, languages) {
     pedestrians: pick(CHOICES.pedestrians, data.pedestrians, DEFAULT_PREFERENCES.pedestrians),
     volume: pick(CHOICES.volume, data.volume, DEFAULT_PREFERENCES.volume),
     announcements: data.announcements !== false,
+    vehicleSounds: data.vehicleSounds !== false,
     split: pick(CHOICES.split, data.split, DEFAULT_PREFERENCES.split),
     phone: pick(CHOICES.phone, data.phone, DEFAULT_PREFERENCES.phone),
     keys,

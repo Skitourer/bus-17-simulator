@@ -42,6 +42,7 @@ export default defineConfig({
         'src/hd2d/roofs.js',
         'src/hd2d/facades.js',
         'src/hd2d/sounds.js',
+        'src/hd2d/passingSounds.js',
         'src/hd2d/indicators.js',
         'src/hd2d/cablecar.js',
         'src/hd2d/guidance.js',

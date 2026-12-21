@@ -368,9 +368,9 @@ function tramVoices(ctx, out) {
 
 /**
  * A buffer of white noise.
- * @param {AudioContext} ctx @param {number} seconds
+ * @param {BaseAudioContext} ctx @param {number} seconds
  */
-function whiteNoise(ctx, seconds) {
+export function whiteNoise(ctx, seconds) {
   const buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let k = 0; k < data.length; k++) data[k] = Math.random() * 2 - 1;
