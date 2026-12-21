@@ -18,14 +18,14 @@ const tram = (x, y, h, v = 8) => ({ x, y, h, v });
 
 describe('headOn', () => {
   it('greets a tram coming the other way ahead, on the next track', () => {
-    expect(headOn(ME, tram(60, 3.5, Math.PI), P)).toBe(true);
-    expect(headOn(ME, tram(60, -3, Math.PI - 0.3), P)).toBe(true);
+    expect(headOn(ME, tram(45, 3.5, Math.PI), P)).toBe(true);
+    expect(headOn(ME, tram(45, -3, Math.PI - 0.3), P)).toBe(true);
   });
 
   it('greets a tram coming round a curve, further off the line ahead the further it is', () => {
-    expect(headOn(ME, tram(70, 12, Math.PI + 0.3), P)).toBe(true);
+    expect(headOn(ME, tram(50, 11, Math.PI + 0.3), P)).toBe(true);
     expect(headOn(ME, tram(20, 15, Math.PI), P)).toBe(false);
-    expect(headOn(ME, tram(70, 25, Math.PI), P)).toBe(false);
+    expect(headOn(ME, tram(50, 20, Math.PI), P)).toBe(false);
   });
 
   it('ignores a tram going the same way, beside, behind or already passed', () => {
@@ -35,6 +35,12 @@ describe('headOn', () => {
     // heading west, the player meets a tram heading east
     expect(headOn({ x: 0, y: 0, h: Math.PI }, tram(-10, 3, 0), P)).toBe(true);
     expect(headOn(ME, tram(10, 3, -Math.PI / 2), P)).toBe(false);
+  });
+
+  it('waits until the tram is about two seconds away at 50 km/h each, not three', () => {
+    // asked by the owner: the greeting came a little too early at 80 m
+    expect(headOn(ME, tram(60, 3.5, Math.PI), P)).toBe(false);
+    expect(headOn(ME, tram(54, 3.5, Math.PI), P)).toBe(true);
   });
 
   it('ignores a far tram and a standing one', () => {

@@ -6330,9 +6330,9 @@
       "integer": true
     },
     "distance": {
-      "value": 80,
+      "value": 55,
       "unit": "m",
-      "doc": "Distance from the player at which an oncoming tram greets it.",
+      "doc": "Distance from the player at which an oncoming tram greets it: about 2 s before crossing at 50 km/h each (80 m greeted a little too early, owner's request).",
       "min": 10,
       "max": 500
     },
@@ -6346,7 +6346,7 @@
     "lateralSpread": {
       "value": 0.12,
       "unit": "m/m",
-      "doc": "Growth of that offset with the distance ahead, for a tram coming round a curve (0.12: 6 + 9.6 m at 80 m).",
+      "doc": "Growth of that offset with the distance ahead, for a tram coming round a curve (0.12: 6 + 6.6 m at 55 m).",
       "min": 0,
       "max": 1
     },
