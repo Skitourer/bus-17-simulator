@@ -892,7 +892,7 @@ class Wing:
     from the OSM node `face[0]` to `face[1]` of the outline, `depth` into the outline. Its `span` (m along
     the face from the first node; None: the whole face) bounds its dormers; its roof `reach`es past the span
     at both ends (m), to run into the roof of a neighbouring wing. The roof rises from its `eave` (None: the
-    eaves of the mansion) to `ridge`, over walls of `storeys` rows of windows (2 or 3), and `dormers` stand
+    eaves of the mansion) to `ridge`, over walls of `storeys` rows of windows (1 to 3), and `dormers` stand
     evenly along the span on its facade slope, where the facade is a wall of the outline (m)."""
 
     face: tuple[int, int]
@@ -932,7 +932,8 @@ class Frontispiece:
 class Mansion:
     """A mansion drawn by hand: walls on the whole OSM outline, each part up to the eaves of its wing (`eave`
     by default), its wings under hipped roofs that stay inside the outline (out to the eaves, never over a
-    neighbouring building), round towers, and a frontispiece (m)."""
+    neighbouring building), round towers, a frontispiece (m), and the `facade` its walls are drawn with. Its
+    OSM outline is a way, or a multipolygon of one outer way whose inner ways are courts."""
 
     name: str
     osm: tuple[str, int]
@@ -940,6 +941,7 @@ class Mansion:
     wings: tuple[Wing, ...]
     towers: tuple[RoundTower, ...] = ()
     frontispiece: Frontispiece | None = None
+    facade: str = 'render'  # the drawing of its walls: a group of mansions.facades of game.json
 
 
 # The Hôtel de Lesdiguières, begun in 1602 by Pierre La Cuisse for François de Bonne, duc de Lesdiguières,
@@ -979,7 +981,38 @@ HOTEL_DE_LESDIGUIERES = Mansion(
     # on the wall from node 713845659, which the straight garden facade misses by 0.7 m
     Frontispiece((713845659, 713845657), (-2.3, 9.5), 0.3),
 )
-MANSIONS = (HOTEL_DE_LESDIGUIERES,)
+# The Hôtel de préfecture de l'Isère, built from 1862 to 1866 by Charles-Auguste Questel on the place de
+# Verdun (Wikipédia FR, Hôtel de préfecture de l'Isère; Mérimée PA00135711). OSM relation 53331, one outer
+# way and its inner court: the palace on the square, a pavilion at each end of its facade (nodes 313872776
+# to 313872774, 313872766 to 373418922) and its avant-corps in the middle (313872770 to 313872769); its
+# east range on the rue Général Marchand (373418922 to 313872764) and the ranges round the court; at the
+# west, the low range with the portal (313872781 to 313872778) and the end building (313872785 to
+# 313872752). Heights scaled on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler,
+# CC BY 3.0), a front view of the palace, by the width of its west pavilion in OSM (13.4 m): its cornice at
+# 13.2 m over two storeys (the BD TOPO block of the palace says 16.5 m: it is no gutter height there). The
+# roofs seen from the square stand back from the facade, about 50 m away: their tops are raised by the
+# ratio of the distances (the pavilions 18.1 m seen, 20.5 m; the ranges 16.7 m seen, 19 m). The portal
+# range and the end building are scaled by that cornice on File:Préfecture_de_l'Isère_2.JPG (Milky, FAL):
+# 8.0 m to 10.5 m, and 13.2 m over three storeys to 18 m (their BD TOPO blocks: 9.1 m and 16.0 m).
+PREFECTURE_DE_L_ISERE = Mansion(
+    "Hôtel de préfecture de l'Isère",
+    ('relation', 53331),
+    13.2,
+    (
+        Wing((313872773, 313872767), 17.0, 19.0, dormers=11, storeys=2),
+        Wing((313872770, 313872769), 12.0, 20.5, dormers=1, storeys=2),
+        Wing((313872776, 313872774), 14.0, 20.5, dormers=3, storeys=2),
+        Wing((313872766, 373418922), 14.0, 20.5, dormers=3, storeys=2),
+        Wing((373418922, 313872764), 16.0, 19.0, dormers=10, storeys=2),
+        Wing((313872761, 313872762), 15.0, 18.5, storeys=2),
+        Wing((313872760, 313872761), 8.0, 17.5, storeys=2),
+        Wing((313872757, 313872758), 13.0, 18.5, storeys=2),
+        Wing((313872781, 313872778), 8.0, 10.5, dormers=3, eave=8.0, storeys=1),
+        Wing((313872785, 313872752), 13.0, 18.0, dormers=5, storeys=3),
+    ),
+    facade='ashlar',
+)
+MANSIONS = (HOTEL_DE_LESDIGUIERES, PREFECTURE_DE_L_ISERE)
 MANSION_OVERHANG = 0.4  # m, the eaves out of the walls (churches.eaveOverhang of game.json)
 # m, a dormer stands on the facade where the outline runs this close to it: the walls of the cadastre bend
 # by up to 0.7 m off the straight facade of a wing (Hôtel de Lesdiguières, node 713845659)
@@ -989,8 +1022,30 @@ ON_WALL = 1.0
 DORMER_REACH = 3.0
 DORMER_HALF = 1.0  # m, half the width of a dormer (mansions.dormerWidth) and its little overhang
 NEIGHBOUR_GAP = 0.3  # m, a BD TOPO building this close to an outline stands against it
+FACE_PROBE = 3.0  # m, the depth on each side of a facade where the build looks for the outline
+# m, a driveway ending at a door reaches into the outline by the round end of its carriageway: half the
+# 4 m of a service road (the courtyard drive of the Préfecture de l'Isère, roads.json)
+DOOR_REACH = 2.1
 SLIVER = 0.5  # m, half the width of the narrowest part of the walls left to a wing
 PRECISION = 0.01  # m, the grid the parts of the walls are cut on, so that they meet edge to edge
+
+
+def as_way(element: dict[str, Any]) -> dict[str, Any]:
+    """A way as it is; a multipolygon of one outer way as that way (its nodes and geometry), its inner ways
+    as its `courts` (their geometry)."""
+    if element['type'] == 'way':
+        return element
+    outer = [m for m in element.get('members', []) if m.get('role') == 'outer']
+    if len(outer) != 1 or 'nodes' not in outer[0]:
+        raise ValueError(f'relation {element["id"]}: a mansion needs one outer way with its nodes')
+    courts = [m['geometry'] for m in element['members'] if m.get('role') == 'inner' and 'geometry' in m]
+    return {**element, 'nodes': outer[0]['nodes'], 'geometry': outer[0]['geometry'], 'courts': courts}
+
+
+def outline_of(element: dict[str, Any], to_xy: Projection) -> Polygon:
+    """The outline of a mansion (see as_way), its courts as holes."""
+    courts = [geometry({'geometry': court}, to_xy) for court in element.get('courts', [])]
+    return Polygon(geometry(element, to_xy), courts)
 
 
 def node_point(element: dict[str, Any], node: int, to_xy: Projection) -> Point:
@@ -1010,8 +1065,14 @@ def face_frame(
     length = math.dist(a, b)
     d = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
     n = (d[1], -d[0])
-    middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    if not Polygon(geometry(element, to_xy)).contains(ShapelyPoint(middle[0] + n[0], middle[1] + n[1])):
+    # the side the outline lies on along the facade, which may step in and out by a metre or two
+    outline = outline_of(element, to_xy)
+
+    def strip(k: float) -> float:
+        side = [a, b, (b[0] + k * n[0], b[1] + k * n[1]), (a[0] + k * n[0], a[1] + k * n[1])]
+        return Polygon(side).intersection(outline).area
+
+    if strip(-FACE_PROBE) > strip(FACE_PROBE):
         n = (-n[0], -n[1])
     return a, d, n, length
 
@@ -1061,9 +1122,10 @@ def hipped_faces(
 
 
 def neighbours_of(outline: Polygon, bd: Sequence[Footprint]) -> BaseGeometry:
-    """The BD TOPO buildings against an outline but not inside it: its roofs never reach over them."""
+    """The BD TOPO buildings against an outline but not inside it (most of their area out of it, as the
+    block round a court is): its roofs never reach over them."""
     near = [b.polygon for b in bd if b.polygon.distance(outline) < NEIGHBOUR_GAP]
-    return unary_union([p for p in near if not outline.contains(p.representative_point())])
+    return unary_union([p for p in near if p.intersection(outline).area < p.area / 2])
 
 
 Storeys = tuple[float, int]  # the eaves of a part of the walls (m) and its rows of windows
@@ -1081,11 +1143,11 @@ def wing_parts(mansion: Mansion, element: dict[str, Any], to_xy: Projection) -> 
     """The outline shared out between the eaves of the wings: where wings overlap the highest stands, and
     what no wing covers, and the bits thinner than 2 SLIVER, go to the part they share the longest border
     with (else to the nearest wing)."""
-    outline = snapped(Polygon(geometry(element, to_xy)))
+    outline = snapped(outline_of(element, to_xy))
     wings = [((w.eave or mansion.eave, w.storeys), wing_area(w, element, to_xy)) for w in mansion.wings]
     for w in mansion.wings:
-        if w.storeys not in (2, 3):
-            raise ValueError(f'{mansion.name}: {w.storeys} storeys, the walls are drawn with 2 or 3')
+        if w.storeys not in (1, 2, 3):
+            raise ValueError(f'{mansion.name}: {w.storeys} storeys, the walls are drawn with 1 to 3')
     parts: dict[Storeys, BaseGeometry] = {key: Polygon() for key, _ in wings}
     taken: BaseGeometry = Polygon()
     for key, area in sorted(wings, key=lambda kw: -kw[0][0]):
@@ -1115,6 +1177,14 @@ def wing_parts(mansion: Mansion, element: dict[str, Any], to_xy: Projection) -> 
 def snapped(shape: BaseGeometry) -> BaseGeometry:
     """A shape on the PRECISION grid."""
     return shapely.set_precision(shape, PRECISION)  # pyright: ignore[reportUnknownMemberType]
+
+
+def top_of(piece: Polygon, eave: float, name: str) -> dict[str, Any] | None:
+    """The flat top of a part of the walls at its eaves: {eave, ring, holes: [ring, ...]} (the courts)."""
+    if piece.area <= 0.01:
+        return None
+    holes = [ring_of(Polygon(hole), f'{name}: a court') for hole in piece.interiors]
+    return {'eave': eave, 'ring': ring_of(piece, f'{name}: the top at {eave} m'), 'holes': holes}
 
 
 def polygons_of(shape: BaseGeometry) -> list[Polygon]:
@@ -1169,7 +1239,7 @@ def steps_of(outline: Polygon, parts: dict[Storeys, BaseGeometry]) -> list[list[
     """The walls inside the outline where a part meets a lower one, from the lower eaves up to its own
     (four corners [x, y, z], the foot first)."""
     out: list[list[list[float]]] = []
-    edge = outline.exterior.buffer(0.001)
+    edge = outline.boundary.buffer(0.001)
     for (high, _), upper in parts.items():
         for (low, _), lower in parts.items():
             if low >= high:
@@ -1241,8 +1311,8 @@ def roof_top(slopes: Sequence[Sequence[Sequence[float]]], point: Point) -> float
 def on_wall(outline: Polygon, point: Point, direction: Point) -> bool:
     """Whether a point lies within ON_WALL of an edge of the outline running along `direction` (a unit
     vector), within 15 degrees."""
-    ring = list(outline.exterior.coords)
-    for p, q in pairwise(ring):
+    edges = [pair for ring in (outline.exterior, *outline.interiors) for pair in pairwise(ring.coords)]
+    for p, q in edges:
         length = math.dist(p, q)
         if length == 0:
             continue
@@ -1344,25 +1414,29 @@ def frontispiece_of(
 def mansion_record(
     mansion: Mansion, element: dict[str, Any], to_xy: Projection, bd: Sequence[Footprint]
 ) -> dict[str, Any]:
-    """The mansion document: {name, outline, walls: [{eave, storeys, line}] each part of the outline up to
-    the eaves of its wing, tops: [{eave, ring}] the flat tops of those parts, roofs: [[[x, y, z], ...]] planar
+    """The mansion document: {name, facade, outline, walls: [{eave, storeys, along, line}] each part of the
+    outline and of its courts up to the eaves of its wing, tops: [{eave, ring, holes}] the flat tops of those
+    parts, roofs: [[[x, y, z], ...]] planar
     slopes, closing: walls over the eaves where a slope is cut, or where a part rises over a lower one,
     [[x, y, z] x 4], dormers, front (the frontispiece) or None, towers}."""
-    outline = Polygon(geometry(element, to_xy))
-    clip = outline.buffer(MANSION_OVERHANG, join_style='mitre').difference(neighbours_of(outline, bd))
+    outline = outline_of(element, to_xy)
+    # the eaves reach out over the street, not into the courts
+    reach = Polygon(outline.exterior).buffer(MANSION_OVERHANG, join_style='mitre')
+    reach = reach.difference(unary_union([Polygon(court) for court in outline.interiors]))
+    clip = reach.difference(neighbours_of(outline, bd))
     parts = wing_parts(mansion, element, to_xy)
-    ring = ring_of(outline.simplify(0.05), f'{mansion.name}: the walls')
+    (walls_plan,) = polygons_of(outline.simplify(0.05))
+    ring = ring_of(walls_plan, f'{mansion.name}: the walls')
+    courts = [ring_of(Polygon(court), f'{mansion.name}: a court') for court in walls_plan.interiors]
     tops = [
-        {'eave': eave, 'ring': ring_of(piece, f'{mansion.name}: the top at {eave} m')}
-        for (eave, _), part in parts.items()
-        for piece in getattr(part, 'geoms', [part])
-        if isinstance(piece, Polygon) and piece.area > 0.01
+        top_of(piece, eave, mansion.name) for (eave, _), part in parts.items() for piece in polygons_of(part)
     ]
     record: dict[str, Any] = {
         'name': mansion.name,
+        'facade': mansion.facade,
         'outline': ring,
-        'walls': walls_of([(x, y) for x, y in ring], parts),
-        'tops': tops,
+        'walls': [wall for r in (ring, *courts) for wall in walls_of([(x, y) for x, y in r], parts)],
+        'tops': [top for top in tops if top is not None],
         'roofs': [],
         'closing': steps_of(outline, parts),
         'dormers': [],
@@ -1398,12 +1472,13 @@ def mansions(
     keep_out: BaseGeometry | None = None,
 ) -> list[dict[str, Any]]:
     """The mansions drawn by hand whose outline is among the elements; with `keep_out` (carriageway, tram
-    tracks), a mansion is refused if its outline, its towers or its frontispiece overlap it."""
+    tracks), a mansion is refused if its towers or its frontispiece overlap it, or if it reaches more than
+    DOOR_REACH into its outline."""
     by_key = {(e['type'], e['id']): e for e in elements}
-    out = [mansion_record(m, by_key[m.osm], to_xy, bd) for m in MANSIONS if m.osm in by_key]
+    out = [mansion_record(m, as_way(by_key[m.osm]), to_xy, bd) for m in MANSIONS if m.osm in by_key]
     if keep_out is not None:
         for record in out:
-            parts = [Polygon(record['outline'])]
+            parts = [Polygon(record['outline']).buffer(-DOOR_REACH)]
             parts += [ShapelyPoint(t['centre']).buffer(t['radius']) for t in record['towers']]
             parts += [Polygon(record['front']['ring'])] if record['front'] else []
             if any(part.intersects(keep_out) for part in parts):

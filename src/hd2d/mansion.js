@@ -1,9 +1,11 @@
 // @ts-check
 /**
  * Mansions drawn by hand (#298), from the `mansions` of data/grenoble/landmarks.json: the Hôtel de
- * Lesdiguières (1602). Render walls on the whole outline, each part up to the eaves of its wing with a bay of
- * shuttered windows on two or three storeys over a stone plinth; the slate slopes of the hipped roofs of its wings, cut at the outline by the build,
- * and the walls closing them where they are cut above the eaves; dormers with a pediment along the facades;
+ * Lesdiguières (1602) and the Hôtel de préfecture de l'Isère (1866). Walls on the whole outline and round its
+ * courts, each part up to the eaves of its wing with a bay of windows on one to three storeys over a plinth:
+ * render with shutters, or ashlar between pilasters under the bands of the storeys; the slate slopes of the
+ * hipped roofs of its wings, cut at the outline by the build, and the walls closing them where they are cut
+ * above the eaves; dormers with a pediment along the facades;
  * a frontispiece of dressed stone with its arched doors, balcony and carved band, under a dormer with a
  * clock; round towers of two stones under a slate cone.
  */
@@ -16,11 +18,13 @@ import { insideRings } from './ground.js';
 
 /**
  * @typedef {object} MansionData
- * @property {string} name @property {number[][]} outline [x, y] (m)
+ * @property {string} name @property {'render' | 'ashlar'} facade the drawing of the walls
+ * @property {number[][]} outline [x, y] (m)
  * @property {{eave: number, storeys: number, along: number, line: number[][]}[]} walls the outline in parts
  *   from its first corner, each up to the eaves of its wing (m) with its rows of windows; the length of the
  *   outline before it, so that the bays run on from part to part
- * @property {{eave: number, ring: number[][]}[]} tops the flat tops of the parts of the walls
+ * @property {{eave: number, ring: number[][], holes: number[][][]}[]} tops the flat tops of the parts of the
+ *   walls, the courts left open
  * @property {number[][][]} roofs planar slopes, [[x, y, z], ...] (m)
  * @property {number[][][]} closing walls over the eaves where a slope is cut, or where a part of the walls
  *   rises over a lower one, four corners [x, y, z]
@@ -88,6 +92,7 @@ function mansion(ground, m, p) {
   const v = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => [x, low + z, -y];
 
   // the walls, a bay of the drawing repeated along each part: one mesh for each height and rows of windows
+  const bay = m.facade === 'ashlar' ? p.ashlar.bayLength : p.bayLength;
   /** @type {Map<string, {eave: number, storeys: number, P: number[], U: number[]}>} */ const walls =
     new Map();
   for (const wall of m.walls) {
@@ -99,8 +104,8 @@ function mansion(ground, m, p) {
       const [x0, y0] = wall.line[k],
         [x1, y1] = wall.line[k + 1];
       quad(mesh.P, [v(x0, y0, base), v(x1, y1, base), v(x1, y1, wall.eave), v(x0, y0, wall.eave)]);
-      const u0 = (wall.along + lengths[k]) / p.bayLength,
-        u1 = (wall.along + lengths[k + 1]) / p.bayLength;
+      const u0 = (wall.along + lengths[k]) / bay,
+        u1 = (wall.along + lengths[k + 1]) / bay;
       mesh.U.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
     }
   }
@@ -110,9 +115,10 @@ function mansion(ground, m, p) {
   /** @type {number[]} */ const render = [];
   /** @type {number[]} */ const stone = [];
   for (const top of m.tops) {
-    const flat = top.ring.map(([x, y]) => new THREE.Vector2(x, y));
-    for (const t of THREE.ShapeUtils.triangulateShape(flat, []))
-      for (const i of t) slate.push(...v(top.ring[i][0], top.ring[i][1], top.eave));
+    const plan = (/** @type {number[][]} */ ring) => ring.map(([x, y]) => new THREE.Vector2(x, y));
+    const corners = [top.ring, ...top.holes].flat();
+    for (const t of THREE.ShapeUtils.triangulateShape(plan(top.ring), top.holes.map(plan)))
+      for (const i of t) slate.push(...v(corners[i][0], corners[i][1], top.eave));
   }
   for (const face of m.roofs) {
     const plan = face.map(([x, y]) => new THREE.Vector2(x, y));
@@ -130,11 +136,12 @@ function mansion(ground, m, p) {
 
   const group = new THREE.Group();
   for (const w of walls.values())
-    group.add(textured(w, bayDrawing(w.eave - base, -base, storeyRows(p, w.storeys), p), true));
+    group.add(textured(w, wallDrawing(m.facade, w.eave - base, -base, w.storeys, p), true));
   group.add(textured(dormerFronts, dormerDrawing(p)));
   if (m.front) group.add(...frontispiece(m.front, base, v, stone, p));
   for (const t of m.towers) group.add(tower(t, base, v, slate, p));
-  group.add(lambert(slate, p.slateColor, true), lambert(render, p.renderColor, true));
+  const plain = m.facade === 'ashlar' ? p.ashlar.wallColor : p.renderColor;
+  group.add(lambert(slate, p.slateColor, true), lambert(render, plain, true));
   if (stone.length) group.add(lambert(stone, p.stoneColor, true));
   return group;
 }
@@ -313,6 +320,63 @@ function shutteredWindow(g, x, y, height, p) {
 }
 
 /**
+ * A bay of the walls of a facade, `height` from the foot of the walls (`foot` under the ground), with the
+ * windows of its storeys.
+ * @param {MansionData['facade']} facade @param {number} height @param {number} foot @param {number} count
+ * @param {MansionSettings} p
+ */
+function wallDrawing(facade, height, foot, count, p) {
+  if (facade === 'ashlar') return ashlarDrawing(height, foot, storeyRows(p.ashlar, count), p);
+  return bayDrawing(height, foot, storeyRows(p, count), p);
+}
+
+/**
+ * A bay of ashlar between two pilasters (half of each at its sides) over a plinth: a framed casement on each
+ * storey, a band between the storeys, the entablature under the eaves.
+ * @param {number} height @param {number} foot @param {number[][]} rows sill and height of the windows of
+ *   each storey @param {MansionSettings} p
+ */
+function ashlarDrawing(height, foot, rows, p) {
+  const a = p.ashlar,
+    width = a.bayLength;
+  const { c, g } = canvasOf(width, height, p.texel);
+  ashlar(g, width, height, a.wallColor, a.course, a.jointColor, p.texel);
+  g.fillStyle = a.plinthColor;
+  g.fillRect(0, 0, width, foot + a.plinthHeight);
+  g.fillStyle = a.pilasterColor;
+  g.fillRect(0, foot + a.plinthHeight, a.pilasterWidth / 2, height - foot - a.plinthHeight);
+  g.fillRect(
+    width - a.pilasterWidth / 2,
+    foot + a.plinthHeight,
+    a.pilasterWidth / 2,
+    height - foot - a.plinthHeight,
+  );
+  // the band halfway between the top of the windows of a storey and the sills over them
+  g.fillStyle = a.bandColor;
+  for (let k = 0; k + 1 < rows.length; k++) {
+    const middle = foot + (rows[k][0] + rows[k][1] + rows[k + 1][0]) / 2;
+    g.fillRect(0, middle - a.bandHeight / 2, width, a.bandHeight);
+  }
+  for (const [sill, tall] of rows) {
+    const x = width / 2 - a.windowWidth / 2,
+      y = foot + sill;
+    g.fillStyle = a.bandColor;
+    g.fillRect(x - a.frame, y - a.frame, a.windowWidth + 2 * a.frame, tall + 2 * a.frame);
+    g.fillStyle = p.windowColor;
+    g.fillRect(x, y, a.windowWidth, tall);
+    // the mullion and the transom of the casement
+    g.fillStyle = a.bandColor;
+    g.fillRect(width / 2 - p.texel / 2, y, p.texel, tall);
+    g.fillRect(x, y + tall * 0.75, a.windowWidth, p.texel);
+  }
+  g.fillStyle = a.bandColor;
+  g.fillRect(0, height - a.corniceHeight, width, a.corniceHeight);
+  g.fillStyle = a.jointColor;
+  g.fillRect(0, height - a.corniceHeight, width, p.texel);
+  return c;
+}
+
+/**
  * A bay of the walls: render over a stone plinth, a shuttered window on each storey, the cornice.
  * @param {number} height @param {number} foot @param {number[][]} rows sill and height of the windows of
  *   each storey @param {MansionSettings} p
@@ -331,14 +395,15 @@ function bayDrawing(height, foot, rows, p) {
 }
 
 /**
- * The sill and the height of the windows of each storey, from the ground up: the ground floor and two
- * storeys over it, or one higher storey over it (#298).
+ * The sill and the height of the windows of each storey, from the ground up: the ground floor alone, one
+ * higher storey over it, or two storeys over it (#298).
  * @param {Pick<MansionSettings, 'lowerSill' | 'lowerHeight' | 'middleSill' | 'middleHeight' | 'upperSill' |
  *   'upperHeight' | 'twoStoreySill' | 'twoStoreyHeight'>} p
- * @param {number} count 2 or 3
+ * @param {number} count 1 to 3
  * @returns {number[][]}
  */
 export function storeyRows(p, count) {
+  if (count === 1) return [[p.lowerSill, p.lowerHeight]];
   if (count === 2)
     return [
       [p.lowerSill, p.lowerHeight],

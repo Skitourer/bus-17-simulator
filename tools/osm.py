@@ -127,7 +127,7 @@ def read(path: str, selectors: Sequence[Selector], ids: Collection[ElementKey] =
 
 
 def add_member_geometry(path: str, found: list[Element], way_ids: set[int]) -> None:
-    """Give the way members of the relations their geometry (like Overpass `out geom`)."""
+    """Give the way members of the relations their geometry (like Overpass `out geom`) and their nodes."""
     if not way_ids:
         return
     by_id = osmium.filter.IdFilter(way_ids)
@@ -136,13 +136,17 @@ def add_member_geometry(path: str, found: list[Element], way_ids: set[int]) -> N
         osmium.FileProcessor(path).with_locations().with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
     )
     geometry: dict[int, list[dict[str, float]]] = {}
+    nodes: dict[int, list[int]] = {}
     for way in processor.with_filter(by_id):
         if isinstance(way, osmium.osm.Way):
-            geometry[way.id] = [{'lat': n.lat, 'lon': n.lon} for n in way.nodes if n.location.valid()]
+            valid = [n for n in way.nodes if n.location.valid()]
+            geometry[way.id] = [{'lat': n.lat, 'lon': n.lon} for n in valid]
+            nodes[way.id] = [n.ref for n in valid]
     for element in found:
         for member in element.get('members', []):
             if member['type'] == 'way' and member['ref'] in geometry:
                 member['geometry'] = geometry[member['ref']]
+                member['nodes'] = nodes[member['ref']]
 
 
 def crop_file() -> str:

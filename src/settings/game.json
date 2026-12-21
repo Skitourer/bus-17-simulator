@@ -5437,6 +5437,166 @@
       "max": 4,
       "doc": "Height of the spike over the cone of a round tower.",
       "source": "Wikimedia Commons, File:Tour_de_la_trésorerie_--_Grenoble.jpg (Milky 2008, CC BY-SA 3.0)"
+    },
+    "ashlar": {
+      "wallColor": {
+        "value": "#d4cfc3",
+        "unit": "colour",
+        "doc": "Limestone ashlar of the walls, and of the walls closing the roofs over the eaves.",
+        "source": "Colour picked on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0)"
+      },
+      "jointColor": {
+        "value": "#c6c0b3",
+        "unit": "colour",
+        "doc": "Joints between the courses of the ashlar, and the shadow under the entablature.",
+        "source": "Colour picked on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0)"
+      },
+      "plinthColor": {
+        "value": "#c2bcaf",
+        "unit": "colour",
+        "doc": "Stone of the plinth along the foot of the walls.",
+        "source": "Colour picked on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0)"
+      },
+      "pilasterColor": {
+        "value": "#dcd7cb",
+        "unit": "colour",
+        "doc": "Pilasters between the bays, lit a little more than the walls behind them.",
+        "source": "Colour picked on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0)"
+      },
+      "bandColor": {
+        "value": "#e2ddd2",
+        "unit": "colour",
+        "doc": "Bands between the storeys, the entablature under the eaves, the frames and the mullions of the windows.",
+        "source": "Colour picked on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0)"
+      },
+      "course": {
+        "value": 0.5,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Height of a course of the ashlar.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "plinthHeight": {
+        "value": 1.0,
+        "unit": "m",
+        "min": 0,
+        "max": 3,
+        "doc": "Height of the plinth above the ground.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "pilasterWidth": {
+        "value": 0.8,
+        "unit": "m",
+        "min": 0,
+        "max": 2,
+        "doc": "Width of a pilaster between two bays.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "bandHeight": {
+        "value": 0.6,
+        "unit": "m",
+        "min": 0,
+        "max": 2,
+        "doc": "Height of the band between two storeys.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "corniceHeight": {
+        "value": 1.2,
+        "unit": "m",
+        "min": 0.2,
+        "max": 3,
+        "doc": "Height of the entablature under the eaves.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "bayLength": {
+        "value": 4.5,
+        "unit": "m",
+        "min": 2,
+        "max": 8,
+        "doc": "Length of a bay of the walls, one window on each storey; three across a pavilion of the palace.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "windowWidth": {
+        "value": 1.6,
+        "unit": "m",
+        "min": 0.5,
+        "max": 3,
+        "doc": "Width of a window inside its frame.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "frame": {
+        "value": 0.25,
+        "unit": "m",
+        "min": 0,
+        "max": 1,
+        "doc": "Width of the stone frame around the windows.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "lowerSill": {
+        "value": 1.9,
+        "unit": "m",
+        "min": 0,
+        "max": 4,
+        "doc": "Height of the sills of the ground-floor windows above the ground.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "lowerHeight": {
+        "value": 3.5,
+        "unit": "m",
+        "min": 1,
+        "max": 6,
+        "doc": "Height of the ground-floor windows.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "middleSill": {
+        "value": 5.8,
+        "unit": "m",
+        "min": 3,
+        "max": 9,
+        "doc": "Height of the sills of the first-floor windows of a wing of three storeys above the ground.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_2.JPG (Milky, FAL), the end building of the Préfecture de l'Isère scaled by its 13.2 m cornice"
+      },
+      "middleHeight": {
+        "value": 2.2,
+        "unit": "m",
+        "min": 1,
+        "max": 5,
+        "doc": "Height of the first-floor windows of a wing of three storeys.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_2.JPG (Milky, FAL), the end building of the Préfecture de l'Isère scaled by its 13.2 m cornice"
+      },
+      "upperSill": {
+        "value": 9.9,
+        "unit": "m",
+        "min": 6,
+        "max": 14,
+        "doc": "Height of the sills of the second-floor windows above the ground.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_2.JPG (Milky, FAL), the end building of the Préfecture de l'Isère scaled by its 13.2 m cornice"
+      },
+      "upperHeight": {
+        "value": 2.0,
+        "unit": "m",
+        "min": 1,
+        "max": 5,
+        "doc": "Height of the second-floor windows.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_2.JPG (Milky, FAL), the end building of the Préfecture de l'Isère scaled by its 13.2 m cornice"
+      },
+      "twoStoreySill": {
+        "value": 8.2,
+        "unit": "m",
+        "min": 4,
+        "max": 12,
+        "doc": "Height of the sills of the first-floor windows of a wing of two storeys above the ground.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      },
+      "twoStoreyHeight": {
+        "value": 2.8,
+        "unit": "m",
+        "min": 1,
+        "max": 5,
+        "doc": "Height of the first-floor windows of a wing of two storeys.",
+        "source": "Measured on Wikimedia Commons, File:Préfecture_de_l'Isère_-_2011.JPG (Matthieu Riegler, CC BY 3.0), scaled by the 13.4 m of the west pavilion of the palace (OSM)"
+      }
     }
   },
   "audio": {

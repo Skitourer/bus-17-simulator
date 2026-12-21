@@ -76,6 +76,8 @@ def test_read_gives_the_overpass_shape(tmp_path: Path) -> None:
     assert road['geometry'] == [{'lat': 45.2, 'lon': 5.7}, {'lat': 45.2, 'lon': 5.71}]
     assert lake['members'][0]['type'] == 'way' and lake['members'][0]['role'] == 'outer'
     assert len(lake['members'][0]['geometry']) == 3
+    # and the nodes of the member, which a mansion names its facades by
+    assert lake['members'][0]['nodes'] == [2, 4, 1]
     trees = read(str(path), [Selector('node', 'natural', '^tree$')])
     assert [(el['id'], el['lat'], el['lon']) for el in trees] == [(3, 45.201, 5.705), (5, 47.0, 7.0)]
 
