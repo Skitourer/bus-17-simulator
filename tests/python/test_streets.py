@@ -760,3 +760,20 @@ def test_marking_lines_start_their_pattern_again_after_a_junction() -> None:
     assert chain_starts([before, after, exit_, back, ahead]) == [0.0, 0.0, 0.0, 0.0, 0.0]
     ring = [RoadEdge(k, (k + 1) % 3, 7.0, flags, [(0.0, 0.0), (10.0, 0.0)], 'primary') for k in range(3)]
     assert sorted(chain_starts(ring)) == [0.0, 10.0, 20.0]
+
+
+def test_barriers_stop_before_the_tram_tracks() -> None:
+    east = RoadEdge(1, 2, 7.0, frozenset({'oneway', 'expressway'}), [(0.0, 0.0), (200.0, 0.0)], 'primary')
+    rail_line = -(3.5 + SHOULDER + 0.5)
+    # a track bed drawn along the rail beyond the hard shoulder from x = 120 on (the beds of OSM touch the
+    # carriageway, #307), and a track crossing the expressway at x = 50
+    along = LineString([(120.0, rail_line), (200.0, rail_line)]).buffer(1.5)
+    across = LineString([(50.0, -20.0), (50.0, 20.0)]).buffer(1.5)
+    found = barriers([east], {}, along.union(across))
+    rails = [pts for kind, _, pts in found if kind == BarrierKind.STEEL]
+    walls = [pts for kind, _, pts in found if kind == BarrierKind.CONCRETE]
+    # the rail stops where the track runs along it, and both barriers leave the crossing open
+    assert wall_cover(rails, 120.0, 200.0) > 80.0 - 0.01
+    assert wall_cover(rails, 48.5, 51.5) > 3.0 - 0.01
+    assert wall_cover(walls, 48.5, 51.5) > 3.0 - 0.01
+    assert wall_cover(walls, 60.0, 200.0) < 0.01

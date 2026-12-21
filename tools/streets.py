@@ -1172,13 +1172,7 @@ class Carriageways:
         ]
         if not others:
             return [points]
-        rest = line.difference(shapely.union_all(others))
-        parts = list(getattr(rest, 'geoms', [rest]))
-        return [
-            [(float(x), float(y)) for x, y in part.coords]
-            for part in parts
-            if isinstance(part, LineString) and part.length >= SHORTEST_PIECE
-        ]
+        return clear_of(points, shapely.union_all(others))
 
     def expressway_lines(self, points: list[Point], own: int) -> list[list[Point]]:
         """A marking line of edge `own`; on an expressway, cut where it crosses a carriageway that
@@ -1186,6 +1180,19 @@ class Carriageways:
         if 'expressway' not in self.edges[own].flags:
             return [points]
         return self.clear_parts(points, own, outranked_only=True)
+
+
+def clear_of(points: list[Point], area: BaseGeometry) -> list[list[Point]]:
+    """The parts of a line outside `area`, at least SHORTEST_PIECE long."""
+    line = LineString(points)
+    if not line.intersects(area):
+        return [points]
+    rest = line.difference(area)
+    return [
+        [(float(x), float(y)) for x, y in part.coords]
+        for part in getattr(rest, 'geoms', [rest])
+        if isinstance(part, LineString) and part.length >= SHORTEST_PIECE
+    ]
 
 
 class StreetJunctions:
@@ -1220,14 +1227,18 @@ class StreetJunctions:
         return out
 
 
-def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking]:
+def barriers(
+    edges: Sequence[RoadEdge], radii: dict[int, float], beds: BaseGeometry | None = None
+) -> list[Marking]:
     """Crash barriers of the expressways on the ground and across their bridges, stopped before the
     junctions with streets on their side: a concrete wall on the left of each one-way carriageway (the
     central reserve) and a steel rail on its right beyond the hard shoulder; a steel rail on both sides of
     the links and of the two-way expressways. A barrier stops where it would cross another carriageway at
     its level, where a slip road leaves or joins the expressway; the wall of the reserve goes on past the
     slip roads, which leave and join on the right (OSM often draws them over the carriageway near the
-    gore)."""
+    gore). A barrier on the ground also stops where it would stand on the bed of a tram track (`beds`, the
+    beds of the ground-level tracks): OSM draws a track beside an expressway against its carriageway, and the
+    trams ran through the rail (#307)."""
     out: list[Marking] = []
     roads = Carriageways(edges)
     junctions = StreetJunctions(edges, radii)
@@ -1246,6 +1257,8 @@ def barriers(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Marking
             points = None if line is None else offset_line(line, offset)
             if points is not None:
                 parts = roads.clear_parts(points, index, past_links=kind == BarrierKind.CONCRETE)
+                if beds is not None and e.level == 'ground':
+                    parts = [piece for part in parts for piece in clear_of(part, beds)]
                 out.extend((kind, LEVELS[e.level], part) for part in parts)
     return out
 
