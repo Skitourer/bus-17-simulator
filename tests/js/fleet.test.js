@@ -240,6 +240,41 @@ describe('Fleet', () => {
   });
 });
 
+describe('Fleet.hold (#205)', () => {
+  it('keeps a service at its stop until the given time, then it catches up with its timetable', () => {
+    const fleet = fleetOf([0]);
+    fleet.update(10, 0.1, [far]);
+    fleet.hold('0:0', 35);
+    // the timetable leaves the first stop at 20 s
+    for (let t = 10.1; t < 35; t += 0.1) fleet.update(t, 0.1, [far]);
+    expect(fleet.buses[0]).toMatchObject({ s: 0, dwelling: true, v: 0 });
+    let s = 0;
+    for (let t = 35; t < 40; t += 0.1) {
+      fleet.update(t, 0.1, [far]);
+      expect(fleet.buses[0].s - s).toBeLessThanOrEqual(params.catchUpSpeed * 0.1 + 1e-9);
+      s = fleet.buses[0].s;
+    }
+    expect(s).toBeGreaterThan(0);
+    expect(fleet.holds.size).toBe(0);
+  });
+
+  it('does not stop a service between two stops, and a time already past releases it', () => {
+    const moving = fleetOf([0]);
+    moving.update(50, 0.1, [far]);
+    const s = moving.buses[0].s;
+    moving.hold('0:0', 100);
+    moving.update(50.1, 0.1, [far]);
+    expect(moving.buses[0].s).toBeGreaterThan(s);
+    const released = fleetOf([0]);
+    released.update(10, 0.1, [far]);
+    released.hold('0:0', 40);
+    released.update(10.1, 0.1, [far]);
+    released.hold('0:0', 10.1);
+    for (let t = 10.2; t < 25; t += 0.1) released.update(t, 0.1, [far]);
+    expect(released.buses[0].s).toBeGreaterThan(0);
+  });
+});
+
 describe('DrawnHeights', () => {
   // a bridge 8 m above the ground between x = 40 and x = 60; the route altitude is on its deck there
   const deckCatch = 1.5;

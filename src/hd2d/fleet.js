@@ -132,6 +132,21 @@ export class Fleet {
      * @type {({x: number, y: number, d: number} | null)[][]}
      */
     this.farFrom = [];
+    /**
+     * Services kept at the stop they stand at until a game time (s), for a pedestrian at their door (#205).
+     * @type {Map<string, number>}
+     */
+    this.holds = new Map();
+  }
+
+  /**
+   * Keep the service `key` at the stop it stands at until the game time `until`; a service moving between
+   * two stops is not stopped. A time already past releases it. Once released it catches up with its
+   * timetable at `catchUpSpeed` at most, as a bus that waited behind another one.
+   * @param {string} key "direction:departure" @param {number} until game time (s since midnight)
+   */
+  hold(key, until) {
+    this.holds.set(key, until);
   }
 
   /** @returns {FleetBus[]} */
@@ -187,6 +202,10 @@ export class Fleet {
         let s = previous
           ? previous.s + Math.max(0, Math.min(target.s - previous.s, this.p.catchUpSpeed * dt))
           : target.s;
+        const heldUntil = this.holds.get(key);
+        const held =
+          previous !== undefined && previous.dwelling && heldUntil !== undefined && now < heldUntil;
+        if (held) s = previous.s;
         const wasFront = (previous ? previous.s : s) + setback;
         // never above the speed limit of the road under it, even to catch up with the timetable (#266)
         if (previous && direction.limits)
@@ -218,7 +237,7 @@ export class Fleet {
             (this.bus.bodyLength + player.length) / 2 + this.p.gap,
         );
         if (!previous && (onPlayer || this.signals?.appear?.(dir, key, s + setback) === false)) continue;
-        const dwelling = target.dwelling && Math.abs(target.s - s) < 1;
+        const dwelling = held || (target.dwelling && Math.abs(target.s - s) < 1);
         const v = previous && dt > 0 ? (s - previous.s) / dt : 0;
         const braking = v < this.p.brakeSpeed || (previous !== undefined && v < previous.v - 1e-6);
         next.set(key, { dir, dep, s, v, dwelling, braking, x: pos.x, y: pos.y, z: pos.z, h: pos.h });
@@ -226,6 +245,7 @@ export class Fleet {
       }
     });
     this.running = next;
+    for (const [key, until] of this.holds) if (now >= until || !next.has(key)) this.holds.delete(key);
   }
 
   /**
