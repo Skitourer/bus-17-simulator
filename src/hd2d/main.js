@@ -64,6 +64,7 @@ import {
   distinctPoles,
   limitAt,
   nextLimit,
+  nextSignal,
   runAtStop,
   speedLimits,
   tramStopLines,
@@ -1985,12 +1986,17 @@ function tramHud(tram) {
     now,
     nextLimit(player.tramLimits, player.driveTrack.step, tram.front, now, S.tramSignals.limitLookAhead),
   );
-  const next = tramSignalsOf(player).find(
-    (l) => l.s >= tram.front - 1 && l.s - tram.front < S.tramSignals.callDistance,
-  );
+  // the next signal repeated in the cab, with the distance left to it (asked by the owner)
+  const next = nextSignal(tramSignalsOf(player), tram.front, S.tramSignals.signalLookAhead);
   for (const id of ['tramSignal', 'cabSignal']) {
-    player.hud[id].hidden = !next;
-    player.hud[id].className = 'tramSignal ' + (next ? tramLight(next.group, blockKey(player)) : '');
+    const box = player.hud[id];
+    box.hidden = !next;
+    if (!next) continue;
+    /** @type {HTMLElement} */ (box.querySelector('.tramSignal')).className =
+      'tramSignal ' + tramLight(next.line.group, blockKey(player));
+    /** @type {HTMLElement} */ (box.querySelector('.distance')).textContent = t('game.nextSignalDistance', {
+      distance: Math.round(next.distance / 10) * 10,
+    });
   }
 }
 
