@@ -63,6 +63,7 @@ export default defineConfig({
         'src/hd2d/pedestrians.js',
         'src/hd2d/debug.js',
         'src/hd2d/stops.js',
+        'src/hd2d/demand.js',
         'src/hd2d/views.js',
         'src/hd2d/tunnel.js',
         'src/hd2d/markings.js',

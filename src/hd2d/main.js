@@ -8,6 +8,7 @@ import { Track } from '../world/track.js';
 import { departuresOf, showLineNumber } from '../common/lines.js';
 import { tilesNear, tilesToDrop, tilesToStream } from './tiling.js';
 import { Minimap } from '../ui/minimap.js';
+import { demandFactor } from './demand.js';
 import {
   readParams,
   ServiceClock,
@@ -1286,7 +1287,10 @@ function startService(one, k) {
   if (one.isTram && s === null) placeTram(one.tramStopList[0].front - queue);
   else placeOnRoute(s !== null ? s : one.track.stops[0].s - 4 - queue);
   const seed = serviceSeed(one.seat.dep, one.seat.route);
-  const plan = drawService(one.track.stops.length, seed, S.gameplay, S.passengers, one.isTram);
+  // as many people as the hour and the day bring when the vehicle reaches each stop, on its timetable
+  const dayType = dayTypeOn(one.line.calendar, timetableDay);
+  const demand = one.track.stops.map((stop) => demandFactor(S.demand, dayType, one.sched(stop)));
+  const plan = drawService(one.track.stops.length, seed, S.gameplay, S.passengers, one.isTram, demand);
   // people get off and on through every door of a tram, through the front door of a bus
   one.service = new StopService(
     one.track.stops,
