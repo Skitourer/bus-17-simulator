@@ -6042,6 +6042,59 @@
       }
     }
   },
+  "ride": {
+    "doorReach": {
+      "value": 2.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 6,
+      "doc": "A pedestrian closer than this to a door of a bus or a tram standing at a stop can board it (#205)."
+    },
+    "holdTime": {
+      "value": 20,
+      "unit": "s",
+      "min": 0,
+      "max": 60,
+      "doc": "Longest time a bus or a tram at a stop waits for a pedestrian at its door, from when the pedestrian reached it; then it catches up with its timetable (#205).",
+      "source": "Owner's decision, 2026-12-21"
+    },
+    "boardTime": {
+      "value": 2,
+      "unit": "s",
+      "min": 0,
+      "max": 10,
+      "doc": "Time to step in through the door; the vehicle waits for it even past holdTime (#205)."
+    },
+    "alightTime": {
+      "value": 1.5,
+      "unit": "s",
+      "min": 0,
+      "max": 10,
+      "doc": "Time to step off; the pedestrian cannot board again before it is over (#205)."
+    },
+    "alightOffset": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.3,
+      "max": 5,
+      "doc": "Distance from the side of the body to where the pedestrian is put off; each round of tries goes one more step out from every door, then the other side is tried, until a free place (#205)."
+    },
+    "alightTries": {
+      "value": 3,
+      "unit": "count",
+      "min": 1,
+      "max": 10,
+      "integer": true,
+      "doc": "Rounds of places tried outwards from the doors, alightOffset apart, on each side (#205)."
+    },
+    "stopTolerance": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.1,
+      "max": 5,
+      "doc": "A vehicle whose door (bus) or front (tram) is this close to the place of a stop stands at that stop; the other buses dwell within 1 m of it (fleet.js)."
+    }
+  },
   "fleet": {
     "brakeSpeed": {
       "value": 0.5,
