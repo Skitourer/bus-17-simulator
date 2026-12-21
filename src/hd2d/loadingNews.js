@@ -55,6 +55,7 @@ export function showLoadingNews(settings, storage) {
   return () => {
     clearInterval(timer);
     clearTimeout(swap);
-    markVersionSeen(storage, version);
+    // a card the screen could not show (display: none) has not been seen: it comes back next time
+    if (card.getClientRects().length > 0) markVersionSeen(storage, version);
   };
 }
