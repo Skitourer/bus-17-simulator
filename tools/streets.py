@@ -849,13 +849,34 @@ SIGNAL_CROSSING_REACH = 30.0  # m
 
 def sidewalk_zone(edges: Sequence[RoadEdge], surface: BaseGeometry) -> BaseGeometry:
     """SIDEWALK-wide strips beside the carriageway of the streets that have sidewalks (not the
-    expressways)."""
+    expressways), off the ends of the bridge decks."""
     shapes = [
         LineString(e.coords).buffer(e.width / 2 + SIDEWALK, quad_segs=4)
         for e in edges
         if e.level == 'ground' and e.cls not in NO_SIDEWALK and 'expressway' not in e.flags
     ]
-    return shapely.union_all(shapes).difference(surface)
+    return shapely.union_all(shapes).difference(surface).difference(bridge_heads(edges))
+
+
+def bridge_heads(edges: Sequence[RoadEdge]) -> BaseGeometry:
+    """The decks of the bridges near their ends on a ground road, within the round end of the sidewalks of
+    the roads there: those sidewalks reached over the deck, a strip across its carriageway at the height of
+    the ground road (#311). Further along the deck, a road under the bridge keeps its sidewalks."""
+    reach: defaultdict[int, float] = defaultdict(float)
+    for e in edges:
+        if e.level == 'ground':
+            for node in (e.a, e.b):
+                reach[node] = max(reach[node], e.width / 2 + SIDEWALK)
+    heads: list[BaseGeometry] = []
+    for e in edges:
+        if e.level != 'bridge':
+            continue
+        line, half = deck_line(e)
+        deck = line.buffer(half, cap_style='flat')
+        for node, end in ((e.a, e.coords[0]), (e.b, e.coords[-1])):
+            if node in reach:
+                heads.append(deck.intersection(shapely.Point(end).buffer(reach[node])))
+    return shapely.union_all(heads)
 
 
 def kerb_lines(surface: BaseGeometry, sidewalks: BaseGeometry) -> list[list[Point]]:

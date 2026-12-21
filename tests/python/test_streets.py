@@ -777,3 +777,20 @@ def test_barriers_stop_before_the_tram_tracks() -> None:
     assert wall_cover(rails, 48.5, 51.5) > 3.0 - 0.01
     assert wall_cover(walls, 48.5, 51.5) > 3.0 - 0.01
     assert wall_cover(walls, 60.0, 200.0) < 0.01
+
+
+def test_sidewalks_stop_where_a_bridge_starts() -> None:
+    street = RoadEdge(1, 2, 7.0, frozenset(), [(-100.0, 0.0), (0.0, 0.0)], 'secondary')
+    deck = RoadEdge(2, 3, 7.0, frozenset({'bridge'}), [(0.0, 0.0), (100.0, 0.0)], 'secondary')
+    # a road passing under the middle of the bridge keeps its sidewalks
+    under = RoadEdge(4, 5, 7.0, frozenset(), [(50.0, -50.0), (50.0, 50.0)], 'secondary')
+    edges = [street, deck, under]
+    walks = sidewalk_zone(edges, carriageway(edges))
+    # the round end of the street's sidewalks reached over the deck, across its carriageway (#311)
+    for x in (3.6, 4.5, 5.5):
+        for y in (-3.0, 0.0, 3.0):
+            assert not walks.contains(Point(x, y))
+    # beside the street, and beside the road under the bridge, the sidewalks stay
+    assert walks.contains(Point(-10.0, 4.5))
+    assert walks.contains(Point(-1.0, -4.5))
+    assert walks.contains(Point(54.5, 0.0))
