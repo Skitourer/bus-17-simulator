@@ -1086,7 +1086,6 @@
   "traffic.trackSample": "Pas le long des voies de circulation pour trouver où elles croisent les voies de tram (au chargement).",
   "traffic.trackCrossAngle": "Une voie de circulation qui rencontre une voie de tram sous cet angle ou plus la traverse : les voitures n'y attendent jamais. En dessous, elle longe la voie (tram au milieu de la rue) et les voitures font la queue comme d'habitude.",
   "traffic.trackClearMargin": "Une voiture ne s'engage sur une traversée des voies de tram que si, arrêtée derrière ce qui la précède, son arrière serait à cette distance au-delà des voies.",
-  "traffic.trackClearSpeed": "Un véhicule au-delà d'une traversée des voies de tram qui roule plus vite que cela libère le passage : la voiture qui le suit peut s'engager.",
   "traffic.stopBack": "Un véhicule qui attend son tour s'arrête à cette distance avant le carrefour.",
   "traffic.reservationTimeout": "Un carrefour tenu plus longtemps que cela par un véhicule bloqué est donné au suivant.",
   "traffic.wheelbaseShare": "Distance entre les essieux en part de la longueur du véhicule ; les deux essieux restent sur le chemin, l'arrière suit donc la route dans les virages.",

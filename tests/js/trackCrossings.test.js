@@ -102,6 +102,39 @@ const front = (v) => v.s + v.length / 2;
 /** Rear of a vehicle along its lane. @param {import('../../src/hd2d/traffic.js').Vehicle} v */
 const rear = (v) => v.s - v.length / 2;
 
+/**
+ * Two junctions 10 m apart, node 1 at (100, 0) m and node 2 at (110, 0) m, a tram track crossing the short
+ * road between them at x = 104 m; a road from the west (node 0) leads to them.
+ */
+function twoJunctions() {
+  /** @type {import('../../src/common/types.js').RoadsData} */
+  const roads = {
+    attribution: '',
+    classes: CLASSES,
+    flags: FLAGS,
+    nodes: [0, 0, 1000, 0, 1100, 0, 1000, 500, 1100, 500, 2000, 0],
+    edges: [
+      [0, 1, 1, 60, 0, 0, 0, 0, 1000, 0],
+      [1, 2, 1, 60, 0, 0, 1000, 0, 1100, 0],
+      [1, 3, 1, 60, 0, 0, 1000, 0, 1000, 500],
+      [2, 4, 1, 60, 0, 0, 1100, 0, 1100, 500],
+      [2, 5, 1, 60, 0, 0, 1100, 0, 2000, 0],
+    ],
+  };
+  const n = new RoadNetwork(roads, P.speeds);
+  const traffic = new Traffic(n, { ...P, vehicles: 0 }, seeded(3));
+  traffic.crossTracks(
+    [
+      track([
+        [104, -50],
+        [104, 50],
+      ]),
+    ],
+    TRAM_WIDTH,
+  );
+  return { n, traffic };
+}
+
 describe('crossingZones', () => {
   it('finds where a lane crosses a track, as wide as a tram and a car on either side of its axis', () => {
     const { n, traffic } = crossing([
@@ -188,7 +221,7 @@ describe('mergeZones', () => {
 });
 
 describe('holdBeforeTracks', () => {
-  const p = { minGap: 2, trackClearMargin: 0.5, trackClearSpeed: 3, maxBraking: 8 };
+  const p = { minGap: 2, trackClearMargin: 0.5, maxBraking: 8 };
 
   it('holds a car before the tracks when it would stop on them', () => {
     // the tracks 10 to 18 m ahead, a stopped car 20 m ahead: no room for a 4.3 m car beyond them
@@ -196,9 +229,11 @@ describe('holdBeforeTracks', () => {
   });
 
   it('lets it go with the room to clear them, a free road, a leader driving away, or a stop before them', () => {
+    // a leader at 8 m/s goes on for at least 4 m even braking its hardest
+    expect(holdBeforeTracks([10, 18], 22, 8, 4.3, 0, p)).toBe(Infinity);
+    expect(holdBeforeTracks([10, 18], 22, 2, 4.3, 0, p)).toBe(10);
     expect(holdBeforeTracks([10, 18], 30, 0, 4.3, 0, p)).toBe(Infinity);
     expect(holdBeforeTracks([10, 18], Infinity, 0, 4.3, 0, p)).toBe(Infinity);
-    expect(holdBeforeTracks([10, 18], 20, 5, 4.3, 0, p)).toBe(Infinity);
     expect(holdBeforeTracks([10, 18], 8, 0, 4.3, 0, p)).toBe(Infinity);
   });
 
@@ -306,5 +341,43 @@ describe('Traffic at the tram crossings', () => {
     });
     run(traffic, 30);
     expect(front(bike)).toBeLessThan(100 - REACH);
+  });
+
+  it('waits before the tracks of a short road into a junction while another vehicle crosses that junction', () => {
+    const { n, traffic } = twoJunctions();
+    const west = laneOf(n, 0, 1),
+      short = laneOf(n, 1, 2);
+    const v = car(traffic, west, 60, { v: 10, next: short });
+    const holdJunction = () => traffic.reservations.set(2, { owner: 999, since: traffic.time });
+    run(traffic, 15, holdJunction);
+    expect(v.v).toBeLessThan(0.1);
+    const along = v.lane === west ? front(v) : 100 + front(v);
+    expect(along).toBeLessThan(104 - REACH);
+    // the other vehicle gone, the junction is free again
+    traffic.reservations.delete(2);
+    run(traffic, 10);
+    expect([west, short]).not.toContain(v.lane);
+  });
+
+  it('sees a red light at the end of a short road full of tracks before driving on to them', () => {
+    const { n, traffic } = twoJunctions();
+    const west = laneOf(n, 0, 1),
+      short = laneOf(n, 1, 2);
+    let light = /** @type {import('../../src/hd2d/signals.js').Light} */ ('red');
+    // a light with its stop line a metre before node 2
+    traffic.signals = /** @type {import('../../src/hd2d/signals.js').SignalMap} */ (
+      /** @type {unknown} */ ({
+        approaches: new Map([[short, { group: 0, phase: 0, stopLine: 1 }]]),
+        light: () => light,
+      })
+    );
+    const v = car(traffic, west, 60, { v: 10, next: short });
+    run(traffic, 15);
+    expect(v.v).toBeLessThan(0.1);
+    const along = v.lane === west ? front(v) : 100 + front(v);
+    expect(along).toBeLessThan(104 - REACH);
+    light = 'green';
+    run(traffic, 10);
+    expect([west, short]).not.toContain(v.lane);
   });
 });

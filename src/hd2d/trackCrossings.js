@@ -93,28 +93,29 @@ export function mergeZones(zones, gap) {
  * @typedef {object} HoldSettings
  * @property {number} minGap distance kept to the vehicle ahead when stopped (m)
  * @property {number} trackClearMargin room left between the tracks and the rear of a car waiting beyond (m)
- * @property {number} trackClearSpeed a leader faster than this drives away: the follower may enter (m/s)
  * @property {number} maxBraking hardest braking (m/s²)
  */
 
 /**
  * Free distance a vehicle must stop within so as not to wait on the tracks, Infinity when it may go on: it
  * stops before the first stretch ahead where it would come to a halt, unless it can no longer stop before it.
- * A stretch its front has entered is crossed whatever happens.
+ * A moving leader is counted where it would stop braking its hardest: no nearer than that, so the follower
+ * never enters on the hope that it drives on. A stretch its front has entered is crossed whatever happens.
  * @param {number[]} zones stretches ahead, flat [start, end, ...] from the front of the vehicle, in order
  * @param {number} gap free distance to what it stops at (leader, stop line, obstacle; Infinity for none)
  * @param {number} leaderSpeed speed of that leader (m/s) @param {number} length of the vehicle (m)
  * @param {number} speed of the vehicle (m/s) @param {HoldSettings} p @returns {number}
  */
 export function holdBeforeTracks(zones, gap, leaderSpeed, length, speed, p) {
-  if (gap === Infinity || leaderSpeed >= p.trackClearSpeed) return Infinity;
+  if (gap === Infinity) return Infinity;
+  const room = gap + (leaderSpeed * leaderSpeed) / (2 * p.maxBraking);
   for (let k = 0; k < zones.length; k += 2) {
     const start = zones[k],
       end = zones[k + 1];
     if (start <= 0) continue;
     // it stops before the tracks anyway, or has the room to stop beyond them
     if (gap <= start) return Infinity;
-    if (gap >= end + length + p.minGap + p.trackClearMargin) continue;
+    if (room >= end + length + p.minGap + p.trackClearMargin) continue;
     if (start >= (speed * speed) / (2 * p.maxBraking)) return start;
   }
   return Infinity;

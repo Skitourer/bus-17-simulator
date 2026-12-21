@@ -7919,13 +7919,6 @@
       "max": 5,
       "doc": "A car enters a tram crossing only if, stopped behind what is beyond, its rear would stand this far past the tracks."
     },
-    "trackClearSpeed": {
-      "value": 3,
-      "unit": "m/s",
-      "min": 0,
-      "max": 15,
-      "doc": "A leader beyond a tram crossing driving faster than this clears the way: the car behind it may enter the crossing."
-    },
     "stopBack": {
       "value": 1.5,
       "unit": "m",
