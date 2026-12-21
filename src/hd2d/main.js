@@ -321,6 +321,8 @@ players.forEach((one, k) => {
 });
 for (const one of players) {
   one.post = new Post(renderer, S.render.internalLines, S.render.tiltShiftBand);
+  // the HUD keeps the places of the tram read-outs (next limit, next signal) even when they are hidden
+  one.frame.dataset.vehicle = one.isTram ? 'tram' : 'bus';
   // a tram has no stop request: it serves every stop (#160)
   for (const id of ['saeAlight', 'cabStop']) one.hud[id].hidden = one.isTram;
   one.hud.camReset.onclick = () => one.orbit.reset();
