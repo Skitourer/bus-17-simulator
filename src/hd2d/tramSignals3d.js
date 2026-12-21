@@ -9,10 +9,9 @@ import * as THREE from 'three';
 export class TramSignalLook {
   /**
    * @param {THREE.Scene} scene @param {readonly import('./tramSignals.js').TramStopLine[]} lines
-   * @param {(x: number, y: number) => number} ground height at (x, y)
    * @param {{poleHeight: number, headSize: number}} settings
    */
-  constructor(scene, lines, ground, settings) {
+  constructor(scene, lines, settings) {
     this.lines = lines;
     const pole = settings.poleHeight,
       size = settings.headSize;
@@ -35,13 +34,13 @@ export class TramSignalLook {
     );
     this.pole = pole;
     this.size = size;
-    this.ground = ground;
     const m = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
       one = new THREE.Vector3(1, 1, 1);
     lines.forEach((line, i) => {
       q.setFromAxisAngle(UP, line.h);
-      m.compose(new THREE.Vector3(line.x, ground(line.x, line.y), -line.y), q, one);
+      // at the height of the rail, not of the ground: a pole on a bridge stands on its deck, not in the river
+      m.compose(new THREE.Vector3(line.x, line.z, -line.y), q, one);
       poles.setMatrixAt(i, m);
       heads.setMatrixAt(i, m);
     });
@@ -75,8 +74,7 @@ export class TramSignalLook {
       const local = new THREE.Vector3(-0.19, this.pole + this.size / 2, 0).applyQuaternion(
         new THREE.Quaternion().setFromAxisAngle(UP, line.h),
       );
-      const z = this.ground(line.x, line.y);
-      m.compose(new THREE.Vector3(line.x + local.x, z + local.y, -line.y + local.z), q, one);
+      m.compose(new THREE.Vector3(line.x + local.x, line.z + local.y, -line.y + local.z), q, one);
       this.bars.setMatrixAt(i, m);
     });
     if (changed) this.bars.instanceMatrix.needsUpdate = true;

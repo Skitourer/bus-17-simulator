@@ -66,6 +66,8 @@ describe('tram stop lines', () => {
     expect(line.clear).toBeCloseTo(210);
     expect(line.x).toBeCloseTo(195);
     expect(line.y).toBeCloseTo(-2);
+    // the height of the rail, not of the ground: on a bridge the pole stands on the deck
+    expect(line.z).toBeCloseTo(200);
   });
 
   it('call the junction from a distance until the back of the tram has cleared it', () => {
@@ -103,7 +105,7 @@ describe('repeated tram signals (#235)', () => {
   });
 
   /** @param {number} x @param {number} y @param {number} h @param {number} group */
-  const pole = (x, y, h, group) => ({ s: 0, clear: 10, group, x, y, h });
+  const pole = (x, y, h, group) => ({ s: 0, clear: 10, group, x, y, h, z: 200 });
 
   it('draw one pole where two routes on a shared trunk have one each', () => {
     // 1.5 m apart along the track: the positions round to different metres
