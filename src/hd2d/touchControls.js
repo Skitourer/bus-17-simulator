@@ -17,18 +17,22 @@ export class TouchControls {
    * @param {HTMLElement} root the `#touch` element: one `[data-zone]` child per control, one `[data-action]`
    * button per action
    * @param {import('../common/touch.js').TouchSettings} p
+   * @param {import('../common/lever.js').LeverSettings} leverSettings neutral notch of the tram lever
    * @param {'bus' | 'tram'} vehicle
    * @param {(action: Exclude<TouchButton, 'fullscreen'>, down: boolean) => void} onAction a button goes
    * down, or up again
    */
-  constructor(root, p, vehicle, onAction) {
+  constructor(root, p, leverSettings, vehicle, onAction) {
     this.root = root;
     this.p = p;
+    this.leverSettings = leverSettings;
     this.onAction = onAction;
     root.dataset.vehicle = vehicle;
     /** fingers down on a control, by pointer id, in the order they came down @type {Map<number, {zone: TouchZone, x0: number, dx: number}>} */
     this.fingers = new Map();
-    /** position of the tram lever, -1 full brake to 1 full traction; it stays where the finger left it */
+    /** tram lever position under the finger on it, -1 full brake to 1 full traction; null with no finger */
+    this.leverFinger = /** @type {number | null} */ (null);
+    /** position of the tram lever drawn, which springs back to neutral once the finger lifts */
     this.lever = 0;
     /** @type {Partial<Record<TouchZone, Rect>>} */
     this.rects = {};
@@ -118,6 +122,8 @@ export class TouchControls {
     });
     const lift = (/** @type {PointerEvent} */ e) => {
       this.fingers.delete(e.pointerId);
+      if (zone === 'lever' && ![...this.fingers.values()].some((f) => f.zone === 'lever'))
+        this.leverFinger = null;
       this.redraw();
     };
     element.addEventListener('pointerup', lift);
@@ -125,12 +131,12 @@ export class TouchControls {
   }
 
   /**
-   * The lever goes where the finger is; every control is drawn again.
+   * The lever is asked where the finger is; every control is drawn again.
    * @param {TouchZone} zone @param {PointerEvent} e
    */
   follow(zone, e) {
     const lever = this.rects.lever;
-    if (zone === 'lever' && lever) this.lever = leverFromY(e.clientY, lever, this.p);
+    if (zone === 'lever' && lever) this.leverFinger = leverFromY(e.clientY, lever, this.leverSettings);
     this.redraw();
   }
 
@@ -156,10 +162,20 @@ export class TouchControls {
     element.addEventListener('pointercancel', lift);
   }
 
-  /** What the fingers and the lever ask of the vehicle, or null when they ask nothing. */
+  /** What the fingers on the pedals and the wheel ask of the vehicle, or null with no finger down. */
   input() {
-    if (!this.fingers.size && !this.lever) return null;
-    return touchDrive([...this.fingers.values()], this.lever, this.p);
+    if (!this.fingers.size) return null;
+    return touchDrive([...this.fingers.values()], this.p);
+  }
+
+  /**
+   * The lever knob at the position of the tram lever, each frame, as it follows the finger or springs back.
+   * @param {number} position -1 full brake to 1 full traction
+   */
+  showLever(position) {
+    if (position === this.lever || this.root.hidden) return;
+    this.lever = position;
+    this.redraw();
   }
 
   /** Pressed pedals lit, the steering knob where the wheel is, the lever knob at its position. */
@@ -172,7 +188,7 @@ export class TouchControls {
         fingers.some((f) => f.zone === el.dataset.zone),
       );
     }
-    const drive = touchDrive(fingers, 0, this.p);
+    const drive = touchDrive(fingers, this.p);
     const steer = Number(drive.right) - Number(drive.left);
     const knob = /** @type {HTMLElement | null} */ (this.root.querySelector('[data-zone=steer] .knob'));
     if (knob) knob.style.transform = `translateX(${steer * this.p.steerTravel}px)`;

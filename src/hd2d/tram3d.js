@@ -542,8 +542,7 @@ export function makeTram(geometry, S, line) {
     for (const m of [frontLamp, backLamp]) m.visible = false;
     signals[s].push(frontLamp, backLamp);
   }
-  let lever = 0,
-    shown = '';
+  let shown = '';
   return {
     group: first.group,
     body: first.body,
@@ -571,11 +570,11 @@ export function makeTram(geometry, S, line) {
       placeRooms(first, others, cabin.rooms.slice(1));
     },
     /**
-     * The cab: the manipulator eases towards traction (1), neutral (0) or brake (-1), and the screens.
-     * @param {number} target @param {number} dt @param {number} speed km/h @param {boolean} doorsOpen
+     * The cab: the manipulator at its position, from traction (1) through neutral (0) to brake (-1); it moves
+     * and springs back by itself (`src/common/lever.js`). And the screens.
+     * @param {number} lever @param {number} speed km/h @param {boolean} doorsOpen
      */
-    setCab(target, dt, speed, doorsOpen) {
-      lever += (target - lever) * Math.min(1, dt * 8);
+    setCab(lever, speed, doorsOpen) {
       // forward (towards -z rotation) to drive, back to brake
       cabin.lever.rotation.z = -lever * 0.5;
       // the screens are drawn again only when what they show changes

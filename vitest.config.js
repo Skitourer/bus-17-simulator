@@ -17,6 +17,7 @@ export default defineConfig({
         'src/common/lines.js',
         'src/common/astro.js',
         'src/common/keys.js',
+        'src/common/lever.js',
         'src/common/seats.js',
         'src/common/nextService.js',
         'src/hd2d/score.js',

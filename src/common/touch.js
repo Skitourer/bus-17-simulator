@@ -19,7 +19,6 @@
  * @property {number} steerTravel px the finger slides sideways to turn the wheel fully
  * @property {number} steerDeadZone share of the travel ignored around where the finger came down
  * @property {number} steerCurve exponent of the steering response (1 linear, above 1 finer near the centre)
- * @property {number} leverNotch share of the lever travel around the middle that is the neutral notch
  * @property {number} hudReferenceHeight px of screen height from which the HUD is drawn at full size
  * @property {number} hudMinScale smallest scale of the HUD on a short screen
  * @property {number} compactHeight px of screen height below which the HUD is compact, touch or not
@@ -124,27 +123,26 @@ export function steerFromSlide(dx, p) {
 /**
  * Position of the tram lever under a finger at height `y`: 1 full traction at the top of the lever, -1 full
  * brake at the bottom, 0 in the neutral notch around the middle.
- * @param {number} y px @param {Rect} lever @param {TouchSettings} p
+ * @param {number} y px @param {Rect} lever @param {import('./lever.js').LeverSettings} p
  */
 export function leverFromY(y, lever, p) {
   const travel = Math.max(-1, Math.min(1, (lever.y + lever.h / 2 - y) / (lever.h / 2)));
-  return Math.abs(travel) < p.leverNotch ? 0 : travel;
+  return Math.abs(travel) < p.notch ? 0 : travel;
 }
 
 /**
  * What the fingers on the controls ask of the vehicle: a pedal is pressed fully while a finger is on it;
- * the wheel follows the last finger that came down on the steering area; the tram lever pulls or brakes
- * from where it was left.
+ * the wheel follows the last finger that came down on the steering area. The tram lever is not read here:
+ * it has a position of its own, which springs back (`src/common/lever.js`).
  * @param {readonly Finger[]} fingers in the order they came down
- * @param {number} lever position of the tram lever, -1 to 1 (0 for a bus)
  * @param {TouchSettings} p @returns {import('./types.js').DriveInput}
  */
-export function touchDrive(fingers, lever, p) {
+export function touchDrive(fingers, p) {
   const steering = fingers.filter((f) => f.zone === 'steer').at(-1);
   const steer = steering ? steerFromSlide(steering.dx, p) : 0;
   return {
-    up: Math.max(fingers.some((f) => f.zone === 'accelerate') ? 1 : 0, Math.max(0, lever)),
-    down: Math.max(fingers.some((f) => f.zone === 'brake') ? 1 : 0, Math.max(0, -lever)),
+    up: fingers.some((f) => f.zone === 'accelerate') ? 1 : 0,
+    down: fingers.some((f) => f.zone === 'brake') ? 1 : 0,
     left: Math.max(0, -steer),
     right: Math.max(0, steer),
   };

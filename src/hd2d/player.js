@@ -67,7 +67,7 @@ export class Player {
     this.soundAlight = 0;
     /** accelerator pressed, 0 to 1, for the engine sound */
     this.throttle = 0;
-    /** tram manipulator asked by the keys or the gamepad: 1 traction, 0 neutral, -1 brake (#139, #51) */
+    /** tram manipulator position, 1 traction, 0 neutral, -1 brake (#139, #51); it springs back when let go */
     this.lever = 0;
     /** height of the vehicle on the drivable surface (decides between a bridge deck and the ground below) */
     this.busZ = 0;

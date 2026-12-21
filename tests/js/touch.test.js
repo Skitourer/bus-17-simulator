@@ -5,6 +5,7 @@ import { mirrorRects } from '../../src/hd2d/views.js';
 import { SETTINGS } from './fixtures.js';
 
 const p = SETTINGS.touch;
+const leverSettings = SETTINGS.tramLever;
 
 /** @param {import('../../src/common/touch.js').Rect} a @param {import('../../src/common/touch.js').Rect} b */
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -116,18 +117,18 @@ describe('leverFromY', () => {
   const lever = { x: 0, y: 100, w: 100, h: 200 };
 
   it('pulls at the top, brakes at the bottom, and has a neutral notch in the middle', () => {
-    expect(leverFromY(100, lever, p)).toBe(1);
-    expect(leverFromY(300, lever, p)).toBe(-1);
-    expect(leverFromY(0, lever, p)).toBe(1);
-    expect(leverFromY(200, lever, p)).toBe(0);
-    expect(leverFromY(200 - 100 * p.leverNotch * 0.9, lever, p)).toBe(0);
-    expect(leverFromY(150, lever, p)).toBeCloseTo(0.5);
+    expect(leverFromY(100, lever, leverSettings)).toBe(1);
+    expect(leverFromY(300, lever, leverSettings)).toBe(-1);
+    expect(leverFromY(0, lever, leverSettings)).toBe(1);
+    expect(leverFromY(200, lever, leverSettings)).toBe(0);
+    expect(leverFromY(200 - 100 * leverSettings.notch * 0.9, lever, leverSettings)).toBe(0);
+    expect(leverFromY(150, lever, leverSettings)).toBeCloseTo(0.5);
   });
 });
 
 describe('touchDrive', () => {
   it('asks nothing without fingers', () => {
-    expect(touchDrive([], 0, p)).toEqual({ up: 0, down: 0, left: 0, right: 0 });
+    expect(touchDrive([], p)).toEqual({ up: 0, down: 0, left: 0, right: 0 });
   });
 
   it('reads several fingers at once: both pedals and the wheel', () => {
@@ -137,7 +138,6 @@ describe('touchDrive', () => {
         { zone: 'accelerate', dx: 40 },
         { zone: 'brake', dx: 0 },
       ],
-      0,
       p,
     );
     expect(drive.up).toBe(1);
@@ -152,15 +152,13 @@ describe('touchDrive', () => {
         { zone: 'steer', dx: -p.steerTravel },
         { zone: 'steer', dx: p.steerTravel },
       ],
-      0,
       p,
     );
     expect(drive.right).toBeCloseTo(1);
     expect(drive.left).toBe(0);
   });
 
-  it('pulls or brakes with the tram lever, finger or not', () => {
-    expect(touchDrive([], 0.6, p)).toEqual({ up: 0.6, down: 0, left: 0, right: 0 });
-    expect(touchDrive([], -1, p)).toEqual({ up: 0, down: 1, left: 0, right: 0 });
+  it('leaves the tram lever to its own position (it springs back)', () => {
+    expect(touchDrive([{ zone: 'lever', dx: 0 }], p)).toEqual({ up: 0, down: 0, left: 0, right: 0 });
   });
 });
