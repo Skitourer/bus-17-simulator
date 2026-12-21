@@ -67,6 +67,8 @@ export default defineConfig({
         'src/hd2d/greeting.js',
         'src/hd2d/weather.js',
         'src/hd2d/traffic.js',
+        'src/hd2d/trackCrossings.js',
+        'src/hd2d/segmentCells.js',
         'src/hd2d/signals.js',
         'src/hd2d/pedestrians.js',
         'src/hd2d/debug.js',

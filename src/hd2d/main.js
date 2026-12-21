@@ -1008,6 +1008,8 @@ async function load() {
   for (const one of players)
     one.redLights = new RedLightWatch(signals, S.signals.redMinSpeed, S.signals.redLineMargin);
   traffic = new Traffic(network, S.traffic, Math.random, signals);
+  // the cars never wait on the tram tracks where a road crosses them
+  if (tracks) traffic.crossTracks(tracks.edges, S.tramCar.bodyWidth);
   // cars on a bridge drive on its deck, the others on the ground below it (#75)
   traffic.indicators = S.indicators;
   traffic.heightAt = (x, y, lane) =>
