@@ -19,6 +19,7 @@ import { cumulative, polylinePoint } from './traffic.js';
  * @property {Float64Array} pts flat [x, y, ...] in driving order @property {Float64Array} cum distance at each point
  * @property {number} length @property {number} width width of the road (m) @property {boolean} oneway
  * @property {number} edge index of its road edge in the graph (its speed limit, #266)
+ * @property {boolean} bridge on a bridge deck: it crosses no tram track on the ground
  */
 
 /**
@@ -27,6 +28,7 @@ import { cumulative, polylinePoint } from './traffic.js';
  * @property {Uint8Array} onRoad 1 where the point was matched to a road, 0 where it kept the route lane
  * @property {Int32Array} lane matched lane of each point (index in the lanes), -1 off the roads
  * @property {Float64Array} along distance along the matched lane (m)
+ * @property {Uint8Array} ground 0 where the point was matched to a bridge deck, 1 elsewhere (on the ground)
  */
 
 /** Side of the cells that index the lane segments (m): a few cells cover the search reach. */
@@ -44,14 +46,15 @@ export function guidanceLanes(roads) {
   };
   const oneway = flag('oneway'),
     reverse = flag('oneway_reverse'),
-    tunnel = flag('tunnel');
+    tunnel = flag('tunnel'),
+    bridge = flag('bridge');
   /** @type {GuidanceLane[]} */
   const lanes = [];
   /**
    * @param {number} from @param {number} to @param {number[]} pts @param {number} width @param {boolean} single
-   * @param {number} edge
+   * @param {number} edge @param {boolean} deck
    */
-  const add = (from, to, pts, width, single, edge) => {
+  const add = (from, to, pts, width, single, edge, deck) => {
     const cum = cumulative(pts);
     lanes.push({
       from,
@@ -62,6 +65,7 @@ export function guidanceLanes(roads) {
       width,
       oneway: single,
       edge,
+      bridge: deck,
     });
   };
   roads.edges.forEach((edge, k) => {
@@ -69,8 +73,9 @@ export function guidanceLanes(roads) {
     if (mask & tunnel) return;
     const pts = edge.slice(6).map((v) => v / 10);
     const single = Boolean(mask & (oneway | reverse));
-    if (!(mask & reverse)) add(a, b, pts, widthDm / 10, single, k);
-    if (!(mask & oneway)) add(b, a, backwards(pts), widthDm / 10, single, k);
+    const deck = Boolean(mask & bridge);
+    if (!(mask & reverse)) add(a, b, pts, widthDm / 10, single, k, deck);
+    if (!(mask & oneway)) add(b, a, backwards(pts), widthDm / 10, single, k, deck);
   });
   return lanes;
 }
@@ -321,9 +326,11 @@ export function guidanceLine(track, lanes, fallback, params) {
   const rawX = new Float64Array(track.n),
     rawY = new Float64Array(track.n);
   const onRoad = new Uint8Array(track.n);
+  const ground = new Uint8Array(track.n).fill(1);
   for (let i = 0; i < track.n; i++) {
     if (lane[i] >= 0) {
       const road = lanes[lane[i]];
+      if (road.bridge) ground[i] = 0;
       const p = polylinePoint(road.pts, road.cum, along[i], laneCentre(road.width, road.oneway, params));
       rawX[i] = p.x;
       rawY[i] = p.y;
@@ -335,7 +342,7 @@ export function guidanceLine(track, lanes, fallback, params) {
     }
   }
   const half = Math.max(0, Math.round(params.smoothing / track.step));
-  return { x: movingAverage(rawX, half), y: movingAverage(rawY, half), onRoad, lane, along };
+  return { x: movingAverage(rawX, half), y: movingAverage(rawY, half), onRoad, lane, along, ground };
 }
 
 /**

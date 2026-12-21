@@ -143,13 +143,13 @@ Structure d'un thème (à conserver dans le code) :
 
 ### 4.2 Trafic
 
-| ID      | Exigence                                                                                                                                         | Priorité | Statut                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ---------------------------------------------- |
-| TRAF-01 | Bus de la même ligne **en sens inverse**, calés si possible sur les vrais horaires.                                                              | P0       | FAIT (sans horaires)                           |
-| TRAF-02 | Bus de la même ligne **devant et derrière**, eux aussi aux vrais horaires.                                                                       | P0       | FAIT (sans horaires)                           |
-| TRAF-03 | Voitures dans les deux sens ; un véhicule derrière le joueur ne le traverse pas, il attend.                                                      | P0       | FAIT                                           |
-| TRAF-04 | Après un accrochage, **le bus ne reste jamais coincé** : marche arrière disponible + bouton « replacer le bus sur la route ».                    | P0       | Partiel (marche arrière faite, bouton à faire) |
-| TRAF-05 | Les voitures **n'attendent jamais sur les voies de tram** : à une traversée, elles ne s'engagent que si elles ont la place de dégager les voies. | P0       | FAIT                                           |
+| ID      | Exigence                                                                                                                                                                                                                                   | Priorité | Statut                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ---------------------------------------------- |
+| TRAF-01 | Bus de la même ligne **en sens inverse**, calés si possible sur les vrais horaires.                                                                                                                                                        | P0       | FAIT (sans horaires)                           |
+| TRAF-02 | Bus de la même ligne **devant et derrière**, eux aussi aux vrais horaires.                                                                                                                                                                 | P0       | FAIT (sans horaires)                           |
+| TRAF-03 | Voitures dans les deux sens ; un véhicule derrière le joueur ne le traverse pas, il attend.                                                                                                                                                | P0       | FAIT                                           |
+| TRAF-04 | Après un accrochage, **le bus ne reste jamais coincé** : marche arrière disponible + bouton « replacer le bus sur la route ».                                                                                                              | P0       | Partiel (marche arrière faite, bouton à faire) |
+| TRAF-05 | Les voitures et les autres bus **n'attendent jamais sur les voies de tram** : à une traversée, ils ne s'engagent que s'ils ont la place de dégager les voies, et celui qui s'y trouve quand le feu passe au rouge avance pour les dégager. | P0       | FAIT                                           |
 
 ### 4.3 Véhicules et progression
 

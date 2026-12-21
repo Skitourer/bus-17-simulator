@@ -538,5 +538,6 @@ export function railGuide(route, rail) {
     onRoad: new Uint8Array(n).fill(1),
     lane: new Int32Array(n).fill(-1),
     along: new Float64Array(n),
+    ground: new Uint8Array(n).fill(1),
   };
 }
