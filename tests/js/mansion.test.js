@@ -1,6 +1,7 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { cartouche, insideMansion, storeyRows } from '../../src/hd2d/mansion.js';
+import { cartouche, insideMansion, rusticatedRows, storeyRows } from '../../src/hd2d/mansion.js';
+import { SETTINGS } from './fixtures.js';
 
 describe('cartouche', () => {
   it('rises from both feet over its scrolls to its crown, the same on both sides', () => {
@@ -72,5 +73,40 @@ describe('storeyRows', () => {
   });
   it('refuses other walls', () => {
     expect(() => storeyRows(p, 4)).toThrow('4 storeys');
+  });
+});
+
+describe('rusticatedRows', () => {
+  const r = {
+    lowerSill: 2.3,
+    lowerHeight: 1.3,
+    firstSill: 5.3,
+    firstHeight: 2.2,
+    secondSill: 8.4,
+    secondHeight: 3,
+    thirdSill: 12.3,
+    thirdHeight: 1.3,
+  };
+  it('draws the ground floor and up to three storeys over it, from the ground up', () => {
+    expect(rusticatedRows(r, 4)).toEqual([
+      [2.3, 1.3],
+      [5.3, 2.2],
+      [8.4, 3],
+      [12.3, 1.3],
+    ]);
+    expect(rusticatedRows(r, 3)).toEqual(rusticatedRows(r, 4).slice(0, 3));
+  });
+  it('refuses other walls', () => {
+    expect(() => rusticatedRows(r, 5)).toThrow('5 storeys');
+    expect(() => rusticatedRows(r, 0)).toThrow('0 storeys');
+  });
+  it('fits the four storeys of the settings under their cornice', () => {
+    const values = SETTINGS.mansions.rusticated;
+    const rows = rusticatedRows(values, 4);
+    for (let k = 0; k + 1 < rows.length; k++) expect(rows[k][0] + rows[k][1]).toBeLessThan(rows[k + 1][0]);
+    // the Ancien Évêché: 14.6 m eaves, the east block 12 m over three storeys (tools/landmarks.py)
+    expect(rows[3][0] + rows[3][1]).toBeLessThanOrEqual(14.6 - values.corniceHeight);
+    expect(rows[2][0] + rows[2][1]).toBeLessThanOrEqual(12.0 - values.corniceHeight);
+    expect(rows[0][0] + rows[0][1]).toBeLessThan(values.bandedHeight);
   });
 });

@@ -578,7 +578,7 @@ def test_a_driveway_may_end_at_a_door_of_a_mansion_but_not_run_into_it(
 
 
 def test_the_prefecture_has_its_palace_its_portal_range_and_its_end_building() -> None:
-    prefecture = MANSIONS[-1]
+    prefecture = MANSIONS[1]
     assert prefecture.osm == ('relation', 53331)
     assert prefecture.facade == 'ashlar'
     # the pavilions and the avant-corps rise over the ranges of the palace
@@ -588,3 +588,27 @@ def test_the_prefecture_has_its_palace_its_portal_range_and_its_end_building() -
     low = [w for w in prefecture.wings if w.eave is not None]
     assert [(w.eave, w.storeys) for w in low] == [(8.0, 1)]
     assert all(w.ridge > (w.eave or prefecture.eave) for w in prefecture.wings)
+
+
+def test_rusticated_walls_have_four_storeys_and_an_unknown_drawing_is_refused() -> None:
+    block, wing = L_SHAPED.wings
+    tall = replace(L_SHAPED, wings=(replace(block, storeys=4), wing), facade='rusticated')
+    found = mansion_record(tall, l_shaped_way(9), flat, [])
+    assert found['facade'] == 'rusticated'
+    assert {(w['eave'], w['storeys']) for w in found['walls']} == {(16.0, 4), (16.0, 3)}
+    with pytest.raises(ValueError, match='no drawing'):
+        mansion_record(replace(L_SHAPED, facade='marble'), l_shaped_way(9), flat, [])
+
+
+def test_the_ancien_eveche_has_its_range_its_west_end_and_its_lower_east_block() -> None:
+    eveche = MANSIONS[2]
+    assert eveche.osm == ('way', 33695010)
+    assert (eveche.facade, eveche.eave) == ('rusticated', 14.6)
+    range_, west, east = eveche.wings
+    # four storeys under the BD TOPO gutters, the east block lower, three storeys
+    assert {(w.eave, w.storeys) for w in (range_, west)} == {(None, 4)}
+    assert (east.eave, east.storeys) == (12.0, 3)
+    # one pitch for every roof, about 0.45, and no dormer
+    for w, half in ((range_, 5.0), (west, 7.9 / 2), (east, 12.7 / 2)):
+        assert (w.ridge - (w.eave or eveche.eave)) / half == pytest.approx(0.45, abs=0.04)
+    assert all(w.dormers == 0 for w in eveche.wings)
