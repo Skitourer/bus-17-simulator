@@ -3826,6 +3826,262 @@
       "source": "Measured on Wikimedia Commons, File:Halle_Sainte-Claire-Grenoble.jpg (Oudetb, public domain)"
     }
   },
+  "churches": {
+    "stoneColor": {
+      "value": "#b8ae9b",
+      "unit": "colour",
+      "doc": "Rubble stone of the walls, the facade and the shaft of the tower.",
+      "source": "Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "stoneDarkColor": {
+      "value": "#9b9381",
+      "unit": "colour",
+      "doc": "Darker rubble stones, and the wall set back inside the great arch of the facade.",
+      "source": "Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "dressedColor": {
+      "value": "#ddd6c5",
+      "unit": "colour",
+      "doc": "Dressed stone of the plinth, cornices, frames of the openings, quoins and crosses.",
+      "source": "Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "belfryColor": {
+      "value": "#ebe8df",
+      "unit": "colour",
+      "doc": "White stone of the belfry.",
+      "source": "Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "windowColor": {
+      "value": "#2f3337",
+      "unit": "colour",
+      "doc": "Stained glass and doors seen from the street, in shade."
+    },
+    "roofColor": {
+      "value": "#be8988",
+      "unit": "colour",
+      "doc": "Tiles of the roofs.",
+      "source": "OpenStreetMap, way 33233635, roof:colour"
+    },
+    "spireColor": {
+      "value": "#4a4846",
+      "unit": "colour",
+      "doc": "Dark tiles of the pyramid of the tower.",
+      "source": "Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "clockColor": {
+      "value": "#2c4a8c",
+      "unit": "colour",
+      "doc": "Blue dial of the clock of the tower.",
+      "source": "Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "texel": {
+      "value": 0.125,
+      "unit": "m",
+      "min": 0.05,
+      "max": 0.5,
+      "doc": "Size of a pixel of the drawings of the faces (8 per metre, the HD-2D resolution of the facades)."
+    },
+    "rubbleBlock": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Length of a rubble stone.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "rubbleCourse": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0.1,
+      "max": 1,
+      "doc": "Height of a course of rubble stones.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "bayLength": {
+      "value": 4.6,
+      "unit": "m",
+      "min": 2,
+      "max": 12,
+      "doc": "Length of a bay of the walls, one tall window each, repeated along the outline.",
+      "source": "Measured on Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "windowWidth": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Width of the tall arched windows.",
+      "source": "Measured on Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "windowSill": {
+      "value": 5.0,
+      "unit": "m",
+      "min": 1,
+      "max": 10,
+      "doc": "Height of the sill of the tall windows above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "windowHeight": {
+      "value": 5.0,
+      "unit": "m",
+      "min": 1,
+      "max": 10,
+      "doc": "Height of the tall windows to their crown.",
+      "source": "Measured on Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "frame": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0,
+      "max": 1,
+      "doc": "Width of the dressed stone frame around the openings.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "plinthHeight": {
+      "value": 1.0,
+      "unit": "m",
+      "min": 0,
+      "max": 3,
+      "doc": "Height of the dressed stone plinth.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "corniceHeight": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Height of the cornices under the eaves and at the top of the belfry.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "eaveOverhang": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "How far the roofs and the pyramid stand out of the walls.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "facadeDepth": {
+      "value": 0.15,
+      "unit": "m",
+      "min": 0.05,
+      "max": 1,
+      "doc": "How far the drawn facade stands out of the wall under it (so that the two do not flicker)."
+    },
+    "portalWidth": {
+      "value": 2.6,
+      "unit": "m",
+      "min": 1,
+      "max": 6,
+      "doc": "Width of the portal; the side doors are 0.7 of it.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "portalHeight": {
+      "value": 4.6,
+      "unit": "m",
+      "min": 2,
+      "max": 10,
+      "doc": "Height of the portal to its crown; the side doors are 0.75 of it.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "archRadius": {
+      "value": 5.0,
+      "unit": "m",
+      "min": 1,
+      "max": 12,
+      "doc": "Radius of the great arch of the facade.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "archSpring": {
+      "value": 6.5,
+      "unit": "m",
+      "min": 1,
+      "max": 15,
+      "doc": "Height of the springing of the great arch above the ground.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "roseRadius": {
+      "value": 1.3,
+      "unit": "m",
+      "min": 0.3,
+      "max": 5,
+      "doc": "Radius of the rose window in the great arch.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "clerestoryWidth": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Width of the small arched windows under the rakes of the facade.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "clerestoryHeight": {
+      "value": 1.8,
+      "unit": "m",
+      "min": 0.5,
+      "max": 5,
+      "doc": "Height of the small windows under the rakes, lower where the rake comes down.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "clerestorySpacing": {
+      "value": 1.2,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Distance between two small windows under the rakes.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "towerWindowSill": {
+      "value": 11.0,
+      "unit": "m",
+      "min": 2,
+      "max": 30,
+      "doc": "Height of the sill of the tall double window of the tower.",
+      "source": "Measured on Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "towerWindowHeight": {
+      "value": 8.0,
+      "unit": "m",
+      "min": 1,
+      "max": 20,
+      "doc": "Height of the tall double window of the tower to its crowns.",
+      "source": "Measured on Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "clockRadius": {
+      "value": 0.9,
+      "unit": "m",
+      "min": 0.2,
+      "max": 3,
+      "doc": "Radius of the clock dial, high on each face of the shaft.",
+      "source": "Measured on Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "quoin": {
+      "value": 0.4,
+      "unit": "m",
+      "min": 0.1,
+      "max": 1.5,
+      "doc": "Width of the short quoins of the tower; the long ones are twice as wide.",
+      "source": "Measured on Wikimedia Commons, File:Clocher_église_Saint_Joseph_-_Grenoble.JPG (Milky 2007, FAL)"
+    },
+    "belfryOpenings": {
+      "value": 3,
+      "unit": "count",
+      "min": 1,
+      "max": 6,
+      "integer": true,
+      "doc": "Arched openings on each face of the belfry.",
+      "source": "Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    },
+    "crossHeight": {
+      "value": 2.0,
+      "unit": "m",
+      "min": 0.5,
+      "max": 5,
+      "doc": "Height of the crosses on the facade and on the spire.",
+      "source": "Measured on Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026, CC0)"
+    }
+  },
   "audio": {
     "splitPan": {
       "value": 0.7,

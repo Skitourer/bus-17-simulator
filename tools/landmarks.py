@@ -1,7 +1,7 @@
 """Landmarks drawn by hand in the game (#16): the Bastille cable car, the walls and buildings of the Bastille
 fort and the stations, the Tour Perret, the Collégiale Saint-André, the cathedral and the town hall, and
-the Stade des Alpes, the Porte de France, the Porte Saint-Laurent and the Halle Sainte-Claire (#298), read
-from OpenStreetMap
+the Stade des Alpes, the Porte de France, the Porte Saint-Laurent, the Halle Sainte-Claire and the Basilique
+Saint-Joseph (#298), read from OpenStreetMap
 elements with wall heights from the IGN BD TOPO. Pure functions; local frame in metres."""
 
 import math
@@ -609,4 +609,135 @@ def halls(
         for record in out:
             if Polygon(record['ring']).distance(keep_out) < ROAD_CLEARANCE:
                 raise ValueError(f'{record["name"]}: closer than {ROAD_CLEARANCE} m to a road or a track')
+    return out
+
+
+@dataclass(frozen=True)
+class Church:
+    """A church drawn by hand, its parts placed in the frame of its outline: `t` along the long axis from the
+    apse to the facade, `u` across to the right, from the left edge seen from the apse (m). The walls rise
+    from the whole outline; the nave and the transept carry gabled roofs, the apse a roof fanning up to its
+    apex, the tower a pyramid."""
+
+    name: str
+    osm: tuple[str, int]
+    facade_heading: float  # degrees counter-clockwise from east, the way the facade looks
+    eave: float  # top of the walls
+    ridge: float  # ridge of the nave
+    nave_t: tuple[float, float]
+    nave_u: tuple[float, float]
+    transept_t: tuple[float, float]  # across the whole outline
+    apse_top: float  # apex of the roof of the apse, at the start of the transept
+    tower_t: tuple[float, float]
+    tower_u: tuple[float, float]
+    shaft: float  # top of the stone shaft of the tower
+    belfry: float  # top of its belfry
+    spire: float  # tip of its pyramid
+
+
+# The Basilique Saint-Joseph, consecrated in 1924 (Wikipédia FR, Basilique Saint-Joseph de Grenoble): 55 m
+# long, 34 m wide at the chapels, the spire up to 38 m; the facade looks onto the place de Metz, the tower at
+# its north corner. The parts are measured in the frame of the OSM outline (way 33233635): the nave 20.6 m
+# wide, the transept over t 12.3 to 32.1 m, the apse before it, the tower on its BD TOPO block (8.3 m square,
+# 28.4 m to the top of the belfry). The walls (12 m), the ridge (20.4 m) and the top of the shaft (23.2 m)
+# are scaled on the facade of Wikimedia Commons, File:Place_de_Metz_à_Grenoble.jpg (Jean-Paul Corlin 2026,
+# CC0) by the 38 m of the spire; the main BD TOPO block (16.2 m, flat) lies between the walls and the ridge.
+BASILIQUE_SAINT_JOSEPH = Church(
+    'Basilique Saint-Joseph',
+    ('way', 33233635),
+    60.0,
+    12.0,
+    20.4,
+    (12.3, 60.6),
+    (6.9, 27.5),
+    (12.3, 32.1),
+    16.0,
+    (50.8, 59.1),
+    (0.9, 9.4),
+    23.2,
+    28.4,
+    38.0,
+)
+CHURCHES = (BASILIQUE_SAINT_JOSEPH,)
+
+
+def church_frame(outline: Polygon, heading: float) -> tuple[Point, Point, Point]:
+    """Origin, unit long axis (towards `heading`) and unit axis across (to its right) of an outline: the long
+    side of its smallest rectangle, the origin at its smallest t and u."""
+    rectangle = outline.minimum_rotated_rectangle
+    if not isinstance(rectangle, Polygon):
+        raise ValueError('the outline has no area')
+    c = list(rectangle.exterior.coords)
+    sides = [(c[k + 1][0] - c[k][0], c[k + 1][1] - c[k][1]) for k in (0, 1)]
+    dx, dy = max(sides, key=lambda d: math.hypot(*d))
+    norm = math.hypot(dx, dy)
+    a = math.radians(heading)
+    if dx * math.cos(a) + dy * math.sin(a) < 0:
+        dx, dy = -dx, -dy
+    along = (dx / norm, dy / norm)
+    across = (along[1], -along[0])
+    points = list(outline.exterior.coords)
+    t0 = min(x * along[0] + y * along[1] for x, y in points)
+    u0 = min(x * across[0] + y * across[1] for x, y in points)
+    origin = (along[0] * t0 + across[0] * u0, along[1] * t0 + across[1] * u0)
+    return origin, along, across
+
+
+def church_record(church: Church, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
+    """The church document: {name, outline, eave, ridge, nave and transept (four corners, their gables from
+    corner 0 to 1 and 2 to 3, the nave starting at the facade), apse: {ring, apex, top}, tower: {ring, shaft,
+    belfry, spire}}."""
+    outline = Polygon(geometry(element, to_xy))
+    origin, along, across = church_frame(outline, church.facade_heading)
+
+    def at(t: float, u: float) -> list[float]:
+        return [
+            round(origin[0] + along[0] * t + across[0] * u, 1),
+            round(origin[1] + along[1] * t + across[1] * u, 1),
+        ]
+
+    def rect(ts: tuple[float, float], us: tuple[float, float]) -> list[list[float]]:
+        return [at(ts[1], us[0]), at(ts[1], us[1]), at(ts[0], us[1]), at(ts[0], us[0])]
+
+    width = max(x * across[0] + y * across[1] for x, y in outline.exterior.coords) - min(
+        x * across[0] + y * across[1] for x, y in outline.exterior.coords
+    )
+    start = church.transept_t[0]
+    apse = outline.intersection(Polygon([at(-1, -1), at(start, -1), at(start, width + 1), at(-1, width + 1)]))
+    if not isinstance(apse, Polygon) or apse.is_empty:
+        raise ValueError(f'{church.name}: no apse before the transept')
+    middle = sum(church.nave_u) / 2
+    simple = apse.simplify(0.2)
+    if not isinstance(simple, Polygon):
+        raise ValueError(f'{church.name}: the apse does not simplify to one outline')
+    ring = [[round(x, 1), round(y, 1)] for x, y in list(simple.exterior.coords)[:-1]]
+    transept = rect(church.transept_t, (0.0, width))
+    return {
+        'name': church.name,
+        'outline': [list(c) for c in geometry(element, to_xy)[:-1]],
+        'eave': church.eave,
+        'ridge': church.ridge,
+        'nave': rect(church.nave_t, church.nave_u),
+        'transept': transept[1:] + transept[:1],
+        'apse': {'ring': ring, 'apex': at(start, middle), 'top': church.apse_top},
+        'tower': {
+            'ring': rect(church.tower_t, church.tower_u),
+            'shaft': church.shaft,
+            'belfry': church.belfry,
+            'spire': church.spire,
+        },
+    }
+
+
+def churches(
+    elements: Sequence[dict[str, Any]], to_xy: Projection, keep_out: BaseGeometry | None = None
+) -> list[dict[str, Any]]:
+    """The churches drawn by hand whose outline is among the elements; with `keep_out` (carriageway, tram
+    tracks), a church is refused if its outline overlaps it."""
+    by_key = {(e['type'], e['id']): e for e in elements}
+    out = [church_record(c, by_key[c.osm], to_xy) for c in CHURCHES if c.osm in by_key]
+    if keep_out is not None:
+        for record in out:
+            if Polygon(record['outline']).intersects(keep_out):
+                raise ValueError(f'{record["name"]}: over a road or a track')
     return out
