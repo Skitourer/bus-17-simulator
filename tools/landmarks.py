@@ -1082,13 +1082,29 @@ MUSEE_BIBLIOTHEQUE = Mansion(
     ),
     facade='museum',
 )
-# SAINTE_MARIE_D_EN_HAUT_DOC
+# The convent of the Visitation founded in 1619 up the hillside of the Bastille, over the quai Perrière and
+# the Isère; the Musée dauphinois since 1968 (Wikipédia FR, Musée dauphinois). OSM relation 1102624: one outer
+# way round its court, its wings on terraces up to 22.1 m over the montée Chalemont (the lowest ground of the
+# outline, 239.9 m in the RGE ALTI of the game). BD TOPO covers it with one block of 2451 m2, 18.5 m high from
+# 246.7 m, its lowest roof at 265.2 m. The south range over the montée (from node 822175759 to node 822175720,
+# 12 m deep) has its eaves at 24.1 m over the lowest ground (264.0 m, just under that roof), five rows of
+# windows from its terrace at 4.6 m, and the hexagonal bell-cote on its ridge, hung with slate, open arches
+# under a slate spire, as on Wikimedia Commons, File:Musée_Dauphinois_-_Grenoble.JPG (Milky, FAL) and
+# File:Extérieur_du_Musée_dauphinois.jpg (Jack Trebor Prod, GFDL). The west end (822175821 to 822175869) steps
+# down the montée to 17.8 m, the low east wing along it (822175777 to 822175792) to 13 m. The ranges up the
+# slope (the west range from 822175864, the north range from 822175851, the east range from 12818799341) stand
+# on terraces at 14.4 to 22.1 m; their eaves at 32.1 m (272.0 m) are estimated two storeys over the south
+# range's, as they rise over it seen from the quai on File:Musée_dauphinois.jpg and
+# File:Musée_dauphinois02.jpg (simdaperce, CC BY-SA 3.0). Render walls with dark shutters on
+# File:Musée_dauphinois_2.jpg (Exilexi, CC BY 4.0); tiles, flat in the court, from above on
+# File:Musée_Dauphinois_(Grenoble).jpg (Jean-Paul Corlin, CC BY-SA 4.0). The dormers of the court are not
+# drawn.
 SAINTE_MARIE_D_EN_HAUT = Mansion(
     "Monastère de Sainte-Marie-d'en-Haut",
     ('relation', 1102624),
     24.1,
     (
-        Wing((822175759, 822175720), 12.0, 26.8, storeys=4, floor=4.6),
+        Wing((822175759, 822175720), 12.0, 26.8, storeys=5, floor=4.6),
         Wing((822175821, 822175869), 10.0, 20.0, eave=17.8, storeys=3, floor=5.8),
         Wing((822175864, 822175746), 9.5, 34.2, eave=32.1, storeys=4, floor=14.4),
         Wing((822175851, 822175864), 7.6, 33.8, eave=32.1, storeys=2, floor=22.1),

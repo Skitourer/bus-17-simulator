@@ -23,6 +23,7 @@ from landmarks import (
     WALL_REACH,
     Footprint,
     Frontispiece,
+    Lantern,
     Mansion,
     RoundTower,
     Wing,
@@ -636,3 +637,45 @@ def test_the_musee_bibliotheque_has_its_pavilions_its_central_body_and_its_lower
     # the galleries run from the back of the pavilions (13.3 m deep) along the 85.2 m of the north side
     assert galleries.span is not None and galleries.span[1] + north.depth == pytest.approx(85.2)
     assert all(w.dormers == 0 for w in museum.wings)
+
+
+def test_a_wing_on_a_terrace_starts_its_storeys_from_it_and_a_bell_cote_stands_on_its_ridge() -> None:
+    block, wing = L_SHAPED.wings
+    terraced = replace(
+        L_SHAPED,
+        wings=(block, replace(wing, eave=20.0, floor=4.0)),
+        lanterns=(Lantern(0, 10.0, 6, 1.3, 3.0, 7.0),),
+    )
+    found = mansion_record(terraced, l_shaped_way(9), flat, [])
+    # the walls of the wing carry the floor of its terrace, those on the lowest ground keep the plain record
+    floors = {(wall['eave'], wall.get('floor')) for wall in found['walls']}
+    assert floors == {(16.0, None), (20.0, 4.0)}
+    # the bell-cote in the middle of the block's depth, 10 m along its south face; its walls from where the
+    # slopes (8 m up over 8 m) pass under them, 3 m over the ridge, its spire 7 m over it
+    (lantern,) = found['lanterns']
+    assert lantern == {
+        'centre': [10.0, 8.0],
+        'sides': 6,
+        'radius': 1.3,
+        'foot': pytest.approx(24.0 - 1.3),
+        'wall': 27.0,
+        'top': 31.0,
+    }
+    # a mansion without bell-cotes or terraces keeps its record
+    plain = mansion_record(L_SHAPED, l_shaped_way(9), flat, [])
+    assert 'lanterns' not in plain and all('floor' not in wall for wall in plain['walls'])
+
+
+def test_the_monastere_de_sainte_marie_d_en_haut_climbs_the_hillside_on_its_terraces() -> None:
+    convent = MANSIONS[4]
+    assert convent.osm == ('relation', 1102624)
+    assert (convent.facade, convent.eave) == ('convent', 24.1)
+    south, west_end, west, north, east, east_wing = convent.wings
+    # the ranges up the slope stand on higher terraces, under higher eaves, than the south range on the montée
+    assert east_wing.floor < south.floor < west.floor < north.floor
+    assert all((w.eave or convent.eave) - w.floor >= 10.0 for w in convent.wings)
+    assert south.eave is None and west.eave == north.eave == east.eave == 32.1
+    assert (west_end.eave, east_wing.eave) == (17.8, 13.0)
+    # one hexagonal bell-cote on the ridge of the south range
+    (lantern,) = convent.lanterns
+    assert (lantern.wing, lantern.sides) == (0, 6)
