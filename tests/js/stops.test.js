@@ -13,6 +13,8 @@ import { SETTINGS } from './fixtures.js';
 
 const G = SETTINGS.gameplay,
   PX = SETTINGS.passengers;
+// a 2000-stop service would fill any real vehicle: the odds are measured without that bound
+const ROOMY = { ...PX, busCapacity: 1e9, tramCapacity: 1e9 };
 
 /** @typedef {import('../../src/hd2d/stops.js').StopRequest} StopRequest */
 
@@ -27,7 +29,7 @@ describe('service draw', () => {
   });
 
   it('follows the probabilities and keeps the counts consistent with the people on board', () => {
-    const plan = drawService(2000, 3, G, PX);
+    const plan = drawService(2000, 3, G, ROOMY);
     const share = (/** @type {(r: StopRequest) => boolean} */ test) =>
       plan.stops.filter(test).length / plan.stops.length;
     expect(share((r) => r.board > 0)).toBeCloseTo(G.boardProbability, 1);
@@ -51,8 +53,8 @@ describe('service draw', () => {
 
 describe('tram service draw', () => {
   it('has more people waiting, at most stops', () => {
-    const tram = drawService(2000, 3, G, PX, true);
-    const bus = drawService(2000, 3, G, PX);
+    const tram = drawService(2000, 3, G, ROOMY, true);
+    const bus = drawService(2000, 3, G, ROOMY);
     const waiting = (/** @type {StopRequest[]} */ stops) => stops.reduce((sum, r) => sum + r.board, 0);
     expect(waiting(tram.stops)).toBeGreaterThan(waiting(bus.stops));
     const share = tram.stops.filter((r) => r.board > 0).length / tram.stops.length;

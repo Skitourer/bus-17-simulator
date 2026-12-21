@@ -3759,6 +3759,24 @@
       "max": 1,
       "doc": "Chance that people wait at a tram stop."
     },
+    "busCapacity": {
+      "value": 100,
+      "unit": "people",
+      "min": 10,
+      "max": 200,
+      "integer": true,
+      "doc": "Most people on board a bus, seated and standing: at a rush hour nobody else boards a full bus.",
+      "source": "Order of magnitude of a standard 12 m city bus (about 100 places)"
+    },
+    "tramCapacity": {
+      "value": 300,
+      "unit": "people",
+      "min": 20,
+      "max": 600,
+      "integer": true,
+      "doc": "Most people on board a tram, seated and standing: at a rush hour nobody else boards a full tram.",
+      "source": "Order of magnitude of a 43 m low-floor tram (about 300 places)"
+    },
     "interval": {
       "value": 1.0,
       "unit": "s",
@@ -3837,6 +3855,784 @@
       "min": 1,
       "max": 2.2,
       "doc": "Height of the people sprites."
+    }
+  },
+  "demand": {
+    "school": {
+      "h00": {
+        "value": 0.15,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 00:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h01": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 01:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h02": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 02:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h03": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 03:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h04": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 04:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h05": {
+        "value": 0.25,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 05:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h06": {
+        "value": 0.7,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 06:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h07": {
+        "value": 1.7,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 07:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h08": {
+        "value": 2.0,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 08:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h09": {
+        "value": 1.2,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 09:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h10": {
+        "value": 0.85,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 10:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h11": {
+        "value": 0.9,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 11:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h12": {
+        "value": 1.15,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 12:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h13": {
+        "value": 1.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 13:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h14": {
+        "value": 0.9,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 14:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h15": {
+        "value": 1.0,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 15:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h16": {
+        "value": 1.4,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 16:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h17": {
+        "value": 1.9,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 17:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h18": {
+        "value": 1.8,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 18:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h19": {
+        "value": 1.15,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 19:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h20": {
+        "value": 0.7,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 20:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h21": {
+        "value": 0.5,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 21:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h22": {
+        "value": 0.35,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 22:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h23": {
+        "value": 0.25,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 23:00 on school weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      }
+    },
+    "holidays": {
+      "h00": {
+        "value": 0.15,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 00:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h01": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 01:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h02": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 02:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h03": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 03:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h04": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 04:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h05": {
+        "value": 0.2,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 05:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h06": {
+        "value": 0.5,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 06:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h07": {
+        "value": 1.2,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 07:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h08": {
+        "value": 1.4,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 08:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h09": {
+        "value": 1.0,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 09:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h10": {
+        "value": 0.85,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 10:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h11": {
+        "value": 0.9,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 11:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h12": {
+        "value": 1.05,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 12:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h13": {
+        "value": 1.0,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 13:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h14": {
+        "value": 0.9,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 14:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h15": {
+        "value": 0.95,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 15:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h16": {
+        "value": 1.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 16:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h17": {
+        "value": 1.4,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 17:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h18": {
+        "value": 1.35,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 18:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h19": {
+        "value": 1.0,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 19:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h20": {
+        "value": 0.65,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 20:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h21": {
+        "value": 0.45,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 21:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h22": {
+        "value": 0.3,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 22:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h23": {
+        "value": 0.2,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 23:00 on holiday weekdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      }
+    },
+    "saturday": {
+      "h00": {
+        "value": 0.3,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 00:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h01": {
+        "value": 0.2,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 01:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h02": {
+        "value": 0.15,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 02:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h03": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 03:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h04": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 04:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h05": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 05:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h06": {
+        "value": 0.2,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 06:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h07": {
+        "value": 0.35,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 07:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h08": {
+        "value": 0.5,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 08:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h09": {
+        "value": 0.7,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 09:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h10": {
+        "value": 0.95,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 10:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h11": {
+        "value": 1.15,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 11:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h12": {
+        "value": 1.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 12:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h13": {
+        "value": 1.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 13:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h14": {
+        "value": 1.4,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 14:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h15": {
+        "value": 1.6,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 15:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h16": {
+        "value": 1.75,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 16:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h17": {
+        "value": 1.7,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 17:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h18": {
+        "value": 1.45,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 18:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h19": {
+        "value": 1.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 19:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h20": {
+        "value": 0.8,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 20:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h21": {
+        "value": 0.6,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 21:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h22": {
+        "value": 0.5,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 22:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h23": {
+        "value": 0.4,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 23:00 on Saturdays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      }
+    },
+    "sunday": {
+      "h00": {
+        "value": 0.3,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 00:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h01": {
+        "value": 0.2,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 01:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h02": {
+        "value": 0.15,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 02:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h03": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 03:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h04": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 04:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h05": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 05:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h06": {
+        "value": 0.1,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 06:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h07": {
+        "value": 0.15,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 07:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h08": {
+        "value": 0.25,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 08:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h09": {
+        "value": 0.35,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 09:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h10": {
+        "value": 0.5,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 10:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h11": {
+        "value": 0.6,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 11:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h12": {
+        "value": 0.55,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 12:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h13": {
+        "value": 0.55,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 13:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h14": {
+        "value": 0.75,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 14:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h15": {
+        "value": 0.9,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 15:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h16": {
+        "value": 0.95,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 16:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h17": {
+        "value": 0.85,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 17:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h18": {
+        "value": 0.65,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 18:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h19": {
+        "value": 0.5,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 19:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h20": {
+        "value": 0.4,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 20:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h21": {
+        "value": 0.3,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 21:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h22": {
+        "value": 0.25,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 22:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      },
+      "h23": {
+        "value": 0.2,
+        "unit": "ratio",
+        "min": 0,
+        "max": 4,
+        "doc": "Passenger demand at 23:00 on Sundays and public holidays, linear between two hours: it scales the people on board at the start, waiting and getting off (1 = the ordinary daytime level of the passengers group).",
+        "source": "Assumption: shape modelled on the usual hourly ridership profile of French urban networks (commuting peaks on weekdays, shopping afternoon on Saturdays), not on Grenoble counts"
+      }
     }
   },
   "fleet": {

@@ -45,16 +45,20 @@ export function serviceSeed(departure, direction) {
 
 /**
  * Passengers of a service. Nobody gets off at the first stop, nobody boards at the terminus, and everybody
- * on board gets off there; nobody gets off who is not on board.
+ * on board gets off there; nobody gets off who is not on board, and nobody boards a full vehicle. The
+ * demand at each stop (demand.js) scales the chances and the most people of the passengers settings: fewer
+ * people early on a Sunday, more at a rush hour.
  * @param {number} count number of stops @param {number} seed @param {Settings['gameplay']} gameplay
  * @param {Settings['passengers']} passengers
  * @param {boolean} [tram] a tram service: more people, who get off and on at most stops
+ * @param {number[]} [demand] demand factor at each stop (1 = the ordinary level); the first one also
+ * applies to the people on board at the start
  * @returns {ServicePlan}
  */
-export function drawService(count, seed, gameplay, passengers, tram = false) {
+export function drawService(count, seed, gameplay, passengers, tram = false, demand = []) {
   const next = random(seed);
-  /** @param {number} max */
-  const between1And = (max) => 1 + Math.floor(next() * max);
+  /** @param {number} max @param {number} factor */
+  const between1And = (max, factor) => 1 + Math.floor(next() * Math.max(1, Math.round(max * factor)));
   const odds = tram
     ? {
         initial: passengers.tramInitialMax,
@@ -62,6 +66,7 @@ export function drawService(count, seed, gameplay, passengers, tram = false) {
         board: passengers.tramBoardProbability,
         alightMax: passengers.tramAlightMax,
         boardMax: passengers.tramBoardMax,
+        capacity: passengers.tramCapacity,
       }
     : {
         initial: passengers.initialMax,
@@ -69,16 +74,20 @@ export function drawService(count, seed, gameplay, passengers, tram = false) {
         board: gameplay.boardProbability,
         alightMax: passengers.alightMax,
         boardMax: passengers.boardMax,
+        capacity: passengers.busCapacity,
       };
-  const onBoard = Math.floor(next() * (odds.initial + 1));
+  const factorAt = (/** @type {number} */ i) => demand[i] ?? 1;
+  const onBoard = Math.min(odds.capacity, Math.floor(next() * (Math.round(odds.initial * factorAt(0)) + 1)));
   let aboard = onBoard;
   const stops = Array.from({ length: count }, (_, i) => {
-    const wantsOff = next() < odds.alight,
-      waits = next() < odds.board;
-    const offCount = between1And(odds.alightMax),
-      waitCount = between1And(odds.boardMax);
+    const factor = factorAt(i);
+    const wantsOff = next() < Math.min(1, odds.alight * factor),
+      waits = next() < Math.min(1, odds.board * factor);
+    const offCount = between1And(odds.alightMax, factor),
+      waitCount = between1And(odds.boardMax, factor);
     const alight = i === count - 1 ? aboard : i > 0 && wantsOff ? Math.min(offCount, aboard) : 0;
-    const board = i < count - 1 && waits ? waitCount : 0;
+    // the people waiting all board (Crowd, StopService): a full vehicle leaves the others to the next one
+    const board = i < count - 1 && waits ? Math.min(waitCount, odds.capacity - (aboard - alight)) : 0;
     aboard += board - alight;
     return { alight, board };
   });
