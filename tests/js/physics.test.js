@@ -69,6 +69,13 @@ describe('Drive (HD-2D free driving)', () => {
     expect(half.delta).toBeGreaterThan(0);
   });
 
+  it('holds a bus pressed to a stop from a crawl, without reversing while the key stays down', () => {
+    const drive = new Drive(SETTINGS.drive, SETTINGS.bus);
+    drive.v = 0.1;
+    run(drive, (dt) => drive.update({ ...NO_INPUT, down: true }, dt, flat, noWalls), 3);
+    expect(drive.v).toBe(0);
+  });
+
   it('brakes to a stop and holds it while the key stays down, then reverses on a new press', () => {
     const drive = new Drive(SETTINGS.drive, SETTINGS.bus);
     drive.v = 8;

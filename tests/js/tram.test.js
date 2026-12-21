@@ -20,6 +20,7 @@ import {
 } from '../../src/hd2d/tram.js';
 import { NO_INPUT, SETTINGS, straightTrack, trackFromPoints } from './fixtures.js';
 import { approachSpeed } from '../../src/hd2d/signals.js';
+import { leverDrive, stepLever } from '../../src/common/lever.js';
 
 const S = SETTINGS;
 const flat = { slope: () => 0 };
@@ -300,6 +301,30 @@ describe('RailDrive', () => {
     expect(d.v).toBeCloseTo(-S.tramDrive.reverseMaxSpeed / 3.6);
     expect(d.front).toBeLessThan(100);
     expect(d.x).toBeCloseTo(d.front - S.tramCar.endModuleLength);
+  });
+
+  it('backs up on a new pull of the lever after stopping, on a slight downhill too', () => {
+    // the lever reaches the brake gradually (#299): its first faint pull must not let the slope push the
+    // tram forward and count as the brake that stopped it, which held it still instead of reversing
+    const d = tram();
+    const downhill = { slope: () => -0.005 };
+    let lever = 0;
+    /** @param {number} asked @param {number} seconds */
+    const drive = (asked, seconds) => {
+      for (let k = 0; k < seconds * 60; k++) {
+        lever = stepLever(lever, asked, null, 1 / 60, S.tramLever);
+        d.update({ ...idle, ...leverDrive(lever) }, 1 / 60, downhill);
+      }
+    };
+    drive(1, 4);
+    drive(-1, 8);
+    expect(d.v).toBe(0);
+    drive(0, 2);
+    expect(lever).toBe(0);
+    const stopped = d.front;
+    drive(-1, 4);
+    expect(d.v).toBeLessThan(0);
+    expect(d.front).toBeLessThan(stopped - 1);
   });
 
   it('stops at the start of its track when backing up, its whole length on it (#165)', () => {
