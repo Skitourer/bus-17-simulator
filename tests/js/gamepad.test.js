@@ -10,6 +10,7 @@ import {
   padChanges,
   padConflict,
   padDrive,
+  padRunning,
   padWalk,
   padLabel,
   padLook,
@@ -61,23 +62,47 @@ describe('padWalk (#205)', () => {
   /** @param {number} x @param {number} y */
   const stick = (x, y) => ({ buttons: [], axes: [x, y, 0, 0] });
 
-  it('walks forward with the stick pushed up, steps aside with it pushed across', () => {
-    expect(padWalk(stick(0, -1), P)).toEqual({ up: 1, down: 0, left: 0, right: 0 });
-    expect(padWalk(stick(0, 1), P).down).toBe(1);
-    expect(padWalk(stick(-1, 0), P).left).toBe(1);
-    expect(padWalk(stick(1, 0), P).right).toBe(1);
+  it('walks forward with the stick pushed up, back with it pulled down', () => {
+    expect(padWalk(stick(0, -1), P)).toEqual({ move: { up: 1, down: 0, left: 0, right: 0 }, turn: 0 });
+    expect(padWalk(stick(0, 1), P).move.down).toBe(1);
+  });
+
+  it('turns the walker with the stick pushed across, never steps aside (owner, 2026-12-21)', () => {
+    expect(padWalk(stick(-1, 0), P)).toEqual({ move: { up: 0, down: 0, left: 0, right: 0 }, turn: -1 });
+    expect(padWalk(stick(1, 0), P).turn).toBe(1);
   });
 
   it('ignores a stick resting in its dead zone, in every direction', () => {
-    expect(padWalk(stick(0.14, -0.14), P)).toEqual({ up: 0, down: 0, left: 0, right: 0 });
+    expect(padWalk(stick(0.14, -0.14), P)).toEqual({ move: { up: 0, down: 0, left: 0, right: 0 }, turn: 0 });
   });
 
-  it('is no faster on a diagonal than straight on', () => {
+  it('walks and turns at once on a diagonal, within the unit disc', () => {
     const walk = padWalk(stick(0.8, -0.8), P);
-    expect(Math.hypot(Number(walk.up), Number(walk.right))).toBeCloseTo(1);
-    expect(walk.up).toBeCloseTo(Number(walk.right));
-    const half = padWalk(stick(0, -0.6), P);
-    expect(half.up).toBeCloseTo(0.5);
+    expect(Math.hypot(Number(walk.move.up), walk.turn)).toBeCloseTo(1);
+    expect(walk.move.up).toBeCloseTo(walk.turn);
+    expect(padWalk(stick(0, -0.6), P).move.up).toBeCloseTo(0.5);
+  });
+});
+
+describe('padRunning (#205)', () => {
+  it('starts and stops running with a press of the run button', () => {
+    expect(padRunning(false, true, true)).toBe(true);
+    expect(padRunning(true, true, true)).toBe(false);
+  });
+
+  it('keeps running while the stick is pushed, stops once it rests', () => {
+    expect(padRunning(true, false, true)).toBe(true);
+    expect(padRunning(true, false, false)).toBe(false);
+    expect(padRunning(false, false, true)).toBe(false);
+  });
+
+  it('runs on the press of the left stick, which the wipers of the driver share', () => {
+    expect(PAD_BINDINGS.run).toBe(PAD_BINDINGS.wipers);
+    expect(padLabel(PAD_BINDINGS.run)).toBe('LS');
+    expect(padConflict(PAD_BINDINGS, 'run', PAD_BINDINGS.wipers)).toBeNull();
+    // both are the pedestrian's: they never share a button
+    expect(padConflict(PAD_BINDINGS, 'run', PAD_BINDINGS.stopRequest)).toBe('stopRequest');
+    expect(padConflict(PAD_BINDINGS, 'run', PAD_BINDINGS.doors)).toBe('doors');
   });
 });
 

@@ -204,7 +204,8 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
   vehicles stop it, it climbs a kerb but not a terrace wall, and never falls off a bridge.
 - Controls of an action game: the mouse turns the walker and its view (click to capture it, Esc gives it
   back; Esc or P opens the pause), up and down walk forward and back, left and right step aside, Shift runs;
-  the gamepad's left stick walks and steps aside, its right stick looks; on a phone, a stick under the left
+  the gamepad's left stick walks forward and back and turns the walker, its press runs until the stick
+  rests, its right stick turns the camera around the walker (at eye level, it looks); on a phone, a stick under the left
   thumb and a swipe on the right to look.
 - The camera stays behind the walker (third person), in front of a wall behind it; C (gamepad Y, the
   "Vue" button on a phone) switches to the eye-level view (`walk.eyeHeight`, the walker unseen) and back.

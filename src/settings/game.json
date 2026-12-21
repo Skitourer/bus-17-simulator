@@ -10032,12 +10032,12 @@
   },
   "walk": {
     "speed": {
-      "value": 1.4,
+      "value": 1.6,
       "unit": "m/s",
       "min": 0.5,
       "max": 3,
       "doc": "Pedestrian mode (#205): walking speed.",
-      "source": "Usual free walking speed of adults, about 1.4 m/s (Browning et al. 2006, Journal of Applied Physiology)"
+      "source": "A brisk walk: the usual free walking speed of adults is about 1.4 m/s (Browning et al. 2006, Journal of Applied Physiology); the owner found it slow in the game (2026-12-21)"
     },
     "runSpeed": {
       "value": 3,

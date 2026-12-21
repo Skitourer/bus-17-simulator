@@ -102,6 +102,7 @@ import {
   padDrive,
   padLook,
   padState,
+  padRunning,
   padWalk,
 } from '../common/gamepad.js';
 import { clearDistance, eyeLevelView, lookMove, pitchRange, restPitch, thirdPersonView } from './walkView.js';
@@ -528,6 +529,8 @@ let walkways;
 const mouseLook = new MouseLook(canvas);
 /** the run key is held (#205) */
 let runHeld = false;
+/** the pedestrian runs, from the press of the left stick until the stick rests (#205) */
+let padRun = false;
 /** game time of the last warning of the pedestrian pushed by a vehicle (s) */
 let pushedAt = -Infinity;
 /** @type {BillboardPool} */
@@ -548,8 +551,8 @@ const ride = new Ride(S.ride);
 const rideAsked = { action: false, request: false };
 /** index of the stop last announced to the passenger, so that each is announced once, halfway to it */
 let rideAnnounced = -1;
-/** how far the mouse turned the view around the vehicle ridden, from behind it (rad) */
-let rideYaw = 0;
+/** how far the view turned around the walker (right stick) or the vehicle ridden (mouse too), from behind it (rad) */
+let viewYaw = 0;
 /** The pedestrian looks through its own eyes (C), rather than from behind it (#205) */
 let eyeLevel = false;
 /** what stops the player's bus besides the water: buildings and the other buses @type {{hit: (x: number, y: number) => boolean}} */
@@ -1964,7 +1967,12 @@ function stepWalker(dt) {
   const asked = flying
     ? still
     : combineInput(combineInput(player.keys, player.padInput), touch?.walkInput() ?? null);
-  walk.update({ ...asked, run: runHeld }, dt, (x, y, zRef) => hf.surface(x, y, zRef), walkerBlocked(walk));
+  walk.update(
+    { ...asked, run: runHeld || padRun },
+    dt,
+    (x, y, zRef) => hf.surface(x, y, zRef),
+    walkerBlocked(walk),
+  );
   player.busZ = walk.z;
 }
 
@@ -1983,7 +1991,7 @@ function lookAround(one) {
     if (flying || (!moved.x && !moved.y)) continue;
     const look = lookMove(moved.x, moved.y, one.lookPitch, sensitivity, pitchRange(eyeView(), C));
     // on board, the view turns around the vehicle; the vehicle keeps its way
-    if (aboard()) rideYaw += look.turn;
+    if (aboard()) viewYaw += look.turn;
     else walk.look(look.turn);
     one.lookPitch = look.pitch;
   }
@@ -2063,7 +2071,7 @@ function boardVehicle() {
   const leg = rideLeg(at.direction, at.vehicle.s, S.ride.stopTolerance);
   // boarded at a stop: the next one is announced halfway to it, as on board
   rideAnnounced = leg ? leg.next - 1 : Infinity;
-  rideYaw = 0;
+  viewYaw = 0;
   // from the eyes of the walker to behind the vehicle: its usual tilt
   player.lookPitch = restPitch(false, S.walk.camera);
   const track = at.direction.track;
@@ -2081,6 +2089,7 @@ function boardVehicle() {
 
 /** Off the vehicle: the pedestrian's own line on the badge again, and its own view. */
 function leaveVehicle() {
+  viewYaw = 0;
   player.lookPitch = restPitch(eyeLevel, S.walk.camera);
   player.hud.trStops.replaceChildren();
   player.stopMarks = [];
@@ -2389,7 +2398,7 @@ function eyeView() {
 function behindWalker(walk, feet, C) {
   // on board, behind the vehicle ridden: the walker stands at its middle, turned with it (rideStep)
   const riding = aboard() ? rideFleets[/** @type {{fleet: number}} */ (ride.service).fleet].kind : null;
-  const h = walk.h + (riding ? rideYaw : 0);
+  const h = walk.h + viewYaw;
   const view = riding ? { height: S.ride.cameraHeight } : C;
   const halfLength = riding === 'tram' ? TRAM_SHAPE.tram.length / 2 : S.bus.bodyLength / 2;
   const far = (riding ? halfLength + S.ride.cameraBehind : C.distance) * player.zoom;
@@ -3910,6 +3919,8 @@ function pollPads(/** @type {number} */ dt) {
 function usePad(before, pad, dt) {
   const { pressed, released } = padChanges(before, pad, padBindings);
   for (const action of pressed) {
+    // running is read with the left stick, below
+    if (action === 'run') continue;
     const choice = terminusScreen && terminusChoice(action, terminusScreen.accept !== null);
     if (choice === 'accept') terminusScreen?.accept?.();
     else if (choice === 'menu') location.href = 'index.html';
@@ -3919,16 +3930,20 @@ function usePad(before, pad, dt) {
     else runAction(action, false);
   }
   if (released.includes('horn')) sound().hornStop();
-  player.padInput = paused
-    ? null
-    : player.walk
-      ? padWalk(pad, S.gamepad)
-      : padDrive(pad, padBindings, S.gamepad);
+  const stick = padWalk(pad, S.gamepad);
+  player.padInput = paused ? null : player.walk ? stick.move : padDrive(pad, padBindings, S.gamepad);
   const look = padLook(pad, S.gamepad);
-  // the right stick turns the pedestrian and tilts its view, at the turn rate pushed fully (#205)
+  // the left stick walks and turns the pedestrian; the right stick turns the camera around it, or around the
+  // vehicle it rides, and tilts it, at the turn rate pushed fully; at eye level it turns the walker (#205)
   if (player.walk && !flying && !paused) {
-    if (aboard()) rideYaw -= look.x * S.walk.turnRate * dt;
-    else player.walk.turn(-look.x, dt);
+    padRun = padRunning(
+      padRun,
+      pressed.includes('run'),
+      stick.turn !== 0 || stick.move.up !== 0 || stick.move.down !== 0,
+    );
+    if (!aboard()) player.walk.turn(-stick.turn, dt);
+    if (eyeView()) player.walk.turn(-look.x, dt);
+    else viewYaw -= look.x * S.walk.turnRate * dt;
     const range = pitchRange(eyeView(), S.walk.camera);
     player.lookPitch = lookMove(0, look.y, player.lookPitch, S.walk.turnRate * dt, range).pitch;
   } else if ((look.x || look.y) && !flying) {
@@ -4250,6 +4265,7 @@ function runAction(action, repeat) {
     // on board the view stays behind the vehicle: a seat view comes later
     if (aboard()) return true;
     eyeLevel = !eyeLevel;
+    viewYaw = 0;
     player.lookPitch = restPitch(eyeLevel, S.walk.camera);
     toast(t('toast.camera', { name: t(eyeLevel ? 'camera.eyeLevel' : 'camera.thirdPerson') }));
   } else if (action === 'camera') {
@@ -4260,7 +4276,7 @@ function runAction(action, repeat) {
     toast(t('toast.camera', { name: t(id ? 'camera.' + id : CAMS[player.camMode].name) }));
   } else if (action === 'resetView' && player.isWalker) {
     player.lookPitch = restPitch(eyeView(), S.walk.camera);
-    rideYaw = 0;
+    viewYaw = 0;
   } else if (action === 'resetView') player.orbit.reset();
   else if (action === 'guidance' && !player.isTram) {
     const strip = world.routes[players.indexOf(player)];

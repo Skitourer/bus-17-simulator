@@ -16,7 +16,9 @@ of the timetable, ask for the stop and get off. The game only knows players that
   the minimap and the follow camera work unchanged; the vehicle-only steps of the game loop skip it.
 - Steered as in an action game, in the third-person and the eye-level view alike: the mouse sets the
   heading (pointer lock), up and down walk forward and back along it, left and right strafe; the keys
-  never turn. Gamepad: left stick moves, right stick looks (`walk.turnRate`).
+  never turn. Gamepad, as in a third-person action game (owner, 2026-12-21): the left stick walks forward
+  and back and turns the walker on itself, its press runs until the stick rests; the right stick turns the
+  camera around the walker (at eye level, it turns the walker) (`walk.turnRate`).
 - Free walking anywhere (sidewalks, squares, carriageway), not on the sidewalks of the road graph: a disc of
   `walk.radius` slides along injected obstacles (buildings through `FootprintIndex.hitWithin`, without the
   1 m tolerance of the bus test; water; vehicles), in steps no longer than its radius. Heights only through

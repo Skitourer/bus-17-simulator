@@ -205,7 +205,9 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
   pont.
 - Commandes d'un jeu d'action : la souris tourne le piéton et sa vue (un clic la capture, Échap la rend ;
   Échap ou P ouvre la pause), haut et bas font avancer et reculer, gauche et droite font un pas de côté, Maj fait
-  courir ; le stick gauche de la manette fait marcher et faire des pas de côté, le stick droit regarde ;
+  courir ; le stick gauche de la manette fait avancer, reculer et tourner le piéton, son clic fait courir
+  jusqu'à ce que le stick revienne au repos, le stick droit tourne la caméra autour du piéton (à hauteur des
+  yeux, il regarde) ;
   sur téléphone, un stick sous le pouce gauche et un glissement à droite pour regarder.
 - La caméra reste derrière le piéton (troisième personne), devant un mur situé derrière lui ; C (Y de la
   manette, le bouton « Vue » sur téléphone) passe à la vue à hauteur des yeux (`walk.eyeHeight`, le piéton
