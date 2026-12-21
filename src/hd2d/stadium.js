@@ -106,12 +106,20 @@ function stadium(ground, s, p) {
         u1 = (r + 1) / p.roofRows;
       quad(roof, [roofAt(a, u0), roofAt(b, u0), roofAt(b, u1), roofAt(a, u1)]);
     }
-    // the steel: an arch across the roof every few sections, and the inner edge and the crest all around
+    // the steel: an arch across the roof every few sections, and the inner edge and the crest all around,
+    // flat bars standing just outside the glass
+    const across = unit(a),
+      round = unit([a[2], a[3], b[2], b[3]]);
+    /** @param {number[]} section @param {number} u */
+    const steelAt = (section, u) => {
+      const [x, y, z] = roofAt(section, u);
+      return [x + across[0] * p.ribOutside, y + p.ribOutside, z - across[1] * p.ribOutside];
+    };
     if (k % p.ribEvery === 0)
       for (let r = 0; r < p.roofRows; r++)
-        ribs.push(...roofAt(a, r / p.roofRows), ...roofAt(a, (r + 1) / p.roofRows));
+        bar(ribs, steelAt(a, r / p.roofRows), steelAt(a, (r + 1) / p.roofRows), round, p.ribWidth);
     for (const u of [0, Math.round(p.roofCrest * p.roofRows) / p.roofRows])
-      ribs.push(...roofAt(a, u), ...roofAt(b, u));
+      bar(ribs, steelAt(a, u), steelAt(b, u), across, p.ribWidth);
   }
 
   const stands = mesh(
@@ -132,10 +140,7 @@ function stadium(ground, s, p) {
     }),
   );
   glass.castShadow = false;
-  const steel = new THREE.LineSegments(
-    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(ribs, 3)),
-    new THREE.LineBasicMaterial({ color: p.ribColor }),
-  );
+  const steel = mesh(ribs, new THREE.MeshLambertMaterial({ color: p.ribColor, side: THREE.DoubleSide }));
   group.add(pitch(s, level, p), stands, base, glass, steel);
   if (s.annexes?.length) group.add(annexes(ground, s.annexes, p));
   return group;
@@ -165,6 +170,30 @@ function annexes(ground, list, p) {
       for (const k of [t[0], t[2], t[1]]) P.push(ring[k][0], top, -ring[k][1]);
   }
   return mesh(P, new THREE.MeshLambertMaterial({ color: p.annexColor, side: THREE.DoubleSide }));
+}
+
+/**
+ * Horizontal unit vector from the first to the second point of [x0, y0, x1, y1].
+ * @param {number[]} q @returns {[number, number]}
+ */
+function unit(q) {
+  const dx = q[2] - q[0],
+    dy = q[3] - q[1];
+  const L = Math.hypot(dx, dy) || 1;
+  return [dx / L, dy / L];
+}
+
+/**
+ * A flat bar from `from` to `to` (Three.js frame), `width` wide along the horizontal map direction `side`.
+ * @param {number[]} P @param {number[]} from @param {number[]} to @param {[number, number]} side
+ * @param {number} width
+ */
+function bar(P, from, to, side, width) {
+  const ox = (side[0] * width) / 2,
+    oz = (-side[1] * width) / 2;
+  const corner = (/** @type {number[]} */ q, /** @type {number} */ s) => [q[0] + ox * s, q[1], q[2] + oz * s];
+  const q = [corner(from, -1), corner(to, -1), corner(to, 1), corner(from, 1)];
+  P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
 }
 
 /**

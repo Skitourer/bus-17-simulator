@@ -3180,7 +3180,7 @@
       "min": 90,
       "max": 120,
       "doc": "Length of the field of play inside the touchlines.",
-      "source": "FFF, Règlement des terrains et installations sportives: 105 × 68 m for the professional championships"
+      "source": "Usual size of a large football field in France: the FFF ground regulations keep the aim of a 105 × 68 m field of play (Ligue de Football de Normandie, installations annex 2024/2025)"
     },
     "pitchWidth": {
       "value": 68,
@@ -3188,7 +3188,7 @@
       "min": 45,
       "max": 90,
       "doc": "Width of the field of play between the touchlines.",
-      "source": "FFF, Règlement des terrains et installations sportives: 105 × 68 m for the professional championships"
+      "source": "Usual size of a large football field in France: the FFF ground regulations keep the aim of a 105 × 68 m field of play (Ligue de Football de Normandie, installations annex 2024/2025)"
     },
     "centreCircle": {
       "value": 9.15,
@@ -3286,7 +3286,7 @@
       "min": 0.4,
       "max": 2,
       "doc": "Depth of one row of seats: one stripe of the stands pattern.",
-      "source": "EN 13200-1, minimum row depth of 0.8 m for seats with backs"
+      "source": "FIFA Football Stadiums Guidelines, 5.2 Seating and Standing Areas: tread depth of 800 mm minimum"
     },
     "roofInner": {
       "value": 0.12,
@@ -3344,6 +3344,20 @@
       "unit": "colour",
       "doc": "Light steel arches carrying the glass roof (\"supported by a metallic frame\", Ingerop).",
       "source": "Wikimedia Commons, File:Stade_des_Alpes_depuis_la_Bastille_de_Grenoble.JPG (Milky, FAL), brightest arches of the east end"
+    },
+    "ribWidth": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.1,
+      "max": 3,
+      "doc": "Width of the steel arches and of the steel along the inner edge and the crest of the roof (estimated)."
+    },
+    "ribOutside": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0.05,
+      "max": 2,
+      "doc": "Distance of the steel bars outside the glass of the roof, so that they do not flicker through it."
     },
     "ribEvery": {
       "value": 2,
