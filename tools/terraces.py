@@ -10,10 +10,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
-from shapely import LineString, Point, STRtree, union_all
+from shapely import LineString, MultiPolygon, Point, STRtree, union_all
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import substring
-from shapes import FloatArray, coordinates, distances, interpolate, points
+from shapes import FloatArray, coordinates, distances, interpolate, points, polygon_parts
 from streets import BANK, NO_SIDEWALK, SIDEWALK, Profile, RoadEdge, sample_frames, straight_ends
 
 # a road this much higher than a road beside it gets a wall: a step of 0.5 m over a 5 m ground triangle tilts
@@ -117,6 +117,7 @@ def track_terraces(
     if not tracks or not kept:
         return []
     flags = above(tracks, kept)
+    zone = parts_index(junctions)
     out: list[tuple[RoadEdge, Profile]] = []
     start, node = 0, first_node
     for e, p in tracks:
@@ -124,7 +125,7 @@ def track_terraces(
         own = flags[start : start + len(p.s)]
         start += len(p.s)
         for s0, s1 in runs_of(own, p.s, TERRACE_PAD, line.length):
-            for a, b in outside(line, s0, s1, junctions):
+            for a, b in outside(line, s0, s1, zone):
                 out.append(sub_edge(e, p, a, b, node, node - 1))
                 node -= 2
     return out
@@ -166,6 +167,7 @@ def terrace_runs(
     over_tracks = above_tracks(edges, profiles, kept, tracks)
     upper |= over_tracks
     tilted |= over_tracks
+    zone = parts_index(junctions)
     out: list[Terrace] = []
     start = 0
     for k in kept:
@@ -177,15 +179,29 @@ def terrace_runs(
         for s0, s1 in runs_of(flags, p.s, TERRACE_PAD, line.length):
             if not np.any((causes >= s0) & (causes <= s1)):
                 continue
-            for a, b in outside(line, s0, s1, junctions):
+            for a, b in outside(line, s0, s1, zone):
                 out.append(Terrace(k, a, b))
     return out
 
 
-def outside(line: LineString, s0: float, s1: float, zone: BaseGeometry) -> list[tuple[float, float]]:
-    """Parts [a, b] of the interval [s0, s1] of a line that stay out of `zone`, at least 1 m long."""
+def parts_index(zone: BaseGeometry) -> STRtree:
+    """Index of the polygons of a zone, for `outside`."""
+    return STRtree(polygon_parts(zone))
+
+
+def outside(line: LineString, s0: float, s1: float, zone: STRtree) -> list[tuple[float, float]]:
+    """Parts [a, b] of the interval [s0, s1] of a line that stay out of `zone` (see parts_index), at least 1 m
+    long."""
     s = np.linspace(s0, s1, max(2, int((s1 - s0) / 1.0) + 1))
-    clear = distances(zone, interpolate(line, s)) > 0 if not zone.is_empty else np.ones(len(s), dtype=bool)
+    along = interpolate(line, s)
+    # only a polygon whose box holds a point can be at zero distance from it: measured to the whole zone, each
+    # interval went over every junction of the map (the terraces took minutes)
+    near = np.unique(zone.query(along)[1])
+    clear = (
+        distances(MultiPolygon(list(zone.geometries.take(near))), along) > 0
+        if len(near)
+        else np.ones(len(s), dtype=bool)
+    )
     out: list[tuple[float, float]] = []
     begin: float | None = None
     for si, ok in zip(s.tolist(), clear.tolist(), strict=True):

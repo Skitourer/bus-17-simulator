@@ -731,7 +731,8 @@ def clip_building(ring: Sequence[Point], keep_out: BaseGeometry) -> list[list[Po
     footprint = Polygon(ring)
     if not footprint.is_valid:
         footprint = footprint.buffer(0)
-    if not footprint.intersects(keep_out):
+    # the prepared zone first: shapely only uses its index when it is the first operand
+    if not keep_out.intersects(footprint):
         return [list(ring)]
     local = clip(keep_out, box(*footprint.buffer(1.0).bounds))
     rest = footprint.difference(local)
@@ -763,7 +764,7 @@ def lintels(ring: Sequence[Point], zone: BaseGeometry, height: float) -> list[li
     footprint = Polygon(ring)
     if not footprint.is_valid:
         footprint = footprint.buffer(0)
-    if not footprint.intersects(zone):
+    if not zone.intersects(footprint):  # prepared zone first, see clip_building
         return []
     return [
         [(float(x), float(y)) for x, y in list(orient(part).exterior.coords)[:-1]]

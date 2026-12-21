@@ -464,7 +464,7 @@ class World:
     bridges: list[tuple[RoadEdge, Profile]]
     tunnels: list[int]  # every road tunnel has a floor (#175)
     openings: BaseGeometry
-    sidewalks: BaseGeometry
+    sidewalks: BaseGeometry  # without the tunnel openings
     junctions: BaseGeometry
     marks: dict[TileKey, list[list[Point]]]
     lanes: dict[TileKey, list[DashedLine]]
@@ -576,7 +576,8 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         bridges=bridges,
         tunnels=tunnels,
         openings=openings,
-        sidewalks=sidewalks,
+        # without the tunnel openings once here, not for each tile: the difference goes over the whole map
+        sidewalks=sidewalks.difference(openings),
         junctions=junctions,
         marks=group_by_tile([(line, False) for line in centre_lines(edges, radii)], bx0, by0),
         lanes=lines_by_tile(lane_lines(edges, radii), bx0, by0),
@@ -673,14 +674,13 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
     )
     # measured on the final ground: the track beds may set a road vertex beside them (#153)
     if on_ground is not None:
-        # a ground triangle under a deck or a tunnel floor is driven over, not on (#150)
-        slopes = road_cross_slopes(
-            ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, clip(w.unmeasured, near)
-        )
+        # a ground triangle under a deck or a tunnel floor is driven over, not on (#150); the whole zone,
+        # prepared once by each worker: a clip to the tile went over the whole map for each tile
+        slopes = road_cross_slopes(ground, ox, oy, n, STEP, on_ground, terraces.ground_heights, w.unmeasured)
     road = local if isinstance(local, Polygon | MultiPolygon) else Polygon()
     road = MultiPolygon(polygon_parts(road.difference(w.openings)))
     pieces = split_pieces(road, terraces.area, ox, oy, n)
-    walk = clip(w.sidewalks.difference(w.openings), box(ox, oy, ox + TILE, oy + TILE))
+    walk = clip(w.sidewalks, box(ox, oy, ox + TILE, oy + TILE))
     holes = opened_triangles(
         grid_triangles(ox, oy, n, STEP),
         triangle_corners(ground, n),
