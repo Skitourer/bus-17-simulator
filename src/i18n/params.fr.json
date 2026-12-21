@@ -1128,5 +1128,8 @@
   "touch.steerCurve": "Réponse de la direction au glissement : volant = glissement^steerCurve ; 1 est linéaire, au-dessus de 1 le contrôle est plus fin près du centre (comme gamepad.steerCurve).",
   "news.itemPeriod": "Durée d'affichage de chaque nouveauté de la version en cours sur l'écran de chargement avant la suivante ; assez longue pour lire une courte phrase.",
   "news.fade": "Durée du fondu enchaîné entre deux nouveautés sur l'écran de chargement ; aucun quand le joueur demande moins d'animations.",
-  "terminus.returnGap": "Plus grande distance entre le dernier arrêt d'un service terminé et le premier arrêt d'un tracé de l'autre sens pour que ce tracé compte comme le retour depuis le terminus (#232) ; les deux bouts d'un terminus sont souvent des quais différents."
+  "terminus.returnGap": "Plus grande distance entre le dernier arrêt d'un service terminé et le premier arrêt d'un tracé de l'autre sens pour que ce tracé compte comme le retour depuis le terminus (#232) ; les deux bouts d'un terminus sont souvent des quais différents.",
+  "departures.shown": "Nombre de prochains départs listés par le tableau d'un arrêt pour le piéton (#205), toutes les lignes de l'arrêt mêlées par heure.",
+  "departures.horizon": "Délai maximal d'un départ listé sur le tableau d'un arrêt (#205) ; les services plus tardifs sont omis pour qu'un arrêt peu desservi n'annonce pas le soir dès le matin.",
+  "departures.groupGap": "Plus grande distance entre les points d'arrêt de deux arrêts du même nom et du même sens pour qu'ils partagent un tableau des départs (#205) : les lignes d'un même poteau, ou d'un même bord de quai ; un arrêt plus éloigné a son propre tableau."
 }
