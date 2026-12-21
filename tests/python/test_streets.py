@@ -43,6 +43,7 @@ from streets import (
     load_edges,
     natural_profiles,
     node_heights,
+    over_tram_stop,
     paired_carriageways,
     passage_zone,
     rings_of,
@@ -303,6 +304,21 @@ def test_clip_building_removes_the_part_on_the_carriageway() -> None:
     assert clip_building(sliver, zone) == []
     bowtie = [(20.0, 2.0), (40.0, 22.0), (40.0, 2.0), (20.0, 22.0)]  # invalid ring on the road: repaired
     assert sum(Polygon(p).area for p in clip_building(bowtie, zone)) > 0
+
+
+def test_a_canopy_over_a_tram_stop_is_no_building_but_a_house_beside_it_is() -> None:
+    # Grand'place (#348): one BD TOPO "building" 94 x 24 m roofs both platforms and the tracks between them
+    tracks = LineString([(-60.0, 0.0), (60.0, 0.0)]).buffer(2.0)
+    platforms = [Polygon([(-50.0, y), (50.0, y), (50.0, y + 4.5), (-50.0, y + 4.5)]) for y in (2.5, -7.0)]
+    area = keep_out_zone(MultiPolygon([tracks, *platforms]).buffer(0), 0.0)
+    canopy = [(-47.0, -10.0), (47.0, -10.0), (47.0, 14.0), (-47.0, 14.0)]
+    assert over_tram_stop(canopy, area)
+    shelter = [(0.0, 3.0), (4.0, 3.0), (4.0, 6.0), (0.0, 6.0)]
+    assert over_tram_stop(shelter, area)
+    house = [(0.0, 5.0), (20.0, 5.0), (20.0, 30.0), (0.0, 30.0)]  # its front over the back of a platform
+    assert not over_tram_stop(house, area)
+    away = [(0.0, 50.0), (20.0, 50.0), (20.0, 70.0), (0.0, 70.0)]
+    assert not over_tram_stop(away, area)
 
 
 def test_trees_are_seeded_in_parks_and_kept_off_roads_and_buildings() -> None:

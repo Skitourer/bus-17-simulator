@@ -116,6 +116,7 @@ from streets import (
     lintels,
     load_edges,
     natural_profiles,
+    over_tram_stop,
     passage_zone,
     rings_of,
     road_cross_slopes,
@@ -212,6 +213,16 @@ def track_zone(tracks: dict[str, Any], clearance: float) -> BaseGeometry:
         if record[3] == 0
     ]
     return union_all([line.buffer(clearance, quad_segs=2) for line in lines])
+
+
+def platform_zone(tracks: dict[str, Any]) -> BaseGeometry:
+    """Area of the tram platforms: people wait there, no building stands on it (#348)."""
+    return union_all(
+        [
+            Polygon([(flat[k] / 10, flat[k + 1] / 10) for k in range(0, len(flat), 2)]).buffer(0)
+            for flat in tracks['platforms']
+        ]
+    )
 
 
 type ByTile = dict[TileKey, list[list[Point]]]
@@ -311,19 +322,26 @@ def buildings_and_trees(
     surface: BaseGeometry,
     passages: BaseGeometry,
     origin: Point,
+    tram_area: BaseGeometry,
 ) -> tuple[Footprints, Footprints, dict[TileKey, list[Point]]]:
-    """Buildings clipped off the carriageway, their parts over passages, and trees cleared of roads and
-    buildings, grouped by tile."""
+    """Buildings clipped off the carriageway (`surface`) and the tram tracks and platforms (`tram_area`),
+    without the canopies and shelters of the tram stops, their parts over passages, and trees cleared of
+    roads and buildings, grouped by tile."""
     bx0, by0 = origin
     buildings: Footprints = defaultdict(list)
     over: Footprints = defaultdict(list)
     footprints: list[Polygon] = []
-    building_zone = keep_out_zone(surface, BUILDING_CLEARANCE)
-    clipped = 0
+    building_zone = keep_out_zone(union_all([surface, tram_area]), BUILDING_CLEARANCE)
+    tram_zone = keep_out_zone(tram_area, 0.0)
+    clipped = canopies = 0
     for rec in data['b']:
         values = [int(v) for v in rec]
         head, flat = values[:RECORD_HEAD], values[RECORD_HEAD:]
         ring = [(flat[k] / 10, flat[k + 1] / 10) for k in range(0, len(flat), 2)]
+        # the game draws its own shelters on the platforms
+        if over_tram_stop(ring, tram_zone):
+            canopies += 1
+            continue
         for part in lintels(ring, passages, head[0] / 10):
             c = Polygon(part).representative_point()
             # a flat top: the roof of the building does not fit the piece over the passage
@@ -341,7 +359,10 @@ def buildings_and_trees(
     by_tile: defaultdict[TileKey, list[Point]] = defaultdict(list)
     for x, y in trees:
         by_tile[tile_of(x, y, bx0, by0)].append((x, y))
-    print(f'  {len(footprints)} batiments ({clipped} recoupes par la chaussee), {len(trees)} arbres')
+    print(
+        f'  {len(footprints)} batiments ({clipped} recoupes par la chaussee, '
+        f'{canopies} auvents de quai otes), {len(trees)} arbres'
+    )
     print(f'  {sum(len(v) for v in over.values())} morceaux au-dessus des passages (> {PASSAGE_CLEARANCE} m)')
     return buildings, over, by_tile
 
@@ -539,12 +560,14 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     radii = junction_radii(edges)
     ends = {e.a: e.coords[0] for e in edges} | {e.b: e.coords[-1] for e in edges}
     print('batiments et arbres...')
+    rails_area = track_zone(tracks, TRACK_CLEARANCE)
     buildings, over, trees = buildings_and_trees(
         read_json(os.path.join(CACHE, 'buildings.json')),
         map_data['polys'],
-        union_all([surface, track_zone(tracks, TRACK_CLEARANCE)]),
+        union_all([surface, rails_area]),
         passage_zone(edges),
         (bx0, by0),
+        union_all([rails_area, platform_zone(tracks)]),
     )
     portals: defaultdict[TileKey, list[tuple[float, float, float, float]]] = defaultdict(list)
     for portal in tunnel_portals(edges):
