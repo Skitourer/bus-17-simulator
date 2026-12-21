@@ -59,6 +59,9 @@ the pure modules imported the bus size from a rendering module (#28).
   (`localStorage` key `bus17.overrides`, `src/settings/overrides.js`): one flat JSON object from a
   parameter path to its value, `{"drive.maxSpeed": 70}`. Only the changes are stored, so a new or
   changed default of the file still applies to every other value.
+- The `doc` of each entry stays the English reference. The page shows it in the player's language
+  from `src/i18n/params.<lang>.json` (one flat object from a parameter path to its translated `doc`,
+  English when a translation is missing); a test checks that the French file covers every entry.
 - Each stored value is checked against its entry like the file (type, bounds, integer); a refused or
   unknown one is dropped when read back. The game lays the changes over the file before validating it;
   the menu and the settings page read the file alone, so a change that breaks the game can always be

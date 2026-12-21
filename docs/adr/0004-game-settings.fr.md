@@ -66,6 +66,10 @@ rendu (#28).
   (clé `localStorage` `bus17.overrides`, `src/settings/overrides.js`) : un objet JSON à plat, du
   chemin d'un paramètre vers sa valeur, `{"drive.maxSpeed": 70}`. Seuls les changements sont gardés :
   une valeur par défaut nouvelle ou modifiée du fichier s'applique toujours aux autres valeurs.
+- Le `doc` de chaque entrée reste la référence anglaise. La page l'affiche dans la langue du joueur
+  d'après `src/i18n/params.<lang>.json` (un objet à plat, du chemin d'un paramètre vers son `doc`
+  traduit, en anglais quand une traduction manque) ; un test vérifie que le fichier français couvre
+  chaque entrée.
 - Chaque valeur gardée est vérifiée d'après son entrée comme le fichier (type, bornes, entier) ; une
   valeur refusée ou inconnue est abandonnée à la relecture. Le jeu pose les changements sur le fichier
   avant de le valider ; le menu et la page des paramètres lisent le fichier seul : un changement qui

@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * Settings page (#238): every parameter of src/settings/game.json, grouped as in the file, with its doc,
- * unit and bounds. Changed values are kept in the browser (overrides.js) and apply to the next game; each
+ * Settings page (#238): every parameter of src/settings/game.json, grouped as in the file, with its doc
+ * (in the player's language from src/i18n/params.<lang>.json, else the file's English), unit and bounds. Changed values are kept in the browser (overrides.js) and apply to the next game; each
  * one, each group and all of them can be reset to the file. The page reads the file alone, never the game,
  * so it still opens when a change keeps the game from starting.
  */
@@ -35,6 +35,8 @@ function storage() {
 
 /** @type {Record<string, unknown>} */
 let file = {};
+/** @type {Record<string, string>} */
+let descriptions = {};
 /** @type {Overrides} */
 let overrides = {};
 /** @type {Map<string, {row: HTMLElement, input: HTMLInputElement, entry: Entry, text: string}>} */
@@ -88,11 +90,12 @@ function parameterRow(path, key, entry) {
       : '';
   const field = el('div', 'param-field');
   field.append(input, unit, el('span', 'param-bounds', bounds), reset);
-  const doc = el('p', 'note param-doc', entry.doc);
-  row.append(head, field, doc);
+  const description = descriptions[path] || entry.doc;
+  row.append(head, field, el('p', 'note param-doc', description));
   if (entry.source) row.append(el('p', 'note param-source', entry.source));
   row.append(el('p', 'note warn param-error'));
-  const text = `${path} ${entry.doc} ${entry.source ?? ''}`.toLowerCase();
+  // the English doc stays searchable: it is the wording of the code, the issues and the PRs
+  const text = `${path} ${description} ${entry.doc} ${entry.source ?? ''}`.toLowerCase();
   rows.set(path, { row, input, entry, text });
   return row;
 }
@@ -224,13 +227,30 @@ async function importOverrides() {
     : t('allSettings.imported', { count: Object.keys(kept).length });
 }
 
+/**
+ * The descriptions of the parameters in the page's language, by path; none (the English docs of the
+ * file) when the language has no such file or it cannot be read.
+ * @returns {Promise<Record<string, string>>}
+ */
+async function fetchDescriptions() {
+  const lang = document.documentElement.lang;
+  try {
+    const res = await fetch(new URL(`./i18n/params.${lang}.json`, import.meta.url));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (e) {
+    console.warn(`settings page: params.${lang}.json: ${e instanceof Error ? e.message : e}`);
+    return {};
+  }
+}
+
 async function start() {
   const preferences = loadPreferences(storage(), LANGUAGES);
   await initI18n({ language: preferences.language });
   document.title = t('allSettings.pageTitle');
   /** @type {HTMLInputElement} */ ($('search')).placeholder = t('allSettings.search');
   try {
-    file = await fetchSettingsFile();
+    [file, descriptions] = await Promise.all([fetchSettingsFile(), fetchDescriptions()]);
   } catch (e) {
     $('message').textContent = t('allSettings.loadError', { error: String(e) });
     return;
