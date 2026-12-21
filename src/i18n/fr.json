@@ -256,7 +256,7 @@
   },
   "news": {
     "version": "0.6.0",
-    "title": "Nouveautés de la version {version}",
+    "title": "Nouveautés de la v{version}",
     "versionOnly": "v{version}",
     "details": "v{version} · Tout le détail",
     "items": {
