@@ -48,8 +48,10 @@ from lines import ORIGIN
 from osm import Selector, elements
 from shapely import Polygon, box
 from sources import CACHE, ROOT, read_json, write_json
+from streets import carriageway, load_edges
 
 OUT = os.path.join(ROOT, 'data', 'grenoble', 'landmarks.json')
+ROADS = os.path.join(ROOT, 'data', 'grenoble', 'roads.json')  # written by build_roads.py, an earlier step
 ELEMENTS = sorted(
     {p.osm for p in PARTS}
     | {p.tower for p in PARTS if p.tower}
@@ -83,7 +85,8 @@ def main() -> None:
     bd = bd_topo()
     doc['monuments'] = monuments(found, to_xy, bd)
     doc['stadiums'] = stadiums(found, to_xy, bd)
-    doc['gates'] = gates(found, to_xy)
+    # the gates stand beside the carriageway drawn by build_streets from the same roads
+    doc['gates'] = gates(found, to_xy, carriageway(load_edges(read_json(ROADS))))
     print(
         f'{len(doc["walls"])} murs, {len(doc["cable_car"]["pylons"])} pylones, '
         f'{len(doc["monuments"])} blocs, {len(doc["stadiums"])} stades, '
