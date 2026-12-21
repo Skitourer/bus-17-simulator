@@ -674,7 +674,8 @@ async function load() {
   const newsSeen = showLoadingNews(S.news, storage());
   /** @param {string} f */
   const get = (f) =>
-    fetch('data/grenoble/' + f).then((r) => {
+    // revalidated at each load, like game.json: data cached before a deploy may lack what the code expects
+    fetch('data/grenoble/' + f, { cache: 'no-cache' }).then((r) => {
       if (!r.ok) throw new Error(f);
       return r.json();
     });
@@ -1267,7 +1268,7 @@ async function offerTakeOver(take) {
 
 /** A line file, or null when it cannot be read. @param {string} id */
 async function fetchLine(id) {
-  const res = await fetch('data/grenoble/lines/' + encodeURIComponent(id) + '.json');
+  const res = await fetch('data/grenoble/lines/' + encodeURIComponent(id) + '.json', { cache: 'no-cache' });
   return res.ok ? /** @type {Promise<import('../common/types.js').LineData>} */ (res.json()) : null;
 }
 

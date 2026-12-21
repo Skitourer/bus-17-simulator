@@ -128,7 +128,7 @@ export function translatePage(root) {
 export async function initI18n(options = {}) {
   const preferred = options.language ? [options.language, ...navigator.languages] : navigator.languages;
   const lang = pickLanguage(location.search, preferred);
-  const res = await fetch(new URL(`./${lang}.json`, import.meta.url));
+  const res = await fetch(new URL(`./${lang}.json`, import.meta.url), { cache: 'no-cache' });
   if (!res.ok) throw new Error(`language file ${lang}.json: HTTP ${res.status}`);
   const dev = ['localhost', '127.0.0.1'].includes(location.hostname);
   setMessages(await res.json(), { strict: dev });
