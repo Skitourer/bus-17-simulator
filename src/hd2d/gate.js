@@ -8,6 +8,7 @@
  * a hipped roof, of slate or tile.
  */
 import * as THREE from 'three';
+import { canvasOf, lambert, textured } from './drawing.js';
 
 /** @typedef {import('./ground.js').Ground} Ground */
 /** @typedef {import('../settings/settings.js').Settings['gates']} GateSettings */
@@ -386,49 +387,6 @@ function cone(P, c, radius, height) {
   }
 }
 
-/** @param {number[]} P @param {string} colour @param {boolean} [flat] */
-function lambert(P, colour, flat = false) {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(
-    geo,
-    new THREE.MeshLambertMaterial({ color: colour, side: THREE.DoubleSide, flatShading: flat }),
-  );
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** @param {{P: number[], U: number[]}} w @param {HTMLCanvasElement} canvas */
-function textured(w, canvas) {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(w.P, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(w.U, 2));
-  geo.computeVertexNormals();
-  const t = new THREE.CanvasTexture(canvas);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestMipmapNearestFilter;
-  t.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }));
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
-
-/**
- * A canvas `width` × `height` metres at the texel of the gates, with a drawing helper in metres from its
- * bottom-left corner.
- * @param {number} width @param {number} height @param {GateSettings} p
- */
-function canvasOf(width, height, p) {
-  const c = document.createElement('canvas');
-  c.width = Math.ceil(width / p.texel);
-  c.height = Math.ceil(height / p.texel);
-  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
-  // metres, y up from the bottom of the wall
-  g.setTransform(1 / p.texel, 0, 0, -1 / p.texel, 0, c.height);
-  return { c, g };
-}
-
 /**
  * Courses of ashlar between x0 and x1, from y0 to y1: joints every courseHeight, staggered blocks.
  * @param {CanvasRenderingContext2D} g @param {number} x0 @param {number} x1 @param {number} y0 @param {number} y1
@@ -466,7 +424,7 @@ function quoins(g, x, height, inwards, p) {
  * @param {GateData} gate @param {GateSettings} p
  */
 function facadeDrawing(width, height, foots, gate, p) {
-  const { c, g } = canvasOf(2 * width, height, p);
+  const { c, g } = canvasOf(2 * width, height, p.texel);
   foots.forEach((foot, k) => {
     g.save();
     g.translate(k * width, 0);
@@ -558,7 +516,7 @@ function facePanel(g, width, height, foot, gate, p) {
  * @param {GateData} gate @param {GateSettings} p
  */
 function sideDrawing(width, height, foot, gate, p) {
-  const { c, g } = canvasOf(width, height, p);
+  const { c, g } = canvasOf(width, height, p.texel);
   g.fillStyle = p.renderColor;
   g.fillRect(0, 0, width, height);
   g.fillStyle = p.trimColor;

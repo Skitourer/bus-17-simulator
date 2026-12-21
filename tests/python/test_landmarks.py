@@ -10,6 +10,7 @@ from landmarks import (
     DEFAULT_HEIGHT,
     FORT_NODE,
     GATES,
+    HALLS,
     PARTS,
     ROAD_CLEARANCE,
     SITES,
@@ -22,6 +23,8 @@ from landmarks import (
     clear_of_road,
     four_corners,
     gates,
+    hall_body,
+    halls,
     landmarks,
     monuments,
     passage_facade,
@@ -213,3 +216,34 @@ def test_gates_keep_their_clearance_from_the_carriageway() -> None:
     road = LineString([(11.0, -20.0), (11.0, 30.0)]).buffer(2.0)
     (found,) = gates([way(gate.osm[1], square)], flat, road)
     assert Polygon(found['ring']).distance(road) >= ROAD_CLEARANCE
+
+
+def test_a_hall_body_leaves_out_its_annex() -> None:
+    # a body 30 x 10 m with a rounded annex 4 m wide, 3 m deep, against its east gable
+    outline = [(0.0, 0.0), (30.0, 0.0), (30.0, 3.0), (32.0, 3.5), (33.0, 5.0), (32.0, 6.5), (30.0, 7.0)]
+    outline += [(30.0, 10.0), (0.0, 10.0)]
+    body, annexes = hall_body('Hall', outline)
+    assert Polygon(body).area == pytest.approx(300, rel=0.03)
+    assert max(x for x, _ in body) == pytest.approx(30, abs=0.6)
+    (annex,) = annexes
+    assert Polygon(annex).area == pytest.approx(Polygon(outline).area - 300, rel=0.3)
+
+
+def test_a_plain_rectangle_is_a_body_without_annex() -> None:
+    body, annexes = hall_body('Hall', [(0.0, 0.0), (30.0, 0.0), (30.0, 10.0), (0.0, 10.0)])
+    assert Polygon(body).area == pytest.approx(300, rel=0.02)
+    assert annexes == []
+
+
+def test_halls_start_on_a_gable_and_keep_clear_of_roads_and_tracks() -> None:
+    hall = HALLS[0]
+    rect = [(0.0, 0.0), (0.03, 0.0), (0.03, 0.01), (0.0, 0.01), (0.0, 0.0)]
+    (found,) = halls([way(hall.osm[1], rect)], flat)
+    ring = found['ring']
+    assert math.dist(ring[0], ring[1]) < math.dist(ring[1], ring[2])
+    assert found['lantern'] == [hall.lantern_width, hall.lantern_height] and found['annexes'] == []
+    track = LineString([(-20.0, 10.5), (50.0, 10.5)]).buffer(1.0)
+    with pytest.raises(ValueError, match='track'):
+        halls([way(hall.osm[1], rect)], flat, track)
+    far = LineString([(-20.0, 30.0), (50.0, 30.0)]).buffer(1.0)
+    assert len(halls([way(hall.osm[1], rect)], flat, far)) == 1

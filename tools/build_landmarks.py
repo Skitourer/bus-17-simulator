@@ -25,33 +25,44 @@ Output (local frame of the lines, metres):
                    a band across the faces at `band` of the walls, a pediment above the arched faces, a great
                    arch recessed around the passage, `features`: pilasters, side_doors, bretesses, dormer (the
                    last two on the face `facade` only); the BD TOPO buildings inside are left out)
+    "halls": [ { "name", "ring": [[x, y] x 4], "plinth", "eave", "ridge", "lantern": [width, height],
+                 "annexes": [ { "ring": [[x, y], ...], "height" } ] } ]
+                  (covered markets drawn by hand, #298: the gables from corner 0 to 1 and 2 to 3, a brick
+                   plinth, glazed sides to the eaves, a louvred lantern along the ridge, low annexes; the BD
+                   TOPO buildings inside the body are left out)
 """
 
 import os
+from typing import Any
 
 from geo import make_proj
 from landmarks import (
     CABLE_CAR_WAY,
     FORT_NODE,
     GATES,
+    HALLS,
     PARTS,
     SITES,
     STADIUMS,
     TOWER_WAY,
     Footprint,
     gates,
+    halls,
     landmarks,
     monuments,
     stadiums,
 )
 from lines import ORIGIN
 from osm import Selector, elements
-from shapely import Polygon, box
+from shapely import LineString, Polygon, box, unary_union
+from shapely.geometry.base import BaseGeometry
 from sources import CACHE, ROOT, read_json, write_json
 from streets import carriageway, load_edges
+from trackbed import POLE_HALF_WIDTH, POLE_OFFSET
 
 OUT = os.path.join(ROOT, 'data', 'grenoble', 'landmarks.json')
 ROADS = os.path.join(ROOT, 'data', 'grenoble', 'roads.json')  # written by build_roads.py, an earlier step
+TRACKS = os.path.join(ROOT, 'data', 'grenoble', 'tracks.json')  # written by build_tracks.py, an earlier step
 ELEMENTS = sorted(
     {p.osm for p in PARTS}
     | {p.tower for p in PARTS if p.tower}
@@ -60,6 +71,7 @@ ELEMENTS = sorted(
     | {s.pitch for s in STADIUMS}
     | {g.osm for g in GATES}
     | {g.passage for g in GATES if g.passage}
+    | {h.osm for h in HALLS}
     | {('way', CABLE_CAR_WAY), ('way', TOWER_WAY), ('node', FORT_NODE)}
 )
 CITY_WALLS = Selector('way', 'barrier', '^city_wall$')
@@ -76,6 +88,20 @@ def bd_topo() -> list[Footprint]:
     return out
 
 
+def tram_zone(tracks: dict[str, Any]) -> list[BaseGeometry]:
+    """The tram tracks out to their overhead line poles, and the platforms (tracks.json, decimetres)."""
+    reach = POLE_OFFSET + POLE_HALF_WIDTH
+    out: list[BaseGeometry] = []
+    for edge in tracks['edges']:
+        flat = edge[4:]
+        out.append(
+            LineString([(flat[i] / 10, flat[i + 1] / 10) for i in range(0, len(flat), 2)]).buffer(reach)
+        )
+    for ring in tracks['platforms']:
+        out.append(Polygon([(ring[i] / 10, ring[i + 1] / 10) for i in range(0, len(ring), 2)]))
+    return out
+
+
 def main() -> None:
     to_xy, _ = make_proj(*ORIGIN)
     south, west, north, east = CITY_WALLS_BOX
@@ -86,11 +112,13 @@ def main() -> None:
     doc['monuments'] = monuments(found, to_xy, bd)
     doc['stadiums'] = stadiums(found, to_xy, bd)
     # the gates stand beside the carriageway drawn by build_streets from the same roads
-    doc['gates'] = gates(found, to_xy, carriageway(load_edges(read_json(ROADS))))
+    roads = carriageway(load_edges(read_json(ROADS)))
+    doc['gates'] = gates(found, to_xy, roads)
+    doc['halls'] = halls(found, to_xy, unary_union([roads, *tram_zone(read_json(TRACKS))]))
     print(
         f'{len(doc["walls"])} murs, {len(doc["cable_car"]["pylons"])} pylones, '
         f'{len(doc["monuments"])} blocs, {len(doc["stadiums"])} stades, '
-        f'{len(doc["gates"])} portes'
+        f'{len(doc["gates"])} portes, {len(doc["halls"])} halles'
     )
     attribution = '(c) OpenStreetMap contributors, ODbL; IGN BD TOPO, Licence Ouverte 2.0'
     write_json(OUT, {'attribution': attribution, **doc})
