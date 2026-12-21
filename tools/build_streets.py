@@ -582,7 +582,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         marks=group_by_tile([(line, False) for line in centre_lines(edges, radii)], bx0, by0),
         lanes=lines_by_tile(lane_lines(edges, radii), bx0, by0),
         rims=lines_by_tile(edge_lines(edges, radii), bx0, by0),
-        rails_beside=markings_by_tile(barriers(edges, radii), bx0, by0),
+        rails_beside=markings_by_tile(barriers(edges, radii, bed_area), bx0, by0),
         zebras=group_by_tile([(poly, True) for poly in zebras], bx0, by0),
         kerbs=group_by_tile([(line, False) for line in kerb_lines(surface, sidewalks)], bx0, by0),
         buildings=buildings,
