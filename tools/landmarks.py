@@ -1,6 +1,7 @@
 """Landmarks drawn by hand in the game (#16): the Bastille cable car, the walls and buildings of the Bastille
 fort and the stations, the Tour Perret, the Collégiale Saint-André, the cathedral and the town hall, and
-the Stade des Alpes, the Porte de France and the Porte Saint-Laurent (#298), read from OpenStreetMap
+the Stade des Alpes, the Porte de France, the Porte Saint-Laurent and the Halle Sainte-Claire (#298), read
+from OpenStreetMap
 elements with wall heights from the IGN BD TOPO. Pure functions; local frame in metres."""
 
 import math
@@ -496,4 +497,116 @@ def gates(
         for record in out:
             corners = [(x, y) for x, y in record['ring']]
             record['ring'] = [list(c) for c in clear_of_road(record['name'], corners, carriageway)]
+    return out
+
+
+@dataclass(frozen=True)
+class Hall:
+    """A covered market drawn by hand: a long body under a gabled roof with a louvred lantern along the ridge,
+    glazed gables and sides above a brick plinth, and low annexes against it (m)."""
+
+    name: str
+    osm: tuple[str, int]  # outline of the body and its annexes
+    plinth: float  # top of the brick plinth
+    eave: float  # eaves of the long sides
+    ridge: float  # top of the gables
+    lantern_width: float
+    lantern_height: float  # louvred band of the lantern, under its own roof
+    annex_height: float
+
+
+# The Halle Sainte-Claire, Hector Riondel 1874, inspired by the Halles Baltard (Wikipédia FR, Halle
+# Sainte-Claire): cast-iron columns carry the roof, the brick walls do not; a lantern with wooden louvres on
+# its four faces. Its BD TOPO building is 10.9 m high with a 2.9 m roof rise; the gables of Wikimedia
+# Commons, File:Halle_Sainte-Claire-Grenoble.jpg (Oudetb, public domain), scaled on their doors, put the top
+# of the gables near 10.9 m: the ridge at 10.9 m, the eaves 2.9 m lower. The plinth (4.4 m) scaled on the
+# 18.8 m gable of File:Halles_Sainte-Claire_Grenoble.JPG (Rémih 2007, CC BY-SA 3.0), the lantern on the
+# first. The OSM outline also holds the low rounded brick annex against the east gable
+# (File:Halle_Sainte-Claire_été2017_abc2.jpg, Patafisik 2017, CC BY-SA 4.0), about 3 m high.
+HALLE_SAINTE_CLAIRE = Hall('Halle Sainte-Claire', ('way', 32500864), 4.4, 8.0, 10.9, 3.6, 0.8, 3.0)
+HALLS = (HALLE_SAINTE_CLAIRE,)
+HALL_SLICE = 0.5  # m between the cross-sections of an outline along its long axis
+MIN_ANNEX_AREA = 2.0  # m², smaller pieces of the outline beside the body are slivers of the squaring
+MIN_ANNEX_THICKNESS = 1.0  # m, thinner pieces are slivers too
+
+
+def hall_body(name: str, ring: Sequence[Point]) -> tuple[list[Point], list[list[Point]]]:
+    """The body of a hall, the longest stretch of its outline (along the long axis of its smallest rectangle)
+    at least SQUARE_ENOUGH of its full width, as four corners; and the annexes, the rest of the outline."""
+    outline = Polygon(ring)
+    rectangle = outline.minimum_rotated_rectangle
+    if not isinstance(rectangle, Polygon):
+        raise ValueError(f'{name}: the outline has no area')
+    corners: list[Point] = [(float(x), float(y)) for x, y in list(rectangle.exterior.coords)[:4]]
+    sides = [math.dist(corners[k], corners[k + 1]) for k in (0, 1)]
+    k = 0 if sides[0] >= sides[1] else 1
+    origin, end, across = corners[k], corners[k + 1], corners[(k + 3) % 4]
+    length = sides[k]
+    ax, ay = (end[0] - origin[0]) / length, (end[1] - origin[1]) / length
+    nx, ny = across[0] - origin[0], across[1] - origin[1]
+    steps = int(length / HALL_SLICE)
+    widths: list[float] = []
+    for i in range(steps + 1):
+        t = min(i * HALL_SLICE, length)
+        x, y = origin[0] + ax * t, origin[1] + ay * t
+        widths.append(LineString([(x - nx, y - ny), (x + 2 * nx, y + 2 * ny)]).intersection(outline).length)
+    full = max(widths)
+    best, start = (0, 0), None
+    for i, w in enumerate([*widths, 0.0]):
+        if w >= SQUARE_ENOUGH * full and start is None:
+            start = i
+        elif w < SQUARE_ENOUGH * full and start is not None:
+            best, start = max(best, (start, i - 1), key=lambda r: r[1] - r[0]), None
+    if best[1] - best[0] < 2:
+        raise ValueError(f'{name}: no body in the outline')
+    t0, t1 = best[0] * HALL_SLICE, min(best[1] * HALL_SLICE, length)
+    body = [
+        (origin[0] + ax * t + nx * f, origin[1] + ay * t + ny * f)
+        for t, f in ((t0, 0), (t1, 0), (t1, 1), (t0, 1))
+    ]
+    rest = outline.difference(Polygon(body).buffer(0.3, join_style='mitre'))
+    pieces: list[Polygon] = (
+        [rest]
+        if isinstance(rest, Polygon)
+        else [g for g in getattr(rest, 'geoms', []) if isinstance(g, Polygon)]
+    )
+    annexes: list[list[Point]] = []
+    for piece in pieces:
+        # a sliver along a slightly skewed face is no annex, however long
+        if piece.area >= MIN_ANNEX_AREA and not piece.buffer(-MIN_ANNEX_THICKNESS / 2).is_empty:
+            simple = piece.simplify(0.2)
+            if isinstance(simple, Polygon):
+                annexes.append([(round(x, 1), round(y, 1)) for x, y in list(simple.exterior.coords)[:-1]])
+    return [(round(x, 1), round(y, 1)) for x, y in body], annexes
+
+
+def hall_record(hall: Hall, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
+    """The hall document: {name, ring (four corners, the gables from corner 0 to 1 and 2 to 3), plinth, eave,
+    ridge, lantern: [width, height], annexes: [{ring, height}]}."""
+    body, annexes = hall_body(hall.name, geometry(element, to_xy))
+    # the gables are the short faces: start the ring on one of them
+    if math.dist(body[0], body[1]) > math.dist(body[1], body[2]):
+        body = body[1:] + body[:1]
+    return {
+        'name': hall.name,
+        'ring': [list(c) for c in body],
+        'plinth': hall.plinth,
+        'eave': hall.eave,
+        'ridge': hall.ridge,
+        'lantern': [hall.lantern_width, hall.lantern_height],
+        'annexes': [{'ring': [list(c) for c in ring], 'height': hall.annex_height} for ring in annexes],
+    }
+
+
+def halls(
+    elements: Sequence[dict[str, Any]], to_xy: Projection, keep_out: BaseGeometry | None = None
+) -> list[dict[str, Any]]:
+    """The halls drawn by hand whose outline is among the elements; with `keep_out` (carriageway, tram
+    tracks), a hall is refused if it does not keep ROAD_CLEARANCE from it."""
+    by_key = {(e['type'], e['id']): e for e in elements}
+    out = [hall_record(h, by_key[h.osm], to_xy) for h in HALLS if h.osm in by_key]
+    if keep_out is not None:
+        for record in out:
+            if Polygon(record['ring']).distance(keep_out) < ROAD_CLEARANCE:
+                raise ValueError(f'{record["name"]}: closer than {ROAD_CLEARANCE} m to a road or a track')
     return out
