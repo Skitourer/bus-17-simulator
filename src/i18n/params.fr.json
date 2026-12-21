@@ -63,7 +63,7 @@
   "gameplay.saeDeltaThreshold": "Le SAE affiche le retard ou l'avance dès qu'il dépasse cette valeur, sinon « à l'heure ».",
   "score.servedStop": "Partie en écran partagé (#51) : points pour chaque arrêt desservi. Première proposition, à ajuster en jouant.",
   "score.onTimeBonus": "Points en plus pour un arrêt desservi à moins de gameplay.onTimeTolerance de son horaire.",
-  "score.perMinuteOff": "Points retirés pour chaque minute d'écart à l'horaire à un arrêt desservi hors de l'heure, en avance ou en retard (rouler en avance est aussi une faute sur un vrai réseau).",
+  "score.perMinuteOff": "Points retirés pour chaque minute d'écart à l'horaire à un arrêt desservi pas à l'heure, en avance ou en retard (rouler en avance est aussi une faute sur un vrai réseau).",
   "score.maxMinutesOff": "Écart à l'horaire maximal compté à un arrêt, pour qu'un seul mauvais arrêt n'efface pas tout un service.",
   "score.missedStop": "Points retirés pour un arrêt passé sans le desservir.",
   "score.redLight": "Points retirés pour un feu rouge grillé.",
