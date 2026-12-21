@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { cartouche, insideMansion, rusticatedRows, storeyRows } from '../../src/hd2d/mansion.js';
+import { cartouche, insideMansion, museumRows, rusticatedRows, storeyRows } from '../../src/hd2d/mansion.js';
 import { SETTINGS } from './fixtures.js';
 
 describe('cartouche', () => {
@@ -108,5 +108,30 @@ describe('rusticatedRows', () => {
     expect(rows[3][0] + rows[3][1]).toBeLessThanOrEqual(14.6 - values.corniceHeight);
     expect(rows[2][0] + rows[2][1]).toBeLessThanOrEqual(12.0 - values.corniceHeight);
     expect(rows[0][0] + rows[0][1]).toBeLessThan(values.bandedHeight);
+  });
+});
+
+describe('museumRows', () => {
+  const m = { lowerSill: 3.9, lowerHeight: 3.8, upperSill: 13.2, upperHeight: 1.7 };
+  it('draws the tall ground-floor windows, and the upper ones over them', () => {
+    expect(museumRows(m, 2)).toEqual([
+      [3.9, 3.8],
+      [13.2, 1.7],
+    ]);
+    expect(museumRows(m, 1)).toEqual([[3.9, 3.8]]);
+  });
+  it('refuses other walls', () => {
+    expect(() => museumRows(m, 3)).toThrow('3 storeys');
+    expect(() => museumRows(m, 0)).toThrow('0 storeys');
+  });
+  it('fits the windows of the settings over the plinth and under the cornices', () => {
+    const values = SETTINGS.mansions.museum;
+    const [lower, upper] = museumRows(values, 2);
+    expect(lower[0]).toBeGreaterThanOrEqual(values.plinthHeight);
+    expect(lower[0] + lower[1] + values.bandHeight).toBeLessThan(upper[0]);
+    // the Musée-bibliothèque: the central body at 16.6 m over two storeys, the galleries at 11.5 m over one
+    // (tools/landmarks.py)
+    expect(upper[0] + upper[1]).toBeLessThanOrEqual(16.6 - values.corniceHeight);
+    expect(lower[0] + lower[1]).toBeLessThanOrEqual(11.5 - values.corniceHeight);
   });
 });

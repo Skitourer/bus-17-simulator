@@ -1038,9 +1038,36 @@ ANCIEN_EVECHE = Mansion(
     ),
     facade='rusticated',
 )
-MANSIONS = (HOTEL_DE_LESDIGUIERES, PREFECTURE_DE_L_ISERE, ANCIEN_EVECHE)
-# the rows of windows each drawing of the walls has (mansion.js, storeyRows and the rusticated group)
-FACADE_STOREYS = {'render': (1, 2, 3), 'ashlar': (1, 2, 3), 'rusticated': (1, 2, 3, 4)}
+# The museum-library of Grenoble on the place de Verdun, built by Charles-Auguste Questel, the architect of
+# the Préfecture on the same square, and opened in 1870; the library until 1970, the museum until 1992, now
+# the "Ancien musée de peinture" (Wikipédia FR, Musée-bibliothèque de Grenoble). OSM way 28710703: its front
+# on the square from node 315608256 to node 315608262 (47.9 m), a pavilion at each end of it (11.4 m to node
+# 315608257, 11.3 m from node 315608261) standing 2.5 m out of the central body (315608259 to 315608260),
+# 13.3 m deep; behind them the long galleries, 47.9 m wide, back to the rue Dominique-Villars (from the
+# corner 315608264 along the north side), as on the plan by Questel, File:Plan_musée-bibliothèque_-_Grenoble
+# .jpg (Milky, CC BY-SA 3.0). One BD TOPO block covers it, 17.2 m: the cornice of the pavilions on
+# Wikimedia Commons, File:Grenoble_-_Ancien_musée-bibliothèque_-_2017-09-29.jpg (Jvillafruela, CC BY-SA 4.0),
+# the front seen from the square, scaled by the 11.4 m of the north pavilion (17.5 m): two storeys over a
+# white plinth, their hipped slate roofs up to 19.6 m; the cornice of the central body at 16.6 m, its roof
+# up to 19 m. The galleries are lower, their cornice at two thirds of the pavilions' on
+# File:Ancien_musée-bibliothèque_de_Grenoble_abc2.jpg (Patafisik, CC BY-SA 4.0) and on
+# File:Ancien_musée-bibliothèque_-_Grenoble.JPG (Milky, CC BY-SA 3.0): 11.5 m, one row of tall windows;
+# their glazed roofs rise to about the cornice of the pavilions (16.5 m).
+MUSEE_BIBLIOTHEQUE = Mansion(
+    'Musée-bibliothèque',
+    ('way', 28710703),
+    17.2,
+    (
+        Wing((315608256, 315608262), 13.3, 19.6, (0.0, 11.4), storeys=2),
+        Wing((315608256, 315608262), 13.3, 19.6, (36.6, 47.9), storeys=2),
+        Wing((315608259, 315608260), 10.8, 19.0, eave=16.6, storeys=2),
+        Wing((315608264, 315608256), 47.5, 16.5, (0.0, 71.9), eave=11.5, storeys=1),
+    ),
+    facade='museum',
+)
+MANSIONS = (HOTEL_DE_LESDIGUIERES, PREFECTURE_DE_L_ISERE, ANCIEN_EVECHE, MUSEE_BIBLIOTHEQUE)
+# the rows of windows each drawing of the walls has (mansion.js, storeyRows, rusticatedRows and museumRows)
+FACADE_STOREYS = {'render': (1, 2, 3), 'ashlar': (1, 2, 3), 'rusticated': (1, 2, 3, 4), 'museum': (1, 2)}
 MANSION_OVERHANG = 0.4  # m, the eaves out of the walls (churches.eaveOverhang of game.json)
 # m, a dormer stands on the facade where the outline runs this close to it: the walls of the cadastre bend
 # by up to 0.7 m off the straight facade of a wing (Hôtel de Lesdiguières, node 713845659)
