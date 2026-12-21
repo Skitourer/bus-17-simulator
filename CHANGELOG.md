@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.7.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.6.0...v0.7.0) (2026-12-21)
+
+
+### Features
+
+* **audio:** the vehicles around you are heard, with the Doppler effect ([#322](https://github.com/Skitourer/bus-17-simulator/issues/322)) ([f364c29](https://github.com/Skitourer/bus-17-simulator/commit/f364c2973d444cd9a2e81d3120e878a2876b4f81))
+* **cab:** windscreen wipers, and the glass blurs in rain or snow without them ([#340](https://github.com/Skitourer/bus-17-simulator/issues/340)) ([850f887](https://github.com/Skitourer/bus-17-simulator/commit/850f887f45717a387a6b80e1947cf3b6d2eebb09))
+* **greeting:** buses of the same line greet too ([#330](https://github.com/Skitourer/bus-17-simulator/issues/330)) ([a886f6c](https://github.com/Skitourer/bus-17-simulator/commit/a886f6c84b752194ddeb3e5003edb0d825ca1e5e))
+* **landmarks:** Basilique Saint-Joseph ([#327](https://github.com/Skitourer/bus-17-simulator/issues/327)) ([caae591](https://github.com/Skitourer/bus-17-simulator/commit/caae591f4dd33054ca0807d46161b2220492ad76)), refs [#298](https://github.com/Skitourer/bus-17-simulator/issues/298)
+* **landmarks:** Chapelle Sainte-Marie-d'en-Bas ([#334](https://github.com/Skitourer/bus-17-simulator/issues/334)) ([fe8b849](https://github.com/Skitourer/bus-17-simulator/commit/fe8b8496593b5fd7ebdfa6f6e6ffa871716afbaf))
+* **landmarks:** Église Saint-Louis ([#339](https://github.com/Skitourer/bus-17-simulator/issues/339)) ([47183d0](https://github.com/Skitourer/bus-17-simulator/commit/47183d0b59e411053bf6b57f30e472caa67ef8e9))
+* **landmarks:** Halle Sainte-Claire ([#323](https://github.com/Skitourer/bus-17-simulator/issues/323)) ([5cac1bb](https://github.com/Skitourer/bus-17-simulator/commit/5cac1bbe5bd6fd8e7af467d04fa9400ec0433c40)), refs [#298](https://github.com/Skitourer/bus-17-simulator/issues/298)
+* **landmarks:** Porte Saint-Laurent ([#312](https://github.com/Skitourer/bus-17-simulator/issues/312)) ([be2be61](https://github.com/Skitourer/bus-17-simulator/commit/be2be612a5c236f53391fa0f4bacd391a1172a97)), refs [#298](https://github.com/Skitourer/bus-17-simulator/issues/298)
+* **ride:** riding buses and trams as a passenger, state machine ([#338](https://github.com/Skitourer/bus-17-simulator/issues/338)) ([5e47055](https://github.com/Skitourer/bus-17-simulator/commit/5e47055866de392d990b268e3a53288b91110601))
+* **sae:** the next stop announced halfway between two stops ([#341](https://github.com/Skitourer/bus-17-simulator/issues/341)) ([a87f509](https://github.com/Skitourer/bus-17-simulator/commit/a87f509afd41e8bd63041d0cf0d04b0dbdbe8a14))
+* **stops:** next departures at a stop ([#335](https://github.com/Skitourer/bus-17-simulator/issues/335)) ([fad442a](https://github.com/Skitourer/bus-17-simulator/commit/fad442a812749464db4c6e3db268f7ea62e36af0)), refs [#205](https://github.com/Skitourer/bus-17-simulator/issues/205)
+* **touch:** tram lever under the left thumb ([#316](https://github.com/Skitourer/bus-17-simulator/issues/316)) ([425b7f4](https://github.com/Skitourer/bus-17-simulator/commit/425b7f4bf78d2b52c3739d627b9b813c7f9037ac))
+* **touch:** walking stick layout for the pedestrian mode ([#336](https://github.com/Skitourer/bus-17-simulator/issues/336)) ([4ccbece](https://github.com/Skitourer/bus-17-simulator/commit/4ccbece402d2363ed2c63fa7656e94f9553a0157))
+* **trams:** distance to the next signal repeated in the cab ([#321](https://github.com/Skitourer/bus-17-simulator/issues/321)) ([abe6c5b](https://github.com/Skitourer/bus-17-simulator/commit/abe6c5b66fed5c97d4263363f05959b6dbd805ad))
+* **walk:** the pedestrian mode, walking in the city ([#342](https://github.com/Skitourer/bus-17-simulator/issues/342)) ([2f27ba6](https://github.com/Skitourer/bus-17-simulator/commit/2f27ba6c3a06ef6b6383f4260364882849346d3e))
+* **walk:** walking core for the pedestrian mode ([#337](https://github.com/Skitourer/bus-17-simulator/issues/337)) ([46235c2](https://github.com/Skitourer/bus-17-simulator/commit/46235c23e87efcf337d22244b29a1f4f36cfc9a4)), refs [#205](https://github.com/Skitourer/bus-17-simulator/issues/205)
+
+
+### Bug Fixes
+
+* **greeting:** oncoming vehicles greet a little later ([#318](https://github.com/Skitourer/bus-17-simulator/issues/318)) ([fa27d37](https://github.com/Skitourer/bus-17-simulator/commit/fa27d37103855838dfe957a2ab7d3a290f8f3bb6))
+* **hud:** signal distance under the bar, box of fixed width ([#326](https://github.com/Skitourer/bus-17-simulator/issues/326)) ([65d8ca0](https://github.com/Skitourer/bus-17-simulator/commit/65d8ca06304d8fdcbd40cc909d14014bdad56d97))
+* **hud:** the next speed limit clear of the speed, read-outs in fixed places on a phone ([#328](https://github.com/Skitourer/bus-17-simulator/issues/328)) ([77c8016](https://github.com/Skitourer/bus-17-simulator/commit/77c8016b93ed53f847be21c2ae41a7c5121d46a8))
+* **landmarks:** Porte de France clear of the road ([#314](https://github.com/Skitourer/bus-17-simulator/issues/314)) ([3df10fd](https://github.com/Skitourer/bus-17-simulator/commit/3df10fd25b982717f894e111a95cc98dd47de18d)), refs [#298](https://github.com/Skitourer/bus-17-simulator/issues/298)
+* **sae:** early or late measured where the vehicle is, between two stops ([#319](https://github.com/Skitourer/bus-17-simulator/issues/319)) ([d16444e](https://github.com/Skitourer/bus-17-simulator/commit/d16444e1b57c62e85e91c9308b6590418dd6181b))
+* **streets:** crash barriers stop before the tram tracks ([#325](https://github.com/Skitourer/bus-17-simulator/issues/325)) ([41a4c35](https://github.com/Skitourer/bus-17-simulator/commit/41a4c3562db6144daaf0cd7818f6f2a9cfd63f79))
+* **streets:** no sidewalk across the bridge ends ([#329](https://github.com/Skitourer/bus-17-simulator/issues/329)) ([75b246e](https://github.com/Skitourer/bus-17-simulator/commit/75b246e7f31794296ad73df2785008f10e4d41e1))
+* **trackbed:** the two tracks of a tram bridge share one deck ([#333](https://github.com/Skitourer/bus-17-simulator/issues/333)) ([255ee3b](https://github.com/Skitourer/bus-17-simulator/commit/255ee3b9beee1c48008d53f6195dd15c77b2cebf))
+* **trams:** end-of-track sign square again, sides level ([#332](https://github.com/Skitourer/bus-17-simulator/issues/332)) ([e53c411](https://github.com/Skitourer/bus-17-simulator/commit/e53c411380209ad678d4baaece37e14d7b94b055))
+* **trams:** end-of-track sign standing on a corner ([#331](https://github.com/Skitourer/bus-17-simulator/issues/331)) ([ac040ae](https://github.com/Skitourer/bus-17-simulator/commit/ac040ae9739d40cd11652ffa30b9eebfe1b2ba82))
+* **trams:** start before the first stop, a minute early, with buffer stops ([#310](https://github.com/Skitourer/bus-17-simulator/issues/310)) ([ffbb7e7](https://github.com/Skitourer/bus-17-simulator/commit/ffbb7e78d069544f6c38e89bc5addd37787b8b3a))
+
+
+### Performance Improvements
+
+* **streets:** tiles built in 10 min again, byte-identical ([#320](https://github.com/Skitourer/bus-17-simulator/issues/320)) ([b894dde](https://github.com/Skitourer/bus-17-simulator/commit/b894dde49fcf8d769cea29b84868a8607cc6ca7b))
+
+
+### Documentation
+
+* **news:** what is new in 0.7.0 ([#343](https://github.com/Skitourer/bus-17-simulator/issues/343)) ([d680f76](https://github.com/Skitourer/bus-17-simulator/commit/d680f76b5d3471519b2d486b516d17c2d9e4c13a))
+* **readme:** the game runs on a phone too ([#315](https://github.com/Skitourer/bus-17-simulator/issues/315)) ([5a1f53c](https://github.com/Skitourer/bus-17-simulator/commit/5a1f53ca43c139d2135589bdffdf9b62b6d35024))
+
 ## [0.6.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.5.1...v0.6.0) (2026-12-21)
 
 
