@@ -1996,7 +1996,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
   /** @type {Map<string, THREE.Group>} bridges and water of the tiles loaded on the way */
   const extras = new Map();
   const landmarks = data.landmarks
-    ? buildLandmarks(scene, hf, data.landmarks, settings.landmarks, settings.monuments)
+    ? buildLandmarks(scene, hf, data.landmarks, settings.landmarks, settings.monuments, settings.stadium)
     : null;
   const blocked = data.stops.map((place) => shelterBlocked(footprints, place));
   scene.add(stops(hf, data.stops, blocked, data.line));

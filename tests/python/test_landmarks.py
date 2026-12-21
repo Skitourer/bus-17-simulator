@@ -1,20 +1,27 @@
 """Unit tests of the landmarks read from OpenStreetMap (fictitious elements)."""
 
+import math
 from typing import Any
 
 import pytest
 from landmarks import (
+    ANNEX_REACH,
     CABLE_CAR_WAY,
     DEFAULT_HEIGHT,
     FORT_NODE,
     PARTS,
     SITES,
+    STADIUM_SECTIONS,
+    STADIUMS,
     TOWER_WAY,
     WALL_REACH,
     Footprint,
     centroid,
     landmarks,
     monuments,
+    ray_exit,
+    sections,
+    stadiums,
 )
 from shapely import Polygon
 
@@ -90,3 +97,48 @@ def test_monuments_take_their_heights_and_towers_from_the_bd_topo() -> None:
     assert ('concrete', DEFAULT_HEIGHT, 'flat', 0.0) in by_style
     assert ('render', 7.0, 'flat', 0.0) in by_style
     assert all(b['ring'][0] != b['ring'][-1] for b in blocks)
+
+
+def test_a_ray_leaves_a_ring_at_its_farthest_crossing() -> None:
+    ring = [(-2.0, -1.0), (2.0, -1.0), (2.0, 1.0), (-2.0, 1.0)]
+    assert ray_exit(ring, (0.0, 0.0), 0.0) == pytest.approx((2.0, 0.0))
+    assert ray_exit(ring, (0.0, 0.0), math.pi / 2) == pytest.approx((0.0, 1.0))
+    assert ray_exit(ring, (0.0, 0.0), math.pi / 4) == pytest.approx((1.0, 1.0))
+
+
+def test_sections_pair_the_pitch_edge_and_the_outline_on_each_ray() -> None:
+    pitch = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0)]
+    outline = [(-3.0, -3.0), (3.0, -3.0), (3.0, 3.0), (-3.0, 3.0)]
+    found = sections(outline, pitch, 8)
+    assert len(found) == 8
+    assert found[0] == [1.0, 0.0, 3.0, 0.0]
+    assert found[1] == [1.0, 1.0, 3.0, 3.0]
+    assert found[2] == [0.0, 1.0, 0.0, 3.0]  # counter-clockwise
+    # the closing point of the pitch does not move its centre
+    assert found[4] == [-1.0, 0.0, -3.0, 0.0]
+
+
+def test_stadiums_read_their_outline_and_pitch_and_skip_missing_ones() -> None:
+    stadium = STADIUMS[0]
+    square = [(-0.1, -0.1), (0.1, -0.1), (0.1, 0.1), (-0.1, 0.1), (-0.1, -0.1)]
+    inner = [(x / 2, y / 2) for x, y in square]
+    elements = [way(stadium.outline[1], square), way(stadium.pitch[1], inner)]
+    bd = [
+        Footprint(3.0, square_at(120, 0, 4)),  # a light structure 20 m outside
+        Footprint(3.0, square_at(100 + ANNEX_REACH + 10, 0, 4)),  # too far
+        Footprint(12.0, square_at(0, 130, 20)),  # a building
+        Footprint(11.0, square_at(0, 0, 150)),  # the block of the stadium itself
+    ]
+    (found,) = stadiums(elements, flat, bd)
+    assert found['name'] == stadium.name and found['height'] == stadium.height
+    assert len(found['sections']) == STADIUM_SECTIONS
+    assert found['sections'][0] == [50.0, 0.0, 100.0, 0.0]
+    assert found['annexes'] == [
+        {'ring': [[118.0, -2.0], [122.0, -2.0], [122.0, 2.0], [118.0, 2.0]], 'height': 3.0}
+    ]
+    assert stadiums(elements[:1], flat, bd) == []
+
+
+def square_at(x: float, y: float, side: float) -> Polygon:
+    h = side / 2
+    return Polygon([(x - h, y - h), (x + h, y - h), (x + h, y + h), (x - h, y + h)])

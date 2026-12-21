@@ -3157,6 +3157,214 @@
       "doc": "Size of one repeat of the wall patterns (stone courses, bricks, windows)."
     }
   },
+  "stadium": {
+    "pitchColor": {
+      "value": "#7ea64e",
+      "unit": "colour",
+      "doc": "Grass of the pitch in daylight.",
+      "source": "Wikimedia Commons, File:Stade_des_Alpes_nc38.JPG (Nicolasdu38, public domain), under floodlights, #91b362, darkened to daylight"
+    },
+    "pitchStripeColor": {
+      "value": "#6e9643",
+      "unit": "colour",
+      "doc": "Darker mown stripes of the pitch."
+    },
+    "pitchLineColor": {
+      "value": "#f0f0ea",
+      "unit": "colour",
+      "doc": "White lines of the pitch."
+    },
+    "pitchLength": {
+      "value": 105,
+      "unit": "m",
+      "min": 90,
+      "max": 120,
+      "doc": "Length of the field of play inside the touchlines.",
+      "source": "FFF, Règlement des terrains et installations sportives: 105 × 68 m for the professional championships"
+    },
+    "pitchWidth": {
+      "value": 68,
+      "unit": "m",
+      "min": 45,
+      "max": 90,
+      "doc": "Width of the field of play between the touchlines.",
+      "source": "FFF, Règlement des terrains et installations sportives: 105 × 68 m for the professional championships"
+    },
+    "centreCircle": {
+      "value": 9.15,
+      "unit": "m",
+      "min": 5,
+      "max": 15,
+      "doc": "Radius of the centre circle.",
+      "source": "IFAB, Laws of the Game, Law 1 (The Field of Play)"
+    },
+    "penaltyAreaDepth": {
+      "value": 16.5,
+      "unit": "m",
+      "min": 10,
+      "max": 25,
+      "doc": "Depth of the penalty area from the goal line.",
+      "source": "IFAB, Laws of the Game, Law 1 (The Field of Play)"
+    },
+    "penaltyAreaWidth": {
+      "value": 40.32,
+      "unit": "m",
+      "min": 30,
+      "max": 50,
+      "doc": "Width of the penalty area along the goal line.",
+      "source": "IFAB, Laws of the Game, Law 1 (The Field of Play)"
+    },
+    "goalAreaDepth": {
+      "value": 5.5,
+      "unit": "m",
+      "min": 3,
+      "max": 10,
+      "doc": "Depth of the goal area from the goal line.",
+      "source": "IFAB, Laws of the Game, Law 1 (The Field of Play)"
+    },
+    "goalAreaWidth": {
+      "value": 18.32,
+      "unit": "m",
+      "min": 10,
+      "max": 25,
+      "doc": "Width of the goal area along the goal line.",
+      "source": "IFAB, Laws of the Game, Law 1 (The Field of Play)"
+    },
+    "penaltyMark": {
+      "value": 11,
+      "unit": "m",
+      "min": 8,
+      "max": 14,
+      "doc": "Distance of the penalty mark from the goal line.",
+      "source": "IFAB, Laws of the Game, Law 1 (The Field of Play)"
+    },
+    "pitchStripe": {
+      "value": 7.5,
+      "unit": "m",
+      "min": 2,
+      "max": 20,
+      "doc": "Width of one mown stripe across the pitch (14 stripes on 105 m)."
+    },
+    "pitchTexel": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.1,
+      "max": 2,
+      "doc": "Size of one pixel of the pitch drawing (HD-2D resolution of the lines)."
+    },
+    "standFront": {
+      "value": 1.2,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "Height of the first row above the pitch (the wall along the pitch)."
+    },
+    "standTop": {
+      "value": 14,
+      "unit": "m",
+      "min": 4,
+      "max": 30,
+      "doc": "Height of the top row above the pitch, under the roof.",
+      "source": "Estimated from Wikimedia Commons, File:Stade_des_Alpes_nc38.JPG (Nicolasdu38, public domain), under floodlights: the top rows at about 3/5 of the 23 m roof"
+    },
+    "standDepth": {
+      "value": 0.7,
+      "unit": "fraction",
+      "min": 0.2,
+      "max": 0.95,
+      "doc": "Where the top row stands between the edge of the pitch (0) and the outline of the stadium (1)."
+    },
+    "seatColor": {
+      "value": "#b5b5a9",
+      "unit": "colour",
+      "doc": "Light grey seats of the stands.",
+      "source": "Wikimedia Commons, File:Stade_des_Alpes_nc38.JPG (Nicolasdu38, public domain), under floodlights"
+    },
+    "seatRow": {
+      "value": 0.8,
+      "unit": "m",
+      "min": 0.4,
+      "max": 2,
+      "doc": "Depth of one row of seats: one stripe of the stands pattern.",
+      "source": "EN 13200-1, minimum row depth of 0.8 m for seats with backs"
+    },
+    "roofInner": {
+      "value": 0.12,
+      "unit": "fraction",
+      "min": 0,
+      "max": 0.6,
+      "doc": "Where the inner edge of the roof stands between the edge of the pitch (0) and the outline (1): it covers the first rows."
+    },
+    "roofInnerHeight": {
+      "value": 19,
+      "unit": "m",
+      "min": 5,
+      "max": 40,
+      "doc": "Height of the inner edge of the roof above the pitch, below its crest.",
+      "source": "Estimated from Wikimedia Commons, File:Stade_des_Alpes_nc38.JPG (Nicolasdu38, public domain), under floodlights"
+    },
+    "roofCrest": {
+      "value": 0.45,
+      "unit": "fraction",
+      "min": 0.05,
+      "max": 0.95,
+      "doc": "Where the crest of the roof (at the height of the stadium, Wikipédia FR, Stade des Alpes: height 23 m, footprint 144 × 191 m) stands across the roof, from its inner edge (0) to the outline (1)."
+    },
+    "eaveHeight": {
+      "value": 3,
+      "unit": "m",
+      "min": 0,
+      "max": 15,
+      "doc": "Height above the pitch where the glass roof comes down onto the outline: the glazed plinth below it.",
+      "source": "Estimated from Wikimedia Commons, File:Stade_des_Alpes_depuis_la_Bastille_de_Grenoble.JPG (Milky, FAL): the glass shell comes down nearly to the ground"
+    },
+    "roofRows": {
+      "value": 8,
+      "unit": "count",
+      "min": 2,
+      "max": 24,
+      "integer": true,
+      "doc": "Rows of facets across the swelling roof."
+    },
+    "roofColor": {
+      "value": "#6f8a9c",
+      "unit": "colour",
+      "doc": "Glass of the roof on its wooden purlins (\"the transparent and round shapes of the roof have been built with wood purlins and glass\", Ingerop, Grenoble stadium).",
+      "source": "Wikimedia Commons, File:Stade_des_Alpes_depuis_la_Bastille_de_Grenoble.JPG (Milky, FAL), #5a6f80 in sunlight, #9eafaf at a grazing angle"
+    },
+    "roofOpacity": {
+      "value": 0.55,
+      "unit": "fraction",
+      "min": 0.1,
+      "max": 1,
+      "doc": "Opacity of the glass roof: the stands and the pitch show through it from above."
+    },
+    "ribColor": {
+      "value": "#e8eadb",
+      "unit": "colour",
+      "doc": "Light steel arches carrying the glass roof (\"supported by a metallic frame\", Ingerop).",
+      "source": "Wikimedia Commons, File:Stade_des_Alpes_depuis_la_Bastille_de_Grenoble.JPG (Milky, FAL), brightest arches of the east end"
+    },
+    "ribEvery": {
+      "value": 2,
+      "unit": "count",
+      "min": 1,
+      "max": 12,
+      "integer": true,
+      "doc": "One steel arch every this many cross-sections of the stadium (sections every 5°)."
+    },
+    "plinthColor": {
+      "value": "#4a535c",
+      "unit": "colour",
+      "doc": "Dark glazing of the concourse under the eave of the roof.",
+      "source": "Wikimedia Commons, File:Stade_des_Alpes_depuis_la_Bastille_de_Grenoble.JPG (Milky, FAL)"
+    },
+    "annexColor": {
+      "value": "#9a968c",
+      "unit": "colour",
+      "doc": "Light structures of the BD TOPO around the stadium (2-4 m high), drawn as plain blocks instead of buildings with windows."
+    }
+  },
   "audio": {
     "splitPan": {
       "value": 0.7,
