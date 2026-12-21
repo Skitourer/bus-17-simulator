@@ -26,6 +26,7 @@ held in landscape.
   of its view, and the map shows every player.
 - Trams that run on block sections, with the signals at the switches (#247).
 - Weather chosen in the menu or drawn for the date: dry, rain or snow, with less grip, wet streets and snow on the ground (#250, #254).
+- Windscreen wipers (H key): without them the windscreen blurs in rain or snow; the blades clear only the arcs they sweep, and the side windows get wet too.
 - A full settings page for every game parameter, with resets and a JSON export / import (#246).
 - Take over any bus or tram in service by clicking it on the map (#251).
 - At the terminus of a one-player game, a scored report (points line by line, 1 to 3 stars, best score

@@ -23,6 +23,8 @@ export const PAD_BINDINGS = Object.freeze({
   // B, the back button of the gamepads: the pause screen, then the menu, like Escape (#232)
   menu: 1,
   resetView: 11,
+  // the press of the left stick, the last free button of the standard layout (16 is kept by the system)
+  wipers: 10,
 });
 
 /** @typedef {keyof typeof PAD_BINDINGS} PadAction */

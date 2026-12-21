@@ -18,6 +18,8 @@ export const BINDINGS = Object.freeze({
   indicatorRight: ['KeyE'],
   // horn of the bus, warning gong of the tram (#139)
   horn: ['KeyT'],
+  // windscreen wipers: H reads the same on AZERTY, QWERTY and QWERTZ, beside the guidance key
+  wipers: ['KeyH'],
   camera: ['KeyC'],
   resetView: ['KeyV'],
   guidance: ['KeyG'],
@@ -64,6 +66,7 @@ export const SEAT_ACTIONS = Object.freeze(
     'indicatorLeft',
     'indicatorRight',
     'horn',
+    'wipers',
     'camera',
     'resetView',
     'guidance',
@@ -89,6 +92,7 @@ export const SECOND_SEAT = /** @type {SeatBindings} */ (
     indicatorLeft: ['Comma'],
     indicatorRight: ['Period'],
     horn: ['Quote'],
+    wipers: ['BracketRight'],
     camera: ['Semicolon'],
     resetView: ['KeyL'],
     guidance: ['KeyO'],
