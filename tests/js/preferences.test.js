@@ -34,6 +34,7 @@ describe('parsePreferences', () => {
       pedestrians: 'medium',
       volume: 'medium',
       announcements: true,
+      vehicleSounds: true,
       split: 'sideBySide',
       phone: 'auto',
       keys: { accelerate: 'KeyI' },
@@ -52,6 +53,8 @@ describe('parsePreferences', () => {
     expect(parsePreferences({ volume: 'loud' }, ['fr']).volume).toBe('medium');
     expect(parsePreferences({ announcements: false }, ['fr']).announcements).toBe(false);
     expect(parsePreferences({ announcements: 'no' }, ['fr']).announcements).toBe(true);
+    expect(parsePreferences({ vehicleSounds: false }, ['fr']).vehicleSounds).toBe(false);
+    expect(parsePreferences({ vehicleSounds: 0 }, ['fr']).vehicleSounds).toBe(true);
   });
 
   it('turns the debug mode on only for a stored true', () => {

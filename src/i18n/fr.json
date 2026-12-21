@@ -108,6 +108,8 @@
     "phone_off": "Jamais",
     "announcements": "Annonces des arrêts",
     "announcementsHelp": "Une voix annonce le prochain arrêt à la fermeture des portes (voix du navigateur).",
+    "vehicleSounds": "Bruit des autres véhicules",
+    "vehicleSoundsHelp": "On entend les voitures, les bus et les trams qu'on croise ou qu'on suit, plus aigus quand ils approchent et plus graves quand ils s'éloignent (effet Doppler).",
     "keys": "Touches",
     "keysHelp": "Clique sur une action puis appuie sur sa nouvelle touche. Les flèches restent toujours actives ; Échap ouvre toujours le menu.",
     "pressKey": "Appuie sur une touche… (Échap : annuler)",
@@ -320,7 +322,7 @@
   },
   "debug": {
     "panelShort": "{fps} i/s · {calls} appels · {triangles} k triangles · {tiles} tuiles",
-    "panel": "x {x} · y {y} · s {s} m · sol {ground} m · eau {water} · {fps} i/s · {calls} appels · {triangles} k triangles · {models} modèles · {sprites} sprites · {buses} autres bus en service · {tiles} tuiles détaillées · soleil {sun}° · manipulateur {lever} · {traffic} véhicules · {walkers} piétons",
+    "panel": "x {x} · y {y} · s {s} m · sol {ground} m · eau {water} · {fps} i/s · {calls} appels · {triangles} k triangles · {models} modèles · {sprites} sprites · {buses} autres bus en service · {tiles} tuiles détaillées · soleil {sun}° · manipulateur {lever} · {traffic} véhicules · {walkers} piétons · {heard} véhicules entendus (le plus proche à {nearest} m, Doppler ×{doppler})",
     "noWater": "—",
     "keys": "<b>DEBUG</b> · <b>{keyTurbo}</b> turbo · <b>{keyNextStop} / {keyPreviousStop}</b> arrêt suivant/précédent · <b>clic carte</b> téléporter n'importe où · <b>&stress=200</b> dans l'adresse : 200 véhicules de test · <b>&at=x,y,cap</b> : départ à un point (coordonnées du panneau) · <b>&eye=x,y,hauteur,cap,plongée</b> : vol libre depuis un point de vue · <b>{keyGhost}</b> collisions · <b>{keyReport}</b> signaler un défaut · <b>{keyFly}</b> vol libre (<b>{keyMove}</b>, <b>{keyFlyUp} / {keyFlyDown}</b> monter/descendre, <b>souris</b> regarder, <b>{keyLand}</b> poser le bus) · <b>{keyEarlierLight} / {keyLaterLight}</b> lumière plus tôt / plus tard · <b>{keyDebug}</b> quitter le debug",
     "on": "Mode debug",

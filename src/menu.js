@@ -689,6 +689,15 @@ function renderSettings() {
     (announcements) => changePreferences({ announcements }),
   );
   chips(
+    $('vehicleSoundChips'),
+    [
+      { value: false, label: t('settings.off') },
+      { value: true, label: t('settings.on') },
+    ],
+    preferences.vehicleSounds,
+    (vehicleSounds) => changePreferences({ vehicleSounds }),
+  );
+  chips(
     $('debugChips'),
     [
       { value: false, label: t('settings.off') },
