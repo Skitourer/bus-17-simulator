@@ -72,6 +72,7 @@ export default defineConfig({
         'src/hd2d/views.js',
         'src/hd2d/tunnel.js',
         'src/hd2d/markings.js',
+        'src/hd2d/walk.js',
         'src/common/gamepad.js',
         'src/common/touch.js',
         'src/hd2d/tilt.js',

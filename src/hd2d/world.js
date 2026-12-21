@@ -1569,6 +1569,23 @@ export class FootprintIndex {
     }
     return false;
   }
+
+  /**
+   * Whether a disc of radius `margin` centred at (x, y) touches a footprint: the pedestrian test (#205). It has
+   * none of the 1 m tolerance of `hit`, which lets a bus graze imprecise outlines but would let a walker
+   * through a wall.
+   * @param {number} x @param {number} y @param {number} margin
+   */
+  hitWithin(x, y, margin) {
+    const C = this.C;
+    for (let cx = Math.floor((x - margin) / C); cx <= Math.floor((x + margin) / C); cx++)
+      for (let cy = Math.floor((y - margin) / C); cy <= Math.floor((y + margin) / C); cy++)
+        for (const f of this.cells.get(cx * 100000 + cy) || []) {
+          if (x < f.x0 - margin || x > f.x1 + margin || y < f.y0 - margin || y > f.y1 + margin) continue;
+          if (inside(f.ring, x, y) || edgeDist(f.ring, x, y) < margin) return true;
+        }
+    return false;
+  }
 }
 
 // ------------------------------------------------------------------ trees (billboard sprites, a single draw call)
