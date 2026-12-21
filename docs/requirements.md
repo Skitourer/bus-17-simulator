@@ -206,7 +206,8 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
   back; Esc or P opens the pause), up and down walk forward and back, left and right step aside, Shift runs;
   the gamepad's left stick walks and steps aside, its right stick looks; on a phone, a stick under the left
   thumb and a swipe on the right to look.
-- The camera stays behind the walker (third person), in front of a wall behind it.
+- The camera stays behind the walker (third person), in front of a wall behind it; C (gamepad Y, the
+  "Vue" button on a phone) switches to the eye-level view (`walk.eyeHeight`, the walker unseen) and back.
 - The cars brake for it; a bus or a tram that drives onto it pushes it aside with a warning (no game over).
 - "Replace" (R) puts it back on the nearest free sidewalk.
 - At a bus pole or along a tram platform (`walk.stopReach`), a "Prochains passages" board lists the next
@@ -219,7 +220,7 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
   on a phone; once per stop) rings the bell and lights the lamp; the passenger gets off at the next stop. On
   a tram, "Descendre" gets off at any platform. At the terminus everyone gets off. The passenger is put
   off beside the doors, never on a tram track.
-- Coming next: the eye-level view, the seated view.
+- Coming next: the seated view on board.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
 

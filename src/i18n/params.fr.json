@@ -1390,6 +1390,9 @@
   "walk.camera.maxPitch": "Mode piéton, vue à la troisième personne : angle le plus haut de la caméra que la souris atteint (on regarde le piéton d'en haut).",
   "walk.camera.fov": "Mode piéton, vue à la troisième personne : champ de vision vertical.",
   "walk.camera.near": "Mode piéton : plan de coupe proche de la caméra, si près du piéton qu'un mur voisin n'est pas coupé.",
+  "walk.camera.firstPersonFov": "Mode piéton, vue à hauteur des yeux : champ de vision vertical, plus large que derrière le piéton pour garder le trottoir à ses pieds en vue.",
+  "walk.camera.eyeMinPitch": "Mode piéton, vue à hauteur des yeux : jusqu'où la souris fait lever les yeux (négatif : au-dessus de l'horizon), pour voir le haut des immeubles.",
+  "walk.camera.eyeMaxPitch": "Mode piéton, vue à hauteur des yeux : jusqu'où la souris fait baisser les yeux, pour voir le sol aux pieds du piéton.",
   "walk.camera.groundClearance": "Mode piéton : la caméra ne descend jamais plus bas que cette hauteur au-dessus du sol.",
   "walk.camera.mouseSensitivity": "Mode piéton : rotation du cap et de la caméra pour chaque pixel de déplacement de la souris capturée.",
   "walk.camera.touchSensitivity": "Mode piéton sur écran tactile : rotation du cap et de la caméra pour chaque pixel de glissement du doigt sur la zone de regard.",
@@ -1397,5 +1400,6 @@
   "walk.camera.wallMargin": "Mode piéton : la caméra s'arrête à cette distance devant un mur situé derrière le piéton.",
   "walk.camera.rayStep": "Mode piéton : distance entre deux points essayés sur la ligne du piéton à la caméra pour trouver un mur.",
   "walk.stopReach": "Mode piéton : le tableau des prochains passages d'un arrêt s'affiche quand le piéton se tient à moins de cette distance de l'endroit où ses bus ou ses trams s'arrêtent (le long de tout le véhicule arrêté, donc tout le quai d'un tram compte).",
+  "walk.eyeHeight": "Mode piéton, vue à hauteur des yeux (C) : hauteur de l'œil au-dessus des pieds du piéton.",
   "walk.startBehind": "Mode piéton : au départ, le piéton se tient à cette distance avant l'endroit où l'on attend à son arrêt (le milieu de l'abri), du côté d'où viennent les véhicules, face à l'arrêt : hors du toit de l'abri (un abri de bus mesure 4,8 m), avec l'arrêt et son véhicule en vue."
 }

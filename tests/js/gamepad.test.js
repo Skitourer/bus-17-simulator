@@ -165,11 +165,15 @@ describe('bindings', () => {
     expect(padConflict(PAD_BINDINGS, 'stopRequest', PAD_BINDINGS.doors)).toBe('doors');
     // a driving action only, on a button of its own: shared too
     expect(padConflict(PAD_BINDINGS, 'stopRequest', PAD_BINDINGS.guidance)).toBeNull();
-    const moved = padBindingsWith({ stopRequest: PAD_BINDINGS.camera });
-    expect(padChanges(null, pad({ [PAD_BINDINGS.camera]: 1 }), moved).pressed).toEqual([
-      'camera',
+    const moved = padBindingsWith({ stopRequest: PAD_BINDINGS.guidance });
+    expect(padChanges(null, pad({ [PAD_BINDINGS.guidance]: 1 }), moved).pressed).toEqual([
+      'guidance',
       'stopRequest',
     ]);
+  });
+
+  it('keeps the stop request off the camera button, which the pedestrian uses for its eye-level view', () => {
+    expect(padConflict(PAD_BINDINGS, 'stopRequest', PAD_BINDINGS.camera)).toBe('camera');
   });
 
   it('names the buttons as printed on an Xbox gamepad', () => {

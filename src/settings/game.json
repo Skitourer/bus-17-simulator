@@ -10083,6 +10083,14 @@
       "max": 5,
       "doc": "Pedestrian mode: highest drop the walker steps down; a deeper one (the side of a bridge deck, the top of a terrace wall) stops it, so it never falls off a bridge."
     },
+    "eyeHeight": {
+      "value": 1.6,
+      "unit": "m",
+      "min": 1,
+      "max": 2.2,
+      "doc": "Pedestrian mode, eye-level view (C): height of the eye above the walker's feet.",
+      "source": "Eye height of a standing adult: the stature (about 1.70 m) less some 0.12 m"
+    },
     "look": {
       "value": 3,
       "unit": "index",
@@ -10184,6 +10192,28 @@
         "min": 0.05,
         "max": 1,
         "doc": "Pedestrian mode: near clipping plane of the camera, so close to the walker that a nearby wall is not cut away."
+      },
+      "firstPersonFov": {
+        "value": 70,
+        "unit": "°",
+        "min": 40,
+        "max": 100,
+        "doc": "Pedestrian mode, eye-level view: vertical field of view, wider than behind the walker so that the sidewalk at its feet stays in view.",
+        "source": "Usual first-person games, 60 to 75° vertical"
+      },
+      "eyeMinPitch": {
+        "value": -1.2,
+        "unit": "rad",
+        "min": -1.5,
+        "max": 0,
+        "doc": "Pedestrian mode, eye-level view: how far up the mouse looks (negative: above the horizon), to see the tops of the buildings."
+      },
+      "eyeMaxPitch": {
+        "value": 1.2,
+        "unit": "rad",
+        "min": 0,
+        "max": 1.5,
+        "doc": "Pedestrian mode, eye-level view: how far down the mouse looks, to see the ground at the walker's feet."
       },
       "groundClearance": {
         "value": 0.4,

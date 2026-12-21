@@ -43,7 +43,7 @@ const WALK_ONLY = Object.freeze(/** @type {PadAction[]} */ (['stopRequest']));
 
 /** Actions of the driver that the pedestrian also has: no walking action shares their button. */
 const SHARED = Object.freeze(
-  /** @type {PadAction[]} */ (['doors', 'map', 'pause', 'menu', 'resetView', 'replace']),
+  /** @type {PadAction[]} */ (['doors', 'camera', 'map', 'pause', 'menu', 'resetView', 'replace']),
 );
 
 /**
