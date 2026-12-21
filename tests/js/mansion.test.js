@@ -20,9 +20,11 @@ describe('cartouche', () => {
 });
 
 describe('insideMansion', () => {
+  /** @type {import('../../src/hd2d/mansion.js').MansionData[]} */
   const mansions = [
     {
       name: 'Hôtel fictif',
+      facade: 'render',
       outline: [
         [0, 0],
         [10, 0],
@@ -56,7 +58,8 @@ describe('storeyRows', () => {
     twoStoreySill: 7.3,
     twoStoreyHeight: 3.9,
   };
-  it('draws the ground floor and two storeys over it, or one higher storey', () => {
+  it('draws the ground floor alone, with one higher storey over it, or with two storeys', () => {
+    expect(storeyRows(p, 1)).toEqual([[1.4, 2.9]]);
     expect(storeyRows(p, 3)).toEqual([
       [1.4, 2.9],
       [5.7, 3.6],

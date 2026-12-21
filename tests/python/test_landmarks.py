@@ -26,6 +26,7 @@ from landmarks import (
     Mansion,
     RoundTower,
     Wing,
+    as_way,
     centroid,
     church_frame,
     churches,
@@ -465,7 +466,7 @@ def test_a_mansion_over_a_road_is_refused_and_its_faces_name_nodes_of_its_way(
 
 
 def test_the_hotel_de_lesdiguieres_has_its_garden_block_its_wings_and_its_tower() -> None:
-    (hotel,) = MANSIONS
+    hotel = MANSIONS[0]
     assert hotel.osm == ('way', 32521582)
     assert hotel.eave == 16.8
     # the pavilions at both ends of the garden block rise over the roof between them
@@ -505,3 +506,85 @@ def test_no_dormer_stands_on_a_hip() -> None:
     south = sorted(d['at'][0] for d in found['dormers'] if d['at'][1] == 0)
     # the first one, 3.1 m from the west end, would reach over the hip rising from it
     assert south == pytest.approx([9.2, 15.4, 21.6, 27.8, 33.9], abs=0.06)
+
+
+def courtyard_relation(ident: int) -> dict[str, Any]:
+    """A fictitious multipolygon: a block 40 x 30 m (nodes 1 to 4 counter-clockwise from the south-west)
+    round a court 10 x 10 m in its middle."""
+    corners = {1: (0, 0), 2: (40, 0), 3: (40, 30), 4: (0, 30)}
+    outer = [corners[n] for n in (1, 2, 3, 4, 1)]
+    court = [(15, 10), (25, 10), (25, 20), (15, 20), (15, 10)]
+
+    def member(points: list[tuple[int, int]]) -> list[dict[str, float]]:
+        return [{'lat': y / 1000, 'lon': x / 1000} for x, y in points]
+
+    return {
+        'type': 'relation',
+        'id': ident,
+        'tags': {'type': 'multipolygon', 'building': 'public'},
+        'members': [
+            {'type': 'way', 'ref': 11, 'role': 'outer', 'geometry': member(outer), 'nodes': [1, 2, 3, 4, 1]},
+            {'type': 'way', 'ref': 12, 'role': 'inner', 'geometry': member(court), 'nodes': [5, 6, 7, 8, 5]},
+        ],
+    }
+
+
+COURTYARD = Mansion(
+    'Préfecture fictive',
+    ('relation', 20),
+    12.0,
+    (Wing((1, 2), 10.0, 17.0, dormers=3, storeys=2), Wing((3, 4), 10.0, 17.0, storeys=2)),
+    facade='ashlar',
+)
+
+
+def test_a_mansion_round_a_court_leaves_it_open() -> None:
+    element = as_way(courtyard_relation(20))
+    # the BD TOPO block round the court is the mansion itself, not a neighbour its roofs keep off
+    block = Footprint(
+        16.0, Polygon([(0, 0), (40, 0), (40, 30), (0, 30)], [[(15, 10), (25, 10), (25, 20), (15, 20)]])
+    )
+    found = mansion_record(COURTYARD, element, flat, [block])
+    assert found['facade'] == 'ashlar'
+    court = Polygon([(15, 10), (25, 10), (25, 20), (15, 20)])
+    # walls round the outline and round the court, the court left out of the flat tops and of the roofs
+    lengths = sorted(round(LineString(w['line']).length) for w in found['walls'])
+    assert sum(lengths) == 140 + 40
+    assert all(len(top['holes']) <= 1 for top in found['tops'])
+    assert sum(Polygon(top['ring'], top['holes']).area for top in found['tops']) == pytest.approx(1200 - 100)
+    assert all(
+        Polygon([(x, y) for x, y, _ in face]).intersection(court).area < 0.01 for face in found['roofs']
+    )
+    assert found['roofs'] and len(found['dormers']) == 3
+    # the slopes cut at the court rise over the eaves: walls close them
+    assert any(court.exterior.distance(ShapelyPoint(q[0][:2])) < 0.1 for q in found['closing'])
+    with pytest.raises(ValueError, match='one outer way'):
+        relation = courtyard_relation(20)
+        relation['members'][1]['role'] = 'outer'
+        as_way(relation)
+
+
+def test_a_driveway_may_end_at_a_door_of_a_mansion_but_not_run_into_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr('landmarks.MANSIONS', (COURTYARD,))
+    elements = [courtyard_relation(20)]
+    # a 4 m service road ending on the north facade, its round end 2 m into the outline
+    door = LineString([(20, 40), (20, 30)]).buffer(2.0)
+    (found,) = mansions(elements, flat, [], door)
+    assert found['name'] == 'Préfecture fictive'
+    with pytest.raises(ValueError, match='road'):
+        mansions(elements, flat, [], LineString([(20, 40), (20, 27)]).buffer(2.0))
+
+
+def test_the_prefecture_has_its_palace_its_portal_range_and_its_end_building() -> None:
+    prefecture = MANSIONS[-1]
+    assert prefecture.osm == ('relation', 53331)
+    assert prefecture.facade == 'ashlar'
+    # the pavilions and the avant-corps rise over the ranges of the palace
+    palace, middle, west, east = prefecture.wings[:4]
+    assert palace.ridge < min(middle.ridge, west.ridge, east.ridge)
+    # the portal range is the one low wing, of one storey
+    low = [w for w in prefecture.wings if w.eave is not None]
+    assert [(w.eave, w.storeys) for w in low] == [(8.0, 1)]
+    assert all(w.ridge > (w.eave or prefecture.eave) for w in prefecture.wings)
