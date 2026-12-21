@@ -5707,7 +5707,15 @@
       "min": 1,
       "max": 20,
       "integer": true,
-      "doc": "Spoken announcements (#233): the line and its direction are said on leaving the first stop, then on leaving every this many stops; the next stop is said at every stop."
+      "doc": "Spoken announcements (#233): the line and its direction are said with the announcement of the second stop, then with every this many stops; the next stop is announced for every stop."
+    },
+    "share": {
+      "value": 0.5,
+      "unit": "share",
+      "min": 0,
+      "max": 0.95,
+      "doc": "Where the next stop is announced (spoken and shown), as a share of the way from the stop left to the next one: 0.5 halfway, 0 on leaving the stop; once per stop, doors closed.",
+      "source": "Owner's request (2026-12-21): the announcement comes between the two stops, halfway, as on board"
     }
   },
   "loadingBus": {

@@ -107,6 +107,7 @@ import { Mixer, SoundPlayer } from './audio.js';
 import { Kind } from './passingSounds.js';
 import { PassingVoices } from './passingVoices.js';
 import {
+  announceDue,
   announcesDirection,
   doorSound,
   masterGain,
@@ -1363,6 +1364,7 @@ function startService(one, k) {
   const dayType = dayTypeOn(one.line.calendar, timetableDay);
   const demand = one.track.stops.map((stop) => demandFactor(S.demand, dayType, one.sched(stop)));
   const plan = drawService(one.track.stops.length, seed, S.gameplay, S.passengers, one.isTram, demand);
+  one.announced = -1;
   // people get off and on through every door of a tram, through the front door of a bus
   one.service = new StopService(
     one.track.stops,
@@ -1917,7 +1919,8 @@ function drivePlayer(dt) {
   const inp = player.input;
   const wasClosed = player.doors.closed;
   player.doors.update(dt);
-  if (!wasClosed && player.doors.closed) announceNextStop();
+  if (!wasClosed && player.doors.closed && !player.track.stops[player.service.next]) announceNextStop();
+  announceHalfway();
   const doorNoise = doorSound(player.soundDoors, player.doors.state);
   if (doorNoise) sound().doors(doorNoise);
   player.soundDoors = player.doors.state;
@@ -2162,6 +2165,38 @@ function showIndicators() {
   if (on !== player.blinkWasOn && (on || player.indicators.side))
     sound().tick(S.indicators.tickHz, S.indicators.tickGain);
   player.blinkWasOn = on;
+}
+
+/**
+ * Where the stops and the vehicle front are along the route, as the SAE measures them: a tram along its
+ * track (before the start of its route, the route gives no distance), a bus along its route.
+ */
+function stopDistances() {
+  const along = player.isTram
+    ? /** @param {number} i */ (i) => player.tramStopList[i].front
+    : /** @param {number} i */ (i) => player.track.stops[i].s;
+  const front = player.isTram
+    ? player.tramFront
+    : player.progress + player.shape.bodyLength - player.shape.rearOverhang;
+  return { along, front };
+}
+
+/** The next stop announced halfway from the stop left (owner, 2026-12-21), once, doors closed. */
+function announceHalfway() {
+  const next = player.service.next;
+  if (!player.doors.closed || !player.track.stops[next]) return;
+  const { along, front } = stopDistances();
+  const due = announceDue({
+    index: next,
+    announced: player.announced,
+    from: next > 0 ? along(next - 1) : null,
+    to: along(next),
+    front,
+    share: S.announcements.share,
+  });
+  if (!due) return;
+  player.announced = next;
+  announceNextStop();
 }
 
 function announceNextStop() {
@@ -2729,13 +2764,7 @@ function playerHud() {
   if (st) {
     player.hud.saeStop.textContent = st.name;
     const next = player.service.next;
-    // a tram measures along its track: before the start of its route, the route gives no distance
-    const along = player.isTram
-      ? /** @param {number} i */ (i) => player.tramStopList[i].front
-      : /** @param {number} i */ (i) => player.track.stops[i].s;
-    const front = player.isTram
-      ? player.tramFront
-      : player.progress + player.shape.bodyLength - player.shape.rearOverhang;
+    const { along, front } = stopDistances();
     const remaining = along(next) - front;
     const d = Math.max(0, remaining);
     player.hud.saeDist.textContent =
