@@ -144,7 +144,7 @@
     "pageTitle": "Tous les paramètres – Bus Grenoble",
     "title": "Tous les paramètres du jeu",
     "warningTitle": "Attention : ces réglages peuvent casser le jeu",
-    "warning": "Chaque valeur du fichier de paramètres du jeu peut être changée ici, dans ses bornes. Certaines combinaisons rendent la conduite impossible ou empêchent le jeu de démarrer. Les changements s'appliquent à la prochaine partie ; « Tout remettre par défaut » restaure les valeurs d'origine. Les descriptions viennent du fichier, en anglais.",
+    "warning": "Chaque valeur du fichier de paramètres du jeu peut être changée ici, dans ses bornes. Certaines combinaisons rendent la conduite impossible ou empêchent le jeu de démarrer. Les changements s'appliquent à la prochaine partie ; « Tout remettre par défaut » restaure les valeurs d'origine. Les descriptions sont dans la langue du jeu ; celles qui ne sont pas encore traduites restent en anglais, comme dans le fichier.",
     "search": "Chercher un paramètre (nom ou description)",
     "onlyChanged": "Seulement les valeurs modifiées",
     "summary": "{total} paramètres, {count} modifiés",
