@@ -424,14 +424,14 @@ function placeRooms(first, others, rooms) {
   });
 }
 
-/** @type {THREE.SpriteMaterial | null} glow of a flashing headlight, shared by every tram */
+/** @type {THREE.SpriteMaterial | null} glow of a flashing headlight, shared by every tram and bus */
 let haloMaterial = null;
 
 /**
- * The glow of one headlight while the tram greets the player: a soft disc, added to the light behind it.
- * @param {Settings} S
+ * The glow of one headlight while a tram or a bus greets the player: a soft disc, added to the light behind it.
+ * @param {Settings['tramGreeting']} p
  */
-function headlightHalo(S) {
+export function headlightHalo(p) {
   if (!haloMaterial) {
     const c = document.createElement('canvas');
     c.width = c.height = 32;
@@ -444,14 +444,14 @@ function headlightHalo(S) {
     g.fillRect(0, 0, 32, 32);
     haloMaterial = new THREE.SpriteMaterial({
       map: new THREE.CanvasTexture(c),
-      color: S.tramGreeting.haloColor,
+      color: p.haloColor,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
     });
   }
   const halo = new THREE.Sprite(haloMaterial);
-  halo.scale.setScalar(S.tramGreeting.haloSize);
+  halo.scale.setScalar(p.haloSize);
   halo.visible = false;
   return halo;
 }
@@ -469,7 +469,7 @@ function headlightHalos(S, length) {
   const up = 0.3 + (car.bodyHeight - 0.3) * (1 - 46.5 / rows);
   const across = car.bodyWidth / 2 - (5.5 / columns) * car.bodyWidth;
   return [-across, across].map((z) => {
-    const halo = headlightHalo(S);
+    const halo = headlightHalo(S.tramGreeting);
     halo.position.set(length + 0.15, up, z);
     return halo;
   });

@@ -5,6 +5,7 @@ import {
   flashLevel,
   greetingGain,
   headOn,
+  mayGreet,
   newGreetings,
   newGreetingState,
 } from '../../src/hd2d/greeting.js';
@@ -61,13 +62,39 @@ describe('newGreetings', () => {
     expect(newGreetings(state, ['a'], P.tramCooldown + 1, P)).toEqual(['a']);
   });
 
-  it('lets a convoy greet once, and stays quiet when switched off', () => {
+  it('lets a convoy greet once', () => {
     const state = newGreetingState();
     expect(newGreetings(state, ['a', 'b'], 0, P)).toEqual(['a']);
     expect(newGreetings(state, ['a', 'b', 'c'], 1, P)).toEqual([]);
     expect(newGreetings(state, ['d'], P.playerCooldown + 1, P)).toEqual(['d']);
-    const off = newGreetingState();
-    expect(newGreetings(off, ['a'], 0, { ...P, enabled: 0 })).toEqual([]);
+  });
+
+  it('lets a bus and a tram met together greet once, like a convoy', () => {
+    const state = newGreetingState();
+    expect(newGreetings(state, ['tram', 'bus'], 0, P)).toEqual(['tram']);
+    expect(newGreetings(state, ['bus'], P.playerCooldown - 1, P)).toEqual([]);
+  });
+});
+
+describe('mayGreet', () => {
+  const ON = { trams: 1, buses: 1 };
+  const bus17 = { tram: false, line: '17' };
+
+  it('lets every tram greet, a bus or a tram driver', () => {
+    expect(mayGreet({ tram: true, line: 'A' }, bus17, ON)).toBe(true);
+    expect(mayGreet({ tram: true, line: 'B' }, { tram: true, line: 'A' }, ON)).toBe(true);
+  });
+
+  it('lets a bus greet a bus driver of its own line only', () => {
+    expect(mayGreet({ tram: false, line: '17' }, bus17, ON)).toBe(true);
+    expect(mayGreet({ tram: false, line: '18' }, bus17, ON)).toBe(false);
+    expect(mayGreet({ tram: false, line: 'A' }, { tram: true, line: 'A' }, ON)).toBe(false);
+  });
+
+  it('stays quiet when switched off, each kind on its own', () => {
+    expect(mayGreet({ tram: true, line: 'A' }, bus17, { trams: 0, buses: 1 })).toBe(false);
+    expect(mayGreet({ tram: false, line: '17' }, bus17, { trams: 0, buses: 1 })).toBe(true);
+    expect(mayGreet({ tram: false, line: '17' }, bus17, { trams: 1, buses: 0 })).toBe(false);
   });
 });
 

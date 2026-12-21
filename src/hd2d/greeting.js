@@ -1,7 +1,8 @@
 // @ts-check
 /**
  * Oncoming trams greet the player (asked by the owner): a tram of the traffic that meets the player's vehicle
- * head-on flashes its headlights twice and sounds its gong, once per encounter. Pure logic.
+ * head-on flashes its headlights twice and sounds its gong, once per encounter. The buses of the player's own
+ * line greet a bus driver the same way, with the headlights only (owner's decision, 2026-12-21). Pure logic.
  */
 
 /** @typedef {import('../settings/settings.js').Settings['tramGreeting']} GreetingSettings */
@@ -51,7 +52,7 @@ export function newGreetings(state, meetingNow, now, p) {
   /** @type {string[]} */
   const greet = [];
   for (const key of meeting) {
-    if (state.meeting.has(key) || !p.enabled) continue;
+    if (state.meeting.has(key)) continue;
     if (now - (state.greeted.get(key) ?? -Infinity) < p.tramCooldown) continue;
     if (now - state.last < p.playerCooldown) continue;
     state.greeted.set(key, now);
@@ -60,6 +61,18 @@ export function newGreetings(state, meetingNow, now, p) {
   }
   state.meeting = meeting;
   return greet;
+}
+
+/**
+ * Whether a vehicle of the traffic greets a player at all, each kind with its own switch: a tram greets every
+ * player (#273), a bus of the fleet only a player driving a bus of the same line (owner's decision,
+ * 2026-12-21: colleagues of the same line greet each other).
+ * @param {{tram: boolean, line: string}} vehicle @param {{tram: boolean, line: string}} player
+ * @param {{trams: number, buses: number}} enabled switches, 1 on and 0 off
+ */
+export function mayGreet(vehicle, player, enabled) {
+  if (vehicle.tram) return enabled.trams === 1;
+  return enabled.buses === 1 && !player.tram && vehicle.line === player.line;
 }
 
 /**

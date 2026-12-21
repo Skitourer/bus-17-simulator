@@ -7134,6 +7134,16 @@
       "max": 500
     }
   },
+  "busGreeting": {
+    "enabled": {
+      "value": 1,
+      "unit": "switch",
+      "doc": "1: the oncoming buses of the player's own line greet a bus driver with a headlight flash, under the rules of tramGreeting (distance, cooldowns, flash), without the gong; 0: they do not (owner's decision, 2026-12-21).",
+      "min": 0,
+      "max": 1,
+      "integer": true
+    }
+  },
   "trams": {
     "otherTramsDrawn": {
       "value": 8,
