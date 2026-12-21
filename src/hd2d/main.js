@@ -3601,7 +3601,8 @@ function showControls(/** @type {boolean} */ pad) {
  */
 function showHelp(pad) {
   const help = $('keys');
-  // a tram cannot leave its rails: no key to put it back on the route, nor a route guidance to show
+  // a tram cannot leave its rails: no key to put it back on the route, nor a route guidance to show; it
+  // has no turn signals either (owner, 2026-12-21)
   const kind = walker ? 'walk' : player.isTram ? 'tram' : '';
   const solo = kind ? `game.${kind}${pad ? 'PadKeys' : 'Keys'}` : pad ? 'game.padKeys' : 'game.keys';
   help.dataset.i18nHtml = players.length > 1 ? 'game.seatKeys' : solo;
@@ -3871,8 +3872,8 @@ function runAction(action, repeat) {
     if (repeat) return true;
     player.wipers.press();
     toast(t('toast.wipers_' + player.wipers.mode));
-  } else if (action === 'indicatorLeft') player.indicators.press('left');
-  else if (action === 'indicatorRight') player.indicators.press('right');
+  } else if (action === 'indicatorLeft' && !player.isTram) player.indicators.press('left');
+  else if (action === 'indicatorRight' && !player.isTram) player.indicators.press('right');
   else if (action === 'map') minimap.cycleSize();
   else if (action === 'pause') setPause(!paused);
   else if (action === 'menu') {
