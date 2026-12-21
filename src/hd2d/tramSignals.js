@@ -15,7 +15,7 @@
  * @property {number} clear distance along the track that the back of the tram must pass to clear the
  * junction (m) @property {number} group signal group of the junction
  * @property {number} x @property {number} y foot of the signal pole (m) @property {number} h heading of the
- * track there (rad)
+ * track there (rad) @property {number} z height of the rail there (m): on a bridge the pole stands on the deck
  */
 
 /**
@@ -85,7 +85,7 @@ export function tramStopLines(rail, junctions, setback, rejoin) {
         if (last && enter - last.clear < rejoin) last.clear = i * rail.step;
         else {
           const pole = rail.pos(enter, setback);
-          last = { s: enter, clear: i * rail.step, group, x: pole.x, y: pole.y, h: pole.h };
+          last = { s: enter, clear: i * rail.step, group, x: pole.x, y: pole.y, h: pole.h, z: pole.z };
           out.push(last);
         }
       }

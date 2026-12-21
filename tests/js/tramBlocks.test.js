@@ -191,7 +191,7 @@ describe('gridlock safeguard (#237)', () => {
     return {
       count: n,
       zones: 0,
-      signals: Array.from({ length: n }, (_, k) => ({ block: (k + 1) % n, x: 0, y: 0, h: 0 })),
+      signals: Array.from({ length: n }, (_, k) => ({ block: (k + 1) % n, x: 0, y: 0, h: 0, z: 0 })),
       routes: Array.from({ length: n }, (_, k) => ({
         spans: [
           { s0: 0, s1: 100, block: k },

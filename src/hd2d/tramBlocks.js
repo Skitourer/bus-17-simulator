@@ -23,7 +23,7 @@ import { projectOnTrack } from './fleet.js';
 
 /** @typedef {{s0: number, s1: number, block: number}} BlockSpan a block along a route (m) */
 /** @typedef {{s: number, block: number, signal: number}} BlockEntry a block signal along a route (m) */
-/** @typedef {{block: number, x: number, y: number, h: number}} BlockSignal pole of a block signal */
+/** @typedef {{block: number, x: number, y: number, h: number, z: number}} BlockSignal pole of a block signal, at the height of its rail */
 
 /**
  * @typedef {object} BlockLayout
@@ -142,7 +142,7 @@ export function buildBlocks(tracks, routes, cuts, p, tram) {
           let signal = signalIds.get(key);
           if (signal === undefined) {
             const pole = rail.pos(s, tram.setback);
-            signal = signals.push({ block: part.block, x: pole.x, y: pole.y, h: pole.h }) - 1;
+            signal = signals.push({ block: part.block, x: pole.x, y: pole.y, h: pole.h, z: pole.z }) - 1;
             signalIds.set(key, signal);
           }
           entries.push({ s, block: part.block, signal });

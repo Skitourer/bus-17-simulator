@@ -942,7 +942,7 @@ async function load() {
     ],
     S.tramSignals.poleMerge,
   );
-  tramSignalLook = new TramSignalLook(scene, signalHeads, (x, y) => hf.h(x, y), {
+  tramSignalLook = new TramSignalLook(scene, signalHeads, {
     poleHeight: S.signals.poleHeight,
     headSize: S.tramSignals.headSize,
   });
