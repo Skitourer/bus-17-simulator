@@ -15,9 +15,10 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
-from shapely import LineString, union_all
+from shapely import LineString, STRtree, union_all
 from shapely import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
+from shapely.ops import substring
 from shapes import BoolArray, FloatArray, coordinates, distances, interpolate, points
 from streets import (
     BANK,
@@ -54,6 +55,10 @@ TIE_CROSSING = 0.87  # cosine of the smallest angle between a track and a road i
 # m: a road crossed more than this below or above the track passes under or over it (a bridge deck stands at
 # least overpasses.CLEARANCE, 5.55 m, above the road below): the track is not tied to it (#164)
 TIE_CROSSING_STEP = 3.0
+# m from the end of a road bridge deck that meets a ground road over which a ground-level track crossing
+# the deck takes its height (end_decks): the OSM bridges begin 6 to 9 m before the track at Gieres, and a
+# 45 degree crossing of a 10 m wide deck reaches 14 m farther
+DECK_END_TIE = 25.0
 # a track running along a road within BESIDE_GAP m of its carriageway lies at the road height, up to
 # BESIDE_STEP m above or below it: the terrain model catches the foot of a slope or a cliff beside the road
 # and raised the track over it on a wall (#166: line E along the N481, at the height of the expressway behind
@@ -111,6 +116,43 @@ def track_nodes(edges: Sequence[RoadEdge], terrain: TerrainGrid) -> tuple[list[P
     return natural, node_heights(edges, natural)
 
 
+@dataclass(frozen=True)
+class EndDecks:
+    """The end parts of road bridge decks that a ground-level track may cross (end_decks)."""
+
+    lines: list[LineString]
+    profiles: list[Profile]
+    tree: STRtree
+
+    def heights(self, xs: FloatArray, ys: FloatArray) -> FloatArray:
+        """Height of the highest end part over every point, NaN where there is none."""
+        out = np.full(len(xs), np.nan)
+        i, j = self.tree.query(points(xs, ys), predicate='intersects')
+        for k, d in zip(map(int, i), map(int, j), strict=True):
+            z = self.profiles[d].at(self.lines[d].project(ShapelyPoint(float(xs[k]), float(ys[k]))))
+            out[k] = z if np.isnan(out[k]) else max(out[k], z)
+        return out
+
+
+def end_decks(decks: Sequence[tuple[RoadEdge, Profile]], ground_nodes: set[int]) -> EndDecks:
+    """The parts of the road bridge decks within DECK_END_TIE m of an end that meets a ground road. An OSM
+    bridge begins a few metres before the ground-level track that crosses the road at grade (Gieres, line B):
+    the deck end stood 1.2 m over the track, and the tram caught it, rolled and dropped off it. A track
+    crossing such a part is tied to its height like to a road; a deck farther than TIE_CROSSING_STEP above
+    the track passes over it."""
+    lines: list[LineString] = []
+    profiles: list[Profile] = []
+    areas: list[BaseGeometry] = []
+    for e, p in decks:
+        line = LineString(e.coords)
+        for node, start, end in ((e.a, 0.0, DECK_END_TIE), (e.b, line.length - DECK_END_TIE, line.length)):
+            if node in ground_nodes:
+                lines.append(line)
+                profiles.append(p)
+                areas.append(substring(line, max(start, 0.0), min(end, line.length)).buffer(e.width / 2))
+    return EndDecks(lines, profiles, STRtree(areas))
+
+
 def track_profiles(
     edges: Sequence[RoadEdge],
     terrain: TerrainGrid,
@@ -118,11 +160,14 @@ def track_profiles(
     on_roads: BaseGeometry,
     fixed: dict[int, float] | None = None,
     beside: BaseGeometry | None = None,
+    untied: dict[int, float] | None = None,
+    end_decks: EndDecks | None = None,
 ) -> list[Profile]:
     """Heights along the tracks: natural profiles, double tracks at a common height, tied at the switches
     and to the `fixed` node heights (the ends of the bridge decks), then to the roads they run on (`on_roads`:
     the carriageway and the flat sidewalk beside it) or along (`beside`: within BESIDE_GAP m of the
-    carriageway, away from the deck ends), the two tracks of a double track alike."""
+    carriageway, away from the deck ends), the two tracks of a double track alike; tied to no road within
+    `untied` m of a node (raised_deck_ends); at the height of the `end_decks` over them."""
     natural, nodes = track_nodes(edges, terrain)
     nodes |= fixed or {}
     deck_ends = end_points(edges, set(fixed or {}))
@@ -143,19 +188,41 @@ def track_profiles(
         road = np.zeros_like(p.s)
         if near.any():
             road[near] = roads.heights(xs[near], ys[near])
-            rx, ry = roads.directions(xs[near], ys[near])
-            ax, ay = coordinates(interpolate(line, np.maximum(p.s[near] - 1.0, 0.0)))
-            bx, by = coordinates(interpolate(line, p.s[near] + 1.0))
-            norm = np.maximum(np.hypot(bx - ax, by - ay), 1e-9)
-            crossing = np.abs(rx * (bx - ax) / norm + ry * (by - ay) / norm) < TIE_CROSSING
+            crossing = crosses(line, p.s[near], roads, xs[near], ys[near])
             step = np.abs(road[near] - tied.z[near])
             near[near] = np.where(
                 on_road[near],
                 (crossing & (step <= TIE_CROSSING_STEP)) | (step <= TIE_STEP),
                 ~crossing & (step <= BESIDE_STEP),
             )
-        out.append(tied_to_roads(tied, near, road))
+        if end_decks is not None:
+            deck = end_decks.heights(xs, ys)
+            on_deck = ~np.isnan(deck) & (np.abs(deck - tied.z) <= TIE_CROSSING_STEP)
+            road = np.where(on_deck, deck, road)
+            near |= on_deck
+        free = untied_share(e, p.s, untied or {})
+        roads_tied = tied_to_roads(tied, near & (free == 1), road)
+        out.append(Profile(p.s, tied.z + (roads_tied.z - tied.z) * free))
     return [limit_grade(p, TRACK_GRADE_MAX) for p in shared_ties(edges, before, out)]
+
+
+def crosses(line: LineString, s: FloatArray, roads: RoadHeights, xs: FloatArray, ys: FloatArray) -> BoolArray:
+    """Samples (`s` along `line`, at xs, ys) where the track crosses its road at over about 30 degrees."""
+    rx, ry = roads.directions(xs, ys)
+    ax, ay = coordinates(interpolate(line, np.maximum(s - 1.0, 0.0)))
+    bx, by = coordinates(interpolate(line, s + 1.0))
+    norm = np.maximum(np.hypot(bx - ax, by - ay), 1e-9)
+    return np.asarray(np.abs(rx * (bx - ax) / norm + ry * (by - ay) / norm) < TIE_CROSSING)
+
+
+def untied_share(e: RoadEdge, s: FloatArray, reach: dict[int, float]) -> FloatArray:
+    """Share of the road ties kept at every sample of `e`: none at an end node with a `reach`, all of them
+    beyond it, linear in between, so that the track meets the deck end at its height."""
+    share = np.ones_like(s)
+    for node, d in ((e.a, s), (e.b, s[-1] - s)):
+        if reach.get(node, 0.0) > 0:
+            share = np.minimum(share, np.clip(d / reach[node], 0.0, 1.0))
+    return share
 
 
 def end_points(edges: Sequence[RoadEdge], nodes: set[int]) -> FloatArray:
@@ -408,3 +475,52 @@ def deck_ends(bridges: TramBridges, profiles: Sequence[Profile]) -> dict[int, fl
         node - TRAM_NODE_OFFSET: float(profiles[deck].z[0] if at_start else profiles[deck].z[-1])
         for node, (deck, at_start) in bridges.ends.items()
     }
+
+
+def raised_deck_ends(
+    edges: Sequence[RoadEdge],
+    natural: Sequence[Profile],
+    nodes: dict[int, float],
+    bridges: TramBridges,
+    roads: RoadHeights,
+    on_roads: BaseGeometry,
+) -> tuple[dict[int, float], dict[int, float]]:
+    """(node heights, reach). A deck end took the natural height of its node, on the slope of a river bank
+    below the quay, and the track, held at 8 % (TRACK_GRADE_MAX), passed 1.2 m under the quay road it
+    crosses at grade 15 to 20 m on: every deck end rises to at least the height of every road crossed within
+    TIE_LENGTH m of it by a track leaving it, minus TRACK_GRADE_MAX x the distance along the track, all the
+    tracks at one deck end alike. `reach`: for every node so raised, the distance of the crossing that
+    raised it; the track is tied to no road nearer to the deck end (the roads beside a bridge abutment slope
+    down to the bank and would pull the track back down)."""
+    floors: dict[int, tuple[float, float]] = {}
+    for e, p in zip(edges, natural, strict=True):
+        for node, d in ((e.a, p.s), (e.b, p.s[-1] - p.s)):
+            if node + TRAM_NODE_OFFSET not in bridges.ends:
+                continue
+            line = LineString(e.coords)
+            near = d <= TIE_LENGTH
+            xs, ys = coordinates(interpolate(line, p.s[near]))
+            road = roads.heights(xs, ys)
+            crossed = (distances(on_roads, points(xs, ys)) <= 0) & crosses(line, p.s[near], roads, xs, ys)
+            crossed &= np.abs(road - p.z[near]) <= TIE_CROSSING_STEP
+            floor = road - TRACK_GRADE_MAX * d[near]
+            if crossed.any():
+                k = int(np.argmax(np.where(crossed, floor, -np.inf)))
+                if node not in floors or floor[k] > floors[node][0]:
+                    floors[node] = (float(floor[k]), float(d[near][k]))
+    by_end: dict[tuple[int, bool], list[int]] = {}
+    for node, end in bridges.ends.items():
+        by_end.setdefault(end, []).append(node - TRAM_NODE_OFFSET)
+    heights = dict(nodes)
+    reach: dict[int, float] = {}
+    for group in by_end.values():
+        found = [floors[n] for n in group if n in floors]
+        if not found:
+            continue
+        floor, distance = max(found)
+        if all(nodes.get(n, -np.inf) >= floor for n in group):
+            continue
+        for n in group:
+            heights[n] = max(nodes.get(n, floor), floor)
+            reach[n] = floors[n][1] if n in floors else distance
+    return heights, reach
