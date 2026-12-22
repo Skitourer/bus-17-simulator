@@ -1,0 +1,18 @@
+import sys, time
+from playwright.sync_api import sync_playwright
+
+port, prefix = sys.argv[1], sys.argv[2]
+views = {
+    'gieres': 'line=B&route=0&bus=tram&time=13:00&dep=13:00&debug&eye=-100.2,-3347.7,36,60.9,25.2',
+    'isere': 'line=B&route=0&bus=tram&time=13:00&dep=13:00&debug&eye=-2997.8,-1313.8,43.2,-132.3,27.7',
+}
+with sync_playwright() as p:
+    b = p.chromium.launch(channel='msedge', headless=True, args=['--mute-audio'])
+    for name, q in views.items():
+        page = b.new_page(viewport={'width': 1280, 'height': 800})
+        page.goto(f'http://localhost:{port}/hd2d.html?{q}', timeout=120000)
+        page.wait_for_function("document.getElementById('loading').hidden === true", timeout=300000)
+        time.sleep(8)
+        page.screenshot(path=f'{prefix}-{name}.png')
+        page.close()
+    b.close()

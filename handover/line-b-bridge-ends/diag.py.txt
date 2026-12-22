@@ -1,0 +1,48 @@
+"""Diagnose the track profiles at the two patrol spots (prepare_world, then print)."""
+
+import math, os, pickle, sys, time
+
+root = sys.argv[1]
+sys.path.insert(0, os.path.join(root, 'tools'))
+os.chdir(root)
+import numpy as np
+import build_streets as bs
+from shapely import LineString, Point
+
+t0 = time.time()
+md = bs.read_json(os.path.join(bs.DATA, 'map.json'))
+bx0, by0, *_ = (float(v) for v in md['bbox'])
+w = bs.prepare_world(md, bx0, by0)
+print('prepare_world', round(time.time() - t0), 's', flush=True)
+spots = [(-40.0, -3267.0), (-3045.0, -1378.0)]
+for sx, sy in spots:
+    print('=== spot', sx, sy)
+    for k, (e, p) in enumerate(w.track_beds):
+        line = LineString(e.coords)
+        if line.distance(Point(sx, sy)) > 40:
+            continue
+        print(' bed', k, 'nodes', e.a, e.b, 'len', round(line.length, 1))
+        for s, z in zip(p.s, p.z):
+            pt = line.interpolate(s)
+            if math.hypot(pt.x - sx, pt.y - sy) < 45:
+                road = float(w.heights.heights(np.array([pt.x]), np.array([pt.y]))[0])
+                ch, _ = w.heights.chooser.choose(bs.points(np.array([pt.x]), np.array([pt.y])))
+                on = w.surface.distance(pt) <= 0
+                print(
+                    f'   s {s:6.1f} ({pt.x:8.1f},{pt.y:8.1f}) bed {z:6.2f} road {road:6.2f} edge {w.heights.chooser.indices[int(ch[0])]} on_carriageway {on}'
+                )
+    for e, p in w.bridges:
+        line = LineString(e.coords)
+        if line.distance(Point(sx, sy)) < 40:
+            print(
+                ' bridge',
+                e.a,
+                e.b,
+                'w',
+                e.width,
+                'z ends',
+                round(float(p.z[0]), 2),
+                round(float(p.z[-1]), 2),
+                e.coords[0],
+                e.coords[-1],
+            )

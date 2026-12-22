@@ -1,0 +1,25 @@
+import json, sys, time
+from playwright.sync_api import sync_playwright
+
+port = sys.argv[1]
+targets = [a.split(':') for a in sys.argv[2:]]
+with sync_playwright() as p:
+    b = p.chromium.launch(channel='msedge', headless=True, args=['--mute-audio'])
+    for line, route in targets:
+        page = b.new_page(viewport={'width': 800, 'height': 500})
+        errors = []
+        page.on('console', lambda m: errors.append(m.text) if m.type in ('error', 'warning') else None)
+        page.on('pageerror', lambda e: errors.append('PAGEERROR ' + str(e)))
+        page.goto(
+            f'http://localhost:{port}/hd2d.html?line={line}&route={route}&bus=tram&auto&patrol&fast=4',
+            timeout=120000,
+        )
+        try:
+            page.wait_for_function("document.getElementById('loading').hidden === true", timeout=300000)
+            time.sleep(6)
+            st = page.evaluate('document.body.dataset.patrol || "{}"')
+        except Exception as e:
+            st = 'TIMEOUT ' + str(e)[:100]
+        print(line, route, st, errors[:5], flush=True)
+        page.close()
+    b.close()

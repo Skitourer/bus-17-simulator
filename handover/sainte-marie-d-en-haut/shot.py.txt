@@ -1,0 +1,38 @@
+"""Screenshots: python shot.py <port> <tag> <clean 0|1> name=eye ...; DEP env for the hour."""
+
+import sys, time, os
+from playwright.sync_api import sync_playwright
+
+port, tag, clean = sys.argv[1], sys.argv[2], sys.argv[3] == '1'
+BASE = (
+    f'http://localhost:{port}/hd2d.html?debug&dep='
+    + os.environ.get('DEP', '16:30')
+    + '&date=20260617&weather=dry&line=17'
+)
+VIEWS = dict(v.split('=') for v in sys.argv[4:])
+with sync_playwright() as p:
+    b = p.chromium.launch(
+        executable_path=r'<ms-playwright>/chromium_headless_shell-1255/chrome-headless-shell-win64/chrome-headless-shell.exe',
+        args=['--mute-audio', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
+    )
+    page = b.new_page(viewport={'width': 1280, 'height': 720})
+    page.on('console', lambda m: m.type == 'error' and print('console:', m.text))
+    page.on('pageerror', lambda e: print('pageerror:', e))
+    for name, eye in VIEWS.items():
+        page.goto(f'{BASE}&eye={eye}')
+        page.wait_for_function('document.body.dataset.progress', timeout=180000)
+        time.sleep(8)
+        info = page.inner_text('#debugInfo')
+        import re
+
+        m = {k: re.search(r'(\d+) ' + k, info) for k in ('i/s', 'appels', 'k triangles')}
+        print(name, {k: v.group(1) if v else None for k, v in m.items()})
+        if clean:
+            page.add_style_tag(
+                content='body * { visibility: hidden !important } #view { visibility: visible !important }'
+            )
+        else:
+            page.add_style_tag(content='#debug{display:none !important}')
+        time.sleep(1)
+        page.screenshot(path=f'{tag}-{name}.png')
+    b.close()

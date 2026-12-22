@@ -1,0 +1,24 @@
+import json, sys
+from collections import Counter
+
+r = json.load(open(sys.argv[1]))
+ev = r['events']
+long = [e for e in ev if e['samples'] >= 3]
+print(
+    'stopped samples',
+    r['stoppedSamples'],
+    'vehicles',
+    len(ev),
+    'vehicles >=3 s',
+    len(long),
+    'samples of those',
+    sum(e['samples'] for e in long),
+    'spawned on',
+    r['spawnedOn'],
+)
+print(
+    Counter(
+        (e['lane'], 'bike' if e['bike'] else 'car', 'spawn' if e['previous'] < 0 else 'drove', e['light'])
+        for e in long
+    ).most_common(25)
+)

@@ -1,0 +1,120 @@
+import { it } from 'vitest';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { RoadNetwork, Traffic } from '../../src/hd2d/traffic.js';
+import { SignalMap } from '../../src/hd2d/signals.js';
+import { SETTINGS } from './fixtures.js';
+
+const WATCH = (process.env.SOAK_WATCH ?? '21243').split(',').map(Number);
+const OUT = process.env.SOAK_OUT ?? 'soak.json';
+const SEEDS = +(process.env.SOAK_SEEDS ?? 4);
+const SECONDS = +(process.env.SOAK_SECONDS ?? 1500);
+
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+it('soak', { timeout: 3_600_000 }, () => {
+  const roads = JSON.parse(readFileSync('data/grenoble/roads.json', 'utf8'));
+  const tracks = JSON.parse(readFileSync('data/grenoble/tracks.json', 'utf8'));
+  const network = new RoadNetwork(roads, SETTINGS.traffic.speeds);
+  const centresList = [[{ x: -3889, y: -2722 }], [{ x: -3793, y: -2174 }], [{ x: -3476, y: -1812 }]];
+  const result = { stoppedSamples: 0, spawnedOn: 0, events: [] };
+  for (const centres of centresList)
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const signals = new SignalMap(roads, network, SETTINGS.signals);
+      const t = new Traffic(network, SETTINGS.traffic, seeded(seed), signals);
+      t.crossTracks(tracks.edges, SETTINGS.tramCar.bodyWidth);
+      const hist = new Map();
+      const oa = t.ahead.bind(t),
+        ol = t.leader.bind(t);
+      t.ahead = (v, b, o) => {
+        const r = oa(v, b, o);
+        v.__ahead = r;
+        return r;
+      };
+      t.leader = (v, b, o) => {
+        const r = ol(v, b, o);
+        v.__lead = r;
+        return r;
+      };
+      const seen = new Map();
+      const dt = 1 / 30;
+      for (let k = 0; k < SECONDS / dt; k++) {
+        signals.advance(dt);
+        t.update(dt, centres, []);
+        for (const v of t.vehicles) {
+          if (!WATCH.includes(v.lane) && !WATCH.includes(v.next)) continue;
+          let h = hist.get(v.id);
+          if (!h) hist.set(v.id, (h = []));
+          const r = t.reservations.get(network.lanes[v.lane].to);
+          h.push([
+            +t.time.toFixed(2),
+            v.lane,
+            +v.s.toFixed(2),
+            +v.v.toFixed(2),
+            v.next,
+            v.reserved,
+            r ? r.owner : null,
+            v.__ahead?.gap,
+            v.__ahead?.speed,
+            v.__lead?.gap,
+          ]);
+          if (h.length > 300) h.shift();
+        }
+        if (k % 30) continue;
+        for (const v of t.vehicles) {
+          if (v.v > 0.5) continue;
+          const lanes = network.lanes;
+          const on = (id, offset) =>
+            (t.trackZones[id] ?? []).some(
+              (z, i, a) =>
+                i % 2 === 0 && v.s - v.length / 2 + offset < a[i + 1] && v.s + v.length / 2 + offset > z,
+            );
+          const onOwn = on(v.lane, 0);
+          const onPrev =
+            v.previous >= 0 && v.s - v.length / 2 < 0 && on(v.previous, lanes[v.previous].length);
+          if (!onOwn && !onPrev) continue;
+          result.stoppedSamples++;
+          const key = `${centres[0].x}:${seed}:${v.id}`;
+          if (seen.has(key)) {
+            seen.get(key).samples++;
+            continue;
+          }
+          if (v.previous < 0) result.spawnedOn++;
+          const sig = signals.approaches.get(v.lane);
+          const event = {
+            key,
+            samples: 1,
+            t: +t.time.toFixed(1),
+            lane: v.lane,
+            s: +v.s.toFixed(2),
+            len: +lanes[v.lane].length.toFixed(1),
+            zones: t.trackZones[v.lane],
+            previous: v.previous,
+            next: v.next,
+            reserved: v.reserved,
+            to: lanes[v.lane].to,
+            res: t.reservations.get(lanes[v.lane].to) ?? null,
+            light: sig ? signals.light(sig.group, sig.phase) : null,
+            onPrev,
+            bike: v.bike,
+            others: t.vehicles
+              .filter((w) => w !== v && (w.lane === v.lane || w.lane === v.next))
+              .map((w) => [w.id, w.lane, +w.s.toFixed(1), +w.v.toFixed(1), w.reserved]),
+          };
+          if (WATCH.includes(v.lane))
+            event.hist = (hist.get(v.id) ?? []).filter((_, i, a) => i % 6 === 0 || i === a.length - 1);
+          seen.set(key, event);
+          result.events.push(event);
+        }
+      }
+    }
+  writeFileSync(OUT, JSON.stringify(result, null, 1));
+});

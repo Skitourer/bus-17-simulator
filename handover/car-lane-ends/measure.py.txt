@@ -1,0 +1,211 @@
+"""Measure stopped fleet buses and cars on tram crossings while the autopilot drives a line (scratch tool)."""
+
+import json, math, sys, time
+from collections import defaultdict
+from playwright.sync_api import sync_playwright
+
+port, line, route, minutes, label, tracks_path = (
+    sys.argv[1],
+    sys.argv[2],
+    sys.argv[3],
+    float(sys.argv[4]),
+    sys.argv[5],
+    sys.argv[6],
+)
+fast = int(sys.argv[7]) if len(sys.argv) > 7 else 4
+OUT = '<scratchpad>/agent-fleettracks/'
+TRAM_HALF = 1.325
+CELL = 50.0
+tracks = json.load(open(tracks_path))
+segs = []
+for e in tracks['edges']:
+    if e[3] != 0:
+        continue
+    pts = [(e[k] / 10, e[k + 1] / 10) for k in range(4, len(e) - 1, 2)]
+    segs += list(zip(pts, pts[1:]))
+grid = defaultdict(list)
+for i, ((ax, ay), (bx, by)) in enumerate(segs):
+    for gi in range(int(math.floor(min(ax, bx) / CELL)), int(math.floor(max(ax, bx) / CELL)) + 1):
+        for gj in range(int(math.floor(min(ay, by) / CELL)), int(math.floor(max(ay, by) / CELL)) + 1):
+            grid[(gi, gj)].append(i)
+
+
+def nearest(x, y):
+    best, seg = 1e9, None
+    gi, gj = int(math.floor(x / CELL)), int(math.floor(y / CELL))
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            for i in grid.get((gi + di, gj + dj), []):
+                (ax, ay), (bx, by) = segs[i]
+                ex, ey = bx - ax, by - ay
+                L2 = ex * ex + ey * ey
+                f = max(0, min(1, ((x - ax) * ex + (y - ay) * ey) / L2)) if L2 else 0
+                d = math.hypot(ax + ex * f - x, ay + ey * f - y)
+                if d < best:
+                    best, seg = d, i
+    return best, seg
+
+
+def on_crossing(v):
+    """Body overlaps a ground track axis that it meets at more than 30 degrees."""
+    c, s = math.cos(v['h']), math.sin(v['h'])
+    hits = []
+    for a in (-0.5, -0.375, -0.25, -0.125, 0, 0.125, 0.25, 0.375, 0.5):
+        for b in (-0.5, 0, 0.5):
+            x = v['x'] + c * a * v['length'] - s * b * v['width']
+            y = v['y'] + s * a * v['length'] + c * b * v['width']
+            d, seg = nearest(x, y)
+            if d < TRAM_HALF:
+                hits.append(seg)
+    for seg in hits:
+        (ax, ay), (bx, by) = segs[seg]
+        th = math.atan2(by - ay, bx - ax)
+        if abs(math.sin(v['h'] - th)) > 0.5:
+            return True
+    return False
+
+
+INJECT = 'traffic = new Traffic(network, S.traffic, Math.random, signals);'
+
+
+def patch(route_):
+    resp = route_.fetch()
+    body = resp.text()
+    assert INJECT in body
+    body = body.replace(
+        INJECT, INJECT + ' window.__traffic = traffic; window.__fleet = fleet; window.__S = S;'
+    )
+    route_.fulfill(response=resp, body=body)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(
+        channel='msedge',
+        args=[
+            '--mute-audio',
+            '--use-angle=d3d11',
+            '--disable-renderer-backgrounding',
+            '--disable-background-timer-throttling',
+            '--disable-backgrounding-occluded-windows',
+        ],
+    )
+    page = browser.new_page(viewport={'width': 1280, 'height': 800})
+    page.route('**/src/hd2d/main.js', patch)
+    page.goto(
+        f'http://localhost:{port}/hd2d.html?line={line}&route={route}&dep=10:00&auto&fast={fast}',
+        wait_until='domcontentloaded',
+        timeout=120000,
+    )
+    page.wait_for_function("document.getElementById('loading').hidden === true", timeout=600000)
+    load = page.evaluate("""async () => { const F = window.__fleet; const S = window.__S;
+      const out = {directions: F.directions.length, zones: 0, zonesNoDeckFilter: null, tightStops: []};
+      if (!F.directions[0] || !('trackZones' in F.directions[0])) return out;
+      const tc = await import('/src/hd2d/trackCrossings.js');
+      const T = await fetch('/data/grenoble/tracks.json').then(r => r.json());
+      const ground = T.edges.filter(e => e[3] === 0).map(e => Float64Array.from(e.slice(4), v => v / 10));
+      let all = 0;
+      const t0 = performance.now();
+      for (const d of F.directions) {
+        out.zones += d.trackZones.length / 2;
+        all += tc.routeCrossingZones(d.track, ground, () => true, {reach: S.tramCar.bodyWidth / 2 + S.bus.bodyWidth / 2 + S.traffic.trackMargin, sample: S.traffic.trackSample, crossAngle: S.traffic.trackCrossAngle, merge: S.bus.bodyLength + S.fleet.gap}).length / 2;
+        for (const stop of d.track.stops) {
+          const front = stop.s + S.bus.frontDoorSetback;
+          for (let k = 0; k < d.trackZones.length; k += 2)
+            if (d.trackZones[k] < front && d.trackZones[k + 1] > front - S.bus.bodyLength)
+              out.tightStops.push(stop.name + ' (' + (d.track.headsign || '') + ')');
+        }
+      }
+      out.computeMs = performance.now() - t0;
+      out.zonesNoDeckFilter = all;
+      return out; }""")
+    page.evaluate("""() => { window.__frames = []; let last = performance.now();
+      const f = (t) => { window.__frames.push(t - last); last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); }""")
+    end = time.monotonic() + minutes * 60
+    samples = []
+    stopped_since = {}
+    longest = defaultdict(float)
+    bus_on_keys = set()
+    car_places = []
+    gametime = 0
+    while time.monotonic() < end:
+        state = page.evaluate("""() => { const T = window.__traffic, F = window.__fleet, S = window.__S; if (!T) return null;
+          return {time: T.time,
+            cars: T.vehicles.map(v => { const l = T.network.lanes[v.lane];
+              return {id: v.id, lane: v.lane, s: +v.s.toFixed(1), x: v.x, y: v.y, h: v.h, v: v.v, length: v.length, width: v.width, bike: v.bike, grade: !(l.bridge || l.tunnel), zones: (T.trackZones[v.lane] || []).map(z => +z.toFixed(1)), next: v.next, len: +l.length.toFixed(1)}; }),
+            buses: F.buses.map(b => ({id: b.dir + ':' + b.dep, x: b.x, y: b.y, h: b.h, v: b.v, dwelling: b.dwelling, length: S.bus.bodyLength, width: S.bus.bodyWidth}))}; }""")
+        if not state:
+            time.sleep(1)
+            continue
+        now = state['time']
+        cars, buses = state['cars'], state['buses']
+        stopped = [v for v in cars if v['v'] < 0.5]
+        cars_on = [v for v in stopped if v['grade'] and on_crossing(v)]
+        for v in cars_on:
+            car_places.append(
+                (
+                    round(now),
+                    v['id'],
+                    v['lane'],
+                    v['s'],
+                    v['len'],
+                    v['zones'],
+                    v['bike'],
+                    round(v['x']),
+                    round(v['y']),
+                )
+            )
+        bstopped = [b for b in buses if b['v'] < 0.5]
+        bus_on = [b for b in bstopped if on_crossing(b)]
+        bus_on_moving_stop = [b for b in bus_on if not b['dwelling']]
+        for b in bus_on_moving_stop:
+            bus_on_keys.add((b['id'], round(b['x']), round(b['y'])))
+        samples.append(
+            (
+                len(cars),
+                len(stopped),
+                len(cars_on),
+                len(buses),
+                len(bstopped),
+                len(bus_on),
+                len(bus_on_moving_stop),
+            )
+        )
+        ids = {v['id'] for v in stopped}
+        for i in list(stopped_since):
+            if i not in ids:
+                del stopped_since[i]
+        for i in ids:
+            stopped_since.setdefault(i, now)
+            longest[i] = max(longest[i], now - stopped_since[i])
+        time.sleep(1)
+    frames = page.evaluate('window.__frames.slice(30)')
+    progress = page.evaluate("document.body.dataset.progress || ''")
+    page.screenshot(path=f'{OUT}{label}-end.jpg', type='jpeg', quality=70)
+    browser.close()
+n = len(samples)
+frames.sort()
+col = lambda k: [s[k] for s in samples]
+res = {
+    'label': label,
+    'samples': n,
+    'game_seconds': now,
+    'load': load,
+    'mean_cars': sum(col(0)) / n,
+    'mean_cars_stopped': sum(col(1)) / n,
+    'samples_with_car_on_crossing': sum(1 for x in col(2) if x),
+    'mean_cars_on_crossings': sum(col(2)) / n,
+    'mean_buses': sum(col(3)) / n,
+    'mean_buses_stopped': sum(col(4)) / n,
+    'samples_with_bus_on_crossing': sum(1 for x in col(5) if x),
+    'samples_with_bus_on_crossing_not_dwelling': sum(1 for x in col(6) if x),
+    'bus_seconds_on_crossing_not_dwelling': sum(col(6)),
+    'bus_seconds_on_crossing_dwelling': sum(col(5)) - sum(col(6)),
+    'bus_places_on_crossing': sorted(bus_on_keys)[:20],
+    'car_places': car_places[:40],
+    'cars_stopped_over_60s_game': sum(1 for x in longest.values() if x > 60),
+    'longest_car_stop_game_s': max(longest.values(), default=0),
+    'frame_ms_median': frames[len(frames) // 2] if frames else None,
+    'frame_ms_p95': frames[int(len(frames) * 0.95)] if frames else None,
+    'progress': progress,
+}
+print(json.dumps(res))

@@ -1,0 +1,18 @@
+"""Run tools/patrol_tour.py with every Chromium launch muted (--mute-audio), without changing the repo."""
+
+import runpy, sys
+from playwright.sync_api._generated import BrowserType
+
+_launch = BrowserType.launch
+
+
+def launch(self, *a, **k):
+    k['args'] = [*(k.get('args') or []), '--mute-audio']
+    return _launch(self, *a, **k)
+
+
+BrowserType.launch = launch
+script = sys.argv[1]
+sys.argv = sys.argv[1:]
+sys.path.insert(0, __import__('os').path.dirname(script))
+runpy.run_path(script, run_name='__main__')

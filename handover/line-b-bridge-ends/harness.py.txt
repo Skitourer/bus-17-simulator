@@ -1,0 +1,130 @@
+"""Iterate on the deck / bed heights without a rebuild.
+
+usage: harness.py <worktree> A          compute and pickle the road profiles stage (slow)
+       harness.py <worktree> B <tag>    rerun deck_profiles..track_profiles with the current code, pickle
+                                        the beds and decks as <tag>.pkl, diff against base.pkl if present
+"""
+
+import os
+import pickle
+import sys
+import time
+from dataclasses import replace
+
+root = sys.argv[1]
+sys.path.insert(0, os.path.join(root, 'tools'))
+os.chdir(root)
+HERE = os.path.dirname(os.path.abspath(__file__))
+import numpy as np  # noqa: E402
+import build_streets as bs  # noqa: E402
+from shapely import LineString, union_all  # noqa: E402
+
+t0 = time.time()
+STAGE = os.path.join(HERE, 'stageA.pkl')
+
+
+def stage_a() -> None:
+    terrain = bs.TerrainGrid(**bs.read_json(os.path.join(bs.DATA, 'terrain.json'))['fine'])
+    roads = bs.read_json(os.path.join(bs.DATA, 'roads.json'))
+    edges = bs.load_edges(roads)
+    tracks = bs.read_json(os.path.join(bs.DATA, 'tracks.json'))
+    tram_bridges = bs.bridge_edges(tracks['edges'])
+    beds = bs.track_edges(tracks['edges'])
+    track_lines = [LineString(e.coords) for e in beds]
+    tunnels = [k for k, e in enumerate(edges) if e.level == 'tunnel']
+    natural = dict(zip(tunnels, bs.natural_profiles([edges[k] for k in tunnels], terrain), strict=True))
+    opened = bs.uncovered_tunnels(edges, natural, track_lines)
+    edges = [replace(e, flags=e.flags - {'tunnel'}) if k in opened else e for k, e in enumerate(edges)]
+    roads_count = len(edges)
+    edges = edges + tram_bridges.edges
+    profiles = bs.road_profiles(edges, terrain)
+    print('road_profiles', round(time.time() - t0), flush=True)
+    surface = bs.carriageway(edges[:roads_count])
+    axes = union_all([LineString(e.coords) for e in beds])
+    near_tracks = bs.clip(surface, axes.buffer(bs.SIDEWALK + 1)).buffer(bs.SIDEWALK)
+    beside = bs.clip(surface, axes.buffer(bs.BESIDE_GAP + 1)).buffer(bs.BESIDE_GAP)
+    with open(STAGE, 'wb') as f:
+        pickle.dump((terrain, edges, profiles, roads_count, tram_bridges, beds, near_tracks, beside), f)
+    print('stage A', round(time.time() - t0), flush=True)
+
+
+def ends_arg(edges, profiles, roads_count):
+    if not hasattr(bs, 'end_decks'):
+        return None
+    decks = [(e, p) for e, p in zip(edges[:roads_count], profiles[:roads_count]) if e.level == 'bridge']
+    ground = {n for e in edges[:roads_count] if e.level == 'ground' for n in (e.a, e.b)}
+    return bs.end_decks(decks, ground)
+
+
+def stage_b(tag: str) -> None:
+    with open(STAGE, 'rb') as f:
+        terrain, edges, profiles, roads_count, tram_bridges, beds, near_tracks, beside = pickle.load(f)
+    profiles = list(profiles)
+    natural_beds, tram_nodes = bs.track_nodes(beds, terrain)
+    untied = None
+    if hasattr(bs, 'raised_deck_ends'):
+        gh = bs.RoadHeights(edges[:roads_count], profiles[:roads_count])
+        print('roadheights', round(time.time() - t0), flush=True)
+        tram_nodes, untied = bs.raised_deck_ends(
+            beds, natural_beds, tram_nodes, tram_bridges, gh, near_tracks
+        )
+        print('raised_deck_ends', round(time.time() - t0), flush=True)
+        print('raised', {n: round(tram_nodes[n], 2) for n in untied}, untied)
+    profiles[roads_count:] = bs.deck_profiles(tram_bridges, profiles[roads_count:], tram_nodes)
+    profiles = bs.separate_levels(edges, profiles)
+    profiles = bs.join_bridge_ends(edges, bs.dig_underpasses(edges, profiles))
+    print('decks', round(time.time() - t0), flush=True)
+    deck_heights = bs.deck_ends(tram_bridges, profiles[roads_count:])
+    heights = bs.RoadHeights(edges[:roads_count], profiles[:roads_count])
+    bed_profiles = bs.track_profiles(
+        beds,
+        terrain,
+        heights,
+        near_tracks,
+        deck_heights,
+        beside,
+        untied,
+        ends_arg(edges, profiles, roads_count),
+    )
+    print('stage B', round(time.time() - t0), flush=True)
+    out = {'beds': bed_profiles, 'decks': profiles[roads_count:], 'deck_heights': deck_heights}
+    out['road_bridges'] = {k: profiles[k] for k in range(roads_count) if edges[k].level == 'bridge'}
+    with open(os.path.join(HERE, f'{tag}.pkl'), 'wb') as f:
+        pickle.dump(out, f)
+    base = os.path.join(HERE, 'base.pkl')
+    if tag != 'base' and os.path.exists(base):
+        with open(base, 'rb') as f:
+            ref = pickle.load(f)
+        for name in ('beds', 'decks'):
+            for k, (a, b) in enumerate(zip(ref[name], out[name])):
+                d = np.abs(a.z - b.z)
+                if d.max() > 0.01:
+                    e = beds[k] if name == 'beds' else tram_bridges.edges[k]
+                    i = int(d.argmax())
+                    pt = LineString(e.coords).interpolate(float(a.s[i]))
+                    print(
+                        f'{name} {k} {e.a}->{e.b} max {d.max():.2f} at ({pt.x:.0f},{pt.y:.0f}) '
+                        f'{a.z[i]:.2f} -> {b.z[i]:.2f}'
+                    )
+        show = [int(v) for v in os.environ.get('SHOW', '').split(',') if v]
+        for k in show:
+            e, a, b = beds[k], ref['beds'][k], out['beds'][k]
+            line = LineString(e.coords)
+            xs, ys = bs.coordinates(bs.interpolate(line, b.s))
+            rz = heights.heights(xs, ys)
+            on = bs.distances(near_tracks, bs.points(xs, ys)) <= 0
+            print('bed', k, e.a, '->', e.b)
+            for i in range(len(b.s)):
+                print(
+                    f'  s {b.s[i]:6.1f} ({xs[i]:.0f},{ys[i]:.0f}) {a.z[i]:7.2f} -> {b.z[i]:7.2f} road {rz[i]:7.2f} {"ON" if on[i] else ""}'
+                )
+        for k, p in out['road_bridges'].items():
+            d = np.abs(ref['road_bridges'][k].z - p.z)
+            if d.max() > 0.01:
+                print(f'road bridge {k} {edges[k].a}->{edges[k].b} max {d.max():.2f}')
+
+
+if sys.argv[2] == 'A':
+    stage_a()
+else:
+    stage_b(sys.argv[3])

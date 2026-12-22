@@ -1,0 +1,81 @@
+"""Sample the tile ground, decks and terraces along a route near a spot."""
+
+import json, math, sys, os
+
+root = sys.argv[1]
+line = sys.argv[2]
+route = int(sys.argv[3])
+sx, sy = float(sys.argv[4]), float(sys.argv[5])
+reach = float(sys.argv[6])
+idx = json.load(open(os.path.join(root, 'data/grenoble/tiles/index.json')))
+cache = {}
+
+
+def tile(i, j):
+    k = f't_{i}_{j}'
+    if k not in cache:
+        p = os.path.join(root, f'data/grenoble/tiles/{k}.json')
+        cache[k] = json.load(open(p)) if os.path.exists(p) else None
+    return cache[k]
+
+
+S = idx['size']
+st = idx['step']
+n = S // st + 1
+
+
+def ground(x, y):
+    i, j = int((x - idx['x0']) // S), int((y - idx['y0']) // S)
+    t = tile(i, j)
+    if not t:
+        return None
+    ox, oy = idx['x0'] + i * S, idx['y0'] + j * S
+    lx, ly = (x - ox) / st, (y - oy) / st
+    ci, cj = min(int(lx), n - 2), min(int(ly), n - 2)
+    fx, fy = lx - ci, ly - cj
+    g = t['ground']
+    h = lambda a, b: g[(cj + b) * n + ci + a] / 10
+    if fx >= fy:  # south-east triangle
+        z = h(0, 0) + (h(1, 0) - h(0, 0)) * fx + (h(1, 1) - h(1, 0)) * fy
+    else:
+        z = h(0, 0) + (h(1, 1) - h(0, 1)) * fx + (h(0, 1) - h(0, 0)) * fy
+    return z
+
+
+def decks(x, y, key):
+    i, j = int((x - idx['x0']) // S), int((y - idx['y0']) // S)
+    t = tile(i, j)
+    if not t:
+        return []
+    ox, oy = idx['x0'] + i * S, idx['y0'] + j * S
+    out = []
+    for rec in t.get(key, []):
+        hw = rec[0] / 20
+        best, zb = 1e9, None
+        for k in range(1, len(rec) - 5, 3):
+            ax, ay, az = ox + rec[k] / 10, oy + rec[k + 1] / 10, rec[k + 2] / 10
+            bx, by, bz = ox + rec[k + 3] / 10, oy + rec[k + 4] / 10, rec[k + 5] / 10
+            dx, dy = bx - ax, by - ay
+            L = dx * dx + dy * dy or 1e-9
+            u = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / L))
+            dd = math.hypot(ax + dx * u - x, ay + dy * u - y)
+            if dd < best:
+                best, zb = dd, az + (bz - az) * u
+        if best <= hw:
+            out.append(round(zb, 2))
+    return out
+
+
+L = json.load(open(os.path.join(root, f'data/grenoble/lines/{line}.json'), encoding='utf-8'))
+pts = L['routes'][route]['pts']
+s = 0
+prev = None
+for k in range(0, len(pts), 3):
+    x, y, z = pts[k], pts[k + 1], pts[k + 2]
+    if prev:
+        s += math.hypot(x - prev[0], y - prev[1])
+    prev = (x, y)
+    if math.hypot(x - sx, y - sy) < reach and k % 3 == 0:
+        print(
+            f'{s:8.1f} ({x:8.1f},{y:8.1f}) line_z {z:6.1f} ground {ground(x, y):6.2f} bridges {decks(x, y, "bridges")} terraces {decks(x, y, "terraces")}'
+        )

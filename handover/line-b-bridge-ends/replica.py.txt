@@ -1,0 +1,179 @@
+"""Offline replica of the tram height the patrol reads: decks within deckCatch of the running z, else the
+first terrace holding the point (round caps), else the ground grid. Walks a route and lists jumps/tilts."""
+
+import json, math, os, sys
+
+root, line, route = sys.argv[1], sys.argv[2], int(sys.argv[3])
+window = [float(v) for v in sys.argv[4:8]] if len(sys.argv) >= 8 else None
+idx = json.load(open(os.path.join(root, 'data/grenoble/tiles/index.json')))
+S, st = idx['size'], idx['step']
+n = S // st + 1
+tiles = {}
+
+
+def tile(i, j):
+    if (i, j) not in tiles:
+        p = os.path.join(root, f'data/grenoble/tiles/t_{i}_{j}.json')
+        t = json.load(open(p)) if os.path.exists(p) else None
+        if t:
+            ox, oy = idx['x0'] + i * S, idx['y0'] + j * S
+
+            def decks(recs, skip=0):
+                out = []
+                for rec in recs:
+                    rec = rec[skip:]
+                    xs = [ox + rec[k] / 10 for k in range(1, len(rec) - 2, 3)]
+                    ys = [oy + rec[k + 1] / 10 for k in range(1, len(rec) - 2, 3)]
+                    zs = [rec[k + 2] / 10 for k in range(1, len(rec) - 2, 3)]
+                    out.append(
+                        (
+                            rec[0] / 20,
+                            xs,
+                            ys,
+                            zs,
+                            min(xs) - rec[0] / 20,
+                            min(ys) - rec[0] / 20,
+                            max(xs) + rec[0] / 20,
+                            max(ys) + rec[0] / 20,
+                        )
+                    )
+                return out
+
+            t = {
+                'ground': t['ground'],
+                'decks': decks(t['bridges']) + decks(t.get('tunnels', []), 1),
+                'terraces': decks(t.get('terraces', [])),
+            }
+        tiles[(i, j)] = t
+    return tiles[(i, j)]
+
+
+def key(x, y):
+    return int((x - idx['x0']) // S), int((y - idx['y0']) // S)
+
+
+def deck_h(d, x, y):
+    hw, xs, ys, zs, x0, y0, x1, y1 = d
+    if x < x0 or x > x1 or y < y0 or y > y1:
+        return None
+    best, z = 1e9, None
+    for k in range(len(xs) - 1):
+        dx, dy = xs[k + 1] - xs[k], ys[k + 1] - ys[k]
+        L = dx * dx + dy * dy or 1e-9
+        u = max(0, min(1, ((x - xs[k]) * dx + (y - ys[k]) * dy) / L))
+        dd = math.hypot(xs[k] + dx * u - x, ys[k] + dy * u - y)
+        if dd < best:
+            best, z = dd, zs[k] + (zs[k + 1] - zs[k]) * u
+    return z if best <= hw else None
+
+
+def grid(x, y):
+    i, j = key(x, y)
+    t = tile(i, j)
+    if not t:
+        return None
+    fx, fy = (x - idx['x0'] - i * S) / st, (y - idx['y0'] - j * S) / st
+    ci, cj = min(n - 2, int(fx)), min(n - 2, int(fy))
+    tx, ty = fx - ci, fy - cj
+    g = t['ground']
+    a, b, c, d = (
+        g[cj * n + ci] / 10,
+        g[cj * n + ci + 1] / 10,
+        g[(cj + 1) * n + ci] / 10,
+        g[(cj + 1) * n + ci + 1] / 10,
+    )
+    return a + (b - a) * tx + (d - b) * ty if tx >= ty else a + (c - a) * ty + (d - c) * tx
+
+
+def h(x, y):
+    for d in near_items(x, y, 'terraces'):
+        z = deck_h(d, x, y)
+        if z is not None:
+            return z
+    return grid(x, y)
+
+
+def near_items(x, y, kind):
+    i, j = key(x, y)
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            t = tile(i + di, j + dj)
+            if t:
+                yield from t[kind]
+
+
+def deck_at(x, y):
+    zs = [z for d in near_items(x, y, 'decks') if (z := deck_h(d, x, y)) is not None]
+    return max(zs) if zs else None
+
+
+def surface(x, y, zref, level=None):
+    if level == 0:
+        return h(x, y)
+    if level == 1:
+        z = deck_at(x, y)
+        return z if z is not None else h(x, y)
+    best = None
+    for d in near_items(x, y, 'decks'):
+        z = deck_h(d, x, y)
+        if z is not None and abs(z - zref) < 2.5 and (best is None or abs(z - zref) < abs(best - zref)):
+            best = z
+    return best if best is not None else h(x, y)
+
+
+T = json.load(open(os.path.join(root, 'data/grenoble/tracks.json')))
+P, LV = [], []
+for code in T['routes'][line][route]['edges']:
+    e = T['edges'][code if code >= 0 else -code - 1]
+    q = [(e[k] / 10, e[k + 1] / 10) for k in range(4, len(e) - 1, 2)]
+    if code < 0:
+        q.reverse()
+    for x, y in q:
+        if not P or math.hypot(x - P[-1][0], y - P[-1][1]) >= 0.05:
+            P.append((x, y))
+            LV.append(e[3])
+# resample every 1 m
+R, RL, s, out = [P[0]], [LV[0]], 0.0, []
+for (ax, ay), (bx, by), la in zip(P, P[1:], LV):
+    seg = math.hypot(bx - ax, by - ay)
+    u = 1.0 - s
+    while u <= seg:
+        R.append((ax + (bx - ax) * u / seg, ay + (by - ay) * u / seg))
+        RL.append(la)
+        u += 1.0
+    s = seg - (u - 1.0)
+MODE = os.environ.get('MODE', 'surface')
+lev = (lambda k: RL[max(0, min(len(RL) - 1, k))]) if MODE == 'rail' else (lambda k: None)
+z = h(*R[0])
+found = []
+HALF = 15.0  # m: half a tram body (front/rear samples for the pitch)
+for k in range(1, len(R)):
+    x, y = R[k]
+    if window and not (window[0] <= x <= window[2] and window[1] <= y <= window[3]):
+        z = surface(x, y, z)
+        continue
+    znew = surface(x, y, z, lev(k))
+    jump = abs(znew - z)
+    z = znew
+    a, b = R[max(0, k - int(HALF))], R[min(len(R) - 1, k + int(HALF))]
+    hd = math.atan2(b[1] - a[1], b[0] - a[0])
+    zf, zr = (
+        surface(x + math.cos(hd) * HALF, y + math.sin(hd) * HALF, z, lev(k + int(HALF))),
+        surface(x - math.cos(hd) * HALF, y - math.sin(hd) * HALF, z, lev(k - int(HALF))),
+    )
+    zl, zrt = (
+        surface(x - math.sin(hd) * 1.2, y + math.cos(hd) * 1.2, z, lev(k)),
+        surface(x + math.sin(hd) * 1.2, y - math.cos(hd) * 1.2, z, lev(k)),
+    )
+    pitch = math.degrees(math.atan2(zf - zr, 2 * HALF))
+    roll = math.degrees(math.atan2(zl - zrt, 2.4))
+    if jump > 1.0 or max(abs(pitch), abs(roll)) > 15:
+        found.append(
+            (k, round(x, 1), round(y, 1), round(z, 2), round(jump, 2), round(pitch, 1), round(roll, 1))
+        )
+print(f'{line} route {route}: {len(found)} samples over limits')
+last = -99
+for f in found:
+    if f[0] - last > 5:
+        print('  s', *f)
+    last = f[0]

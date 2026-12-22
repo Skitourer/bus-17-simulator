@@ -1,0 +1,96 @@
+"""A fleet bus stopping at a red light just past a tram crossing, screenshot from above (scratch tool).
+
+Usage: shot.py <port> <label> [<dir> <zoneIndex>] ; without dir/zone it lists the candidate crossings.
+"""
+
+import json, math, sys, time
+from playwright.sync_api import sync_playwright
+
+port, label = sys.argv[1], sys.argv[2]
+pick = (int(sys.argv[3]), int(sys.argv[4])) if len(sys.argv) > 4 else None
+OUT = '<scratchpad>/agent-fleettracks/'
+INJECT = 'traffic = new Traffic(network, S.traffic, Math.random, signals);'
+TRACKS = json.load(open('<scratchpad>/wt/fleettracks/data/grenoble/tracks.json'))
+
+
+def patch(route_):
+    resp = route_.fetch()
+    body = resp.text().replace(
+        INJECT, INJECT + ' window.__fleet = fleet; window.__clock = clock; window.__S = S;'
+    )
+    route_.fulfill(response=resp, body=body)
+
+
+FIND = """async () => { const F = window.__fleet, S = window.__S;
+  const tc = await import('/src/hd2d/trackCrossings.js');
+  const T = await fetch('/data/grenoble/tracks.json').then(r => r.json());
+  const ground = T.edges.filter(e => e[3] === 0).map(e => Float64Array.from(e.slice(4), v => v / 10));
+  const out = [];
+  F.directions.forEach((d, dir) => {
+    const zones = tc.routeCrossingZones(d.track, ground, (i) => d.ground?.[i] !== 0, {reach: S.tramCar.bodyWidth / 2 + S.bus.bodyWidth / 2 + S.traffic.trackMargin, sample: S.traffic.trackSample, crossAngle: S.traffic.trackCrossAngle, merge: S.bus.bodyLength + S.fleet.gap});
+    for (let k = 0; k < zones.length; k += 2)
+      for (const line of d.lines ?? [])
+        if (line.s > zones[k + 1] && line.s < zones[k + 1] + S.bus.bodyLength && d.departures.length) {
+          const p = d.track.pos((zones[k] + zones[k + 1]) / 2, 0);
+          out.push({dir, zone: k / 2, a: zones[k], b: zones[k + 1], line: line.s, x: p.x, y: p.y, h: p.h, deps: d.departures.length, headsign: d.track.headsign});
+        }
+  });
+  return out; }"""
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel='msedge', args=['--mute-audio', '--use-angle=d3d11'])
+    page = browser.new_page(viewport={'width': 1280, 'height': 800})
+    page.route('**/src/hd2d/main.js', patch)
+    if not pick:
+        page.goto(
+            f'http://localhost:{port}/hd2d.html?line=17&route=0&dep=10:00',
+            wait_until='domcontentloaded',
+            timeout=120000,
+        )
+        page.wait_for_function("document.getElementById('loading').hidden === true", timeout=600000)
+        for c in page.evaluate(FIND):
+            print(json.dumps(c))
+        browser.close()
+        sys.exit()
+    c = json.loads(sys.argv[5])
+    back = 32
+    ex, ey = (
+        c['x'] - math.cos(c['h']) * back + math.sin(c['h']) * 14,
+        c['y'] - math.sin(c['h']) * back - math.cos(c['h']) * 14,
+    )
+    yaw = math.degrees(math.atan2(c['y'] - ey, c['x'] - ex))
+    eye = f'{ex:.1f},{ey:.1f},22,{yaw:.1f},-32'
+    page.goto(
+        f'http://localhost:{port}/hd2d.html?line=17&route=0&dep=10:00&debug&at={c["x"] + 300},{c["y"]},0&eye={eye}',
+        wait_until='domcontentloaded',
+        timeout=120000,
+    )
+    page.wait_for_function("document.getElementById('loading').hidden === true", timeout=600000)
+    # every fleet light red; the clock set so that a bus of that direction comes 150 m before the crossing
+    info = page.evaluate(
+        """async ([dir, a]) => { const F = window.__fleet, S = window.__S;
+      const { scheduledPosition } = await import('/src/hd2d/fleet.js');
+      F.signals.light = () => 'red';
+      const d = F.directions[dir];
+      for (const dep of d.departures.filter((x) => x >= 39600))
+        for (let t = 0; t < 7200; t += 1) {
+          const at = scheduledPosition(d.track.stops, t, S.fleet);
+          if (at && !at.dwelling && at.s > a - 160 && at.s < a - 140) { window.__clock.t = dep + t; return {dep, t}; }
+        }
+      return null; }""",
+        [pick[0], c['a']],
+    )
+    print('clock', info)
+    time.sleep(40)
+    page.add_style_tag(
+        content='body * { visibility: hidden !important } #view, #view * { visibility: visible !important }'
+    )
+    time.sleep(1)
+    page.screenshot(path=f'{OUT}{label}-crossing.png')
+    print(
+        page.evaluate(
+            """([dir, a, b]) => window.__fleet.buses.filter(x => x.dir === dir).map(x => ({front: +(x.s + window.__S.bus.frontDoorSetback).toFixed(1), rearPastTracks: +(x.s + window.__S.bus.frontDoorSetback - window.__S.bus.bodyLength - b).toFixed(1), frontBeforeTracks: +(a - x.s - window.__S.bus.frontDoorSetback).toFixed(1), v: +x.v.toFixed(2)}))""",
+            [pick[0], c['a'], c['b']],
+        )
+    )
+    browser.close()

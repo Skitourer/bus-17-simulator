@@ -1,0 +1,121 @@
+Poe => python tools/audit_tiles.py
+  tiles [------------------------------]   0 % (1/2276)
+  tiles [###---------------------------]  10 % (228/2276)
+  tiles [######------------------------]  20 % (456/2276)
+  tiles [#########---------------------]  30 % (683/2276)
+  tiles [############------------------]  40 % (911/2276)
+  tiles [###############---------------]  50 % (1138/2276)
+  tiles [##################------------]  60 % (1366/2276)
+  tiles [#####################---------]  70 % (1594/2276)
+  tiles [########################------]  80 % (1821/2276)
+  tiles [###########################---]  90 % (2049/2276)
+  tiles [##############################] 100 % (2276/2276)
+  world [####--------------------------]  14 % (1/7)
+  world [#########---------------------]  29 % (2/7)
+  world [#############-----------------]  43 % (3/7)
+  world [#################-------------]  57 % (4/7)
+  world [#####################---------]  71 % (5/7)
+  world [##########################----]  86 % (6/7)
+  world [##############################] 100 % (7/7)
+
+seam: 16 places - height step between two neighbouring tiles (hole in the ground)
+  (  -10568,     8538)       2.4 m  x5
+  (  -10568,     8503)       2.1 m  x7
+  (  -10833,     8448)       1.8 m  x9
+  (  -10653,     8448)       1.5 m  x10
+  (  -10618,     8448)       1.4 m  x3
+  (  -10763,     8448)       1.3 m  x4
+  (  -10703,     8448)       1.2 m  x6
+  (  -10803,     8448)       1.1 m  x6
+  (  -10918,     8448)       0.7 m  x6
+  (  -11068,     8713)       0.7 m  x5
+
+deck_end: 11 places - bridge or underpass end that meets neither the ground nor another deck
+  (   -2909,    -1469)       4.0 m  x2
+  (   -5614,    -6120)       2.7 m  x2
+  (   -5620,    -6074)       2.5 m  x2
+  (   -1424,   -15950)       2.5 m  x1
+  (   -5515,    -6110)       1.7 m  x1
+  (   -3933,    -2061)       1.2 m  x1
+  (   -5527,    -6151)       1.2 m  x1
+  (   -1790,    -5253)       1.0 m  x1
+  (   -7511,   -18194)       0.9 m  x1
+  (   -6265,    -6218)       0.6 m  x1
+
+deck_buried: 2 places - bridge deck under the ground
+  (   -6381,   -23765)       1.7 m  x2
+  (   -9166,    -9052)       0.6 m  x1
+
+tunnel_open: 17 places - tunnel vault above the ground (#219)
+  (   -5872,    -6088)       5.0 m  x13
+  (   -7451,     -493)       4.8 m  x3
+  (   -7393,   -17658)       4.7 m  x2
+  (   -7506,   -18187)       4.7 m  x2
+  (   -7950,   -15299)       4.6 m  x4
+  (   -6028,    -6077)       4.6 m  x7
+  (     244,    -3152)       4.5 m  x5
+  (   -7471,     -404)       4.4 m  x4
+  (   -5907,    -6088)       4.3 m  x7
+  (    2753,      406)       4.2 m  x2
+
+deck_narrow: 154 places - bridge deck narrower than the road it leads to (#222)
+  (    -183,   -15342)       9.8 m  x3
+  (    -172,    -3492)       9.5 m  x4
+  (   -5200,     -154)       9.3 m  x2
+  (    2374,    -2858)       9.1 m  x1
+  (    -574,   -17385)       8.7 m  x1
+  (   -8881,   -17488)       8.6 m  x1
+  (   -7188,   -22927)       8.5 m  x1
+  (   -7673,     1787)       8.2 m  x4
+  (   -5515,    -6110)       8.2 m  x1
+  (    1300,   -12002)       8.1 m  x1
+
+low_clearance: 3 places - road or track under a bridge without room for a bus (missing headroom)
+  (   -5160,    -2753)       3.7 m  x1
+  (     -36,    -3270)       2.6 m  x2
+  (   -6304,    -6206)       1.4 m  x3
+
+rail_off_deck: 4 places - tram track on a bridge beyond the edge of its deck
+  (   -4804,    -2238)       3.8 m  x2
+  (   -4884,    -6692)       0.9 m  x1
+  (   -4751,    -2333)       0.7 m  x1
+  (   -7658,     1778)       0.6 m  x1
+
+building_on_road: 3 places - building over a carriageway
+  (   -7194,     -492)   2397.8 m2  x1
+  (   -3030,    -1196)    131.2 m2  x1
+  (    -393,    -3558)     41.6 m2  x1
+
+steep_road: 1120 places - ground under a carriageway steeper than any street
+  (   -1781,   -15744)       190 %  x6
+  (   -4375,    -2050)       118 %  x3
+  (    6480,    -2620)       116 %  x1
+  (    2175,    -4800)       116 %  x9
+  (     -75,    -7445)       108 %  x1
+  (   -6556,     5231)       106 %  x11
+  (  -10995,     -395)       105 %  x3
+  (   -5521,    -6149)       104 %  x1
+  (   -2061,    -1944)        96 %  x5
+  (  -12031,     6626)        96 %  x1
+
+track_tilt: 52 places - tram track tilted across
+  (   -6309,      -76)        18 %  x3
+  (   -5669,    -1588)        16 %  x12
+  (   -6372,       -0)        14 %  x18
+  (   -7086,    -5198)        12 %  x9
+  (   -5695,    -1560)        12 %  x17
+  (   -7686,     1821)        11 %  x14
+  (   -7646,     1768)        11 %  x1
+  (   -4727,    -3643)        11 %  x8
+  (   -7706,     1847)        10 %  x8
+  (   -5036,    -3632)         9 %  x15
+
+reports: 4 defects reported in the game (<scratchpad>\wt\lineB\reports\defects.json)
+  #1 (     -40,    -3268)  other: patrol: tilt 22.2 (limit 15)  [low_clearance]
+      http://localhost:8017/hd2d.html?line=B&route=0&bus=tram&debug&eye=24.3,-3247.5,34.6,-162.6,20.6
+  #2 (     -57,    -3273)  other: patrol: jump 1.7 (limit 1)  [low_clearance]
+      http://localhost:8017/hd2d.html?line=B&route=0&bus=tram&debug&eye=7.3,-3252.5,33.6,-164.5,20.6
+  #3 (   -3033,    -1376)  other: patrol: tilt 15.1 (limit 15)  [deck_end, deck_narrow]
+      http://localhost:8017/hd2d.html?line=B&route=0&bus=tram&debug&eye=-2967.8,-1392.6,34.8,168.5,20.6
+  #4 (   -3051,    -1377)  other: patrol: jump 1.2 (limit 1)  [deck_end, deck_narrow]
+      http://localhost:8017/hd2d.html?line=B&route=0&bus=tram&debug&eye=-2983.4,-1375.7,31.9,-175.9,20.6
