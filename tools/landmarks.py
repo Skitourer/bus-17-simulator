@@ -1022,14 +1022,29 @@ class Lantern:
 
 @dataclass(frozen=True)
 class Section:
-    """A stretch of a composed facade: its `kind` (a drawing of tuscan.js or parliament.js), its
+    """A stretch of a composed facade: its `kind` (a drawing of tuscan.js, parliament.js or villa.js), its
     `length` (m, stretched with its neighbours to the length of the face), its `bays` of one window on each
-    storey, and the height of its `attic`, a low wall over the cornice (0: none)."""
+    storey, and the height of its `attic`, a low wall over the cornice (0: none). It rises to the eaves of
+    the wing `wing` (its index in the mansion) from its floor."""
 
     kind: str
     length: float
     bays: int
     attic: float = 0.0
+    wing: int = 0
+
+
+@dataclass(frozen=True)
+class Porch:
+    """A balcony on `pillars` square pillars of `pillar` (m) in front of the facade from the OSM node
+    `face[0]` to `face[1]`: its middle `along` it, its `width` and its `depth` out of it (m)."""
+
+    face: tuple[int, int]
+    along: float
+    width: float
+    depth: float
+    pillars: int
+    pillar: float
 
 
 @dataclass(frozen=True)
@@ -1050,13 +1065,15 @@ class Apse:
 @dataclass(frozen=True)
 class Chimney:
     """A stack of brick on the ridge of the wing `wing` (its index in the mansion), `along` its face from the
-    first node (m): `width` along the ridge, `depth` across it, up to `rise` over it (m)."""
+    first node (m): `width` along the ridge, `depth` across it, up to `rise` over it, its foot
+    `sunk` deeper where it stands on a hip (m)."""
 
     wing: int
     along: float
     width: float
     depth: float
     rise: float
+    sunk: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -1080,6 +1097,7 @@ class Mansion:
     court: str = ''
     apses: tuple[Apse, ...] = ()
     chimneys: tuple[Chimney, ...] = ()
+    porches: tuple[Porch, ...] = ()
 
 
 # The Hôtel de Lesdiguières, begun in 1602 by Pierre La Cuisse for François de Bonne, duc de Lesdiguières,
@@ -1333,6 +1351,60 @@ PALAIS_DU_PARLEMENT = Mansion(
         Chimney(1, 8.2, 1.1, 3.5, 1.5),
     ),
 )
+# The Musée Hébert of La Tronche, the house where the painter Ernest Hébert died in 1908, bought by his
+# mother in 1821, a museum since 1934 (Wikipédia FR, Musée Hébert (La Tronche); Mérimée PA00117298). In its
+# OSM outline (way 150134291): the house and its garden front to the south-east; the low gallery beside it
+# under a terrace; two annexes round a yard, down to the chemin Hébert. The ground falls 1.3 m from the
+# house to the road (IGN RGE ALTI): the heights count from the road. Along the garden front, the four bays
+# are 4.3 m apart, fitted on Wikimedia Commons, File:Musée_Hébert.JPG by the 20.5 m of the front; they scale
+# File:Musée_Hébert_-_La_Tronche.JPG, seen face on: the balcony 5.4 m over the garden, the eaves about 10 m,
+# the porch 7.2 m wide on four pillars. The highest roof of BD TOPO, 247.4 m, gives the ridge of the house,
+# its lowest eaves, 244.3 m, those of the annex on the road; those of the north annex are estimated between
+# them. The chimneys and the canopy of the terrace stand where the IGN aerial view shows them; the six bays
+# of the gallery are counted on File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0). The back
+# and the yard are on no photo found; the slate turret of the north annex, out of the outline, is not drawn.
+HEBERT_GARDEN = (1630523153, 1630523319)
+MUSEE_HEBERT = Mansion(
+    'Musée Hébert',
+    ('way', 150134291),
+    11.4,
+    (
+        Wing(HEBERT_GARDEN, 9.4, 13.1, storeys=2, floor=1.2),
+        Wing((1630523374, 1630523606), 7.4, 6.6, eave=6.6, storeys=2, floor=1.2),
+        Wing((1630523690, 1630523821), 8.8, 12.6, eave=10.8, storeys=2, floor=1.2),
+        Wing((1630523606, 1630523202), 12.3, 12.3, reach=(4.0, 0.0), eave=10.0, storeys=2, floor=0.2),
+    ),
+    facade='villa',
+    sections=(
+        ((1630523693, 1630523737), (Section('annex', 7.0, 2, wing=2),)),
+        ((1630523737, 1630523821), (Section('annex', 8.8, 2, wing=2),)),
+        ((1630523821, 1630523690), (Section('annex', 21.5, 5, wing=2),)),
+        ((1630523690, 1630523542), (Section('terracePlain', 22.0, 6, wing=1),)),
+        ((1630523542, 1630523270), (Section('house', 20.5, 5),)),
+        ((1630523270, 1630523153), (Section('housePlain', 9.4, 2),)),
+        (
+            HEBERT_GARDEN,
+            (
+                Section('housePlain', 1.65, 1),
+                Section('house', 4.3, 1),
+                Section('houseDoor', 8.6, 2),
+                Section('house', 4.3, 1),
+                Section('housePlain', 1.65, 1),
+            ),
+        ),
+        ((1630523319, 1630523374), (Section('housePlain', 1.8, 1),)),
+        ((1630523374, 1630523606), (Section('terrace', 22.3, 6, wing=1),)),
+        ((1630523606, 1630523202), (Section('annex', 22.7, 5, wing=3),)),
+        ((1630523202, 1630523320), (Section('annex', 12.3, 3, wing=3),)),
+        ((1630523320, 1630523693), (Section('annex', 31.2, 7, wing=3),)),
+    ),
+    chimneys=(
+        Chimney(0, 2.4, 0.8, 1.4, 0.8, 0.9),
+        Chimney(0, 6.9, 0.8, 1.4, 1.2),
+        Chimney(0, 15.6, 0.8, 1.4, 1.2),
+    ),
+    porches=(Porch(HEBERT_GARDEN, 10.28, 7.2, 1.8, 4, 0.5),),
+)
 MANSIONS = (
     HOTEL_DE_LESDIGUIERES,
     PREFECTURE_DE_L_ISERE,
@@ -1341,9 +1413,10 @@ MANSIONS = (
     SAINTE_MARIE_D_EN_HAUT,
     MUSEUM_D_HISTOIRE_NATURELLE,
     PALAIS_DU_PARLEMENT,
+    MUSEE_HEBERT,
 )
 # the rows of windows each drawing of the walls has (mansion.js: storeyRows, rusticatedRows, museumRows and
-# conventRows; tuscan.js and parliament.js for the composed facades)
+# conventRows; tuscan.js, parliament.js and villa.js for the composed facades)
 FACADE_STOREYS = {
     'render': (1, 2, 3),
     'ashlar': (1, 2, 3),
@@ -1352,6 +1425,7 @@ FACADE_STOREYS = {
     'convent': (1, 2, 3, 4, 5),
     'tuscan': (3,),
     'parliament': (2,),
+    'villa': (2,),
 }
 COURT_BAY = 4.0  # m, the length of a bay of the walls of a court of composed facades
 MANSION_OVERHANG = 0.4  # m, the eaves out of the walls (churches.eaveOverhang of game.json)
@@ -1612,16 +1686,17 @@ def section_walls(
         for section in sections:
             end = start + section.length * stretch
             line = [[round(x, 1), round(y, 1)] for x, y in coords_of(substring(path, start, end))]
-            walls.append(
-                {
-                    'eave': mansion.eave,
-                    'storeys': mansion.wings[0].storeys,
-                    'along': 0.0,
-                    'line': line,
-                    'section': section.kind,
-                    'bays': section.bays,
-                }
-            )
+            wing = mansion.wings[section.wing]
+            wall = {
+                'eave': wing.eave or mansion.eave,
+                'storeys': wing.storeys,
+                'along': 0.0,
+                'line': line,
+                'section': section.kind,
+                'bays': section.bays,
+            }
+            # as for the other mansions, only the walls of a terrace carry its height
+            walls.append(wall | {'floor': wing.floor} if wing.floor else wall)
             if section.attic:
                 back = [inward[k] * section.attic / pitch for k in (0, 1)]
                 ring = [line[0], line[-1]]
@@ -1662,6 +1737,27 @@ def apse_tower(apse: Apse, element: dict[str, Any], to_xy: Projection) -> dict[s
     }
 
 
+def porch_of(porch: Porch, floor: float, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
+    """A porch: {ring: the slab, its front from corner 0 to 1, pillars: four corners each under its front
+    edge, floor: the ground they stand on}."""
+    a, d, n, _ = face_frame(element, porch.face, to_xy)
+
+    def rect(s0: float, s1: float, w0: float, w1: float) -> list[list[float]]:
+        corners = ((s0, w1), (s1, w1), (s1, w0), (s0, w0))
+        return [[round(a[k] + d[k] * s - n[k] * w, 2) for k in (0, 1)] for s, w in corners]
+
+    first, last = porch.along - porch.width / 2, porch.along + porch.width / 2
+    step = (porch.width - porch.pillar) / (porch.pillars - 1)
+    return {
+        'ring': rect(first, last, 0.0, porch.depth),
+        'pillars': [
+            rect(first + k * step, first + k * step + porch.pillar, porch.depth - porch.pillar, porch.depth)
+            for k in range(porch.pillars)
+        ],
+        'floor': floor,
+    }
+
+
 def chimney_of(
     chimney: Chimney, mansion: Mansion, element: dict[str, Any], pitch: float, to_xy: Projection
 ) -> dict[str, Any]:
@@ -1673,7 +1769,7 @@ def chimney_of(
         [round(a[k] + d[k] * (chimney.along + s) + n[k] * (middle + w), 1) for k in (0, 1)]
         for s, w in ((-half, -reach), (half, -reach), (half, reach), (-half, reach))
     ]
-    foot = round(wing.ridge - pitch * reach, 2)
+    foot = round(wing.ridge - pitch * reach - chimney.sunk, 2)
     return {'ring': ring, 'foot': foot, 'top': wing.ridge + chimney.rise}
 
 
@@ -1941,6 +2037,9 @@ def mansion_record(
         record['walls'], record['attics'] = section_walls(mansion, element, roofs[0][2], to_xy)
     if mansion.apses:
         record['apses'] = [apse_tower(a, element, to_xy) for a in mansion.apses]
+    if mansion.porches:
+        floor = mansion.wings[0].floor
+        record['porches'] = [porch_of(o, floor, element, to_xy) for o in mansion.porches]
     if mansion.chimneys:
         record['chimneys'] = [
             chimney_of(c, mansion, element, roofs[c.wing][2], to_xy) for c in mansion.chimneys
