@@ -144,6 +144,7 @@ from trackbed import (
     bridge_edges,
     deck_ends,
     deck_profiles,
+    end_decks,
     poles_off_decks,
     report_tilts,
     track_edges,
@@ -586,7 +587,11 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     )
     axes = union_all([LineString(e.coords) for e in beds])
     beside = clip(surface, axes.buffer(BESIDE_GAP + 1)).buffer(BESIDE_GAP)
-    bed_profiles = track_profiles(beds, terrain, heights, near_tracks, deck_heights, beside)
+    road_decks = [(e, p) for e, p in bridges if 'tram' not in e.flags]
+    ground_nodes = {n for e in edges if e.level == 'ground' for n in (e.a, e.b)}
+    bed_profiles = track_profiles(
+        beds, terrain, heights, near_tracks, deck_heights, beside, end_decks(road_decks, ground_nodes)
+    )
     zebras = crossings(edges, radii, mapped, signalised)
     print(f'  {len(mapped)} passages pietons OSM, {len(zebras)} bandes de passage')
     junctions = union_all([ShapelyPoint(ends[k]).buffer(r + JUNCTION_MARGIN) for k, r in radii.items()])

@@ -17,6 +17,7 @@ from trackbed import (
     bridge_edges,
     deck_ends,
     deck_profiles,
+    end_decks,
     grid_height,
     poles_off_decks,
     report_tilts,
@@ -264,3 +265,21 @@ def test_bridge_tracks_stay_apart_at_a_switch() -> None:
         record(1, 5, 0, [(50, 0), (100, 20)]),
     ]
     assert len(bridge_edges(records).edges) == 2
+
+
+def test_a_track_crossing_the_end_of_a_road_bridge_takes_the_deck_height() -> None:
+    # Gieres, line B: the OSM bridge begins 8 m before the track crossing the road at grade, 1.2 m over it
+    terrain = side_slope(0.0)
+    edges = track_edges([record(0, 1, 0, [(-200, 0), (200, 0)])])
+    far = road([(-200, 300), (200, 300)])
+    roads = RoadHeights([far], road_profiles([far], terrain))
+
+    def bed_under(deck_z: float, ground_end: bool) -> float:
+        deck = RoadEdge(30, 31, 8.0, frozenset({'bridge'}), [(0, -50), (0, 8)], 'primary')
+        profile = Profile(np.array([0.0, 58.0]), np.array([deck_z + 3.0, deck_z]))
+        decks = end_decks([(deck, profile)], {31} if ground_end else set())
+        return track_profiles(edges, terrain, roads, Polygon(), None, None, decks)[0].at(200.0)
+
+    assert bed_under(201.2, True) == pytest.approx(201.2 + 3.0 * 8 / 58, abs=0.05)
+    assert bed_under(201.2, False) == pytest.approx(200.0)  # the middle of a bridge: not its end
+    assert bed_under(206.0, True) == pytest.approx(200.0)  # high over the track: it passes over it
