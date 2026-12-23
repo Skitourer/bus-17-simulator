@@ -67,6 +67,7 @@ export default defineConfig({
         'src/hd2d/rideCrowd.js',
         'src/hd2d/rideSound.js',
         'src/hd2d/lineNetwork.js',
+        'src/hd2d/nearbyLines.js',
         'src/hd2d/tiling.js',
         'src/hd2d/coarse.js',
         'src/hd2d/daylight.js',
