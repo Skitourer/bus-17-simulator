@@ -39,15 +39,18 @@ Output (local frame of the lines, metres):
                    middle stops at `inner` from the centre; facades set back from the rim by `walls`, on a
                    ground floor of `skirt`; a block of `pier` under each support;
                    the BD TOPO buildings under the roof are left out)
-    "composites": [ { "name", "level": [x, y],
+    "composites": [ { "name", "level": [x, y], "cover"?: [[x, y], ...],
                       "prisms": [ { "ring": [[x, y], ...], "foot", "top",
-                                    "skin": "panel" | "glass" | "metal" } ],
-                      "panes": [ { "line": [[x, y], [x, y]], "foot", "top" } ],
+                                    "skin": "panel" | "glass" | "metal" | "concrete" | "slate",
+                                    "cap"?: [[x, y], ...], "tops"?: [m, ...] } ],
+                      "panes": [ { "line": [[x, y], [x, y]], "foot", "top",
+                                   "skin": "glass" | "fins" | "doors" | "stairs" } ],
                       "vaults": [ { "ring": [[x, y] x 4], "foot", "eave", "ridge" } ] } ]
                   (modern buildings drawn by hand, #298: flat volumes, on the ground when `foot` is null,
+                   their walls leaning to the ring `cap`, their top sloping by `tops` at each corner;
                    windows on their walls, from left to right seen from outside, and curved roofs on glazed
                    sides, the ridge halfway between corners 0-1 and 2-3; heights above the ground at `level`;
-                   the BD TOPO buildings inside the volumes on the ground are left out)
+                   the BD TOPO buildings centred in the volumes on the ground or in `cover` are left out)
     "castles": [ { "name", "level": [x, y], "storeys": [[course, sill, head, width], ...],
                    "blocks": [ { "ring": [[x, y] x 4], "eave", "ridge" | null, "hips": [m, m], "shift",
                                  "sides": [ { "windows", "dormers": [[at, width], ...], "arches" } x 4 ] } ],
@@ -158,7 +161,7 @@ ELEMENTS = sorted(
     | {g.passage for g in GATES if g.passage}
     | {h.osm for h in HALLS}
     | {s.osm for s in SHELLS}
-    | {c.osm for c in COMPOSITES}
+    | {c.osm for c in COMPOSITES if c.osm}
     | {c.osm for c in CASTLES}
     | {c.osm for c in CHURCHES}
     | {m.osm for m in MANSIONS}

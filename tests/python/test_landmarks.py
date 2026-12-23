@@ -53,6 +53,7 @@ from landmarks import (
     halls,
     hipped_faces,
     landmarks,
+    leaning,
     mansion_record,
     mansions,
     monuments,
@@ -310,6 +311,7 @@ def test_a_shell_roof_has_its_arms_between_its_supports_and_keeps_off_the_roads(
 
 def test_a_composite_stands_in_its_frame_and_keeps_off_the_roads() -> None:
     composite = COMPOSITES[0]
+    assert composite.osm is not None
     nodes = {n for prism in composite.prisms for n in prism.ring if isinstance(n, int)}
     nodes |= {n for pane in composite.panes for n in (pane.left, pane.right) if isinstance(n, int)}
     others = sorted(nodes - {composite.origin, composite.along})
@@ -320,7 +322,7 @@ def test_a_composite_stands_in_its_frame_and_keeps_off_the_roads() -> None:
     points = [(100.0, 0.0), (100.0, -74.0), (200.0, -74.0), *arc]
     outline = way(composite.osm[1], [(x / 1000, y / 1000) for x, y in points])
     outline['nodes'] = [composite.origin, composite.along, 1, *others]
-    (found,) = composites([outline], flat)
+    found = composites([outline], flat)[0]
     hall = found['prisms'][0]
     assert hall['foot'] is None and hall['skin'] == 'panel'
     assert hall['ring'] == [[100, 0], [100, -73.5], [137.5, -73.5], [137.5, 0]]
@@ -332,7 +334,27 @@ def test_a_composite_stands_in_its_frame_and_keeps_off_the_roads() -> None:
     with pytest.raises(ValueError, match='track'):
         composites([outline], flat, street)
     far = LineString([(-300.0, 0.0), (-300.0, -74.0)])
-    assert len(composites([outline], flat, far)) == 1
+    assert len(composites([outline], flat, far)) == 2
+
+
+def test_leaning_walls_keep_their_corners_and_lean_by_the_same_width() -> None:
+    square = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]]
+    assert leaning(square, 1.0) == [[1, 1], [9, 1], [9, 9], [1, 9]]
+    assert leaning(square, -1.0) == [[-1, -1], [11, -1], [11, 11], [-1, 11]]
+
+
+def test_a_composite_without_outline_stands_in_the_frame_of_the_world() -> None:
+    composite = next(c for c in COMPOSITES if c.osm is None)
+    (found,) = composites([], flat)
+    assert found['name'] == composite.name and found['level'] == list(composite.level)
+    assert found['cover'] == [[round(x, 1), round(y, 1)] for x, y in composite.cover]  # type: ignore[misc]
+    for prism in found['prisms']:
+        assert Polygon(prism['ring']).exterior.is_ccw
+        assert all(len(prism[key]) == len(prism['ring']) for key in ('cap', 'tops') if key in prism)
+    x, y = composite.level
+    with pytest.raises(ValueError, match='road'):
+        composites([], flat, Polygon(composite.prisms[0].ring))  # type: ignore[arg-type]
+    assert len(composites([], flat, LineString([(x, y), (x + 1, y)]))) == 1
 
 
 def test_a_castle_keeps_its_rings_counterclockwise_and_off_the_roads() -> None:

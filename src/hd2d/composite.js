@@ -1,8 +1,9 @@
 // @ts-check
 /**
  * Modern buildings drawn by hand as plain volumes (#298), from the `composites` of
- * data/grenoble/landmarks.json: the Musée de Grenoble (1994). White panels with their joints, glass between
- * mullions, metal roofs, windows laid on the walls, and curved roofs on glazed sides.
+ * data/grenoble/landmarks.json, such as the Musée de Grenoble (1994). White panels with their joints, glass
+ * between mullions, metal roofs, windows laid on the walls, and curved roofs on glazed sides; grey concrete,
+ * strips of windows between coloured fins, tall doors and stairs climbing along a wall.
  */
 import * as THREE from 'three';
 import { canvasOf, lambert, runningLengths, textured } from './drawing.js';
@@ -15,13 +16,17 @@ import { insideRings } from './ground.js';
 /**
  * @typedef {object} Prism
  * @property {number[][]} ring [x, y] @property {number | null} foot null: on the ground @property {number} top
- * @property {string} skin 'panel' | 'glass' | 'metal'
+ * @property {string} skin 'panel' | 'glass' | 'metal' | 'concrete' | 'slate'
+ * @property {number[][]} [cap] its top ring when its walls lean, corner for corner
+ * @property {number[]} [tops] the height of its top over each corner when it slopes
  */
 /**
  * @typedef {object} CompositeData
  * @property {string} name @property {number[]} level [x, y] of the ground its heights start from
+ * @property {number[][]} [cover] ring where the buildings of the data are left out too
  * @property {Prism[]} prisms
- * @property {{line: number[][], foot: number, top: number}[]} panes windows, from left to right from outside
+ * @property {{line: number[][], foot: number, top: number, skin?: string}[]} panes windows, from left to right
+ * from outside: 'glass' (default), 'fins', 'doors' or 'stairs'
  * @property {{ring: number[][], foot: number, eave: number, ridge: number}[]} vaults curved roofs on glazed
  * sides, the ridge halfway between corners 0-1 and 2-3
  */
@@ -39,7 +44,11 @@ export function compositeFootprint(composite) {
  * @param {CompositeData[]} composites @param {number} x @param {number} y
  */
 export function insideComposite(composites, x, y) {
-  return composites.some((c) => compositeFootprint(c).some((ring) => insideRings([ring.flat()], x, y)));
+  return composites.some((c) =>
+    [...compositeFootprint(c), ...(c.cover ? [c.cover] : [])].some((ring) =>
+      insideRings([ring.flat()], x, y),
+    ),
+  );
 }
 
 /**
@@ -84,7 +93,15 @@ function composite(ground, c, p) {
   const v = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => [x, level + z, -y];
   /** @type {Drawn} */ const panels = { P: [], U: [] };
   /** @type {Drawn} */ const glass = { P: [], U: [] };
+  /** @type {Record<string, Drawn>} */ const strips = {
+    fins: { P: [], U: [] },
+    doors: { P: [], U: [] },
+    stairs: { P: [], U: [] },
+  };
   /** @type {number[]} */ const metal = [];
+  /** @type {number[]} */ const concrete = [];
+  /** @type {number[]} */ const slate = [];
+  /** @type {Record<string, number[]>} skins of one colour */ const plain = { metal, concrete, slate };
   /** @type {number[]} */ const flat = [];
 
   /**
@@ -101,7 +118,8 @@ function composite(ground, c, p) {
   const panelTile = [p.panelLength * 2, p.panelTile];
   const glassTile = [p.mullionSpacing, p.transomSpacing];
 
-  for (const { ring, foot, top, skin } of c.prisms) {
+  for (const { ring, foot, top, skin, cap = ring, tops } of c.prisms) {
+    const topAt = (/** @type {number} */ k) => tops?.[k % ring.length] ?? top;
     const lengths = runningLengths(ring);
     // a volume on the ground goes down to the lowest ground around it
     const low = foot ?? Math.min(...ring.map(([x, y]) => ground.h(x, y))) - level - p.foundation;
@@ -109,22 +127,44 @@ function composite(ground, c, p) {
       const b = ring[(k + 1) % ring.length];
       if (skin === 'panel') wall(panels, [a, b], lengths[k], low, top, panelTile);
       else if (skin === 'glass') wall(glass, [a, b], lengths[k], low, top, glassTile);
-      else quad(metal, [v(a[0], a[1], low), v(b[0], b[1], low), v(b[0], b[1], top), v(a[0], a[1], top)]);
+      else {
+        const [d, e] = [cap[k], cap[(k + 1) % ring.length]];
+        quad(plain[skin], [
+          v(a[0], a[1], low),
+          v(b[0], b[1], low),
+          v(e[0], e[1], topAt(k + 1)),
+          v(d[0], d[1], topAt(k)),
+        ]);
+      }
     });
     // the underside only shows on a roof standing out of what carries it
     const plan = ring.map(([x, y]) => new THREE.Vector2(x, y));
     for (const t of THREE.ShapeUtils.triangulateShape(plan, []))
       for (const i of t) {
-        const [x, y] = ring[i];
-        (skin === 'metal' ? metal : flat).push(...v(x, y, top));
+        const [x, y] = cap[i];
+        (plain[skin] ?? flat).push(...v(x, y, topAt(i)));
       }
-    if (skin === 'metal' && foot !== null)
+    if (skin in plain && foot !== null)
       for (const t of THREE.ShapeUtils.triangulateShape(plan, []))
-        for (const i of t) metal.push(...v(ring[i][0], ring[i][1], foot));
+        for (const i of t) plain[skin].push(...v(ring[i][0], ring[i][1], foot));
   }
 
-  for (const { line, foot, top } of c.panes)
-    wall(glass, paneLine(line, p.paneOffset), 0, foot, top, glassTile);
+  for (const { line, foot, top, skin = 'glass' } of c.panes) {
+    const front = paneLine(line, p.paneOffset);
+    if (skin === 'glass') wall(glass, front, 0, foot, top, glassTile);
+    // a stair climbs from level to level across its whole wall, the other strips are as high as their drawing
+    else if (skin === 'stairs') {
+      const width = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]);
+      wall(strips.stairs, front, 0, foot, top, [width, p.stairLevel]);
+    } else {
+      const { P, U } = strips[skin];
+      const tile = skin === 'fins' ? p.finSpacing * finColours(p).length : p.doorSpacing;
+      const u = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]) / tile;
+      const [[x0, y0], [x1, y1]] = front;
+      quad(P, [v(x0, y0, foot), v(x1, y1, foot), v(x1, y1, top), v(x0, y0, top)]);
+      U.push(0, 0, u, 0, u, 1, 0, 0, u, 1, 0, 1);
+    }
+  }
 
   for (const { ring, foot, eave, ridge } of c.vaults) {
     const [a, b, e, d] = ring;
@@ -168,7 +208,18 @@ function composite(ground, c, p) {
     lambert(metal, p.metalColor, true),
     lambert(flat, p.roofColor, true),
   );
+  if (concrete.length) group.add(lambert(concrete, p.concreteColor, true));
+  if (slate.length) group.add(lambert(slate, p.slateColor, true));
+  if (strips.fins.P.length) group.add(tiled(strips.fins, finDrawing(p)));
+  if (strips.doors.P.length) group.add(tiled(strips.doors, doorDrawing(p)));
+  if (strips.stairs.P.length) group.add(tiled(strips.stairs, stairDrawing(p)));
   return group;
+}
+
+/** The colours of the fins, in the order they repeat. @param {CompositeSettings} p */
+function finColours(p) {
+  const { finRed: red, finOrange: orange, finYellow: yellow } = p;
+  return [red, orange, yellow, red, red, yellow, orange, red, orange, yellow];
 }
 
 /** A drawing repeated along the walls and up them. @param {Drawn} skin @param {HTMLCanvasElement} canvas */
@@ -211,5 +262,62 @@ function glassDrawing(width, height, p) {
   g.fillStyle = p.mullionColor;
   g.fillRect(0, 0, p.texel, height);
   g.fillRect(0, 0, width, p.texel);
+  return c;
+}
+
+/**
+ * A strip of windows between coloured fins, some behind their blind.
+ * @param {CompositeSettings} p
+ */
+function finDrawing(p) {
+  const colours = finColours(p);
+  const { c, g } = canvasOf(p.finSpacing * colours.length, p.stripHeight, p.texel);
+  g.fillStyle = p.blindColor;
+  g.fillRect(0, 0, p.finSpacing * colours.length, p.stripHeight);
+  colours.forEach((colour, k) => {
+    const x = k * p.finSpacing;
+    // two windows in five are open, their glass showing
+    g.fillStyle = p.glassColor;
+    if (k % 5 === 1 || k % 5 === 3)
+      g.fillRect(
+        x + p.finWidth + p.texel,
+        p.texel,
+        p.finSpacing - p.finWidth - 2 * p.texel,
+        p.stripHeight * 0.75,
+      );
+    g.fillStyle = colour;
+    g.fillRect(x, 0, p.finWidth, p.stripHeight);
+  });
+  return c;
+}
+
+/** A tall white door in its joints, with its row of panes. @param {CompositeSettings} p */
+function doorDrawing(p) {
+  const { c, g } = canvasOf(p.doorSpacing, p.doorHeight, p.texel);
+  g.fillStyle = p.doorColor;
+  g.fillRect(0, 0, p.doorSpacing, p.doorHeight);
+  g.fillStyle = p.jointColor;
+  for (let y = p.doorSection; y < p.doorHeight; y += p.doorSection) g.fillRect(0, y, p.doorSpacing, p.texel);
+  g.fillStyle = p.mullionColor;
+  g.fillRect(0, p.doorSection * 2 + p.texel, p.doorSpacing, p.doorSection - p.texel);
+  return c;
+}
+
+/** One level of a stair climbing along a wall, and the door on its landing. @param {CompositeSettings} p */
+function stairDrawing(p) {
+  const { c, g } = canvasOf(p.stairWidth, p.stairLevel, p.texel);
+  g.fillStyle = p.concreteColor;
+  g.fillRect(0, 0, p.stairWidth, p.stairLevel);
+  g.fillStyle = p.metalColor;
+  g.fillRect(p.stairWidth - p.stairDoor - p.texel, 0, p.stairDoor, p.stairDoor * 2);
+  // the flight, one step a texel, dark under its handrail
+  const run = p.stairWidth - p.stairDoor - 2 * p.texel;
+  for (let x = 0; x < run; x += p.texel) {
+    const y = (x / run) * p.stairLevel;
+    g.fillStyle = p.slateColor;
+    g.fillRect(x, y - p.texel * 2, p.texel, p.texel * 3);
+    g.fillStyle = p.metalColor;
+    g.fillRect(x, y + 1, p.texel, p.texel);
+  }
   return c;
 }
