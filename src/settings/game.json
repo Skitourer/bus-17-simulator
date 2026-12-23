@@ -5040,6 +5040,54 @@
       "max": 4,
       "doc": "Width of a glazed bay with its pillar, as BAY_PITCH in tools/landmarks.py.",
       "source": "Photos of a building drawn with it"
+    },
+    "keepColor": {
+      "value": "#d3c6a4",
+      "unit": "colour",
+      "doc": "Render of the walls of a keep.",
+      "source": "Photos of the Tour de l'Isle (Wikimedia Commons)"
+    },
+    "keepStoneColor": {
+      "value": "#d2ccba",
+      "unit": "colour",
+      "doc": "Quoins, frames and corbels of a keep.",
+      "source": "Photos of the Tour de l'Isle (Wikimedia Commons)"
+    },
+    "keepJointColor": {
+      "value": "#a9a18c",
+      "unit": "colour",
+      "doc": "Joints between the stones of a keep.",
+      "source": "Photos of the Tour de l'Isle (Wikimedia Commons)"
+    },
+    "keepTileColor": {
+      "value": "#a9825f",
+      "unit": "colour",
+      "doc": "Old tiles of the roof of a keep.",
+      "source": "Photos of the Tour de l'Isle (Wikimedia Commons)"
+    },
+    "openingFrame": {
+      "value": 0.25,
+      "unit": "m",
+      "min": 0,
+      "max": 1,
+      "doc": "Width of the stone frame of a single window.",
+      "source": "Photos of the Tour de l'Isle (Wikimedia Commons)"
+    },
+    "mullionWidth": {
+      "value": 0.15,
+      "unit": "m",
+      "min": 0.05,
+      "max": 0.5,
+      "doc": "Width of the stone mullions and transoms of a single window.",
+      "source": "Photos of the Tour de l'Isle (Wikimedia Commons)"
+    },
+    "corbelWidth": {
+      "value": 0.4,
+      "unit": "m",
+      "min": 0.1,
+      "max": 1,
+      "doc": "Width of a corbel under machicolations.",
+      "source": "Photos of the Tour de l'Isle (Wikimedia Commons)"
     }
   },
   "churches": {

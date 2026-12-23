@@ -164,6 +164,36 @@ describe('buildCastles', () => {
   });
 });
 
+describe('a keep', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('has its single windows in front of the wall and its top out on corbels', () => {
+    const context = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    const p = SETTINGS.castles;
+    const block = {
+      ...castle.blocks[0],
+      sides: [{ ...blind, openings: [[5, 3, 1, 2, 2, 2]] }, blind, blind, blind],
+      corbels: [0.8, 9, 10, 1],
+    };
+    const keep = { ...castle, look: /** @type {const} */ ('keep'), blocks: [block], domes: [], towers: [], terraces: [] }; // prettier-ignore
+    const [group] = buildCastles(/** @type {any} */ ({ h: () => 0 }), [keep], p).children;
+    const positions = (/** @type {string} */ colour) => {
+      const mesh = group.children.find(
+        (m) => /** @type {any} */ (m).material.color.getHexString() === colour.slice(1),
+      );
+      return [.../** @type {any} */ (mesh).geometry.attributes.position.array];
+    };
+    const glass = positions(p.glassColor);
+    // four panes of two triangles, on the front at y = 0
+    expect(glass).toHaveLength(4 * 6 * 3);
+    expect(Math.min(...glass.filter((_, i) => i % 3 === 2))).toBeCloseTo(p.relief, 3);
+    // the roof covers the walls carried out by the corbels
+    const roof = positions(p.keepTileColor).filter((_, i) => i % 3 === 2);
+    expect(Math.max(...roof)).toBeCloseTo(0.8 + p.eaveOverhang, 3);
+  });
+});
+
 describe('the bay pitch', () => {
   it('is the width of a bay drawn by the game', () => {
     const [building] = landmarks.castles.filter((c) => c.look === 'bays');
@@ -180,6 +210,7 @@ describe('lookSettings', () => {
     expect([cream.slateColor, ochre.slateColor]).toEqual([p.tileColor, p.tileColor]);
     expect([cream.renderColor, ochre.renderColor]).toEqual([p.creamColor, p.ochreColor]);
     const metal = lookSettings('bays', p);
+    expect(lookSettings('keep', p).renderColor).toBe(p.keepColor);
     expect([metal.slateColor, metal.columnWidth]).toEqual([p.metalRoofColor, p.bayColumnWidth]);
     expect([cream.columnWidth, ochre.columnWidth]).toEqual([p.broadColumnWidth, p.columnWidth]);
   });

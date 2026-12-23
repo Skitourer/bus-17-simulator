@@ -4,7 +4,8 @@
  * Blocks of render between string courses of stone and quoins under hipped slate roofs, their columns of
  * windows and their dormers, a square dome under its lantern, round towers under a cone, chimneys, and the
  * terraces and flights of steps with their balustrades. Plainer buildings of the same shapes take a `look`:
- * tiled roofs, painted render, shutters and arched windows, or metal roofs and glazed bays.
+ * tiled roofs, painted render, shutters and arched windows, or metal roofs and glazed bays,
+ * or the render and the machicolations of a keep.
  */
 import * as THREE from 'three';
 import { archedOpening, canvasOf, lambert, textured } from './drawing.js';
@@ -17,6 +18,7 @@ import { insideRings } from './ground.js';
 /**
  * @typedef {object} Side places along a wall from its first corner (m)
  * @property {number[]} windows @property {number[][]} dormers [middle, width] @property {number[]} arches
+ * @property {number[][]} [openings] single windows [middle, sill, width, height, panes across, panes up]
  */
 /**
  * @typedef {object} CastleBlock
@@ -25,6 +27,7 @@ import { insideRings } from './ground.js';
  * @property {number[]} hips length of the hips at sides 1 and 3 (m, 0: a gable, or a roof running into
  *   another one) @property {Side[]} sides @property {number} shift height added to the drawing of its walls (m)
  * @property {boolean} [flat] a flat roof, neither slates nor tiles
+ * @property {number[]} [corbels] the top of the walls out on corbels: how far, foot, head and spacing (m)
  */
 /**
  * @typedef {object} CastleData
@@ -32,7 +35,7 @@ import { insideRings } from './ground.js';
  * @property {number[][]} storeys from the lowest: string course, sill, head and width of the windows (m)
  * @property {string[]} [shapes] shape of the windows of each storey: 'plain' (default), 'shutters', 'arch'
  *   or 'bay'
- * @property {'cream' | 'ochre' | 'bays'} [look] colours of a plainer building, instead of those of a castle
+ * @property {'cream' | 'ochre' | 'bays' | 'keep'} [look] colours of a plainer building, instead of those of a castle
  * @property {number[][]} [cover] ring where the buildings of the data are left out too
  * @property {CastleBlock[]} blocks
  * @property {{block: number, top: number, lantern_radius: number, lantern_wall: number,
@@ -169,6 +172,14 @@ export function lookSettings(look, p) {
       woodColor: p.bayPanelColor,
       columnWidth: p.bayColumnWidth,
     };
+  if (look === 'keep')
+    return {
+      ...p,
+      slateColor: p.keepTileColor,
+      renderColor: p.keepColor,
+      stoneColor: p.keepStoneColor,
+      jointColor: p.keepJointColor,
+    };
   const shared = { ...p, slateColor: p.tileColor, woodColor: p.paintColor };
   return look === 'cream'
     ? {
@@ -206,8 +217,10 @@ function castle(ground, c, settings) {
   /** @type {number[]} */ const stone = [];
   /** @type {number[]} */ const brick = [];
   /** @type {number[]} */ const flat = [];
-  // the chimneys of a building under tiles are of brick
-  const stacks = c.look ? brick : stone;
+  /** @type {number[]} */ const glass = [];
+  /** @type {number[]} */ const shade = [];
+  // the chimneys of a building under tiles are of brick, that of a keep is rendered as its walls
+  const stacks = c.look === 'keep' ? render : c.look ? brick : stone;
   const height = Math.max(
     ...c.blocks.map((b) => b.eave - b.shift),
     ...c.towers.map((t) => t.wall),
@@ -262,6 +275,8 @@ function castle(ground, c, settings) {
       const line = edge(ring, k);
       wall(line, foot, [eave, eave], sides[k], shift, columns);
       const f = wallFrame(line);
+      for (const opening of sides[k].openings ?? []) singleWindow(f, opening);
+      if (block.corbels) machicolations(f, block.corbels, eave);
       // the quoins, out of the wall at both ends; painted walls have none
       for (const [from, to] of c.look === 'cream' || c.look === 'bays'
         ? []
@@ -283,9 +298,61 @@ function castle(ground, c, settings) {
         dormer(f, middle, width, eave, (ridge - eave) / run);
     });
     if (ridge === null) continue;
-    const roof = hippedRoof(block, p.eaveOverhang);
+    const roof = hippedRoof(block, p.eaveOverhang + (block.corbels?.[0] ?? 0));
     for (const slope of roof.slopes) fan(block.flat ? flat : slate, slope);
     for (const gable of roof.gables) fan(render, gable);
+  }
+
+  /**
+   * An upright rectangle on a wall. @param {number[]} P @param {ReturnType<typeof wallFrame>} f
+   * @param {number[]} span from, to along it @param {number[]} heights @param {number} out of the wall
+   */
+  function patch(P, f, [s0, s1], [z0, z1], out) {
+    quad(P, [v(f.at(s0, out), z0), v(f.at(s1, out), z0), v(f.at(s1, out), z1), v(f.at(s0, out), z1)]);
+  }
+
+  /** A window of its own in its frame of stone. @param {ReturnType<typeof wallFrame>} f @param {number[]} opening */
+  function singleWindow(f, [middle, sill, width, tall, across, up]) {
+    const [left, edgeWidth] = [middle - width / 2, p.openingFrame];
+    patch(
+      stone,
+      f,
+      [left - edgeWidth, left + width + edgeWidth],
+      [sill - edgeWidth, sill + tall + edgeWidth],
+      p.relief / 2,
+    );
+    const [w, h] = [
+      (width - (across - 1) * p.mullionWidth) / across,
+      (tall - (up - 1) * p.mullionWidth) / up,
+    ];
+    for (let i = 0; i < across; i++)
+      for (let j = 0; j < up; j++) {
+        const [s, z] = [left + i * (w + p.mullionWidth), sill + j * (h + p.mullionWidth)];
+        patch(glass, f, [s, s + w], [z, z + h], p.relief);
+      }
+  }
+
+  /**
+   * The top of a wall carried out on corbels, dark between them.
+   * @param {ReturnType<typeof wallFrame>} f @param {number[]} corbels @param {number} eave
+   */
+  function machicolations(f, [out, foot, head, spacing], eave) {
+    patch(render, f, [-out, f.length + out], [head, eave], out);
+    const under = [f.at(-out, out), f.at(-out, 0), f.at(f.length + out, 0), f.at(f.length + out, out)];
+    quad(shade, under.map((q) => v(q, head))); // prettier-ignore
+    patch(shade, f, [0, f.length], [(foot + head) / 2, head], p.relief / 2);
+    const count = Math.round(f.length / spacing);
+    for (let k = 0; k <= count; k++) {
+      const middle = (k * f.length) / count;
+      const [s0, s1] = [middle - p.corbelWidth / 2, middle + p.corbelWidth / 2];
+      quad(stone, [
+        v(f.at(s0, 0), foot),
+        v(f.at(s1, 0), foot),
+        v(f.at(s1, out), head),
+        v(f.at(s0, out), head),
+      ]);
+      for (const s of [s0, s1]) stone.push(...v(f.at(s, 0), foot), ...v(f.at(s, out), head), ...v(f.at(s, 0), head)); // prettier-ignore
+    }
   }
 
   /** @param {number[]} P @param {number[][]} ring [x, y, z] */
@@ -486,6 +553,8 @@ function castle(ground, c, settings) {
   if (map) map.wrapT = THREE.RepeatWrapping;
   group.add(quoinMesh);
   if (brick.length) group.add(lambert(brick, p.brickColor, true));
+  if (glass.length) group.add(lambert(glass, p.glassColor));
+  if (shade.length) group.add(lambert(shade, p.shadeColor, true));
   if (flat.length) group.add(lambert(flat, p.flatRoofColor, true));
   if (render.length) group.add(lambert(render, p.renderColor, true));
   if (arches.P.length) group.add(textured(arches, archDrawing(p)));
