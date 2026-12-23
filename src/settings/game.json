@@ -10177,6 +10177,37 @@
       "doc": "Pedestrian mode: the board of the next departures of a stop shows while the walker stands this close to where its buses or trams stop (along the whole stopped vehicle, so the whole length of a tram platform counts).",
       "source": "The middle of a bus lane is about 1.7 m from the kerb and the far edge of a 3 m sidewalk 4.7 m; the middle of the lane the other way is 5 m farther, so 5 m keeps the opposite pole of a street out"
     },
+    "lines": {
+      "loadRadius": {
+        "value": 1000,
+        "unit": "m",
+        "min": 700,
+        "max": 5000,
+        "doc": "Pedestrian mode (#205): a bus line passing within this distance of the pedestrian runs in the city, its buses can be boarded. More than budget.spriteDistance, so that they are running before they are in sight, even when it comes near at the speed of a tram.",
+        "source": "Measured on the 2026 network: a median of 5 bus lines, 15 at most, pass within 1000 m of a stop, for 50 lines in all"
+      },
+      "dropRadius": {
+        "value": 1500,
+        "unit": "m",
+        "min": 700,
+        "max": 8000,
+        "doc": "Pedestrian mode (#205): a bus line farther than this from the pedestrian sleeps, unless it rides it: its buses are only drawn on the map, from the timetable. Beyond loadRadius, so that walking along the limit does not start and stop it in turn."
+      },
+      "checkInterval": {
+        "value": 1,
+        "unit": "s",
+        "min": 0.1,
+        "max": 10,
+        "doc": "Pedestrian mode (#205): time between two searches of the bus lines near the pedestrian."
+      },
+      "buildBudget": {
+        "value": 4,
+        "unit": "ms",
+        "min": 1,
+        "max": 50,
+        "doc": "Pedestrian mode (#205): time per frame spent matching the roads of a bus line that comes near, so that walking or riding never stutters."
+      }
+    },
     "camera": {
       "distance": {
         "value": 4.5,
