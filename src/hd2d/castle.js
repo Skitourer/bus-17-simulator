@@ -5,10 +5,11 @@
  * windows and their dormers, a square dome under its lantern, round towers under a cone, chimneys, and the
  * terraces and flights of steps with their balustrades. Plainer buildings of the same shapes take a `look`:
  * tiled roofs, painted render, shutters and arched windows, or metal roofs and glazed bays,
- * or the render and the machicolations of a keep.
+ * or the render and the machicolations of a keep. The stone front of a church is in castleFront.js.
  */
 import * as THREE from 'three';
 import { archedOpening, canvasOf, lambert, textured } from './drawing.js';
+import { archOutline, convexFace, frontTriangles } from './castleFront.js';
 import { insideRings } from './ground.js';
 
 /** @typedef {import('./ground.js').Ground} Ground */
@@ -20,6 +21,7 @@ import { insideRings } from './ground.js';
  * @property {number[]} windows @property {number[][]} dormers [middle, width] @property {number[]} arches
  * @property {number[][]} [openings] single windows [middle, sill, width, height, panes across, panes up]
  * @property {number[][]} [clocks] clock faces [middle, height, radius]
+ * @property {number[][]} [bays] large glazed arches [middle, sill, width, height]
  */
 /**
  * @typedef {object} CastleBlock
@@ -36,7 +38,7 @@ import { insideRings } from './ground.js';
  * @property {number[][]} storeys from the lowest: string course, sill, head and width of the windows (m)
  * @property {string[]} [shapes] shape of the windows of each storey: 'plain' (default), 'shutters', 'arch',
  *   'bay' or 'brick'
- * @property {'cream' | 'ochre' | 'bays' | 'keep' | 'striped'} [look] colours of a plainer building, instead of those of a castle
+ * @property {'cream' | 'ochre' | 'bays' | 'keep' | 'striped' | 'rose' | 'yellow'} [look] colours of a plainer building, instead of those of a castle
  * @property {number[][]} [cover] ring where the buildings of the data are left out too
  * @property {CastleBlock[]} blocks
  * @property {{block: number, top: number, lantern_radius: number, lantern_wall: number,
@@ -46,6 +48,7 @@ import { insideRings } from './ground.js';
  *   gallery?: boolean}[]} terraces a gallery is roofed, its first side an arcade
  * @property {{ring: number[][], foot: number, top: number}[]} chimneys
  * @property {{centre: number[], radius: number, foot: number, wall: number, top: number}[]} [belfries]
+ * @property {import('./castleFront.js').Front[]} [fronts] stone fronts of churches
  */
 
 /**
@@ -53,7 +56,7 @@ import { insideRings } from './ground.js';
  * @param {CastleData} castle @returns {number[][][]}
  */
 export function castleFootprint(castle) {
-  return [...castle.blocks, ...castle.terraces].map((part) => part.ring);
+  return [...castle.blocks, ...castle.terraces, ...(castle.fronts ?? [])].map((part) => part.ring);
 }
 
 /**
@@ -159,6 +162,9 @@ function wallFrame([a, b]) {
   };
 }
 
+/** The looks without quoins. */
+const PAINTED = new Set(['cream', 'bays', 'rose', 'yellow']);
+
 /**
  * The settings of a building under its look: tiles, painted walls and white windows, or metal and bays.
  * @param {CastleData['look']} look @param {CastleSettings} p @returns {CastleSettings}
@@ -195,6 +201,13 @@ export function lookSettings(look, p) {
       jointColor: p.keepJointColor,
     };
   const shared = { ...p, slateColor: p.tileColor, woodColor: p.paintColor };
+  if (look === 'rose' || look === 'yellow')
+    return {
+      ...shared,
+      renderColor: look === 'rose' ? p.roseColor : p.yellowColor,
+      stoneColor: p.creamFrameColor,
+      jointColor: p.creamFrameColor,
+    };
   return look === 'cream'
     ? {
         ...shared,
@@ -236,6 +249,9 @@ function castle(ground, c, settings) {
   /** @type {number[]} */ const glass = [];
   /** @type {number[]} */ const shade = [];
   /** @type {number[]} */ const wood = [];
+  /** @type {number[]} */ const frontWall = [];
+  /** @type {number[]} */ const frontTrim = [];
+  /** @type {number[]} */ const frontDoor = [];
   // the chimneys of a building under tiles are of brick, that of a keep is rendered as its walls
   const stacks = c.look === 'keep' ? render : c.look ? brick : stone;
   const height = Math.max(
@@ -294,6 +310,7 @@ function castle(ground, c, settings) {
       const f = wallFrame(line);
       for (const opening of sides[k].openings ?? []) singleWindow(f, opening);
       for (const clock of sides[k].clocks ?? []) clockFace(f, clock);
+      for (const bay of sides[k].bays ?? []) glazedArch(f, bay);
       const friezeFoot = eave - p.friezeHeight;
       // the frieze stops on either side of a clock as high as itself
       if (c.look === 'striped' && !sides[k].clocks?.some(([, z, r]) => z + r > friezeFoot)) {
@@ -303,7 +320,7 @@ function castle(ground, c, settings) {
       }
       if (block.corbels) machicolations(f, block.corbels, eave);
       // the quoins, out of the wall at both ends; painted walls have none
-      for (const [from, to] of c.look === 'cream' || c.look === 'bays'
+      for (const [from, to] of PAINTED.has(c.look ?? '')
         ? []
         : [
             [-p.relief, p.quoinWidth],
@@ -357,7 +374,29 @@ function castle(ground, c, settings) {
       }
   }
 
-  /** A clock at noon less ten in its ring of stone. @param {ReturnType<typeof wallFrame>} f @param {number[]} clock */
+  /** Triangles of [along the wall, up, out of it]. @param {number[]} P @param {ReturnType<typeof wallFrame>} f @param {number[][]} corners */
+  function onWall(P, f, corners) {
+    for (const [s, z, out] of corners) P.push(...v(f.at(s, out), z));
+  }
+
+  /** A large glazed arch in its frame, cut into panes. @param {ReturnType<typeof wallFrame>} f @param {number[]} bay */
+  function glazedArch(f, bay) {
+    const [middle, sill, width, tall] = bay;
+    const e = p.openingFrame;
+    const frame = [middle, sill - e, width + 2 * e, tall + 2 * e];
+    onWall(stone, f, convexFace(archOutline(frame, p.towerSegments), p.relief / 2));
+    onWall(glass, f, convexFace(archOutline(bay, p.towerSegments), p.relief));
+    const [w, radius] = [p.mullionWidth / 2, width / 2];
+    const spring = sill + tall - radius;
+    for (const share of [-0.5, 0, 0.5]) {
+      const s = middle + share * width * 0.5;
+      const top = spring + Math.sqrt(radius ** 2 - (s - middle) ** 2);
+      patch(stone, f, [s - w, s + w], [sill, top], p.relief * 1.5);
+    }
+    patch(stone, f, [middle - radius, middle + radius], [spring - w, spring + w], p.relief * 1.5);
+  }
+
+  /** A clock at nine in its ring of stone. @param {ReturnType<typeof wallFrame>} f @param {number[]} clock */
   function clockFace(f, [middle, z, radius]) {
     const n = p.towerSegments;
     const disc = (/** @type {number[]} */ P, /** @type {number} */ r, /** @type {number} */ out) => {
@@ -599,6 +638,16 @@ function castle(ground, c, settings) {
     spike(cx, cy, top);
   }
 
+  for (const front of c.fronts ?? []) {
+    const f = wallFrame(edge(front.ring, 0));
+    const parts = frontTriangles(front, p);
+    onWall(frontWall, f, parts.wall);
+    onWall(frontTrim, f, parts.trim);
+    onWall(shade, f, parts.shade);
+    onWall(frontDoor, f, parts.door);
+    for (const clock of front.clocks) clockFace(f, clock);
+  }
+
   for (const { ring, foot, top } of c.chimneys) {
     ring.forEach((_, k) => {
       const [a, b] = edge(ring, k);
@@ -622,6 +671,12 @@ function castle(ground, c, settings) {
   if (brick.length) group.add(lambert(brick, p.brickColor, true));
   if (glass.length) group.add(lambert(glass, p.glassColor));
   if (wood.length) group.add(lambert(wood, p.woodColor, true));
+  if (frontWall.length)
+    group.add(
+      lambert(frontWall, p.frontColor, true),
+      lambert(frontTrim, p.frontTrimColor, true),
+      lambert(frontDoor, p.frontDoorColor),
+    );
   if (galleries.P.length) {
     const eaves = c.terraces.find((t) => t.gallery)?.tops[0] ?? 0;
     group.add(textured(galleries, galleryDrawing(eaves, p), true));
