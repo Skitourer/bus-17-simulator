@@ -6073,6 +6073,230 @@
         "doc": "Width of an arched opening of the bell-cote, on a side 1.3 m wide.",
         "source": "Estimated by eye on Wikimedia Commons, File:Musée_Dauphinois_-_Grenoble.JPG (Milky, FAL), against the 2.6 m across the bell-cote"
       }
+    },
+    "tuscan": {
+      "ashlarColor": {
+        "value": "#d9d5cc",
+        "unit": "colour",
+        "doc": "White stone of the Échaillon: the pavilions, the avant-corps, the ground floor and the columns.",
+        "source": "Colour picked on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0), #cac6bf under a veiled sky, lightened to the sun"
+      },
+      "jointColor": {
+        "value": "#c2beb5",
+        "unit": "colour",
+        "doc": "Shade of the joints of the ashlar and under the mouldings.",
+        "source": "Colour picked on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0), #b7b5b0, lightened as the ashlar"
+      },
+      "pilasterColor": {
+        "value": "#e4e0d8",
+        "unit": "colour",
+        "doc": "Smooth stone of the pilasters, the entablature and the frames of the windows.",
+        "source": "Derived from the stone picked on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0), #cac6bf, lightened so that it stands out of the ashlar"
+      },
+      "renderColor": {
+        "value": "#cdb691",
+        "unit": "colour",
+        "doc": "Beige render of the wings over the ground floor.",
+        "source": "Colour picked in the sun on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0), #cdb691"
+      },
+      "galleryColor": {
+        "value": "#a67f3c",
+        "unit": "colour",
+        "doc": "Ochre render of the back wall of the gallery.",
+        "source": "Colour picked on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0), #a67f3c between the columns"
+      },
+      "passageColor": {
+        "value": "#1f1d17",
+        "unit": "colour",
+        "doc": "Shade of the passage behind the arches.",
+        "source": "Colour picked on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), #1f1d17"
+      },
+      "course": {
+        "value": 0.5,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Height of a course of the stone.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "stringTop": {
+        "value": 5.6,
+        "unit": "m",
+        "min": 3,
+        "max": 8,
+        "doc": "Height of the top of the string course over the ground floor.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "stringHeight": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0.1,
+        "max": 1,
+        "doc": "Height of the string course over the ground floor.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "corniceHeight": {
+        "value": 1.5,
+        "unit": "m",
+        "min": 0.3,
+        "max": 3,
+        "doc": "Height of the entablature under the eaves, its frieze and its cornice.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "pilasterWidth": {
+        "value": 0.8,
+        "unit": "m",
+        "min": 0.3,
+        "max": 2,
+        "doc": "Width of a pilaster between two bays.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "windowWidth": {
+        "value": 1.3,
+        "unit": "m",
+        "min": 0.5,
+        "max": 2.5,
+        "doc": "Width of a window without its frame.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "frame": {
+        "value": 0.25,
+        "unit": "m",
+        "min": 0,
+        "max": 0.6,
+        "doc": "Width of the stone frame of the windows and the arches.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "lowerSill": {
+        "value": 1.7,
+        "unit": "m",
+        "min": 0.3,
+        "max": 3,
+        "doc": "Height of the sills of the ground-floor windows.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "lowerHeight": {
+        "value": 2.9,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "Height of the ground-floor windows.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "mainSill": {
+        "value": 5.9,
+        "unit": "m",
+        "min": 4,
+        "max": 9,
+        "doc": "Height of the sills of the tall windows of the main floor.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "mainHeight": {
+        "value": 3.2,
+        "unit": "m",
+        "min": 1,
+        "max": 5,
+        "doc": "Height of the tall windows of the main floor.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "railHeight": {
+        "value": 0.65,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.2,
+        "doc": "Height of the iron railing across the foot of the main windows.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "atticSill": {
+        "value": 10.7,
+        "unit": "m",
+        "min": 8,
+        "max": 14,
+        "doc": "Height of the sills of the low windows under the entablature.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "atticHeight": {
+        "value": 0.95,
+        "unit": "m",
+        "min": 0.4,
+        "max": 2,
+        "doc": "Height of the low windows under the entablature.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "archWidth": {
+        "value": 2.4,
+        "unit": "m",
+        "min": 1,
+        "max": 3.2,
+        "doc": "Width of an arch of the avant-corps.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "archHeight": {
+        "value": 4.9,
+        "unit": "m",
+        "min": 2,
+        "max": 5.2,
+        "doc": "Height of an arch of the avant-corps to its crown.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps seen from the front, scaled by its 13.6 m cornice (tools/landmarks.py)"
+      },
+      "columns": {
+        "value": 10,
+        "unit": "count",
+        "min": 2,
+        "max": 20,
+        "integer": true,
+        "doc": "Columns along each gallery.",
+        "source": "Counted on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
+      },
+      "columnHeight": {
+        "value": 4.7,
+        "unit": "m",
+        "min": 2,
+        "max": 5.5,
+        "doc": "Height of the columns of the gallery, with their plinth and abacus.",
+        "source": "Measured on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0), against the string course beside them"
+      },
+      "columnRadius": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0.1,
+        "max": 1,
+        "doc": "Half the width of the plinth and the abacus of a column; its shaft is a tenth thinner.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0), against the 2 m between the columns"
+      },
+      "columnSides": {
+        "value": 10,
+        "unit": "faces",
+        "min": 4,
+        "max": 24,
+        "integer": true,
+        "doc": "Faces of the round shaft of a column.",
+        "source": "Chosen by eye: round enough from the garden path, few triangles"
+      },
+      "columnBlock": {
+        "value": 0.25,
+        "unit": "m",
+        "min": 0.1,
+        "max": 1,
+        "doc": "Height of the plinth and of the abacus of a column.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
+      },
+      "galleryDepth": {
+        "value": 3,
+        "unit": "m",
+        "min": 1,
+        "max": 6,
+        "doc": "Depth of the gallery behind its columns.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
+      },
+      "galleryPlinth": {
+        "value": 0.6,
+        "unit": "m",
+        "min": 0,
+        "max": 2,
+        "doc": "Height of the stone plinth of the back wall of the gallery.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
+      }
     }
   },
   "audio": {

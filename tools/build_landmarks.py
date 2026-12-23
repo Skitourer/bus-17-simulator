@@ -41,9 +41,11 @@ Output (local frame of the lines, metres):
                    to 1 and 2 to 3, the apse roof fanning up to its apex, the tower, the portal standing out
                    of the facade (the outline then stops at the facade wall); the BD TOPO buildings inside
                    are left out)
-    "mansions": [ { "name", "facade": "render" | "ashlar" | "rusticated" | "museum" | "convent",
+    "mansions": [ { "name", "facade": "render" | "ashlar" | "rusticated" | "museum" | "convent" |
+                    "tuscan",
                     "outline": [[x, y], ...],
-                    "walls": [ { "eave", "storeys", "along", "line": [[x, y], ...], "floor"? } ],
+                    "walls": [ { "eave", "storeys", "along", "line": [[x, y], ...], "floor"?,
+                                 "section"?, "bays"? } ],
                     "tops": [ { "eave", "ring": [[x, y], ...], "holes": [[[x, y], ...], ...] } ],
                     "roofs": [[[x, y, z], ...], ...],
                     "closing": [[[x, y, z] x 4], ...],
@@ -51,7 +53,8 @@ Output (local frame of the lines, metres):
                     "front": { "ring": [[x, y] x 4], "eave", "clock": { "at": [x, y], "out": [x, y] } }
                              | null,
                     "towers": [ { "centre": [x, y], "radius", "base", "wall", "top" } ],
-                    "lanterns"?: [ { "centre": [x, y], "sides", "radius", "foot", "wall", "top" } ] } ]
+                    "lanterns"?: [ { "centre": [x, y], "sides", "radius", "foot", "wall", "top" } ],
+                    "attics"?: [ { "ring": [[x, y] x 4], "foot", "top" } ] } ]
                   (mansions drawn by hand, #298, from a way or a multipolygon of one outer way: the outline
                    and its courts in parts, the walls of each up to the eaves of its wing with 1 to 3 rows of
                    windows, 4 on rusticated walls, 1 or 2 on the museum's, 1 to 5 on the convent's (`along`:
