@@ -214,6 +214,8 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
 - At a bus pole or along a tram platform (`walk.stopReach`), a "Prochains passages" board lists the next
   departures of every line of the stop by time (`departures.shown`, within `departures.horizon`): line,
   terminus, time, "dans N min" or "à l'approche".
+- The other buses and trams speed up and slow down like the vehicle a player drives (`drive`, `tramDrive`) and
+  keep to the speed limits; a late one still serves every stop, for `fleet.lateDwellTime`.
 - Riding as a passenger: a bus or a tram at a stop waits up to `ride.holdTime` for the walker at one of its
   doors; "Monter" (Space, gamepad A, the big button on a phone) boards it. On board the camera stays behind
   the vehicle, the panel shows its next stop, distance, time and gap to the timetable, the strip its stops,

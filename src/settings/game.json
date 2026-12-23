@@ -7764,12 +7764,33 @@
       "max": 120,
       "doc": "Time the other buses of the line stand at each stop, doors open."
     },
+    "lateDwellTime": {
+      "value": 5,
+      "unit": "s",
+      "min": 0,
+      "max": 60,
+      "doc": "Time a late bus or tram stands at each stop, instead of `dwellTime`, until it has caught up with its timetable: it serves every stop."
+    },
     "maxDwellShare": {
       "value": 0.4,
       "unit": "ratio",
       "min": 0,
       "max": 0.9,
       "doc": "The dwell never takes more than this share of the scheduled time to the next stop."
+    },
+    "doorSpeed": {
+      "value": 0.05,
+      "unit": "m/s",
+      "min": 0.001,
+      "max": 1,
+      "doc": "Slower than this a bus or tram at its stop has come to a stand: its doors open."
+    },
+    "maxLateness": {
+      "value": 900,
+      "unit": "s",
+      "min": 60,
+      "max": 7200,
+      "doc": "A bus or tram still running this long after its scheduled arrival at the terminus is taken out of service: something blocks it for good."
     },
     "catchUpSpeed": {
       "value": 14,
