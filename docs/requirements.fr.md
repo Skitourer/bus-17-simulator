@@ -278,6 +278,7 @@ vendor/three.module.min.js   Three.js r170 (local, fonctionne hors ligne)
 src/
   menu.js, menu.css    page d'accueil
   common/service.js    services GTFS (libellés, service du jour), horloge de service, paramètres d'URL
+  common/linePicker.js choix de la ligne : lignes par famille, recherche, flèches du clavier
   world/track.js       tracé réel : points tous les 2 m, cap, courbure, altitude ; pos(s, décalage)  [partagé]
   ui/minimap.js        carte OSM vectorielle zoomable / déplaçable, tracé, arrêts, bus             [partagé]
   outrun_main.js       prototype 1 : boucle, desserte

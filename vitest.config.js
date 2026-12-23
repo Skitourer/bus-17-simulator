@@ -15,6 +15,7 @@ export default defineConfig({
       include: [
         'src/common/service.js',
         'src/common/lines.js',
+        'src/common/linePicker.js',
         'src/common/astro.js',
         'src/common/keys.js',
         'src/common/lever.js',

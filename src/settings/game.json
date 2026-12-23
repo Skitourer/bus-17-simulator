@@ -443,6 +443,13 @@
       "max": 7200,
       "doc": "Split-screen game (#51): the other players pick a departure within this time of the first player's one. Every player leaves at once on its own timetable, but the world (daylight, the other buses and trams) follows the first departure: a wider window would put the players in a world out of step with their clock."
     },
+    "drivenLineShortcuts": {
+      "value": 3,
+      "unit": "lines",
+      "min": 0,
+      "max": 8,
+      "doc": "Lines already driven to their terminus offered as shortcuts under the chosen line in the menu, most stars first; 3 fit on one row of a phone. 0 hides them."
+    },
     "onTimeTolerance": {
       "value": 60,
       "unit": "s",

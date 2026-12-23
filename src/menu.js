@@ -14,14 +14,8 @@ import {
   weekdaysOn,
 } from './common/service.js';
 import { departuresNear, gameQuery, keptDeparture, parseMenuState } from './common/seats.js';
-import {
-  FAMILIES,
-  departuresOf,
-  directionsOf,
-  lineFamily,
-  routeNote,
-  showLineNumber,
-} from './common/lines.js';
+import { departuresOf, directionsOf, lineFamily, routeNote, showLineNumber } from './common/lines.js';
+import { drivenLines, gridMove, linesByFamily, searchLines } from './common/linePicker.js';
 import { directionStops, keptStop, passingTimes, startClock, startStopKey } from './common/walkStart.js';
 import { loadSettings } from './settings/settings.js';
 import { bestStarsOfLine, readRecords, recordKey, starText } from './common/records.js';
@@ -119,6 +113,8 @@ const shared = {
 };
 /** departures the other players may take around the first one's (s), from game.json */
 let departureWindow = 1800;
+/** shortcuts to the lines already driven, from game.json */
+let drivenShortcuts = 3;
 /** a walker starts this long before its service is due at its stop (s), from game.json */
 let startLead = 60;
 /** @type {import('./settings/settings.js').Settings['seasons']} */
@@ -155,13 +151,18 @@ function chips(root, items, current, onPick) {
 }
 
 /** Line number on its colour. @param {import('./common/types.js').LineSummary} summary */
-function lineBadge(summary, big = false) {
+function lineBadge(summary) {
   const badge = document.createElement('span');
-  badge.className = 'badge line' + (big ? ' big' : '');
+  badge.className = 'badge line';
+  fillBadge(badge, summary);
+  return badge;
+}
+
+/** @param {HTMLElement} badge @param {import('./common/types.js').LineSummary} summary */
+function fillBadge(badge, summary) {
   showLineNumber(badge, summary.id);
   badge.style.background = summary.color;
   badge.style.color = summary.text_color;
-  return badge;
 }
 
 /** Pick a line: its file is read once, then the screen is drawn again. @param {string} id */
@@ -303,58 +304,67 @@ function showSeat(k) {
   if (!lineFiles.has(sel.line)) void readLine(sel.line).then((read) => read && render());
 }
 
-/**
- * The lines by family (Chrono, Proximo, Flexo, others), one row each, then the termini of the chosen line.
- * @param {import('./common/types.js').LineSummary[]} lines @param {import('./common/types.js').LineSummary} chosen
- */
-function lineChips(lines, chosen) {
-  const rows = [];
-  for (const family of FAMILIES) {
-    const members = lines.filter((l) => lineFamily(l.id) === family);
-    if (!members.length) continue;
-    const row = document.createElement('div');
-    row.className = 'family';
-    const name = document.createElement('span');
-    name.className = 'family-name';
-    name.textContent = t(`menu.family_${family}`);
-    const list = document.createElement('div');
-    list.className = 'chips';
-    chips(
-      list,
-      members.map((l) => {
-        // the best stars won on the line in a solo game (#280)
-        const best = bestStarsOfLine(records, l.id);
-        const termini = t('menu.termini', { from: l.termini[0], to: l.termini[1] });
-        return {
-          value: l.id,
-          label: '',
-          badge: l,
-          detail: best ? starText(best) : '',
-          title: best ? termini + ' · ' + t('menu.bestStars', { stars: starText(best) }) : termini,
-        };
-      }),
-      sel.line,
-      (id) => void pickLine(id),
-    );
-    row.append(name, list);
-    rows.push(row);
-  }
-  const termini = document.createElement('p');
-  termini.className = 'termini';
-  termini.textContent = t('menu.termini', { from: chosen.termini[0], to: chosen.termini[1] });
-  $('lineChips').replaceChildren(...rows, termini);
+/** The chosen line of the player on screen: its number, termini and best result, then the shortcuts. */
+function renderLine(/** @type {import('./common/types.js').LineSummary} */ summary) {
+  $('lineStatus').hidden = true;
+  const card = $('lineCard');
+  card.hidden = false;
+  card.style.setProperty('--line-color', summary.color);
+  fillBadge($('lineNumber'), summary);
+  $('lineFamily').textContent = t(`menu.family_${lineFamily(summary.id)}`);
+  $('lineTermini').replaceChildren(
+    ...summary.termini.map((terminus) => {
+      const item = document.createElement('li');
+      item.textContent = terminus;
+      return item;
+    }),
+  );
+  const best = bestStarsOfLine(records, summary.id);
+  $('lineBest').hidden = !best;
+  $('lineBest').textContent = t('menu.bestStars', { stars: starText(best) });
+
+  const driven = drivenLines(records, lineIndex?.lines ?? [], summary.id, drivenShortcuts);
+  $('drivenLines').hidden = !driven.length;
+  chips(
+    $('drivenChips'),
+    driven.map((l) => ({
+      value: l.id,
+      label: '',
+      badge: l,
+      detail: starText(bestStarsOfLine(records, l.id)),
+      title: terminiText(l),
+    })),
+    '',
+    (id) => void pickLine(id),
+  );
+}
+
+/** The vehicle of the title screen: a bus or a tram in the colour of the chosen line, with its number. */
+function renderTitleScene(/** @type {import('./common/types.js').LineSummary} */ summary) {
+  const scene = $('titleScene');
+  scene.style.setProperty('--line-color', summary.color);
+  scene.style.setProperty('--line-text', summary.text_color);
+  const tram = summary.mode === 'tram';
+  $('titleBus').toggleAttribute('hidden', tram);
+  $('titleTram').toggleAttribute('hidden', !tram);
+  $('titleNumber').textContent = summary.id;
+  // under the longest window of each vehicle, clear of the doors and of the joint of the tram
+  $('titleNumber').setAttribute('x', tram ? '240' : '189');
+}
+
+/** @param {import('./common/types.js').LineSummary} summary */
+function terminiText(summary) {
+  return t('menu.termini', { from: summary.termini[0], to: summary.termini[1] });
 }
 
 function render() {
   if (!lineIndex) return;
   const summary = lineIndex.lines.find((l) => l.id === sel.line) ?? lineIndex.lines[0];
   for (const badge of document.querySelectorAll('header .badge')) {
-    const el = /** @type {HTMLElement} */ (badge);
-    showLineNumber(el, summary.id);
-    el.style.background = summary.color;
-    el.style.color = summary.text_color;
+    fillBadge(/** @type {HTMLElement} */ (badge), summary);
   }
-  lineChips(lineIndex.lines, summary);
+  renderTitleScene(summary);
+  renderLine(summary);
   renderMode();
   renderPlayers();
   const goButton = /** @type {HTMLButtonElement} */ ($('goBtn'));
@@ -613,12 +623,151 @@ function emptyNote(text) {
   return span;
 }
 
+// ------------------------------------------------------------------ line picker
+const picker = /** @type {HTMLDialogElement} */ ($('linePicker'));
+const lineSearch = /** @type {HTMLInputElement} */ ($('lineSearch'));
+/** the family on screen while nothing is searched @type {import('./common/lines.js').LineFamily} */
+let pickerFamily = 'proximo';
+
+/** Open the picker on the family of the chosen line. */
+function openPicker() {
+  if (!lineIndex) return;
+  $('pickerTitle').textContent =
+    seatCount() > 1 ? t('menu.pickLinePlayer', { n: current + 1 }) : t('menu.pickLine');
+  lineSearch.placeholder = t('menu.searchLine');
+  lineSearch.setAttribute('aria-label', t('menu.searchLine'));
+  $('familyTabs').setAttribute('aria-label', t('menu.families'));
+  $('closePicker').setAttribute('aria-label', t('menu.closePicker'));
+  lineSearch.value = '';
+  pickerFamily = lineFamily(sel.line);
+  renderPicker();
+  picker.showModal();
+  // ready to type with a keyboard; on a phone the search would open the screen keyboard over the lines
+  const chosen = /** @type {HTMLElement | null} */ ($('lineTiles').querySelector('.on'));
+  if (touchOnly) chosen?.focus();
+  else lineSearch.focus();
+  chosen?.scrollIntoView({ block: 'nearest' });
+}
+
+/** The tabs, then the lines of the chosen family, or those found in every family by the search. */
+function renderPicker() {
+  const lines = lineIndex?.lines ?? [];
+  const query = lineSearch.value.trim();
+  const groups = linesByFamily(lines);
+  $('familyTabs').replaceChildren(
+    ...groups.map((group) => familyTab(group, !query && group.family === pickerFamily)),
+  );
+  // while searching no tab is chosen: the keyboard still reaches the first one
+  if (query) /** @type {HTMLElement} */ ($('familyTabs').firstElementChild).tabIndex = 0;
+  const shown = query
+    ? searchLines(lines, query, (l) => t('menu.line') + ' ' + t(`menu.family_${lineFamily(l.id)}`))
+    : (groups.find((group) => group.family === pickerFamily)?.lines ?? []);
+  $('lineTiles').replaceChildren(...shown.map(lineTile));
+  $('lineTiles').scrollTop = 0;
+  $('noLine').textContent = shown.length ? '' : t('menu.noLine', { query });
+}
+
+/**
+ * @param {ReturnType<typeof linesByFamily>[number]} group @param {boolean} on
+ */
+function familyTab({ family, lines }, on) {
+  const tab = document.createElement('button');
+  tab.className = 'chip' + (on ? ' on' : '');
+  tab.dataset.family = family;
+  tab.setAttribute('role', 'tab');
+  tab.setAttribute('aria-selected', String(on));
+  tab.setAttribute('aria-controls', 'lineTiles');
+  tab.tabIndex = on ? 0 : -1;
+  const count = document.createElement('small');
+  count.textContent = String(lines.length);
+  tab.append(t(`menu.family_${family}`), ' ', count);
+  tab.onclick = () => showFamily(family);
+  return tab;
+}
+
+/** @param {import('./common/lines.js').LineFamily} family */
+function showFamily(family) {
+  pickerFamily = family;
+  lineSearch.value = '';
+  renderPicker();
+  // the tabs were drawn again: the focus stays on the chosen one
+  /** @type {HTMLElement | null} */ ($('familyTabs').querySelector('.on'))?.focus();
+}
+
+/** @param {import('./common/types.js').LineSummary} line */
+function lineTile(line) {
+  const best = bestStarsOfLine(records, line.id);
+  const tile = document.createElement('button');
+  tile.className = 'line-tile' + (line.id === sel.line ? ' on' : '');
+  tile.style.setProperty('--line-color', line.color);
+  if (line.id === sel.line) tile.setAttribute('aria-current', 'true');
+  tile.setAttribute(
+    'aria-label',
+    t('menu.lineLabel', { line: line.id, termini: terminiText(line) }) +
+      (best ? ' · ' + t('menu.bestStars', { stars: `${best}/3` }) : ''),
+  );
+  const termini = document.createElement('span');
+  termini.className = 'tile-termini';
+  for (const terminus of line.termini) {
+    const row = document.createElement('span');
+    row.textContent = terminus;
+    termini.append(row);
+  }
+  tile.append(lineBadge(line), termini);
+  if (best) {
+    const stars = document.createElement('small');
+    stars.textContent = starText(best);
+    tile.append(stars);
+  }
+  tile.onclick = () => {
+    picker.close();
+    void pickLine(line.id);
+  };
+  return tile;
+}
+
+/**
+ * The arrows, Home and End move the focus in a list of buttons laid out in rows; the button reached, if any.
+ * @param {KeyboardEvent} event @param {HTMLElement} root
+ */
+function moveFocus(event, root) {
+  const buttons = /** @type {HTMLElement[]} */ ([...root.children]);
+  const from = buttons.indexOf(/** @type {HTMLElement} */ (event.target));
+  if (from < 0) return null;
+  const columns = buttons.filter((button) => button.offsetTop === buttons[0].offsetTop).length;
+  const to = gridMove(event.key, from, buttons.length, columns);
+  if (to === null) return null;
+  event.preventDefault();
+  buttons[to].focus();
+  return buttons[to];
+}
+
+$('changeLine').onclick = openPicker;
+$('closePicker').onclick = () => picker.close();
+// the dialog box is filled by its content: a click on the dialog itself is on the backdrop
+picker.addEventListener('click', (e) => e.target === picker && picker.close());
+lineSearch.addEventListener('input', renderPicker);
+lineSearch.addEventListener('keydown', (e) => {
+  const first = /** @type {HTMLElement | null} */ ($('lineTiles').firstElementChild);
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    first?.focus();
+  } else if (e.key === 'Enter' && lineSearch.value.trim()) {
+    e.preventDefault();
+    first?.click();
+  }
+});
+$('lineTiles').addEventListener('keydown', (e) => moveFocus(e, $('lineTiles')));
+$('familyTabs').addEventListener('keydown', (e) => moveFocus(e, $('familyTabs'))?.click());
+
 // ------------------------------------------------------------------ screens
 const SCREENS = ['title', 'play', 'settings', 'credits'];
 
 /** Show the screen named in the URL hash (title by default), so that the browser back button works. */
 function showScreen() {
   const name = SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'title';
+  // the back button of a phone leaves the screen under the picker
+  picker.close();
   for (const screen of SCREENS) $('screen-' + screen).hidden = screen !== name;
   // keyboard players land on the first button of the screen
   const first = /** @type {HTMLElement | null} */ (
@@ -634,7 +783,8 @@ for (const button of document.querySelectorAll('[data-screen]'))
   });
 addEventListener('hashchange', showScreen);
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && !listening && !listeningPad && location.hash) location.hash = '';
+  // Escape in the line picker closes only the picker, natively
+  if (e.code === 'Escape' && !picker.open && !listening && !listeningPad && location.hash) location.hash = '';
 });
 
 // ------------------------------------------------------------------ settings
@@ -945,6 +1095,7 @@ async function start() {
     seasons = settings.seasons;
     weatherSettings = settings.weather;
     departureWindow = settings.gameplay.seatDepartureWindow;
+    drivenShortcuts = settings.gameplay.drivenLineShortcuts;
     startLead = settings.gameplay.serviceLeadTime;
     audioSettings = settings.audio;
     playMenuMusic();
@@ -953,12 +1104,11 @@ async function start() {
     const index = /** @type {import('./common/types.js').LineIndex} */ (await res.json());
     lineIndex = index;
   } catch (e) {
-    $('lineChips').replaceChildren(emptyNote(t('menu.loadError', { error: String(e) })));
+    $('lineStatus').textContent = t('menu.loadError', { error: String(e) });
     return;
   }
   const lines = lineIndex.lines;
   for (const seat of seats) if (!lines.some((l) => l.id === seat.line)) seat.line = lines[0].id;
-  $('titleBadges').replaceChildren(...lines.map((l) => lineBadge(l, true)));
   await pickLine(sel.line);
 }
 
