@@ -2,8 +2,8 @@
 /**
  * Mansions drawn by hand (#298), from the `mansions` of data/grenoble/landmarks.json: the Hôtel de
  * Lesdiguières (1602), the Hôtel de préfecture de l'Isère (1866), the former bishop's palace, the Musée de
- * l'Ancien Évêché, the Musée-bibliothèque (1870) and the Monastère de Sainte-Marie-d'en-Haut (1619), on its
- * terraces up the hillside. Walls on the whole outline and round its courts, each part
+ * l'Ancien Évêché, the Musée-bibliothèque (1870), the Monastère de Sainte-Marie-d'en-Haut (1619), on its
+ * terraces up the hillside, and the Muséum d'histoire naturelle (1855), its facades drawn by tuscan.js. Walls on the whole outline and round its courts, each part
  * up to the eaves of its wing with a bay of windows on one to three storeys over a plinth: render with
  * shutters, or ashlar between pilasters under the bands of the storeys (the museum's on one or two storeys over
  * a tall plinth); or on one to four storeys over a banded ground floor, render with framed windows; the slopes of the hipped roofs of its wings, of slate (of canal tiles over rusticated walls), cut
@@ -17,19 +17,22 @@
 import * as THREE from 'three';
 import { archedOpening, ashlar, canvasOf, clockOn, lambert, runningLengths, textured } from './drawing.js';
 import { insideRings } from './ground.js';
+import { buildSections } from './tuscan.js';
 
 /** @typedef {import('./ground.js').Ground} Ground */
 /** @typedef {import('../settings/settings.js').Settings['mansions']} MansionSettings */
 
 /**
  * @typedef {object} MansionData
- * @property {string} name @property {'render' | 'ashlar' | 'rusticated' | 'museum' | 'convent'} facade the drawing
+ * @property {string} name @property {'render' | 'ashlar' | 'rusticated' | 'museum' | 'convent' | 'tuscan'} facade the drawing
  *   of the walls and the cover of the roofs
  * @property {number[][]} outline [x, y] (m)
- * @property {{eave: number, storeys: number, along: number, line: number[][], floor?: number}[]} walls the
+ * @property {{eave: number, storeys: number, along: number, line: number[][], floor?: number,
+ *   section?: import('./tuscan.js').Section, bays?: number}[]} walls the
  *   outline in parts from its first corner, each up to the eaves of its wing (m) with its rows of windows; the
  *   length of the outline before it, so that the bays run on from part to part; the terrace its storeys start
- *   from on a hillside (m, default 0: the lowest ground)
+ *   from on a hillside (m, default 0: the lowest ground); on facades composed of sections, the kind of the
+ *   section and its bays
  * @property {{eave: number, ring: number[][], holes: number[][][]}[]} tops the flat tops of the parts of the
  *   walls, the courts left open
  * @property {number[][][]} roofs planar slopes, [[x, y, z], ...] (m)
@@ -45,6 +48,8 @@ import { insideRings } from './ground.js';
  * @property {{centre: number[], sides: number, radius: number, foot: number, wall: number, top: number}[]}
  *   [lanterns] bell-cotes on the ridges: the foot of their walls under the slopes, the top of the walls and
  *   of the spire (m)
+ * @property {{ring: number[][], foot: number, top: number}[]} [attics] low walls over the cornice, four corners
+ *   each, from the eaves (m)
  */
 
 /**
@@ -106,7 +111,13 @@ function mansion(ground, m, p) {
   const bay = look.bay;
   /** @type {Map<string, {eave: number, storeys: number, floor: number, P: number[], U: number[]}>} */
   const walls = new Map();
+  /** @type {import('./tuscan.js').SectionWall[]} */ const sections = [];
   for (const wall of m.walls) {
+    const { section, bays } = wall;
+    if (section && bays) {
+      sections.push({ ...wall, section, bays });
+      continue;
+    }
     const floor = wall.floor ?? 0;
     const key = `${wall.eave}/${wall.storeys}/${floor}`;
     if (!walls.has(key)) walls.set(key, { eave: wall.eave, storeys: wall.storeys, floor, P: [], U: [] });
@@ -149,6 +160,7 @@ function mansion(ground, m, p) {
   const group = new THREE.Group();
   for (const w of walls.values())
     group.add(textured(w, wallDrawing(m.facade, w.eave - base, w.floor - base, w.storeys, p), true));
+  if (sections.length) group.add(...buildSections(sections, m.outline, m.attics ?? [], base, v, p));
   group.add(textured(dormerFronts, dormerDrawing(p)));
   if (m.front) group.add(...frontispiece(m.front, base, v, stone, p));
   for (const t of m.towers) group.add(tower(t, base, v, slate, p));
@@ -173,6 +185,7 @@ function facadeLook(facade, p) {
     return { bay: p.rusticated.bayLength, plain: p.rusticated.wallColor, roof: p.rusticated.roofColor };
   if (facade === 'convent')
     return { bay: p.convent.bayLength, plain: p.convent.renderColor, roof: p.convent.roofColor };
+  if (facade === 'tuscan') return { bay: p.bayLength, plain: p.tuscan.ashlarColor, roof: p.slateColor };
   return { bay: p.bayLength, plain: p.renderColor, roof: p.slateColor };
 }
 

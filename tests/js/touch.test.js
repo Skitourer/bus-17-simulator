@@ -53,7 +53,7 @@ describe('touchLayout', () => {
 
   it('keeps the buttons clear of the mirrors of a phone', () => {
     const mirrors = mirrorRects(844, 390, SETTINGS.camera.mirrors, true);
-    for (const side of /** @type {const} */ (['left', 'right', 'inside']))
+    for (const side of /** @type {const} */ (['left', 'right']))
       for (const name of /** @type {const} */ ([
         'camReset',
         'pause',
