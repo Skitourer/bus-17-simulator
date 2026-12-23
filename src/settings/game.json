@@ -3422,6 +3422,13 @@
       "max": 80,
       "doc": "Height of the pylon of the cable car above the ground."
     },
+    "pylonFoot": {
+      "value": 1.8,
+      "unit": "m",
+      "min": 0.8,
+      "max": 5,
+      "doc": "Half diagonal of the square foot of the cable car pylon; what is drawn there stops vehicles and pedestrians."
+    },
     "cabinsPerTrain": {
       "value": 5,
       "unit": "count",
@@ -10274,11 +10281,18 @@
   },
   "news": {
     "itemPeriod": {
-      "value": 4,
+      "value": 6,
       "unit": "s",
       "min": 1,
       "max": 30,
-      "doc": "Time each news item of the current version stays on the loading screen before the next one; long enough to read one short sentence."
+      "doc": "Shortest time a news item of the current version stays on the loading screen before the next one; long enough to read one short sentence. A long line stays longer (readingSpeed)."
+    },
+    "readingSpeed": {
+      "value": 17,
+      "unit": "char/s",
+      "min": 5,
+      "max": 60,
+      "doc": "Reading speed that sets how long a long news item stays on the loading screen: its number of characters / readingSpeed, never below itemPeriod. 17 is the usual limit for subtitles; lower leaves more time."
     },
     "fade": {
       "value": 0.6,

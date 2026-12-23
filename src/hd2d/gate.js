@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { canvasOf, lambert, textured } from './drawing.js';
 
 /** @typedef {import('./ground.js').Ground} Ground */
+/** @typedef {import('./landmarkWalls.js').Opening} Opening */
 /** @typedef {import('../settings/settings.js').Settings['gates']} GateSettings */
 
 /**
@@ -59,6 +60,23 @@ export function insideGate(gates, x, y) {
     }
     return inside;
   });
+}
+
+/**
+ * The passage of a gate through its two arched faces, as an opening of its outline: only the piers on each side
+ * stop a vehicle or a pedestrian (#324). The pedestrian doors are drawn shut and stay closed.
+ * @param {GateData} g @returns {Opening}
+ */
+export function gatePassage(g) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((k) => g.ring[(g.facade + k) % 4]);
+  const half = g.arch[0] / 2;
+  const from = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+    to = [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2];
+  // the opening starts before each face, so that its mouth is as wide as the arch
+  const s = half / Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const dx = (to[0] - from[0]) * s,
+    dy = (to[1] - from[1]) * s;
+  return [from[0] - dx, from[1] - dy, to[0] + dx, to[1] + dy, half];
 }
 
 /**

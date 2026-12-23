@@ -65,7 +65,9 @@ of the timetable, ask for the stop and get off. The game only knows players that
   offered). The game gets the stop by name (`?stop=`, its first call on a loop route) and the game clock
   (`?time=`, `gameplay.serviceLeadTime` before the service is due there); the departure stays the
   service's own, so the fleet and the timetable are unchanged.
-- Landmarks stay crossable on foot until #324.
+- The landmarks drawn by hand stop vehicles and the pedestrian like the buildings (#324, 2026-12-23): their
+  outlines join the same index (`src/hd2d/landmarkWalls.js`, pure), with openings where people or vehicles
+  pass: the passage of a gate, between the posts of a shelter, and the carriageway of any road that crosses an outline.
 - On board (amended 2026-12-23): the walker is a second `Walk`, in the frame of the vehicle, its bodies
   unrolled into one straight floor plan (`ridePlan.js`); the poses of the bodies put it in the world, blended
   around the bellows. Its obstacles are the very boxes drawn (`busRoom.js`, `tramBody.js`), so what is seen is

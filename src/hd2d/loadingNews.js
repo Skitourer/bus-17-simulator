@@ -5,12 +5,12 @@
  * number in a corner (rules in news.js).
  */
 import { childKeys, t } from '../i18n/i18n.js';
-import { markVersionSeen, newsIndex, newsLines, newsMode, readSeenVersion } from './news.js';
+import { linePeriod, markVersionSeen, newsLines, newsMode, readSeenVersion } from './news.js';
 
 /**
  * Show the news of the version on the loading screen; the returned function stops the rotation once the
  * loading has gone to its end, and only then counts the news as seen.
- * @param {{itemPeriod: number, fade: number}} settings group `news` of game.json
+ * @param {{itemPeriod: number, readingSpeed: number, fade: number}} settings group `news` of game.json
  * @param {Storage | null} storage
  * @returns {() => void}
  */
@@ -39,22 +39,27 @@ export function showLoadingNews(settings, storage) {
   card.hidden = false;
   const fade = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : settings.fade;
   card.style.setProperty('--news-fade', fade + 's');
-  const start = performance.now();
   /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let swap;
-  const timer = setInterval(() => {
-    const next = lines[newsIndex((performance.now() - start) / 1000, settings.itemPeriod, lines.length)];
-    if (next.text === item.textContent) return;
-    // fade out, change the text while it is invisible, fade back in
-    item.classList.add('out');
-    swap = setTimeout(() => {
-      show(next);
-      item.classList.remove('out');
-    }, fade * 1000);
-  }, settings.itemPeriod * 1000);
+  let timer;
+  /** @param {number} index line on the card, whose time to be read starts now */
+  const scheduleNext = (index) => {
+    const next = (index + 1) % lines.length;
+    timer = setTimeout(
+      () => {
+        // fade out, change the text while it is invisible, fade back in
+        item.classList.add('out');
+        timer = setTimeout(() => {
+          show(lines[next]);
+          item.classList.remove('out');
+          scheduleNext(next);
+        }, fade * 1000);
+      },
+      linePeriod(lines[index].text, settings) * 1000,
+    );
+  };
+  if (lines.length > 1) scheduleNext(0);
   return () => {
-    clearInterval(timer);
-    clearTimeout(swap);
+    clearTimeout(timer);
     // a card the screen could not show (display: none) has not been seen: it comes back next time
     if (card.getClientRects().length > 0) markVersionSeen(storage, version);
   };

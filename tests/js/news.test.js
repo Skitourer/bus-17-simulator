@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   NEWS_SEEN_KEY,
+  linePeriod,
   markVersionSeen,
-  newsIndex,
   newsLines,
   newsMode,
   readSeenVersion,
@@ -63,18 +63,19 @@ describe('releaseNotesUrl', () => {
   });
 });
 
-describe('newsIndex', () => {
-  it('shows each item for one period, then starts again', () => {
-    expect([0, 3.9, 4, 8.1, 12, 16.5].map((s) => newsIndex(s, 4, 3))).toEqual([0, 0, 1, 2, 0, 1]);
+describe('linePeriod', () => {
+  const settings = { itemPeriod: 6, readingSpeed: 20 };
+
+  it('keeps a short line for the shortest time', () => {
+    expect(linePeriod('a'.repeat(60), settings)).toBe(6);
   });
 
-  it('starts on the first item before the card appears', () => {
-    expect(newsIndex(-1, 4, 3)).toBe(0);
+  it('keeps a long line for the time it takes to read it', () => {
+    expect(linePeriod('a'.repeat(200), settings)).toBe(10);
   });
 
-  it('refuses a period or a count that is not above 0', () => {
-    expect(() => newsIndex(1, 0, 3)).toThrow();
-    expect(() => newsIndex(1, 4, 0)).toThrow();
+  it('refuses a reading speed that is not above 0', () => {
+    expect(() => linePeriod('a', { itemPeriod: 6, readingSpeed: 0 })).toThrow();
   });
 });
 
