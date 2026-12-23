@@ -30,7 +30,7 @@ ouvrirait ne lanceraient pas la CI) ni avec le compte du propriétaire. Sans la 
 ## Nouveautés d'une version
 
 L'écran de chargement du jeu montre les nouveautés de la version courante, une ligne à la fois,
-jusqu'à ce qu'un chargement soit allé au bout avec elle (ensuite seulement `vx.y.z` dans un coin). Le
+une longue ligne plus longtemps qu'une courte, jusqu'à ce qu'un chargement soit allé au bout avec elle (ensuite seulement `vx.y.z` dans un coin). Le
 menu renvoie aux notes de la release GitHub de cette version (« Tout le détail »). Les textes sont
 dans les fichiers de langue, `src/i18n/<lang>.json`, groupe `news` : `version`, la liste des points
 forts `items` et la ligne de résumé `also`, montrée en dernier.

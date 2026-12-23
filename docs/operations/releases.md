@@ -28,8 +28,8 @@ key), the workflow fails with a message pointing here.
 
 ## News of a release
 
-The loading screen of the game shows the news of the current version, one line at a time, until one
-loading has gone to its end with it (then only `vx.y.z` in a corner). The menu links to the GitHub
+The loading screen of the game shows the news of the current version, one line at a time, a long line
+longer than a short one, until one loading has gone to its end with it (then only `vx.y.z` in a corner). The menu links to the GitHub
 release notes of that version ("Tout le détail"). The texts live in the language files,
 `src/i18n/<lang>.json`, group `news`: `version`, the list of highlights `items` and the summary line
 `also`, shown last.
