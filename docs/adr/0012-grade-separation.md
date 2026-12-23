@@ -35,7 +35,8 @@ by the cars under it (#75).
   time put the rue Pierre-Sémard at the height of the tram below it. There, `tools/surveyed_levels.json`
   gives the heights along the axes, read from the LiDAR HD of the IGN, and the profiles pass through them
   (`tools/levels.py`), whatever the 5.55 m: the real cutting is about 3 m deep. The ramps and the street
-  above the cutting are held by walls on their whole length and have no sidewalk (ADR 0011). A few spots
+  above the cutting are held by walls on their whole length and have no sidewalk (ADR 0011).
+  The game opens a terrace wall where a tram track crosses it. A few spots
   differ from the survey by up to 0.3 m, where lanes drawn wider than the real ones overlap.
 - In the game, traffic lanes on a bridge drive on the deck (`Ground.deckAt`), those in an
   underpass on its floor (`Ground.tunnelAt`), the others on the ground; cars ignore obstacles more than `traffic.levelGap` (3 m) above or below them, and the

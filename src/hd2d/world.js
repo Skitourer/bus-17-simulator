@@ -17,7 +17,13 @@ import { gabledRoof, hippedRoof, isGable } from './roofs.js';
 import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
 import { quayWalls, waterSurface } from './water.js';
-import { deckFromRecord, parapetOnOtherDeck, pierOnRoad } from './ground.js';
+import {
+  TRACK_TERRACE_WIDTH,
+  deckFromRecord,
+  parapetOnOtherDeck,
+  pierOnRoad,
+  wallBesideTracks,
+} from './ground.js';
 import { coveredSegments, headwallShown, tunnelTriangles } from './tunnel.js';
 import { dashPattern, dashSegments } from './markings.js';
 import { BillboardPool } from './instances.js';
@@ -694,11 +700,13 @@ function bridges(ground, decks, street) {
 
 /**
  * Retaining walls (#108) along the sides of the terraces of a tile where the ground lies lower: stone faces
- * from below the ground up to a low wall above the road.
- * @param {Ground} ground @param {string} key "i_j" @param {number[][]} records @param {WorldSettings} street
+ * from below the ground up to a low wall above the road, open where a tram track crosses.
+ * @param {Ground} ground @param {string} key "i_j" @param {number[][]} records
+ * @param {number[][]} tracks the "rails" of the tile @param {WorldSettings} street
  */
-function retainingWalls(ground, key, records, street) {
+function retainingWalls(ground, key, records, tracks, street) {
   const [ox, oy] = tileOrigin(ground, key);
+  const rails = tracks.map((flat) => worldPoints(flat, ox, oy));
   /** @type {number[]} */
   const P = [];
   for (const rec of records) {
@@ -722,8 +730,18 @@ function retainingWalls(ground, key, records, street) {
         const p = side(k, s),
           q = side(k + 1, s);
         if (Math.max(p.drop, q.drop) < street.retainingWallMinDrop) continue;
-        P.push(p.x, p.bottom, -p.y, q.x, q.bottom, -q.y, q.x, q.top, -q.y);
-        P.push(p.x, p.bottom, -p.y, q.x, q.top, -q.y, p.x, p.top, -p.y);
+        const at = (/** @type {number} */ f) => ({
+          x: p.x + (q.x - p.x) * f,
+          y: p.y + (q.y - p.y) * f,
+          top: p.top + (q.top - p.top) * f,
+          bottom: p.bottom + (q.bottom - p.bottom) * f,
+        });
+        for (const [from, to] of wallBesideTracks([p.x, p.y], [q.x, q.y], rails, TRACK_TERRACE_WIDTH / 2)) {
+          const a = at(from),
+            b = at(to);
+          P.push(a.x, a.bottom, -a.y, b.x, b.bottom, -b.y, b.x, b.top, -b.y);
+          P.push(a.x, a.bottom, -a.y, b.x, b.top, -b.y, a.x, a.top, -a.y);
+        }
       }
   }
   const geo = new THREE.BufferGeometry();
@@ -2014,7 +2032,8 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       }
       if (tile.portals?.length) streets.add(tunnelMouths(hf, key, tile.portals, settings.tunnels));
       if (tile.tunnels?.length) streets.add(tunnelInteriors(hf, key, tile.tunnels, settings.tunnels));
-      if (tile.terraces?.length) streets.add(retainingWalls(hf, key, tile.terraces, street));
+      if (tile.terraces?.length)
+        streets.add(retainingWalls(hf, key, tile.terraces, tile.rails ?? [], street));
       if (tile.barriers?.length) streets.add(crashBarriers(hf, key, tile.barriers, street));
       return {
         fineGround: terrainTile(hf, key, tile, materialOf(key)),

@@ -38,7 +38,7 @@ le tablier, et le bus sur le tablier était bloqué par les voitures en dessous 
   donne les hauteurs le long des axes, lues dans le LiDAR HD de l'IGN, et les profils passent par elles
   (`tools/levels.py`), quels que soient les 5,55 m : la vraie tranchée a environ 3 m de profondeur. Les
   rampes et la rue au-dessus de la tranchée sont tenues par des murs sur toute leur longueur et n'ont
-  pas de trottoir (ADR 0011). Quelques points s'écartent du relevé de 0,3 m au plus, là où des voies
+  pas de trottoir (ADR 0011). Le jeu ouvre le mur d'une terrasse là où une voie de tram la croise. Quelques points s'écartent du relevé de 0,3 m au plus, là où des voies
   dessinées plus larges que les vraies se recouvrent.
 - Dans le jeu, les voies de circulation sur un pont roulent sur le tablier (`Ground.deckAt`),
   celles d'un passage inférieur sur son plancher (`Ground.tunnelAt`), les autres sur le sol ; les voitures ignorent les obstacles à plus de `traffic.levelGap` (3 m)
