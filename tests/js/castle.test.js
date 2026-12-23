@@ -5,6 +5,7 @@ import {
   castleFootprint,
   hippedRoof,
   insideCastle,
+  lookSettings,
   wallStretches,
 } from '../../src/hd2d/castle.js';
 import { landmarkWalls } from '../../src/hd2d/landmarkWalls.js';
@@ -95,6 +96,7 @@ describe('what stands on the ground', () => {
     expect(insideCastle([castle], 40, 5)).toBe(false);
     expect(skips(data, 25, 5)).toBe(true);
     expect(skips(data, 40, 5)).toBe(false);
+    expect(insideCastle([{ ...castle, cover: rect(35, 0, 45, 10) }], 40, 5)).toBe(true);
   });
 });
 
@@ -131,5 +133,40 @@ describe('buildCastles', () => {
     const block = { ...castle.blocks[0], hips: [4, 4], sides: [blind, blind, blind, blind] };
     const plain = { ...castle, blocks: [block], domes: [], towers: [], terraces: [], chimneys: [] };
     expect(build(plain).children.length).toBeLessThan(build(castle).children.length);
+  });
+
+  it('draws a plainer building under tiles, with brick chimneys and a flat roof', () => {
+    const [block, link] = castle.blocks;
+    const plain = {
+      ...castle,
+      domes: [],
+      towers: [],
+      terraces: [],
+      blocks: [block, { ...link, ridge: 15.1 }],
+    };
+    /** @param {import('../../src/hd2d/castle.js').CastleData} c */
+    const colours = (c) => build(c).children.map((m) => /** @type {any} */ (m).material.color.getHexString());
+    const tiled = {
+      ...plain,
+      blocks: [block, { ...plain.blocks[1], flat: true }],
+      look: /** @type {const} */ ('cream'),
+      shapes: ['arch', 'shutters'],
+    };
+    const { tileColor, brickColor, flatRoofColor } = SETTINGS.castles;
+    for (const colour of [tileColor, brickColor, flatRoofColor]) {
+      expect(colours(tiled)).toContain(colour.slice(1));
+      expect(colours(plain)).not.toContain(colour.slice(1));
+    }
+  });
+});
+
+describe('lookSettings', () => {
+  it('changes the colours of a plainer building only', () => {
+    const p = SETTINGS.castles;
+    expect(lookSettings(undefined, p)).toBe(p);
+    const [cream, ochre] = [lookSettings('cream', p), lookSettings('ochre', p)];
+    expect([cream.slateColor, ochre.slateColor]).toEqual([p.tileColor, p.tileColor]);
+    expect([cream.renderColor, ochre.renderColor]).toEqual([p.creamColor, p.ochreColor]);
+    expect([cream.columnWidth, ochre.columnWidth]).toEqual([p.broadColumnWidth, p.columnWidth]);
   });
 });

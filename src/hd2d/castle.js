@@ -3,7 +3,8 @@
  * Castles drawn by hand (#298), from the `castles` of data/grenoble/landmarks.json: the Château de Vizille.
  * Blocks of render between string courses of stone and quoins under hipped slate roofs, their columns of
  * windows and their dormers, a square dome under its lantern, round towers under a cone, chimneys, and the
- * terraces and flights of steps with their balustrades.
+ * terraces and flights of steps with their balustrades. Plainer buildings of the same shapes take a `look`:
+ * tiled roofs, painted render, shutters and arched windows.
  */
 import * as THREE from 'three';
 import { archedOpening, canvasOf, lambert, textured } from './drawing.js';
@@ -23,11 +24,15 @@ import { insideRings } from './ground.js';
  * @property {number} eave @property {number | null} ridge null: under a dome
  * @property {number[]} hips length of the hips at sides 1 and 3 (m, 0: a gable, or a roof running into
  *   another one) @property {Side[]} sides @property {number} shift height added to the drawing of its walls (m)
+ * @property {boolean} [flat] a flat roof, neither slates nor tiles
  */
 /**
  * @typedef {object} CastleData
  * @property {string} name @property {number[]} level [x, y] of the ground its heights start from
  * @property {number[][]} storeys from the lowest: string course, sill, head and width of the windows (m)
+ * @property {string[]} [shapes] shape of the windows of each storey: 'plain' (default), 'shutters' or 'arch'
+ * @property {'cream' | 'ochre'} [look] colours of a building under tiles, instead of those of a castle
+ * @property {number[][]} [cover] ring where the buildings of the data are left out too
  * @property {CastleBlock[]} blocks
  * @property {{block: number, top: number, lantern_radius: number, lantern_wall: number,
  *   lantern_top: number}[]} domes
@@ -51,8 +56,9 @@ export function castleFootprint(castle) {
 export function insideCastle(castles, x, y) {
   return castles.some(
     (c) =>
-      castleFootprint(c).some((ring) => insideRings([ring.flat()], x, y)) ||
-      c.towers.some((t) => Math.hypot(x - t.centre[0], y - t.centre[1]) < t.radius),
+      [...castleFootprint(c), ...(c.cover ? [c.cover] : [])].some((ring) =>
+        insideRings([ring.flat()], x, y),
+      ) || c.towers.some((t) => Math.hypot(x - t.centre[0], y - t.centre[1]) < t.radius),
   );
 }
 
@@ -146,8 +152,33 @@ function wallFrame([a, b]) {
   };
 }
 
-/** One castle, one mesh for each colour or drawing. @param {Ground} ground @param {CastleData} c @param {CastleSettings} p */
-function castle(ground, c, p) {
+/**
+ * The settings of a building under its look: tiles, painted walls and white windows.
+ * @param {CastleData['look']} look @param {CastleSettings} p @returns {CastleSettings}
+ */
+export function lookSettings(look, p) {
+  if (!look) return p;
+  const shared = { ...p, slateColor: p.tileColor, woodColor: p.paintColor };
+  return look === 'cream'
+    ? {
+        ...shared,
+        renderColor: p.creamColor,
+        stoneColor: p.creamFrameColor,
+        jointColor: p.creamFrameColor,
+        shutterColor: p.yellowShutterColor,
+        columnWidth: p.broadColumnWidth,
+      }
+    : {
+        ...shared,
+        renderColor: p.ochreColor,
+        stoneColor: p.ochreStoneColor,
+        jointColor: p.ochreColor,
+      };
+}
+
+/** One castle, one mesh for each colour or drawing. @param {Ground} ground @param {CastleData} c @param {CastleSettings} settings */
+function castle(ground, c, settings) {
+  const p = lookSettings(c.look, settings);
   const level = ground.h(c.level[0], c.level[1]);
   const v = (/** @type {number[]} */ [x, y], /** @type {number} */ z) => [x, level + z, -y];
   const drawn = () => /** @type {Drawn} */ ({ P: [], U: [] });
@@ -162,6 +193,10 @@ function castle(ground, c, p) {
   /** @type {number[]} */ const slate = [];
   /** @type {number[]} */ const render = [];
   /** @type {number[]} */ const stone = [];
+  /** @type {number[]} */ const brick = [];
+  /** @type {number[]} */ const flat = [];
+  // the chimneys of a building under tiles are of brick
+  const stacks = c.look ? brick : stone;
   const height = Math.max(
     ...c.blocks.map((b) => b.eave - b.shift),
     ...c.towers.map((t) => t.wall),
@@ -216,11 +251,13 @@ function castle(ground, c, p) {
       const line = edge(ring, k);
       wall(line, foot, [eave, eave], sides[k], shift, columns);
       const f = wallFrame(line);
-      // the quoins, out of the wall at both ends
-      for (const [from, to] of [
-        [-p.relief, p.quoinWidth],
-        [f.length - p.quoinWidth, f.length + p.relief],
-      ])
+      // the quoins, out of the wall at both ends; painted walls have none
+      for (const [from, to] of c.look === 'cream'
+        ? []
+        : [
+            [-p.relief, p.quoinWidth],
+            [f.length - p.quoinWidth, f.length + p.relief],
+          ])
         piece(
           quoins,
           [f.at(from, p.relief), f.at(to, p.relief)],
@@ -236,7 +273,7 @@ function castle(ground, c, p) {
     });
     if (ridge === null) continue;
     const roof = hippedRoof(block, p.eaveOverhang);
-    for (const slope of roof.slopes) fan(slate, slope);
+    for (const slope of roof.slopes) fan(block.flat ? flat : slate, slope);
     for (const gable of roof.gables) fan(render, gable);
   }
 
@@ -420,16 +457,16 @@ function castle(ground, c, p) {
   for (const { ring, foot, top } of c.chimneys) {
     ring.forEach((_, k) => {
       const [a, b] = edge(ring, k);
-      quad(stone, [v(a, foot), v(b, foot), v(b, top), v(a, top)]);
+      quad(stacks, [v(a, foot), v(b, foot), v(b, top), v(a, top)]);
     });
-    quad(stone, ring.map((q) => v(q, top))); // prettier-ignore
+    quad(stacks, ring.map((q) => v(q, top))); // prettier-ignore
   }
 
   const group = new THREE.Group();
   group.add(
-    textured(plain, wallDrawing(p.plainLength, height, c.storeys, false, p), true),
-    textured(columns, wallDrawing(p.columnWidth, height, c.storeys, true, p)),
-    textured(upperColumns, wallDrawing(p.columnWidth, height, c.storeys, true, p, 1)),
+    textured(plain, wallDrawing(p.plainLength, height, c, false, p), true),
+    textured(columns, wallDrawing(p.columnWidth, height, c, true, p)),
+    textured(upperColumns, wallDrawing(p.columnWidth, height, c, true, p, 1)),
     lambert(slate, p.slateColor, true),
     lambert(stone, p.stoneColor, true),
   );
@@ -437,6 +474,8 @@ function castle(ground, c, p) {
   const { map } = /** @type {THREE.MeshLambertMaterial} */ (quoinMesh.material);
   if (map) map.wrapT = THREE.RepeatWrapping;
   group.add(quoinMesh);
+  if (brick.length) group.add(lambert(brick, p.brickColor, true));
+  if (flat.length) group.add(lambert(flat, p.flatRoofColor, true));
   if (render.length) group.add(lambert(render, p.renderColor, true));
   if (arches.P.length) group.add(textured(arches, archDrawing(p)));
   if (rails.P.length) group.add(textured(rails, railDrawing(p), true));
@@ -472,12 +511,39 @@ function window(g, x, sill, head, width, p) {
 }
 
 /**
+ * A window between its open shutters.
+ * @param {CanvasRenderingContext2D} g @param {number} x middle @param {number} sill @param {number} head
+ * @param {number} width @param {CastleSettings} p
+ */
+function shutteredWindow(g, x, sill, head, width, p) {
+  window(g, x, sill, head, width, p);
+  g.fillStyle = p.shutterColor;
+  for (const left of [x - width / 2 - p.shutterWidth, x + width / 2])
+    g.fillRect(left, sill, p.shutterWidth, head - sill);
+}
+
+/**
+ * A window under an arch, its casements between mullions.
+ * @param {CanvasRenderingContext2D} g @param {number} x middle @param {number} sill @param {number} head
+ * @param {number} width @param {CastleSettings} p
+ */
+function archedWindow(g, x, sill, head, width, p) {
+  archedOpening(g, x, sill, width, head - sill, p.glassColor, p.frame, p.stoneColor);
+  g.fillStyle = p.woodColor;
+  for (const share of [-0.25, 0, 0.25])
+    g.fillRect(x + share * width - p.texel / 2, sill, p.texel, head - sill - width / 4);
+  g.fillRect(x - width / 2, head - width / 2, width, p.texel);
+}
+
+const WINDOWS = { plain: window, shutters: shutteredWindow, arch: archedWindow };
+
+/**
  * A length of wall: render between the string courses, with a window on each storey or none.
- * @param {number} width @param {number} height @param {number[][]} storeys @param {boolean} windows
+ * @param {number} width @param {number} height @param {CastleData} castle @param {boolean} windows
  * @param {CastleSettings} p @param {number} [first] the lowest storey with windows: the openings of the cellars
  * would show cut by the terraces
  */
-function wallDrawing(width, height, storeys, windows, p, first = 0) {
+function wallDrawing(width, height, { storeys, shapes }, windows, p, first = 0) {
   const { c, g } = canvasOf(width, height, p.texel);
   g.fillStyle = p.renderColor;
   g.fillRect(0, 0, width, height);
@@ -486,7 +552,8 @@ function wallDrawing(width, height, storeys, windows, p, first = 0) {
     g.fillRect(0, course, width, p.bandHeight);
     g.fillStyle = p.jointColor;
     g.fillRect(0, course - p.texel, width, p.texel);
-    if (windows && k >= first) window(g, width / 2, sill, head, opening, p);
+    const draw = WINDOWS[/** @type {keyof typeof WINDOWS} */ (shapes?.[k] ?? 'plain')];
+    if (windows && k >= first) draw(g, width / 2, sill, head, opening, p);
   }
   return c;
 }

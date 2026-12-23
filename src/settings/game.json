@@ -4930,6 +4930,82 @@
       "min": 0,
       "max": 5,
       "doc": "Depth of the walls under the lowest ground around them."
+    },
+    "flatRoofColor": {
+      "value": "#8d8c88",
+      "unit": "colour",
+      "doc": "Flat roofs beside the tiled ones.",
+      "source": "IGN aerial images"
+    },
+    "tileColor": {
+      "value": "#a55a43",
+      "unit": "colour",
+      "doc": "Tiled roofs of the plainer buildings.",
+      "source": "Photos of a building drawn with it"
+    },
+    "paintColor": {
+      "value": "#f0f0ea",
+      "unit": "colour",
+      "doc": "Painted casements of their windows.",
+      "source": "Photos of a building drawn with it"
+    },
+    "brickColor": {
+      "value": "#a5573d",
+      "unit": "colour",
+      "doc": "Brick of their chimneys.",
+      "source": "Photos of a building drawn with it"
+    },
+    "creamColor": {
+      "value": "#e2d4bb",
+      "unit": "colour",
+      "doc": "Cream render of the walls.",
+      "source": "Photos of a building drawn with it"
+    },
+    "creamFrameColor": {
+      "value": "#ece2cf",
+      "unit": "colour",
+      "doc": "Frames of the windows in the cream render.",
+      "source": "Photos of a building drawn with it"
+    },
+    "yellowShutterColor": {
+      "value": "#dcb872",
+      "unit": "colour",
+      "doc": "Shutters on the cream render.",
+      "source": "Photos of a building drawn with it"
+    },
+    "ochreColor": {
+      "value": "#d9c7a3",
+      "unit": "colour",
+      "doc": "Ochre render of the walls.",
+      "source": "Photos of a building drawn with it"
+    },
+    "ochreStoneColor": {
+      "value": "#c6a677",
+      "unit": "colour",
+      "doc": "Quoins and frames in the ochre render.",
+      "source": "Photos of a building drawn with it"
+    },
+    "shutterColor": {
+      "value": "#8fc2ae",
+      "unit": "colour",
+      "doc": "Shutters on the ochre render.",
+      "source": "Photos of a building drawn with it"
+    },
+    "shutterWidth": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.25,
+      "max": 1.5,
+      "doc": "Width of an open shutter.",
+      "source": "Photos of a building drawn with it"
+    },
+    "broadColumnWidth": {
+      "value": 3,
+      "unit": "m",
+      "min": 1,
+      "max": 6,
+      "doc": "Width of a column of windows in the cream render, whose windows are broad.",
+      "source": "Photos of a building drawn with it"
     }
   },
   "churches": {
