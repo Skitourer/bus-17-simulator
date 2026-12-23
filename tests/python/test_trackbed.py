@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from shapely import LineString, Polygon
+from shapely import LineString, Polygon, union_all
 from streets import Profile, RoadEdge, RoadHeights, TerrainGrid, road_profiles
 from trackbed import (
     BED_WIDTH,
@@ -20,10 +20,13 @@ from trackbed import (
     end_decks,
     grid_height,
     poles_off_decks,
+    raised_deck_ends,
+    raised_roads,
     report_tilts,
     tied_to_roads,
     track_edges,
     track_ground,
+    track_nodes,
     track_profiles,
     track_tilts,
 )
@@ -267,6 +270,113 @@ def test_bridge_tracks_stay_apart_at_a_switch() -> None:
     assert len(bridge_edges(records).edges) == 2
 
 
+def bank_end(quay_z: float) -> tuple[list[float], list[float], float, float]:
+    """A tram bridge ending at x = 0 on the flat 200 m bank, its track crossing a quay road at quay_z 15 m
+    on; the street beside the abutment slopes down from the quay to the bank height at the deck end. Returns
+    the track heights, the deck heights, the track height at the quay and the quay height there."""
+    terrain = side_slope(0.0)
+    records = [record(0, 1, 1, [(-100, 0), (0, 0)]), record(1, 2, 0, [(0, 0), (200, 0)])]
+    bridges = bridge_edges(records)
+    beds = track_edges(records)
+    quay = road([(15, -200), (15, 200)])
+    street = RoadEdge(20, 21, 6.0, frozenset(), [(-12, 0), (12, 0)], 'residential')
+    roads = RoadHeights(
+        [quay, street],
+        [
+            Profile(np.array([0.0, 400.0]), np.array([quay_z, quay_z])),
+            Profile(np.array([0.0, 24.0]), np.array([200.0, quay_z])),
+        ],
+    )
+    zone = union_all([LineString(e.coords).buffer(3.0) for e in (quay, street)])
+    flat = [Profile(np.array([0.0, 100.0]), np.array([200.0, 200.0]))]
+    nodes, untied = raised_deck_ends(
+        beds, track_nodes(beds, terrain)[0], {1: 200.0, 2: 200.0}, bridges, roads, zone
+    )
+    decks = deck_profiles(bridges, flat, nodes)
+    p = track_profiles(beds, terrain, roads, zone, deck_ends(bridges, decks), None, untied)[0]
+    at_quay = float(roads.heights(np.array([15.0]), np.array([0.0]))[0])
+    return p.z.tolist(), decks[0].z.tolist(), p.at(15.0), at_quay
+
+
+def test_a_deck_end_on_a_bank_rises_to_the_quay_road_its_track_crosses() -> None:
+    # Isere, line B: the deck end took the bank height, 3 m under the quay; the track held at 8 % passed 1.2 m
+    # under the quay road, pulled down too by the street sloping down beside the abutment
+    bed, deck, at_quay, quay = bank_end(203.0)
+    assert 203.0 - TRACK_GRADE_MAX * 15 <= deck[-1] < 203.0
+    assert bed[0] == pytest.approx(deck[-1])
+    assert np.max(np.abs(np.diff(bed))) <= TRACK_GRADE_MAX * 5.0 + 1e-6  # samples about 5 m apart
+    assert at_quay == pytest.approx(quay, abs=0.05)
+
+
+def test_a_street_under_a_raised_track_rises_to_it_and_eases_down() -> None:
+    # Isere, line B: a street climbing the river bank from a road bridge crossed the raised track 1 m below
+    # it, and the trams fell to the street
+    beds = track_edges([record(1, 2, 0, [(0, 0), (100, 0)])])
+    track = [Profile(np.array([0.0, 20.0, 100.0]), np.array([204.0, 205.0, 205.0]))]
+    street = RoadEdge(20, 21, 7.0, frozenset(), [(10, -10), (10, 0), (10, 10)], 'secondary')
+    beyond = RoadEdge(21, 22, 7.0, frozenset(), [(10, 10), (10, 60)], 'secondary')
+    deck = RoadEdge(19, 20, 7.0, frozenset({'bridge'}), [(10, -110), (10, -10)], 'secondary')
+    far = RoadEdge(30, 31, 7.0, frozenset(), [(60, -10), (60, 10)], 'secondary')
+    profiles = [
+        Profile(np.array([0.0, 10.0, 20.0]), np.array([202.0, 203.5, 205.0])),
+        Profile(np.array([0.0, 50.0]), np.array([205.0, 205.0])),
+        Profile(np.array([0.0, 50.0, 100.0]), np.array([202.0, 202.0, 202.0])),
+        Profile(np.array([0.0, 20.0]), np.array([203.0, 203.0])),
+    ]
+    out = raised_roads([street, beyond, deck, far], profiles, beds, track, {1: 20.0})
+    assert out[0].z.tolist() == pytest.approx([204.5 - 0.8, 204.5, 205.0])
+    assert out[1].z.tolist() == [205.0, 205.0]  # already above the track
+    assert out[2].z.tolist() == pytest.approx([202.0, 202.85, 203.7])  # the rise fades along the deck
+    assert out[3].z.tolist() == [203.0, 203.0]  # beyond the reach of the deck end
+    # without a raised deck end nothing moves
+    assert raised_roads([street], profiles[:1], beds, track, {})[0].z.tolist() == [202.0, 203.5, 205.0]
+
+
+def test_a_slip_road_beside_a_raised_street_climbs_straight_to_its_junction() -> None:
+    # Isere: raised at the bridge end only, the slip road fell back to the bank, 1 m below the street
+    beds = track_edges([record(1, 2, 0, [(0, 0), (100, 0)])])
+    track = [Profile(np.array([0.0, 100.0]), np.array([204.0, 204.0]))]
+    street = RoadEdge(20, 21, 7.0, frozenset(), [(10, -10), (10, 10)], 'secondary')
+    slip = RoadEdge(20, 22, 7.0, frozenset(), [(10, -10), (20, -10)], 'secondary')
+    deck = RoadEdge(19, 20, 7.0, frozenset({'bridge'}), [(10, -110), (10, -10)], 'secondary')
+    onward = RoadEdge(23, 22, 7.0, frozenset(), [(30, -10), (20, -10)], 'secondary')
+    profiles = [
+        Profile(np.array([0.0, 10.0, 20.0]), np.array([201.0, 203.0, 205.0])),
+        Profile(np.array([0.0, 10.0]), np.array([201.0, 202.0])),
+        Profile(np.array([0.0, 10.0]), np.array([204.2, 202.0])),
+        Profile(np.array([0.0, 100.0]), np.array([201.0, 201.0])),
+    ]
+    out = raised_roads([street, slip, onward, deck], profiles, beds, track, {1: 20.0})
+    assert out[1].z.tolist() == pytest.approx([203.2, 203.7])
+    assert out[2].z.tolist() == pytest.approx([204.2, 203.7])
+
+
+def test_both_tracks_stay_level_beyond_a_raised_deck_end() -> None:
+    # the second track is cut into two edges: the rise of the deck end, spread over the whole edge of the
+    # first one, was taken back from it 0.3 to 0.4 m too low (the tracks north of the Isere)
+    terrain = side_slope(0.0)
+    beds = track_edges(
+        [
+            record(1, 2, 0, [(0, 0), (130, 0)]),
+            record(4, 3, 0, [(65, 3.5), (0, 3.5)]),
+            record(5, 4, 0, [(200, 3.5), (65, 3.5)]),
+        ]
+    )
+    street = road([(20, -6), (200, -6)])
+    roads = RoadHeights([street], [Profile(np.array([0.0, 180.0]), np.array([200.0, 200.0]))])
+    beside = LineString(street.coords).buffer(20.0, cap_style='flat')
+    raised = {1: 201.0, 3: 201.0}
+    p = track_profiles(beds, terrain, roads, Polygon(), raised, beside, {1: 15.0, 3: 15.0})
+    assert p[0].at(0.0) == pytest.approx(201.0)
+    assert p[1].at(65.0) == pytest.approx(201.0)
+    assert [p[0].at(60.0), p[1].at(5.0), p[2].at(130.0)] == pytest.approx([200.0] * 3, abs=0.05)
+
+
+def test_a_deck_end_above_the_roads_near_it_keeps_its_height() -> None:
+    _, deck, _, _ = bank_end(200.5)
+    assert deck[-1] == pytest.approx(200.0)
+
+
 def test_a_track_crossing_the_end_of_a_road_bridge_takes_the_deck_height() -> None:
     # Gieres, line B: the OSM bridge begins 8 m before the track crossing the road at grade, 1.2 m over it
     terrain = side_slope(0.0)
@@ -278,7 +388,7 @@ def test_a_track_crossing_the_end_of_a_road_bridge_takes_the_deck_height() -> No
         deck = RoadEdge(30, 31, 8.0, frozenset({'bridge'}), [(0, -50), (0, 8)], 'primary')
         profile = Profile(np.array([0.0, 58.0]), np.array([deck_z + 3.0, deck_z]))
         decks = end_decks([(deck, profile)], {31} if ground_end else set())
-        return track_profiles(edges, terrain, roads, Polygon(), None, None, decks)[0].at(200.0)
+        return track_profiles(edges, terrain, roads, Polygon(), None, None, None, decks)[0].at(200.0)
 
     assert bed_under(201.2, True) == pytest.approx(201.2 + 3.0 * 8 / 58, abs=0.05)
     assert bed_under(201.2, False) == pytest.approx(200.0)  # the middle of a bridge: not its end
