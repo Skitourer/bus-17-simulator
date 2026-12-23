@@ -172,7 +172,11 @@ export function railwayGeometry(ground, records, origin, r, gauge, lifts) {
     const onRoad = (p, d, up) => {
       const x = p.x + p.nx * d,
         y = p.y + p.ny * d;
-      const lift = ground.onRoad(x, y) ? lifts.road : lifts.sidewalk;
+      // the slope from a sidewalk to the road lies over the road: under the sidewalk it would be hidden
+      const kerbNear = [-1, 0, 1].some(
+        (k) => !ground.onRoad(x + p.ny * k * r.crossingStep, y - p.nx * k * r.crossingStep),
+      );
+      const lift = kerbNear ? lifts.sidewalk : lifts.road;
       return beside(p, d, ground.h(x, y) + lift + up);
     };
     /** @param {number} from @param {number} to @param {number} up @param {Part} part */
@@ -183,7 +187,10 @@ export function railwayGeometry(ground, records, origin, r, gauge, lifts) {
         quad(onRoad(p, to, up), onRoad(p, from, up), onRoad(q, from, up), onRoad(q, to, up), part, flush);
       }
     };
-    strip(-r.crossingWidth / 2, r.crossingWidth / 2, 0, 'crossing');
+    // in narrow strips, as the kerb of a road crossed at an angle passes under one before the next
+    const lanes = 4,
+      lane = r.crossingWidth / lanes;
+    for (let k = 0; k < lanes; k++) strip((k - lanes / 2) * lane, (k + 1 - lanes / 2) * lane, 0, 'crossing');
     for (const side of [-1, 1]) {
       const middle = (side * gauge) / 2;
       strip(middle - r.railWidth / 2, middle + r.railWidth / 2, 0.01, 'rail');

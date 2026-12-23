@@ -1980,7 +1980,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
         settings.railway,
         settings.trams.gauge,
         { road: street.roadLift + street.markingLift, sidewalk: street.kerbHeight + street.markingLift },
-        season.park,
+        season.land,
       );
       if (trains) streets.add(trains);
       const shelters = tramShelters(hf, tile, tileOrigin(hf, key), settings.trams);
