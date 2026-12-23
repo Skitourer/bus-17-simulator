@@ -181,6 +181,25 @@ export function progressBehindStart(front, firstFront, firstS) {
 }
 
 /**
+ * Heights along a track, `step` m apart, no steeper than `grade`: the mean of the highest profile under them
+ * and the lowest one over them that keep to it. The drawn ground can step where a walled bed begins or roads
+ * cross the track; the tram passes over it on an even slope. Heights already within the grade do not change.
+ * @param {readonly number[]} heights m @param {number} step m @param {number} grade m/m
+ */
+export function evenGrade(heights, step, grade) {
+  const rise = step * grade;
+  const under = [...heights],
+    over = [...heights];
+  const pass = (/** @type {number} */ k, /** @type {number} */ from) => {
+    under[k] = Math.min(under[k], under[from] + rise);
+    over[k] = Math.max(over[k], over[from] - rise);
+  };
+  for (let k = 1; k < heights.length; k++) pass(k, k - 1);
+  for (let k = heights.length - 2; k >= 0; k--) pass(k, k + 1);
+  return heights.map((_, k) => (under[k] + over[k]) / 2);
+}
+
+/**
  * A polyline resampled every `step` m from its start (the last point closes it), with the level (and the
  * speed limit) of the segment under each sample: that of the point ending the segment, as railChain gives
  * the level of its track to the points it adds (a joint keeps the track before it, #164).
@@ -310,12 +329,13 @@ export function tramStops(rail, stops, matched, platforms, p) {
 /**
  * @typedef {object} ModulePose
  * @property {number} x @property {number} y back of the module, on its axis (m)
+ * @property {number} z height of its back (m) @property {number} pitch of the module, front up positive (rad)
  * @property {number} h heading of the module, from its back to its front
  */
 
 /**
  * Whether (x, y) lies inside one of the modules of a tram (#140).
- * @param {readonly ModulePose[]} poses @param {readonly number[]} lengths of the modules
+ * @param {readonly Pick<ModulePose, 'x' | 'y' | 'h'>[]} poses @param {readonly number[]} lengths of the modules
  * @param {number} halfWidth @param {number} x @param {number} y
  */
 export function tramHit(poses, lengths, halfWidth, x, y) {
@@ -340,7 +360,8 @@ export function modulePoses(rail, front, tram) {
   for (const length of tram.modules) {
     const a = rail.pos(at),
       b = rail.pos(at - length);
-    poses.push({ x: b.x, y: b.y, h: Math.atan2(a.y - b.y, a.x - b.x) });
+    const pitch = Math.atan2(a.z - b.z, length);
+    poses.push({ x: b.x, y: b.y, z: b.z, pitch, h: Math.atan2(a.y - b.y, a.x - b.x) });
     at -= length + tram.gap;
   }
   return poses;

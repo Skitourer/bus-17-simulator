@@ -47,19 +47,10 @@ function busFrames(bus, shape, zRef, surface) {
 
 /**
  * The frames of the modules of a tram, on their rails as other trams are drawn.
- * @param {import('./tram.js').ModulePose[]} poses @param {readonly number[]} lengths @param {number} zRef
- * @param {Surface} surface @returns {Frame[]}
+ * @param {import('./tram.js').ModulePose[]} poses @returns {(import('./tram.js').ModulePose & Frame)[]}
  */
-function tramFrames(poses, lengths, zRef, surface) {
-  return poses.map((pose, k) => {
-    const z = surface(pose.x, pose.y, zRef);
-    const front = surface(
-      pose.x + Math.cos(pose.h) * lengths[k],
-      pose.y + Math.sin(pose.h) * lengths[k],
-      zRef,
-    );
-    return { ...pose, z, pitch: Math.atan2(front - z, lengths[k]), roll: 0 };
-  });
+function tramFrames(poses) {
+  return poses.map((pose) => ({ ...pose, roll: 0 }));
 }
 
 /** The room of a vehicle, drawn from the boxes of its plan, with its shut doors and its people. */
@@ -295,10 +286,9 @@ export class RideInside {
   follow(vehicle, track) {
     if (!this.ride) return;
     if (this.ride.kind === 'tram') {
-      const { modules } = this.tram.tram;
       this.zRef = vehicle.z;
       const poses = modulePoses(track, vehicle.s, this.tram.tram);
-      this.frames = tramFrames(poses, modules, this.zRef, this.surface);
+      this.frames = tramFrames(poses);
     } else {
       // a bus keeps to the road it was on last, as the other buses are drawn (#147)
       this.frames = busFrames(vehicle, this.S.bus, this.zRef, this.surface);
@@ -350,7 +340,7 @@ export class RideInside {
     room.place(this.frames, this.openSide);
     room.drawPeople(this.ride.crowd, this.frames, this.S);
     room.setNight(light?.night ?? 0, this.p.nightLight, light?.billboard ?? [1, 1, 1]);
-    outside?.place(this.frames, (x, y) => this.surface(x, y, this.zRef));
+    outside?.place(this.frames);
     return room.group;
   }
 

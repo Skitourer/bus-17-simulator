@@ -401,17 +401,13 @@ function makeInterior(geometry, S, line) {
 }
 
 /**
- * A module at its pose, tilted with the ground.
+ * A module at its pose, on the slope of its track.
  * @param {{group: THREE.Group, body: THREE.Group}} part @param {import('./tram.js').ModulePose} pose
- * @param {number} length @param {(x: number, y: number) => number} surface
  */
-function placeModule(part, pose, length, surface) {
-  const z = surface(pose.x, pose.y);
-  const fx = pose.x + Math.cos(pose.h) * length,
-    fy = pose.y + Math.sin(pose.h) * length;
-  part.group.position.set(pose.x, z, -pose.y);
+function placeModule(part, pose) {
+  part.group.position.set(pose.x, pose.z, -pose.y);
   part.group.rotation.set(0, pose.h, 0);
-  part.body.rotation.set(0, 0, Math.atan2(surface(fx, fy) - z, length));
+  part.body.rotation.set(0, 0, pose.pitch);
 }
 
 /**
@@ -524,11 +520,10 @@ export function makeOtherTram(geometry, S, line, open = false) {
   return {
     group,
     /**
-     * Every module at its pose. @param {import('./tram.js').ModulePose[]} poses
-     * @param {(x: number, y: number) => number} surface
+     * Every module at its pose. @param {readonly import('./tram.js').ModulePose[]} poses
      */
-    place(poses, surface) {
-      parts.forEach((part, k) => placeModule(part, poses[k], lengths[k], surface));
+    place(poses) {
+      parts.forEach((part, k) => placeModule(part, poses[k]));
     },
     /** The headlights flashing (1) or not (0) as the tram greets the player. @param {number} level */
     flash(level) {
@@ -592,10 +587,10 @@ export function makeTram(geometry, S, line) {
     },
     /**
      * The modules behind the front one at their poses, tilted with the ground.
-     * @param {import('./tram.js').ModulePose[]} poses @param {(x: number, y: number) => number} surface
+     * @param {import('./tram.js').ModulePose[]} poses
      */
-    placeModules(poses, surface) {
-      others.forEach((part, k) => placeModule(part, poses[k + 1], lengths[k + 1], surface));
+    placeModules(poses) {
+      others.forEach((part, k) => placeModule(part, poses[k + 1]));
       placeRooms(first, others, cabin.rooms.slice(1));
     },
     /**
