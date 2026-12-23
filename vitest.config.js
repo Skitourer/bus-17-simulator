@@ -42,6 +42,7 @@ export default defineConfig({
         'src/hd2d/seatOrder.js',
         'src/hd2d/takeOver.js',
         'src/hd2d/trailer.js',
+        'src/hd2d/contactWire.js',
         'src/hd2d/ground.js',
         'src/hd2d/orbit.js',
         'src/hd2d/shore.js',

@@ -10,6 +10,8 @@ import { Heightfield } from './heightfield.js';
 
 /** m: width of the terraces that hold the bed of a tram track in the tile data (BED_WIDTH, tools/trackbed.py) */
 export const TRACK_TERRACE_WIDTH = 3;
+/** depth of a bridge deck as drawn, from the road to its underside (m) */
+export const DECK_DEPTH = 0.8;
 
 /**
  * @typedef {object} TileIndex
@@ -223,6 +225,8 @@ export class Ground {
     this.tunnelsByTile = new Map();
     /** tile range [i0, j0, i1, j1] of the tiles loaded at the start */
     this.range = [Infinity, Infinity, -Infinity, -Infinity];
+    /** counts the tiles that came or went, for what is worked out from the decks */
+    this.revision = 0;
     /** @type {Map<string, {decks: Deck[], tunnels: Deck[], terraces: Deck[]}>} what each tile brought */
     this.parts = new Map();
     for (const [key, tile] of tiles) {
@@ -268,6 +272,7 @@ export class Ground {
     for (const floor of tunnels) this.byTiles(this.tunnelsByTile, floor);
     for (const terrace of terraces) this.addTerrace(terrace);
     this.parts.set(key, { decks, tunnels, terraces });
+    this.revision++;
   }
 
   /**
@@ -293,6 +298,7 @@ export class Ground {
         else byTile.delete(tileKey);
       }
     this.parts.delete(key);
+    this.revision++;
   }
 
   /** @param {Deck} terrace */

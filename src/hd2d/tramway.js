@@ -53,8 +53,9 @@ export function worldPoints(flat, ox, oy) {
  * @param {{origin: number[], rails: number[][], bridgeRails: number[][], platforms: number[][], poles: number[][]}[]} tiles
  * @param {import('../settings/settings.js').Settings['trams']} trams
  * @param {number} lift height of the bed above the road (m), like the road markings
+ * @param {Pick<import('./contactWire.js').ContactWire, 'height' | 'underBridge'>} contactWire
  */
-export function tramway(ground, tiles, trams, lift) {
+export function tramway(ground, tiles, trams, lift, contactWire) {
   /** @type {number[]} */
   const P = [];
   /** @type {number[]} */
@@ -111,8 +112,9 @@ export function tramway(ground, tiles, trams, lift) {
       for (let k = 0; k + 1 < axis.length; k++) {
         const [x0, y0] = axis[k],
           [x1, y1] = axis[k + 1];
-        const h = trams.wireHeight;
-        quad([at(x0, y0, h - 0.06), at(x1, y1, h - 0.06), at(x1, y1, h), at(x0, y0, h)], wire);
+        const h0 = contactWire.height(x0, y0),
+          h1 = contactWire.height(x1, y1);
+        quad([at(x0, y0, h0 - 0.06), at(x1, y1, h1 - 0.06), at(x1, y1, h1), at(x0, y0, h0)], wire);
       }
     }
     base = onGround;
@@ -145,6 +147,10 @@ export function tramway(ground, tiles, trams, lift) {
    * @param {number} x @param {number} y @param {number} heading @param {boolean} deck
    */
   function mast(x, y, heading, deck) {
+    const ax = x - Math.sin(heading) * 2.2,
+      ay = y + Math.cos(heading) * 2.2;
+    // under a bridge the wire hangs from the deck
+    if (!deck && (contactWire.underBridge(x, y) || contactWire.underBridge(ax, ay))) return;
     const w = trams.poleWidth / 2,
       H = trams.poleHeight;
     const corners = [
@@ -162,9 +168,7 @@ export function tramway(ground, tiles, trams, lift) {
         pole,
       );
     // arm to the left of the heading (over the track), at the wire height
-    const ax = x - Math.sin(heading) * 2.2,
-      ay = y + Math.cos(heading) * 2.2,
-      h = trams.wireHeight + 0.3;
+    const h = contactWire.height(ax, ay) + 0.3;
     quad([p([x, y], h), p([ax, ay], h), p([ax, ay], h + 0.12), p([x, y], h + 0.12)], wire);
   }
 

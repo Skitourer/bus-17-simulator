@@ -15,12 +15,14 @@ export class OtherTrams {
    * @param {import('three').Scene} scene @param {import('./tram3d.js').TramBus} geometry
    * @param {import('../settings/settings.js').Settings} S
    * @param {(line: string) => {id: string, color: string}} lineOf colours of a line
+   * @param {import('./tram3d.js').WireHeight} wireAt
    */
-  constructor(scene, geometry, S, lineOf) {
+  constructor(scene, geometry, S, lineOf, wireAt) {
     this.scene = scene;
     this.geometry = geometry;
     this.S = S;
     this.lineOf = lineOf;
+    this.wireAt = wireAt;
     /** @type {Map<string, TramModel[]>} models of each line made so far */
     this.pool = new Map();
     this.shown = 0;
@@ -60,7 +62,7 @@ export class OtherTrams {
     let models = this.pool.get(line);
     if (!models) this.pool.set(line, (models = []));
     while (models.length <= k) {
-      const model = makeOtherTram(this.geometry, this.S, this.lineOf(line));
+      const model = makeOtherTram(this.geometry, this.S, this.lineOf(line), false, this.wireAt);
       this.scene.add(model.group);
       models.push(model);
     }

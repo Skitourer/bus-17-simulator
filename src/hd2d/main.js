@@ -1217,10 +1217,16 @@ async function load() {
       traffic.hit(x, y, player.busZ) ||
       otherPlayerAt(x, y),
   };
-  otherTrams = new OtherTrams(scene, TRAM_SHAPE, S, (id) => ({
-    id,
-    color: networkData?.lines.find((/** @type {{id: string}} */ l) => l.id === id)?.color ?? '#808080',
-  }));
+  otherTrams = new OtherTrams(
+    scene,
+    TRAM_SHAPE,
+    S,
+    (id) => ({
+      id,
+      color: networkData?.lines.find((/** @type {{id: string}} */ l) => l.id === id)?.color ?? '#808080',
+    }),
+    world.wireAt,
+  );
   for (const one of drivers) addVehicle(one);
   minimap = new Minimap($('map'), map, first.line);
   minimap.onPick = pickOnMap;
@@ -1495,7 +1501,7 @@ function placePlayerStops(kerbs, tracks) {
  */
 function addVehicle(one) {
   if (one.tramShape) {
-    one.tramLook = makeTram(one.tramShape, S, one.line);
+    one.tramLook = makeTram(one.tramShape, S, one.line, world.wireAt);
     one.bus = /** @type {ReturnType<typeof makeBus>} */ (/** @type {unknown} */ (one.tramLook));
     scene.add(...one.tramLook.others);
   } else one.bus = makeBus(one.shape, S.lights, S.camera, S.indicators, one.line.id);
@@ -2279,7 +2285,7 @@ function enterVehicle({ owner, vehicle, direction, line, route }) {
   const demand = stops.map((stop) => demandFactor(S.demand, dayType, vehicle.dep + stop.t));
   const seed = serviceSeed(hm(vehicle.dep), route);
   const stop = Math.max(0, stopAt(direction, vehicle.s, S.ride.stopTolerance));
-  rideInside ??= new RideInside(S, scene, TRAM_SHAPE, (x, y, zRef) => hf.surface(x, y, zRef));
+  rideInside ??= new RideInside(S, scene, TRAM_SHAPE, (x, y, zRef) => hf.surface(x, y, zRef), world.wireAt);
   rideInside.enter({
     kind: owner.kind,
     line: { id: line, color: lineLooks.get(line)?.color ?? S.tramCar.bodyColor },

@@ -49,8 +49,9 @@ describe('game.json', () => {
     // not tunable: layout of the facade texture, calendar and astronomical constants (#55), golden ratio,
     // render layer ids, codes of the data files, pixel size of the wall patterns, size of the standard gamepad
     // layout, the half-travel that counts as a press and the mark of an unbound button, the four views of a
-    // split screen (#51), gravity, sides of the polygon standing for a round tower in the collisions
-    // and width of the walled track beds in the tiles (tools/trackbed.py)
+    // split screen (#51), gravity, sides of the polygon standing for a round tower in the collisions,
+    // width of the walled track beds in the tiles (tools/trackbed.py) and depth of the bridge decks, which the
+    // headroom of the tiles counts on (tools/overpasses.py)
     const allowed = [
       'GRAVITY',
       'CABIN_BOXES',
@@ -71,6 +72,7 @@ describe('game.json', () => {
       'PATTERN',
       'ROUND_SIDES',
       'TRACK_TERRACE_WIDTH',
+      'DECK_DEPTH',
     ];
     const found = SOURCES.flatMap(({ text }) => [...text.matchAll(constant)].map((m) => m[1]));
     expect(found.filter((name) => !allowed.includes(name))).toEqual([]);
