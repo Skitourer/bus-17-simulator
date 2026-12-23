@@ -229,11 +229,11 @@ export class Fleet {
       const wanted = [];
       for (const dep of direction.departures) {
         if (this.own.some((own) => own.dir === dir && own.dep === dep)) continue;
-        const target =
-          scheduledPosition(direction.track.stops, now - dep, this.p) ??
-          this.overdue(direction, dir + ':' + dep, now);
+        const target = scheduledPosition(direction.track.stops, now - dep, this.p);
         if (target) wanted.push({ key: dir + ':' + dep, dep, target });
       }
+      // first: the most advanced, ahead of a service that has just come to the last stop
+      if (this.lateDwell) wanted.unshift(...this.overdue(direction, dir, now));
       // leading bus first, so that each bus knows where the one ahead of it stands
       wanted.sort((a, b) => b.target.s - a.target.s);
       const setback = this.bus.frontDoorSetback;
@@ -333,16 +333,20 @@ export class Fleet {
   }
 
   /**
-   * With `lateDwell`, a service whose timetable is over goes on to its last stop and stands there.
-   * @param {FleetDirection} direction @param {string} key @param {number} now game time (s)
-   * @returns {{s: number, dwelling: boolean} | null}
+   * With `lateDwell`, the services whose timetable is over go on to their last stop and stand there.
+   * @param {FleetDirection} direction @param {number} dir its index @param {number} now game time (s)
    */
-  overdue(direction, key, now) {
-    const running = this.lateDwell ? this.running.get(key) : undefined;
-    const last = direction.track.stops[direction.track.stops.length - 1];
-    if (!running || !last) return null;
-    const arrived = running.s >= last.s - 1e-6;
-    return arrived && now >= (this.standing.get(key) ?? -Infinity) ? null : { s: last.s, dwelling: true };
+  overdue(direction, dir, now) {
+    const { stops } = direction.track;
+    const last = stops[stops.length - 1];
+    /** @type {{key: string, dep: number, target: {s: number, dwelling: boolean}}[]} */
+    const out = [];
+    for (const [key, { dir: own, dep, s }] of this.running) {
+      if (own !== dir || now - dep <= last.t + this.p.dwellTime) continue;
+      if (s < last.s - 1e-6 || now < (this.standing.get(key) ?? -Infinity))
+        out.push({ key, dep, target: { s: last.s, dwelling: true } });
+    }
+    return out;
   }
 
   /**
