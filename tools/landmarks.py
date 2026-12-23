@@ -1207,7 +1207,8 @@ BLIND = Side()
 class CastleBlock:
     """A block of a castle under a hipped roof: its corners counterclockwise, its ridge along sides 0 and 2,
     the hips at sides 1 and 3 `hips` long (m, 0: the roof runs into another block). A `dome` tops it
-    instead of a roof when `ridge` is None. The drawing of its walls starts `shift` higher than the rest."""
+    instead of a roof when `ridge` is None. The drawing of its walls starts `shift` higher than the rest.
+    A `flat` roof has neither slates nor tiles."""
 
     ring: tuple[Point, Point, Point, Point]
     eave: float
@@ -1215,6 +1216,7 @@ class CastleBlock:
     hips: tuple[float, float] = (0.0, 0.0)
     sides: tuple[Side, Side, Side, Side] = (BLIND, BLIND, BLIND, BLIND)
     shift: float = 0.0
+    flat: bool = False
 
 
 @dataclass(frozen=True)
@@ -1266,10 +1268,13 @@ class Stack:
 class Castle:
     """A castle drawn by hand as blocks, towers and terraces placed in the frame of the world (m); heights
     above the ground at `level`. `storeys` gives the drawing of its walls: the string course under each
-    storey, the sill and the head of its windows, and their width."""
+    storey, the sill and the head of its windows, and their width; `shapes` the shape of these windows
+    ('plain', 'shutters' or 'arch'). A plainer building of the same shapes takes a `look` ('cream' or
+    'ochre'), and may have no outline (`osm` None). The buildings of the data whose centre lies in `cover`
+    are left out too."""
 
     name: str
-    osm: tuple[str, int]
+    osm: tuple[str, int] | None
     level: Point
     storeys: tuple[tuple[float, float, float, float], ...]
     blocks: tuple[CastleBlock, ...]
@@ -1277,6 +1282,9 @@ class Castle:
     towers: tuple[CastleTower, ...] = ()
     terraces: tuple[Terrace, ...] = ()
     chimneys: tuple[Stack, ...] = ()
+    shapes: tuple[str, ...] = ()
+    look: str = ''
+    cover: tuple[Point, ...] = ()
 
 
 def oblong(corner: Point, along: Point, length: float, depth: float) -> tuple[Point, Point, Point, Point]:
@@ -1498,13 +1506,122 @@ CHATEAU_DE_VIZILLE = Castle(
         Stack((-611.0, -15351.2), (1.3, 1.3), -18.0, 28.0, 37.0),
     ),
 )
-CASTLES = (CHATEAU_DE_VIZILLE,)
+
+# Two buildings under tiled roofs on either side of a yard, and its two flat-roofed sheds: every
+# edge and height is read on the IGN LiDAR HD (Licence Ouverte 2.0) and the BD TOPO, above the yard at 235 m;
+# the storeys, the windows, the shutters and the colours on photos. The windows of the north sides are
+# estimated.
+YARD_LEVEL = (-3362.0, -865.0)
+YARD_ALONG = (0.9895, 0.1444)  # the long upper building
+YARD_WEST_ALONG = (0.969, 0.248)  # its west wing, at an angle
+YARD_LOWER_ALONG = (0.988, 0.154)
+YARD_BAYS = (13.6, 16.6, 19.6, 22.6, 25.6)
+
+
+def yard_porch(corner: Point) -> CastleBlock:
+    """A narrow bay of the upper building, out of its front and above its eaves."""
+    return CastleBlock(
+        oblong(corner, YARD_ALONG, 3.9, 5.2), 14.7, 16.6, (1.9, 1.9), (Side((1.95,)), BLIND, BLIND, BLIND)
+    )
+
+
+UPPER_TILED_BUILDING = Castle(
+    'Tiled building, upper',
+    None,
+    YARD_LEVEL,
+    ((2.6, 3.4, 5.6, 2.25), (6.5, 7.3, 9.8, 2.25), (11.0, 11.9, 13.3, 1.0)),
+    blocks=(
+        CastleBlock(
+            oblong((-3352.5, -855.9), YARD_ALONG, 38.8, 8.4),
+            14.0,
+            17.1,
+            (4.0, 4.0),
+            (
+                Side((2.3, 5.8, *YARD_BAYS, 33.3, 36.6)),
+                Side((4.2,)),
+                Side((4.0, 11.0, 18.0, 25.0, 32.0)),
+                BLIND,
+            ),
+        ),
+        yard_porch((-3344.4, -855.7)),
+        yard_porch((-3325.5, -853.0)),
+        # the flat link to the west wing
+        CastleBlock(
+            oblong((-3360.4, -857.0), YARD_ALONG, 8.0, 8.2),
+            10.6,
+            10.7,
+            sides=(Side((3.4,)), BLIND, BLIND, BLIND),
+            flat=True,
+        ),
+        # the west wing, then the crosswise roof at its end
+        CastleBlock(
+            oblong((-3382.0, -862.4), YARD_WEST_ALONG, 21.6, 9.0),
+            11.5,
+            14.3,
+            (2.0, 0.0),
+            (Side((2.5, 6.6, 10.7, 14.8, 18.9)), BLIND, Side((5.0, 11.0, 17.0)), BLIND),
+        ),
+        CastleBlock(
+            oblong((-3381.9, -862.4), (-0.248, 0.969), 9.2, 7.6),
+            11.5,
+            14.4,
+            (3.6, 3.6),
+            (BLIND, Side((3.8,)), Side((4.6,)), Side((3.8,))),
+        ),
+        # the sheds in the yard
+        CastleBlock(
+            ((-3386.4, -875.1), (-3382.9, -874.5), (-3381.5, -864.0), (-3388.0, -865.5)), 2.8, 2.9, flat=True
+        ),
+        CastleBlock(
+            ((-3375.4, -871.9), (-3364.5, -870.0), (-3365.4, -864.5), (-3374.4, -866.0)), 2.7, 2.8, flat=True
+        ),
+    ),
+    chimneys=(
+        Stack((-3345.6, -850.4), (0.7, 1.3), 8.0, 15.5, 18.3),
+        Stack((-3341.8, -851.0), (0.7, 1.3), 8.0, 15.5, 18.0),
+        Stack((-3327.6, -847.6), (0.7, 1.3), 8.0, 15.5, 18.3),
+        Stack((-3323.8, -847.0), (0.7, 1.3), 8.0, 15.5, 18.1),
+    ),
+    shapes=('arch', 'plain', 'shutters'),
+    look='cream',
+    cover=((-3370.0, -872.0), (-3346.0, -872.0), (-3346.0, -856.0), (-3370.0, -856.0)),
+)
+LOWER_TILED_BUILDING = Castle(
+    'Tiled building, lower',
+    None,
+    YARD_LEVEL,
+    ((0.3, 0.9, 3.3, 1.5), (4.0, 5.0, 7.0, 1.0), (8.2, 8.9, 10.7, 1.0)),
+    blocks=(
+        CastleBlock(
+            oblong((-3383.2, -881.9), YARD_LOWER_ALONG, 30.3, 8.2),
+            8.2,
+            10.9,
+            (3.6, 3.6),
+            (Side((2.2, 5.3, 23.4, 27.2)), Side((2.4, 5.8)), Side((3.1, 6.9, 25.0, 28.1)), Side((2.4, 5.8))),
+        ),
+        CastleBlock(
+            oblong((-3375.8, -881.3), YARD_LOWER_ALONG, 13.4, 10.0),
+            11.8,
+            15.3,
+            (4.2, 4.2),
+            (Side((2.6, 6.7, 10.8)), BLIND, Side((2.6, 6.7, 10.8)), BLIND),
+        ),
+    ),
+    chimneys=(
+        Stack((-3375.0, -879.2), (0.8, 1.6), 9.0, 11.0, 15.2),
+        Stack((-3367.4, -878.4), (0.8, 1.6), 9.0, 13.0, 16.2),
+        Stack((-3365.8, -870.9), (0.8, 1.4), 9.0, 11.0, 15.6),
+    ),
+    shapes=('arch', 'shutters', 'shutters'),
+    look='ochre',
+)
+CASTLES = (CHATEAU_DE_VIZILLE, UPPER_TILED_BUILDING, LOWER_TILED_BUILDING)
 
 
 def castle_record(castle: Castle) -> dict[str, Any]:
     """The castle document: {name, level: [x, y] (where its heights start), storeys, blocks: [{ring, eave,
-    ridge, hips, sides, shift}], domes, towers, terraces: [{ring, tops, rails, sides}], chimneys: [{ring,
-    foot, top}]}."""
+    ridge, hips, sides, shift, flat?}], domes, towers, terraces: [{ring, tops, rails, sides}], chimneys:
+    [{ring, foot, top}], shapes?, look?, cover?}."""
 
     def place(point: Point) -> list[float]:
         return [round(point[0], 1), round(point[1], 1)]
@@ -1538,6 +1655,7 @@ def castle_record(castle: Castle) -> dict[str, Any]:
                 'hips': b.hips,
                 'sides': [side(s) for s in b.sides],
                 'shift': b.shift,
+                **({'flat': True} if b.flat else {}),
             }
             for b in castle.blocks
         ],
@@ -1553,14 +1671,18 @@ def castle_record(castle: Castle) -> dict[str, Any]:
             for t in castle.terraces
         ],
         'chimneys': [{'ring': stack_ring(c), 'foot': c.foot, 'top': c.top} for c in castle.chimneys],
+        **({'shapes': castle.shapes} if castle.shapes else {}),
+        **({'look': castle.look} if castle.look else {}),
+        **({'cover': ring(castle.cover)} if castle.cover else {}),
     }
 
 
 def castles(elements: Sequence[dict[str, Any]], keep_out: BaseGeometry | None = None) -> list[dict[str, Any]]:
-    """The castles whose outline is among the elements; with `keep_out` (carriageway, tram tracks), one is
-    refused if a block, a tower or a terrace does not keep ROAD_CLEARANCE from it."""
+    """The castles whose outline is among the elements, or that need none; with `keep_out`
+    (carriageway, tram tracks), one is refused if a block, a tower or a terrace does not keep ROAD_CLEARANCE
+    from it."""
     known = {(e['type'], e['id']) for e in elements}
-    chosen = [c for c in CASTLES if c.osm in known]
+    chosen = [c for c in CASTLES if c.osm is None or c.osm in known]
     if keep_out is not None:
         for c in chosen:
             solids: list[BaseGeometry] = [Polygon(part.ring) for part in (*c.blocks, *c.terraces)]

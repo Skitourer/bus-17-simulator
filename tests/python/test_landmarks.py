@@ -378,9 +378,11 @@ def test_a_composite_without_outline_stands_in_the_frame_of_the_world() -> None:
 
 def test_a_castle_keeps_its_rings_counterclockwise_and_off_the_roads() -> None:
     castle = CASTLES[0]
-    assert castles([way(1, [(0, 0), (1, 0), (1, 1)])]) == []
+    assert castle.osm
+    drawn_anyway = sum(c.osm is None for c in CASTLES)
+    assert len(castles([way(1, [(0, 0), (1, 0), (1, 1)])])) == drawn_anyway
     outline = way(castle.osm[1], [(0, 0), (1, 0), (1, 1)])
-    (found,) = castles([outline])
+    found, *_ = castles([outline])
     assert len(found['blocks']) == len(castle.blocks) and len(found['terraces']) == len(castle.terraces)
     for part in (*found['blocks'], *found['terraces'], *found['chimneys']):
         assert Polygon(part['ring']).exterior.is_ccw
@@ -398,7 +400,34 @@ def test_a_castle_keeps_its_rings_counterclockwise_and_off_the_roads() -> None:
     street = LineString([(x - 50, y - tower.radius - 1), (x + 50, y - tower.radius - 1)])
     with pytest.raises(ValueError, match='road'):
         castles([outline], street)
-    assert len(castles([outline], LineString([(0.0, 0.0), (10.0, 0.0)]))) == 1
+    assert len(castles([outline], LineString([(0.0, 0.0), (10.0, 0.0)]))) == 1 + drawn_anyway
+
+
+def test_the_columns_of_windows_of_every_castle_stay_on_their_side() -> None:
+    for castle in CASTLES:
+        for block in castle.blocks:
+            corners = [*block.ring, block.ring[0]]
+            for side, a, b in zip(block.sides, corners, corners[1:], strict=False):
+                assert all(0 < at < math.dist(a, b) for at in side.windows), castle.name
+
+
+def test_a_plainer_building_carries_its_look_and_its_windows() -> None:
+    square_ring = ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
+    building = Castle(
+        'Building',
+        None,
+        (0.0, 0.0),
+        ((1.0, 2.0, 3.0, 1.0),),
+        (CastleBlock(square_ring, 5.0, 5.1, flat=True), CastleBlock(square_ring, 5.0, 8.0)),
+        shapes=('arch',),
+        look='cream',
+        cover=square_ring,
+    )
+    found = castle_record(building)
+    assert found['shapes'] == ('arch',) and found['look'] == 'cream' and len(found['cover']) == 4
+    assert found['blocks'][0]['flat'] and 'flat' not in found['blocks'][1]
+    bare = castle_record(replace(building, shapes=(), look='', cover=()))
+    assert not {'shapes', 'look', 'cover'} & set(bare)
 
 
 def test_a_castle_refuses_a_clockwise_ring() -> None:
