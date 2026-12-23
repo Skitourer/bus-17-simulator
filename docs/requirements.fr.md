@@ -218,6 +218,9 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
 - Près d'un poteau de bus ou le long d'un quai de tram (`walk.stopReach`), un tableau « Prochains
   passages » liste les prochains départs de toutes les lignes de l'arrêt par heure (`departures.shown`,
   dans `departures.horizon`) : ligne, terminus, heure, « dans N min » ou « à l'approche ».
+- Les autres bus et trams accélèrent et freinent comme le véhicule conduit par un joueur (`drive`,
+  `tramDrive`) et respectent les limites de vitesse ; en retard, ils desservent quand même tous les arrêts,
+  pendant `fleet.lateDwellTime`.
 - Voyager comme passager : un bus ou un tram à l'arrêt attend jusqu'à `ride.holdTime` le piéton à l'une
   de ses portes ; « Monter » (Espace, A de la manette, le gros bouton sur téléphone) le fait monter. À bord,
   la caméra reste derrière le véhicule, le pupitre montre son prochain arrêt, la distance, l'heure et

@@ -3,21 +3,29 @@
  * The other buses of the line (#48): every service of the chosen day running at the game time, in both
  * directions, placed from the GTFS timetable. A bus dwells at each stop, slows down before it, and waits
  * behind the player's bus (or the bus ahead of it) instead of running into it, and at the red lights (#85),
- * then catches up with its timetable. Pure logic, no Three.js. Local frame: x east, y north, heading = math angle.
+ * then catches up with its timetable, speeding up and slowing down as when a player drives it. Pure logic, no Three.js. Local frame: x east, y north, heading = math angle.
  */
 
-import { approachSpeed, stopLineAhead } from './signals.js';
+import {
+  brakingEnvelope,
+  brakingSpeed,
+  envelopeAt,
+  neededBraking,
+  speedBefore,
+  stepSpeed,
+} from './fleetMotion.js';
+import { stopLineAhead } from './signals.js';
 import { clearsTracks, holdBeforeTracks, routeCrossingZones } from './trackCrossings.js';
 import { limitAt } from './tramSignals.js';
 
 /** @typedef {import('../settings/settings.js').Settings['fleet']} FleetSettings */
 /** @typedef {import('../world/track.js').Track} Track */
+/** @typedef {import('./fleetMotion.js').Motion} Motion */
 /** @typedef {{s: number, t: number}} TimedStop distance along the route (m) and time from the departure (s) */
 /** @typedef {import('./signals.js').RouteStopLine} RouteStopLine */
 /**
  * @typedef {object} FleetSignals traffic lights the buses obey
  * @property {(group: number, phase: 0 | 1) => import('./signals.js').Light} light
- * @property {number} braking @property {number} maxBraking decelerations (m/s²)
  * @property {number} atLine reach of a stop line (m)
  * @property {(dir: number, key: string, front: number) => number | null} [blockGap] distance to the block
  * signal where a tram must stop, or null (#237)
@@ -26,25 +34,32 @@ import { limitAt } from './tramSignals.js';
  */
 
 /**
+ * @typedef {object} ScheduledPlace where the timetable puts a service
+ * @property {number} s front door position along the route (m) @property {number} v speed (m/s)
+ * @property {boolean} dwelling @property {number} stop index of the stop it stands at, else of the next one
+ */
+
+/**
  * Where a service is `elapsed` s after its departure: dwelling at a stop, or between two stops with a
  * smooth start and stop. Null before the departure and once the last dwell is over.
  * @param {readonly TimedStop[]} stops @param {number} elapsed @param {FleetSettings} params
- * @returns {{s: number, dwelling: boolean} | null} `s` = front door position along the route (m)
+ * @returns {ScheduledPlace | null}
  */
 export function scheduledPosition(stops, elapsed, params) {
   const last = stops[stops.length - 1];
   if (elapsed < 0 || !last || elapsed > last.t + params.dwellTime) return null;
   let i = 0;
   while (i + 1 < stops.length && stops[i + 1].t <= elapsed) i++;
-  if (i === stops.length - 1) return { s: last.s, dwelling: true };
+  if (i === stops.length - 1) return { s: last.s, v: 0, dwelling: true, stop: i };
   const a = stops[i],
     b = stops[i + 1];
   // the dwell never takes more than its share of the time to the next stop
   const leave = a.t + Math.min(params.dwellTime, (b.t - a.t) * params.maxDwellShare);
-  if (elapsed < leave) return { s: a.s, dwelling: true };
+  if (elapsed < leave) return { s: a.s, v: 0, dwelling: true, stop: i };
   const f = (elapsed - leave) / (b.t - leave);
   const eased = f * f * (3 - 2 * f); // slow start after the stop, slow arrival at the next one
-  return { s: a.s + (b.s - a.s) * eased, dwelling: false };
+  const v = ((b.s - a.s) * 6 * f * (1 - f)) / (b.t - leave);
+  return { s: a.s + (b.s - a.s) * eased, v, dwelling: false, stop: i + 1 };
 }
 
 /**
@@ -94,6 +109,9 @@ function wrapAngle(a) {
  * @property {number} dir direction index @property {number} dep departure (s since midnight)
  * @property {number} s front door position along its route (m) @property {number} v speed (m/s)
  * @property {boolean} dwelling
+ * @property {number} stop index of the stop it stands at, else of the next one it serves
+ * @property {number} stood how long it has stood at that stop (s)
+ * @property {RouteStopLine | null} yielding stop line it brakes for: it no longer goes through it on amber
  * @property {boolean} braking slowing down or standing: its brake lights are on (#87)
  * @property {number} x @property {number} y @property {number} z @property {number} h centre of the bus (z: route
  *   altitude, on the deck over a bridge) and heading
@@ -105,6 +123,8 @@ function wrapAngle(a) {
  * @property {(s: number) => number} lane offset of the bus lane at `s` (m to the right)
  * @property {RouteStopLine[]} [lines] stop lines of the traffic lights along the route
  * @property {Float64Array} [limits] speed limit at each point of the track (m/s, #266)
+ * @property {Float64Array} [envelope] highest speed there that can still slow down in comfort for the lower
+ * limits ahead (m/s), set by the fleet
  * @property {Uint8Array} [ground] 0 where the point of the track is on a bridge deck, 1 on the ground
  * @property {number[]} [trackZones] stretches of the track that cross the tram tracks, flat [start, end, ...]
  * along it (m), set by Fleet.crossTracks
@@ -116,12 +136,16 @@ export class Fleet {
   /**
    * @param {FleetDirection[]} directions by direction index
    * @param {FleetSettings} params
-   * @param {{bodyLength: number, bodyWidth: number, frontDoorSetback: number}} bus shape of the other buses
+   * @param {{bodyLength: number, bodyWidth: number, frontDoorSetback: number, motion: Motion}} bus shape of
+   * the other buses, and how they speed up and slow down
    * @param {{dir: number, dep: number}[]} own the services of the players, never drawn twice (#51)
    * @param {FleetSignals | null} [signals] traffic lights the buses stop at
    */
   constructor(directions, params, bus, own, signals = null) {
     this.directions = directions;
+    for (const direction of directions)
+      if (direction.limits)
+        direction.envelope = brakingEnvelope(direction.limits, direction.track.step, bus.motion.braking);
     this.signals = signals;
     this.p = params;
     this.bus = bus;
@@ -146,7 +170,7 @@ export class Fleet {
   /**
    * Keep the service `key` at the stop it stands at until the game time `until`; a service moving between
    * two stops is not stopped. A time already past releases it. Once released it catches up with its
-   * timetable at `catchUpSpeed` at most, as a bus that waited behind another one.
+   * timetable at `catchUpSpeed` at most, speeding up as when driven.
    * @param {string} key "direction:departure" @param {number} until game time (s since midnight)
    */
   hold(key, until) {
@@ -217,72 +241,28 @@ export class Fleet {
           // the speed of a player is not known: it counts as standing, which never puts a bus on the tracks
           blockers.push({ back: p.s - player.length / 2, v: 0 });
       });
-      /** @type {{key: string, dep: number, target: {s: number, dwelling: boolean}}[]} */
+      /** @type {{key: string, dep: number, held: boolean, target: ScheduledPlace}[]} */
       const wanted = [];
       for (const dep of direction.departures) {
         if (this.own.some((own) => own.dir === dir && own.dep === dep)) continue;
-        const target = scheduledPosition(direction.track.stops, now - dep, this.p);
-        if (target) wanted.push({ key: dir + ':' + dep, dep, target });
+        const key = dir + ':' + dep;
+        const previous = this.running.get(key);
+        const held = previous?.dwelling === true && now < (this.holds.get(key) ?? 0);
+        const target = held
+          ? { s: previous.s, v: 0, dwelling: true, stop: previous.stop }
+          : this.aim(direction.track.stops, now - dep, previous);
+        if (target) wanted.push({ key, dep, held, target });
       }
       // leading bus first, so that each bus knows where the one ahead of it stands
-      wanted.sort((a, b) => b.target.s - a.target.s);
+      const placeOf = (/** @type {typeof wanted[number]} */ w) => this.running.get(w.key)?.s ?? w.target.s;
+      wanted.sort((a, b) => placeOf(b) - placeOf(a));
       const setback = this.bus.frontDoorSetback;
-      for (const { key, dep, target } of wanted) {
+      for (const { key, dep, held, target } of wanted) {
         const previous = this.running.get(key);
-        // towards the timetable, never backwards, at most catchUpSpeed when late
-        let s = previous
-          ? previous.s + Math.max(0, Math.min(target.s - previous.s, this.p.catchUpSpeed * dt))
-          : target.s;
-        const heldUntil = this.holds.get(key);
-        const held =
-          previous !== undefined && previous.dwelling && heldUntil !== undefined && now < heldUntil;
-        if (held) s = previous.s;
-        const wasFront = (previous ? previous.s : s) + setback;
-        // never above the speed limit of the road under it, even to catch up with the timetable (#266)
-        if (previous && direction.limits)
-          s = Math.min(
-            s,
-            previous.s + limitAt(direction.limits, direction.track.step, wasFront, this.bus.bodyLength) * dt,
-          );
-        const signals = this.signals;
-        const length = this.bus.bodyLength;
-        if (previous && signals) {
-          const zones = this.zonesAround(direction, wasFront);
-          const hold = {
-            minGap: this.p.gap,
-            trackClearMargin: this.p.trackClearMargin,
-            maxBraking: signals.maxBraking,
-          };
-          // a bus that has come to the tracks stands there, as at a stop line: its last step ended its stop
-          const atTracks = zones.some((start, k) => k % 2 === 0 && start >= 0 && start <= signals.atLine);
-          const speed = atTracks ? 0 : previous.v;
-          let light = direction.lines
-            ? stopLineAhead(direction.lines, wasFront, signals.light, previous.v, signals)
-            : null;
-          // on tracks just before the line when it turns red: it drives on to clear them
-          if (light !== null && clearsTracks(zones, light, length, speed, hold)) light = null;
-          const block = signals.blockGap?.(dir, key, wasFront) ?? null;
-          const gap = light === null ? block : block === null ? light : Math.min(light, block);
-          // never waits on the tracks: before them, unless there is room to stop beyond them
-          let before =
-            light === null
-              ? Infinity
-              : holdBeforeTracks(zones, light, 0, length, speed, { ...hold, minGap: 0 });
-          for (const blocker of blockers)
-            if (wasFront <= blocker.back)
-              before = Math.min(
-                before,
-                holdBeforeTracks(zones, blocker.back - wasFront, blocker.v, length, speed, hold),
-              );
-          const stop = gap === null ? before : Math.min(gap, before);
-          // a comfortable stop at the line: never faster than what still stops there
-          if (stop !== Infinity)
-            s = Math.min(s, previous.s + Math.min(stop, approachSpeed(stop, signals.braking) * dt));
-        }
-        for (const { back } of blockers)
-          // only what is ahead blocks: a bus already alongside or past keeps going
-          if (wasFront <= back && s + setback > back - this.p.gap) s = back - this.p.gap - setback;
-        if (previous) s = Math.max(previous.s, s);
+        const { s, yielding } =
+          previous && !held
+            ? this.drive(direction, dir, key, previous, target, blockers, dt)
+            : { s: target.s, yielding: previous?.yielding ?? null };
         const centre = s + setback - this.bus.bodyLength / 2;
         const pos = direction.track.pos(centre, direction.lane(centre));
         // a bus never appears on top of a player's vehicle: it waits at the depot until there is room
@@ -292,15 +272,135 @@ export class Fleet {
             (this.bus.bodyLength + player.length) / 2 + this.p.gap,
         );
         if (!previous && (onPlayer || this.signals?.appear?.(dir, key, s + setback) === false)) continue;
-        const dwelling = held || (target.dwelling && Math.abs(target.s - s) < 1);
-        const v = previous && dt > 0 ? (s - previous.s) / dt : 0;
+        let v = previous ? previous.v : this.appearSpeed(direction, dir, key, target, blockers, dt);
+        if (previous && dt > 0) v = (s - previous.s) / dt;
+        // the doors open once it stands
+        const dwelling = held || (target.dwelling && Math.abs(target.s - s) < 1 && v < this.p.doorSpeed);
         const braking = v < this.p.brakeSpeed || (previous !== undefined && v < previous.v - 1e-6);
-        next.set(key, { dir, dep, s, v, dwelling, braking, x: pos.x, y: pos.y, z: pos.z, h: pos.h });
+        const stood = dwelling ? (previous?.stop === target.stop ? previous.stood + dt : 0) : 0;
+        const place = { x: pos.x, y: pos.y, z: pos.z, h: pos.h };
+        next.set(key, { dir, dep, s, v, dwelling, stop: target.stop, stood, yielding, braking, ...place });
         blockers.push({ back: s + setback - this.bus.bodyLength, v });
       }
     });
     this.running = next;
     for (const [key, until] of this.holds) if (now >= until || !next.has(key)) this.holds.delete(key);
+  }
+
+  /**
+   * Where a service heads for: its place in the timetable, or when late the first stop it has not served
+   * yet, which it leaves after a short dwell; it runs until it has served its last stop, or is much too late.
+   * @param {readonly TimedStop[]} stops @param {number} elapsed time since its departure (s)
+   * @param {FleetBus | undefined} previous the service at the last step @returns {ScheduledPlace | null}
+   */
+  aim(stops, elapsed, previous) {
+    const scheduled = scheduledPosition(stops, elapsed, this.p);
+    if (!previous) return scheduled;
+    // stuck for good (behind a parked player): the queue does not grow without end
+    if (elapsed > stops[stops.length - 1].t + this.p.maxLateness) return null;
+    const served = previous.stood >= this.p.lateDwellTime;
+    const due = scheduled?.stop ?? (elapsed < 0 ? 0 : stops.length);
+    const stop = previous.stop + (served && due > previous.stop ? 1 : 0);
+    if (stop >= due || stop >= stops.length) return scheduled;
+    return { s: stops[stop].s, v: 0, dwelling: true, stop };
+  }
+
+  /**
+   * Where a running service is `dt` s later: towards its timetable, never backwards, as fast as its motor,
+   * the speed limits and what it must stop at allow.
+   * @param {FleetDirection} direction @param {number} dir its index @param {string} key
+   * @param {FleetBus} previous the service at the last step @param {ScheduledPlace} target
+   * @param {readonly {back: number, v: number}[]} blockers @param {number} dt
+   * @returns {{s: number, yielding: RouteStopLine | null}}
+   */
+  drive(direction, dir, key, previous, target, blockers, dt) {
+    const motion = this.bus.motion;
+    const front = previous.s + this.bus.frontDoorSetback;
+    const toStop = direction.track.stops[target.stop].s - previous.s;
+    // late, it closes in on the place of the timetable and meets it at its speed; it stops at the stop
+    let wish = Math.min(
+      this.p.catchUpSpeed,
+      brakingSpeed(target.s - previous.s, target.v, motion.braking, dt),
+      brakingSpeed(toStop, 0, motion.braking, dt),
+    );
+    // never above the speed limit of the road under it, even to catch up with the timetable (#266)
+    if (direction.limits && direction.envelope)
+      wish = Math.min(
+        wish,
+        limitAt(direction.limits, direction.track.step, front, this.bus.bodyLength),
+        envelopeAt(direction.envelope, direction.track.step, front),
+      );
+    let speed = stepSpeed(previous.v, wish, motion, dt);
+    // only what is ahead blocks: a bus already alongside or past keeps going
+    const obstacles = blockers
+      .filter((blocker) => front <= blocker.back)
+      .map(({ back, v }) => ({ gap: back - this.p.gap - front, v }));
+    const { stop, yielding } = this.stopAhead(direction, dir, key, previous, front, blockers, dt);
+    if (stop !== Infinity) obstacles.push({ gap: stop, v: 0 });
+    for (const { gap, v } of obstacles) speed = Math.min(speed, speedBefore(gap, v, previous.v, motion, dt));
+    // whatever its brakes, it stands before a stop line and off the vehicle ahead
+    const room = Math.min(...obstacles.map((o) => o.gap), Infinity);
+    return { s: previous.s + Math.max(0, Math.min(speed * dt, room)), yielding };
+  }
+
+  /**
+   * Speed of a service that appears: between two stops it already runs at the speed of its timetable, unless
+   * a speed limit, a light or a vehicle ahead asks for less.
+   * @param {FleetDirection} direction @param {number} dir @param {string} key @param {ScheduledPlace} target
+   * @param {readonly {back: number, v: number}[]} blockers @param {number} dt @returns {number} m/s
+   */
+  appearSpeed(direction, dir, key, target, blockers, dt) {
+    const front = target.s + this.bus.frontDoorSetback;
+    const { stop } = this.stopAhead(direction, dir, key, { v: 0, yielding: null }, front, blockers, dt);
+    const gaps = blockers.filter(({ back }) => front <= back).map(({ back }) => back - this.p.gap - front);
+    const limit = direction.envelope ? envelopeAt(direction.envelope, direction.track.step, front) : Infinity;
+    const room = brakingSpeed(Math.min(stop, ...gaps), 0, this.bus.motion.braking, dt);
+    return Math.max(0, Math.min(target.v, this.p.catchUpSpeed, limit, room));
+  }
+
+  /**
+   * Free distance to where a service must stop: a red light, a closed block signal, or before the tram tracks
+   * when it could not clear them; Infinity when it may go on. Also the stop line of the light.
+   * @param {FleetDirection} direction @param {number} dir @param {string} key @param {Pick<FleetBus, 'v' | 'yielding'>} previous
+   * @param {number} front its front along the route (m)
+   * @param {readonly {back: number, v: number}[]} blockers @param {number} dt
+   * @returns {{stop: number, yielding: RouteStopLine | null}}
+   */
+  stopAhead(direction, dir, key, previous, front, blockers, dt) {
+    const signals = this.signals;
+    if (!signals) return { stop: Infinity, yielding: null };
+    const length = this.bus.bodyLength;
+    const { braking, maxBraking } = this.bus.motion;
+    const zones = this.zonesAround(direction, front);
+    const hold = { minGap: this.p.gap, trackClearMargin: this.p.trackClearMargin, maxBraking };
+    // a bus that has come to the tracks stands there, as at a stop line: its last step ended its stop
+    const atTracks = zones.some((start, k) => k % 2 === 0 && start >= 0 && start <= signals.atLine);
+    const speed = atTracks ? 0 : previous.v;
+    /** @param {readonly RouteStopLine[]} lines @param {number} comfortable */
+    const lightAhead = (lines, comfortable) =>
+      stopLineAhead(lines, front, signals.light, previous.v, {
+        braking: comfortable,
+        maxBraking,
+        atLine: signals.atLine,
+      });
+    const next = lightAhead(direction.lines ?? [], braking);
+    // once braking for a line it does not change its mind on amber
+    const kept = previous.yielding && lightAhead([previous.yielding], maxBraking);
+    let light = next === null ? kept : Math.min(next, kept ?? Infinity);
+    // on tracks just before the line when it turns red: it drives on to clear them
+    if (light !== null && clearsTracks(zones, light, length, speed, hold)) light = null;
+    // the light turned as it reached the line, too fast to stop there: it goes on
+    if (light !== null && neededBraking(light, 0, previous.v, dt) > maxBraking + 1e-6) light = null;
+    const block = signals.blockGap?.(dir, key, front) ?? null;
+    // never waits on the tracks: before them, unless there is room to stop beyond them
+    let stop =
+      light === null ? Infinity : holdBeforeTracks(zones, light, 0, length, speed, { ...hold, minGap: 0 });
+    for (const { back, v } of blockers)
+      if (front <= back) stop = Math.min(stop, holdBeforeTracks(zones, back - front, v, length, speed, hold));
+    const at = light === null ? null : front + light;
+    const yielding =
+      at === null ? null : (direction.lines?.find((line) => Math.abs(line.s - at) < 1e-3) ?? null);
+    return { stop: Math.min(stop, light ?? Infinity, block ?? Infinity), yielding };
   }
 
   /**
