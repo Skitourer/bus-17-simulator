@@ -62,13 +62,14 @@ Output (local frame of the lines, metres):
                    "terraces": [ { "ring": [[x, y], ...], "tops": [m, ...], "rails": [side, ...],
                                    "sides": [[side, { "windows", "dormers", "arches" }], ...] } ],
                    "chimneys": [ { "ring": [[x, y] x 4], "foot", "top" } ],
-                   "shapes"?: [ "plain" | "shutters" | "arch", ... ], "look"?: "cream" | "ochre",
+                   "shapes"?: [ "plain" | "shutters" | "arch" | "bay", ... ],
+                   "look"?: "cream" | "ochre" | "bays",
                    "cover"?: [[x, y], ...] } ]
                   (castles drawn by hand, #298: blocks under hipped roofs, the ridge along sides 0 and 2, or
                    under a dome when `ridge` is null; round towers, their foot spreading by `batter`;
                    terraces and flights of steps, the height of their top at each corner, a balustrade on
                    their `rails`; windows, dormers and arched doors at metres along a side from its first
-                   corner; heights above the ground at `level`; plainer buildings under tiles have a `look`
+                   corner; heights above the ground at `level`; plainer buildings have a `look`
                    and the `shapes` of the windows of each storey; the BD TOPO buildings inside, or in
                    `cover`, are left out)
     "churches": [ { "name", "style": "basilica" | "chapel" | "classical" | "aisled",

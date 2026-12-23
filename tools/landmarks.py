@@ -1269,9 +1269,9 @@ class Castle:
     """A castle drawn by hand as blocks, towers and terraces placed in the frame of the world (m); heights
     above the ground at `level`. `storeys` gives the drawing of its walls: the string course under each
     storey, the sill and the head of its windows, and their width; `shapes` the shape of these windows
-    ('plain', 'shutters' or 'arch'). A plainer building of the same shapes takes a `look` ('cream' or
-    'ochre'), and may have no outline (`osm` None). The buildings of the data whose centre lies in `cover`
-    are left out too."""
+    ('plain', 'shutters', 'arch' or 'bay'). A plainer building of the same shapes takes a `look` ('cream',
+    'ochre' or 'bays'), and may have no outline (`osm` None). The buildings of the data whose centre lies in
+    `cover` are left out too."""
 
     name: str
     osm: tuple[str, int] | None
@@ -1615,7 +1615,82 @@ LOWER_TILED_BUILDING = Castle(
     shapes=('arch', 'shutters', 'shutters'),
     look='ochre',
 )
-CASTLES = (CHATEAU_DE_VIZILLE, UPPER_TILED_BUILDING, LOWER_TILED_BUILDING)
+
+# Buildings under low metal roofs: a long one with two storeys of glazed bays, a flat link, and a lower one
+# with two wings. Their edges and heights are read on the IGN LiDAR HD (Licence Ouverte 2.0); the bays and the
+# colours of the street front are placed on photos, and those of the other fronts follow the same pattern
+# (estimated).
+METAL_ORIGIN = (-2083.7, -1093.8)
+METAL_NORTH = (0.2956, 0.9553)  # along the long building
+METAL_EAST = (0.9553, -0.2956)
+BAY_PITCH = 1.75  # m, from one bay to the next
+BAY_GAP = 0.32  # m, the broader pillar after five bays
+
+
+def bays(length: float) -> Side:
+    """The glazed bays along a wall, by groups of five between broader pillars, in its middle."""
+    count = 0
+    while (count + 1) * BAY_PITCH + (count // 5) * BAY_GAP + 2 * BAY_GAP <= length:
+        count += 1
+    span = count * BAY_PITCH + ((count - 1) // 5) * BAY_GAP
+    first = (length - span + BAY_PITCH) / 2
+    return Side(tuple(round(first + k * BAY_PITCH + (k // 5) * BAY_GAP, 2) for k in range(count)))
+
+
+def metal_point(east: float, north: float) -> Point:
+    """A point of the metal-roofed buildings, in metres along their own axes."""
+    return (
+        METAL_ORIGIN[0] + METAL_EAST[0] * east + METAL_NORTH[0] * north,
+        METAL_ORIGIN[1] + METAL_EAST[1] * east + METAL_NORTH[1] * north,
+    )
+
+
+def metal_block(
+    east: tuple[float, float],
+    north: tuple[float, float],
+    heights: tuple[float, float],
+    hips: tuple[float, float] = (0.0, 0.0),
+    ends: tuple[Side, Side] = (BLIND, BLIND),
+) -> CastleBlock:
+    """A block with its ridge along its longer side; `hips` and `ends` at the north and the south, or at the
+    east and the west."""
+    width, depth = east[1] - east[0], north[1] - north[0]
+    if depth > width:
+        ring = oblong(metal_point(east[1], north[0]), METAL_NORTH, depth, width)
+    else:
+        ring = oblong(metal_point(east[0], north[0]), METAL_EAST, width, depth)
+    front = bays(max(width, depth))
+    return CastleBlock(ring, *heights, hips, (front, ends[0], front, ends[1]))
+
+
+def metal_rectangle(
+    east: tuple[float, float], north: tuple[float, float]
+) -> tuple[Point, Point, Point, Point]:
+    """A rectangle along their axes, counterclockwise."""
+    return oblong(metal_point(east[0], north[0]), METAL_EAST, east[1] - east[0], north[1] - north[0])
+
+
+METAL_ROOFED_BUILDINGS = Castle(
+    'Metal-roofed buildings',
+    None,
+    METAL_ORIGIN,
+    # heights above the ground at `level`, 219.4 m
+    ((0.0, 0.4, 3.3, 1.5), (3.4, 4.2, 7.1, 1.5)),
+    blocks=(
+        metal_block((-0.5, 17.3), (-2.0, 52.0), (7.9, 10.1)),
+        # the low building, then its south wing and its east wing
+        metal_block((-4.3, 51.7), (-20.8, -11.2), (3.7, 4.85)),
+        metal_block((4.0, 15.3), (-33.4, -11.2), (3.7, 4.85), (0.0, 5.5), (BLIND, bays(11.3))),
+        metal_block((41.1, 51.7), (-20.8, -6.0), (3.7, 4.75), (5.5, 5.5), (bays(10.6), bays(10.6))),
+        # the flat link, and the small block over it
+        CastleBlock(metal_rectangle((7.0, 18.4), (-11.2, -2.0)), 3.5, 3.6, flat=True),
+        CastleBlock(metal_rectangle((5.0, 7.6), (-4.6, -2.0)), 6.9, 7.0, flat=True),
+    ),
+    shapes=('bay', 'bay'),
+    look='bays',
+    cover=metal_rectangle((-4.0, 51.0), (-33.0, 52.0)),
+)
+CASTLES = (CHATEAU_DE_VIZILLE, UPPER_TILED_BUILDING, LOWER_TILED_BUILDING, METAL_ROOFED_BUILDINGS)
 
 
 def castle_record(castle: Castle) -> dict[str, Any]:

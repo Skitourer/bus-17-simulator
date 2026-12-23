@@ -4,7 +4,7 @@
  * Blocks of render between string courses of stone and quoins under hipped slate roofs, their columns of
  * windows and their dormers, a square dome under its lantern, round towers under a cone, chimneys, and the
  * terraces and flights of steps with their balustrades. Plainer buildings of the same shapes take a `look`:
- * tiled roofs, painted render, shutters and arched windows.
+ * tiled roofs, painted render, shutters and arched windows, or metal roofs and glazed bays.
  */
 import * as THREE from 'three';
 import { archedOpening, canvasOf, lambert, textured } from './drawing.js';
@@ -30,8 +30,9 @@ import { insideRings } from './ground.js';
  * @typedef {object} CastleData
  * @property {string} name @property {number[]} level [x, y] of the ground its heights start from
  * @property {number[][]} storeys from the lowest: string course, sill, head and width of the windows (m)
- * @property {string[]} [shapes] shape of the windows of each storey: 'plain' (default), 'shutters' or 'arch'
- * @property {'cream' | 'ochre'} [look] colours of a building under tiles, instead of those of a castle
+ * @property {string[]} [shapes] shape of the windows of each storey: 'plain' (default), 'shutters', 'arch'
+ *   or 'bay'
+ * @property {'cream' | 'ochre' | 'bays'} [look] colours of a plainer building, instead of those of a castle
  * @property {number[][]} [cover] ring where the buildings of the data are left out too
  * @property {CastleBlock[]} blocks
  * @property {{block: number, top: number, lantern_radius: number, lantern_wall: number,
@@ -153,11 +154,21 @@ function wallFrame([a, b]) {
 }
 
 /**
- * The settings of a building under its look: tiles, painted walls and white windows.
+ * The settings of a building under its look: tiles, painted walls and white windows, or metal and bays.
  * @param {CastleData['look']} look @param {CastleSettings} p @returns {CastleSettings}
  */
 export function lookSettings(look, p) {
   if (!look) return p;
+  if (look === 'bays')
+    return {
+      ...p,
+      slateColor: p.metalRoofColor,
+      renderColor: p.bayWallColor,
+      stoneColor: p.bayWallColor,
+      jointColor: p.bayWallColor,
+      woodColor: p.bayPanelColor,
+      columnWidth: p.bayColumnWidth,
+    };
   const shared = { ...p, slateColor: p.tileColor, woodColor: p.paintColor };
   return look === 'cream'
     ? {
@@ -252,7 +263,7 @@ function castle(ground, c, settings) {
       wall(line, foot, [eave, eave], sides[k], shift, columns);
       const f = wallFrame(line);
       // the quoins, out of the wall at both ends; painted walls have none
-      for (const [from, to] of c.look === 'cream'
+      for (const [from, to] of c.look === 'cream' || c.look === 'bays'
         ? []
         : [
             [-p.relief, p.quoinWidth],
@@ -535,7 +546,20 @@ function archedWindow(g, x, sill, head, width, p) {
   g.fillRect(x - width / 2, head - width / 2, width, p.texel);
 }
 
-const WINDOWS = { plain: window, shutters: shutteredWindow, arch: archedWindow };
+/**
+ * A glazed bay between two pillars: the glass over a solid panel.
+ * @param {CanvasRenderingContext2D} g @param {number} x middle @param {number} sill @param {number} head
+ * @param {number} width @param {CastleSettings} p
+ */
+function glazedBay(g, x, sill, head, width, p) {
+  const panel = (head - sill) * p.bayPanelShare;
+  g.fillStyle = p.woodColor;
+  g.fillRect(x - width / 2, sill, width, panel);
+  g.fillStyle = p.glassColor;
+  g.fillRect(x - width / 2, sill + panel + p.texel, width, head - sill - panel - p.texel);
+}
+
+const WINDOWS = { plain: window, shutters: shutteredWindow, arch: archedWindow, bay: glazedBay };
 
 /**
  * A length of wall: render between the string courses, with a window on each storey or none.
