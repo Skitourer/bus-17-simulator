@@ -307,6 +307,27 @@ def test_a_deck_end_on_a_bank_rises_to_the_quay_road_its_track_crosses() -> None
     assert at_quay == pytest.approx(quay, abs=0.05)
 
 
+def test_both_tracks_stay_level_beyond_a_raised_deck_end() -> None:
+    # the second track is cut into two edges: the rise of the deck end, spread over the whole edge of the
+    # first one, was taken back from it 0.3 to 0.4 m too low (the tracks north of the Isere)
+    terrain = side_slope(0.0)
+    beds = track_edges(
+        [
+            record(1, 2, 0, [(0, 0), (130, 0)]),
+            record(4, 3, 0, [(65, 3.5), (0, 3.5)]),
+            record(5, 4, 0, [(200, 3.5), (65, 3.5)]),
+        ]
+    )
+    street = road([(20, -6), (200, -6)])
+    roads = RoadHeights([street], [Profile(np.array([0.0, 180.0]), np.array([200.0, 200.0]))])
+    beside = LineString(street.coords).buffer(20.0, cap_style='flat')
+    raised = {1: 201.0, 3: 201.0}
+    p = track_profiles(beds, terrain, roads, Polygon(), raised, beside, {1: 15.0, 3: 15.0})
+    assert p[0].at(0.0) == pytest.approx(201.0)
+    assert p[1].at(65.0) == pytest.approx(201.0)
+    assert [p[0].at(60.0), p[1].at(5.0), p[2].at(130.0)] == pytest.approx([200.0] * 3, abs=0.05)
+
+
 def test_a_deck_end_above_the_roads_near_it_keeps_its_height() -> None:
     _, deck, _, _ = bank_end(200.5)
     assert deck[-1] == pytest.approx(200.0)

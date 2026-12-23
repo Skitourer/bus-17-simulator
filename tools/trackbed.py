@@ -169,15 +169,17 @@ def track_profiles(
     carriageway, away from the deck ends), the two tracks of a double track alike; tied to no road within
     `untied` m of a node (raised_deck_ends); at the height of the `end_decks` over them."""
     natural, nodes = track_nodes(edges, terrain)
-    nodes |= fixed or {}
+    lifts = {n: ((fixed or {}).get(n, nodes[n]) - nodes[n], reach) for n, reach in (untied or {}).items()}
+    nodes |= {n: z for n, z in (fixed or {}).items() if n not in lifts}
     deck_ends = end_points(edges, set(fixed or {}))
     before: list[Profile] = []
     out: list[Profile] = []
     for e, p in zip(edges, natural, strict=True):
         t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
         za, zb = nodes.get(e.a, float(p.z[0])), nodes.get(e.b, float(p.z[-1]))
-        tied = Profile(p.s, p.z + (za - p.z[0]) * (1 - t) + (zb - p.z[-1]) * t)
-        before.append(tied)
+        unlifted = Profile(p.s, p.z + (za - p.z[0]) * (1 - t) + (zb - p.z[-1]) * t)
+        before.append(unlifted)
+        tied = Profile(p.s, unlifted.z + lifted(e, p.s, lifts))
         line = LineString(e.coords)
         xs, ys = coordinates(interpolate(line, p.s))
         on_road = distances(on_roads, points(xs, ys)) <= 0
@@ -213,6 +215,21 @@ def crosses(line: LineString, s: FloatArray, roads: RoadHeights, xs: FloatArray,
     bx, by = coordinates(interpolate(line, s + 1.0))
     norm = np.maximum(np.hypot(bx - ax, by - ay), 1e-9)
     return np.asarray(np.abs(rx * (bx - ax) / norm + ry * (by - ay) / norm) < TIE_CROSSING)
+
+
+def lifted(e: RoadEdge, s: FloatArray, lifts: dict[int, tuple[float, float]]) -> FloatArray:
+    """Rise of the track towards an end node lifted with its bridge deck (`lifts`: height, distance of the
+    road crossing that lifted it): the whole height at the node, nothing 2 TIE_LENGTH beyond the
+    crossing, so that it and the ease of the road tie (over TIE_LENGTH) stay together under the steepest
+    grade. It is part of the change the two tracks of a double track share (shared_ties): left out, a
+    road tie took it back from the other track, which had not risen, and that one sank 0.3 to 0.4 m
+    along 100 m."""
+    rise = np.zeros_like(s)
+    for node, d in ((e.a, s), (e.b, s[-1] - s)):
+        if node in lifts and s[-1] > 0:
+            height, reach = lifts[node]
+            rise += height * np.clip(1 - d / min(reach + 2 * TIE_LENGTH, float(s[-1])), 0.0, 1.0)
+    return rise
 
 
 def untied_share(e: RoadEdge, s: FloatArray, reach: dict[int, float]) -> FloatArray:
