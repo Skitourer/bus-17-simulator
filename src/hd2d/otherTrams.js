@@ -31,11 +31,10 @@ export class OtherTrams {
    * @param {readonly import('./fleet.js').FleetBus[]} trams `s` is the front of each tram along its track
    * @param {readonly {track: import('../world/track.js').Track, line: string}[]} directions by `dir`
    * @param {number} x @param {number} y camera position (m)
-   * @param {(x: number, y: number, zRef: number) => number} heightAt drawn surface nearest to an altitude
    * @param {(tram: import('./fleet.js').FleetBus) => number} [flashOf] headlight flash of a tram greeting a
    * player, 0 or 1
    */
-  draw(trams, directions, x, y, heightAt, flashOf = () => 0) {
+  draw(trams, directions, x, y, flashOf = () => 0) {
     /** @type {Map<string, number>} models used per line */
     const used = new Map();
     const near = nearestWithin(trams, x, y, this.S.budget.spriteDistance, this.S.trams.otherTramsDrawn);
@@ -46,7 +45,7 @@ export class OtherTrams {
       used.set(line, k + 1);
       const model = this.modelOf(line, k);
       model.group.visible = true;
-      model.place(modulePoses(track, tram.s, this.geometry.tram), (px, py) => heightAt(px, py, tram.z));
+      model.place(modulePoses(track, tram.s, this.geometry.tram));
       model.flash(flashOf(tram));
     }
     for (const [line, models] of this.pool)

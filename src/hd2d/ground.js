@@ -8,6 +8,9 @@
  */
 import { Heightfield } from './heightfield.js';
 
+/** m: width of the terraces that hold the bed of a tram track in the tile data (BED_WIDTH, tools/trackbed.py) */
+const TRACK_TERRACE_WIDTH = 3;
+
 /**
  * @typedef {object} TileIndex
  * @property {number} x0
@@ -150,9 +153,11 @@ export class Ground {
    * @param {TileIndex} index @param {Map<string, TileData>} tiles key "i_j"
    * @param {number} deckCatch a vehicle closer than this (m) to a deck height drives on the deck
    * @param {number} deckMargin the water does not stop a vehicle this close (m) beyond the side of a deck
+   * @param {number} terraceBlend overlapping terraces closer than this (m) in height are one place for a track
    */
-  constructor(terrain, index, tiles, deckCatch, deckMargin) {
+  constructor(terrain, index, tiles, deckCatch, deckMargin, terraceBlend) {
     this.deckCatch = deckCatch;
+    this.terraceBlend = terraceBlend;
     this.deckMargin = deckMargin;
     this.natural = new Heightfield(terrain);
     this.index = index;
@@ -533,6 +538,31 @@ export class Ground {
           best = z;
       }
     return best ?? this.h(x, y);
+  }
+
+  /**
+   * Height of a ground-level tram track (m): its own bed where a wall holds it, a terrace as wide as the bed.
+   * Elsewhere, where the terraces of roads overlap (the round end of one over the start of the next), `h`
+   * steps from one to the other; the ground under them follows the track, so the track takes its height,
+   * kept between theirs.
+   * @param {number} x @param {number} y
+   */
+  trackHeight(x, y) {
+    /** @type {number | null} */
+    let first = null;
+    let low = Infinity,
+      high = -Infinity;
+    for (const terrace of this.tileDecks(this.terracesByTile, x, y)) {
+      const z = deckHeight(terrace, x, y);
+      if (z === null) continue;
+      if (terrace.halfWidth * 2 === TRACK_TERRACE_WIDTH) return z;
+      first ??= z;
+      if (z !== first && Math.abs(z - first) >= this.terraceBlend) continue;
+      low = Math.min(low, z);
+      high = Math.max(high, z);
+    }
+    const grid = this.gridHeight(x, y);
+    return first === null ? grid : Math.max(low, Math.min(high, grid));
   }
 
   /**

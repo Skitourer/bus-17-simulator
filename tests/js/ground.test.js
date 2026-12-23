@@ -40,7 +40,7 @@ function oneTile(
       },
     ],
   ]);
-  return new Ground(tiltedTerrain(0), index, tiles, SETTINGS.world.deckCatch, 1);
+  return new Ground(tiltedTerrain(0), index, tiles, SETTINGS.world.deckCatch, 1, 1);
 }
 
 /** The data of the only tile of a ground made by oneTile. @param {Ground} ground */
@@ -116,6 +116,7 @@ describe('Ground', () => {
       new Map([['0_0', { ...tileData(tile), terraces: [[40, 0, 100, 30, 200, 100, 50]] }]]),
       SETTINGS.world.deckCatch,
       1,
+      1,
     );
     expect(ground.h(10, 10)).toBeCloseTo(4);
     expect(ground.h(10, 11.9)).toBeCloseTo(4);
@@ -123,6 +124,35 @@ describe('Ground', () => {
     expect(ground.gridHeight(10, 10)).toBeCloseTo(0);
     expect(ground.surface(10, 10, 0)).toBeCloseTo(4); // whatever the height of the vehicle
     expect(ground.terraceHeight(-50, 10)).toBeNull();
+  });
+
+  it('leads a tram track from one terrace to the next without a step (Isère, line B)', () => {
+    // the ground follows the track, 2 m high; the end of a terrace at 2.4 m overlaps the start of one at 1.8 m
+    const terraces = [
+      [40, 0, 100, 24, 100, 100, 24],
+      [40, 90, 100, 18, 200, 100, 18],
+    ];
+    const tile = oneTile([2, 2, 2, 2, 2, 2, 2, 2, 2]);
+    const tiles = new Map([['0_0', { ...tileData(tile), terraces }]]);
+    const ground = new Ground(tiltedTerrain(0), tile.index, tiles, SETTINGS.world.deckCatch, 1, 1);
+    expect(ground.h(10, 10)).toBeCloseTo(2.4);
+    expect(ground.trackHeight(10, 10)).toBeCloseTo(2); // between the two, like the ground
+    expect(ground.trackHeight(5, 10)).toBeCloseTo(2.4); // on one terrace only
+    expect(ground.trackHeight(10, 15)).toBeCloseTo(2); // beside them
+    // the bed of the track, held by its own wall (3 m wide), wins over the roads
+    const own = [...terraces, [30, 0, 100, 22, 200, 100, 22]];
+    const walled = new Ground(
+      tiltedTerrain(0),
+      tile.index,
+      new Map([['0_0', { ...tileData(tile), terraces: own }]]),
+      SETTINGS.world.deckCatch,
+      1,
+      1,
+    );
+    expect(walled.trackHeight(10, 10)).toBeCloseTo(2.2);
+    // two roads far apart in height are not one place
+    const apart = new Ground(tiltedTerrain(0), tile.index, tiles, SETTINGS.world.deckCatch, 1, 0.5);
+    expect(apart.trackHeight(10, 10)).toBeCloseTo(2.4);
   });
 
   it('drives an underpass floor near its height, the street above it otherwise (#86)', () => {
@@ -133,6 +163,7 @@ describe('Ground', () => {
       tile.index,
       new Map([['0_0', { ...tileData(tile), tunnels: [[7, 40, 0, 100, -60, 200, 100, -60]] }]]),
       SETTINGS.world.deckCatch,
+      1,
       1,
     );
     expect(ground.tunnelAt(10, 10)).toBeCloseTo(-6);

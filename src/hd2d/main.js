@@ -151,6 +151,7 @@ import {
   NO_LIMITS,
   RailDrive,
   doorOffsets,
+  evenGrade,
   modulePoses,
   railChain,
   progressBehindStart,
@@ -721,6 +722,18 @@ function tramZ() {
   return player.driveTrack.pos(/** @type {RailDrive} */ (player.rail).front - player.shape.bodyLength).z;
 }
 
+/**
+ * Surface under the current player's vehicle at (x, y), near height `zRef`. A tram stays on its track: the
+ * height of the track as far ahead of its front module's back as the point lies, whatever crosses it there.
+ * @param {number} x @param {number} y @param {number} zRef
+ */
+function underPlayer(x, y, zRef) {
+  if (!player.rail) return hf.surface(x, y, zRef);
+  const { x: x0, y: y0, h } = player.drive;
+  const ahead = (x - x0) * Math.cos(h) + (y - y0) * Math.sin(h);
+  return player.driveTrack.pos(player.rail.front - player.shape.bodyLength + ahead).z;
+}
+
 /** Height, progress along the route and camera of the tram after a move. */
 function afterTramMove() {
   const r = /** @type {RailDrive} */ (player.rail);
@@ -742,7 +755,12 @@ function railOf(tracks, data, routeIndex, stops) {
   const chain = railChain(tracks, data.id, routeIndex);
   if (!chain) return null;
   const { points, levels, limits } = resample(chain.points, chain.levels, data.step, chain.limits);
-  const pts = points.flatMap(([x, y], k) => [x, y, (levels[k] === 1 ? hf.deckAt(x, y) : null) ?? hf.h(x, y)]);
+  const heights = evenGrade(
+    points.map(([x, y], k) => (levels[k] === 1 ? hf.deckAt(x, y) : null) ?? hf.trackHeight(x, y)),
+    data.step,
+    S.trams.maxGrade,
+  );
+  const pts = points.flatMap(([x, y], k) => [x, y, heights[k]]);
   return {
     track: new Track({ ...data.routes[routeIndex], pts, stops }, data.step),
     limits: speedLimits(limits, S.tramSignals.defaultSpeedLimit),
@@ -909,7 +927,7 @@ async function load() {
     ),
   );
   $('loadMsg').textContent = t('game.loadingLines');
-  hf = new Ground(terrain, tileIndex, tiles, S.world.deckCatch, S.world.deckMargin);
+  hf = new Ground(terrain, tileIndex, tiles, S.world.deckCatch, S.world.deckMargin, S.world.terraceBlend);
   stream.index = tileIndex;
   stream.tiles = tiles;
   stream.get = get;
@@ -2786,7 +2804,7 @@ function drivePlayer(dt) {
   const walls = obstacles(solid, hf, () => player.busZ, ghost);
   if (player.rail) player.rail.limits = ghost ? NO_LIMITS : tramLimits(player.rail);
   /** @param {number} x @param {number} y */
-  const onSurface = (x, y) => hf.surface(x, y, player.busZ);
+  const onSurface = (x, y) => underPlayer(x, y, player.busZ);
   const slope = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ hd) =>
     slopeAlong(onSurface, x, y, hd, player.busZ, 6, S.drive);
   // the bus stands still until the doors are closed again (brake on, even on a slope)
@@ -2795,7 +2813,7 @@ function drivePlayer(dt) {
   else player.drive.hold();
   // height on the drivable surface, kept by the simulation (fast-forward runs without rendering)
   // a tram keeps the height of its rail track, even after a jump (debug): the deck on a bridge (#164)
-  player.busZ = hf.surface(player.drive.x, player.drive.y, player.rail ? tramZ() : player.busZ);
+  player.busZ = underPlayer(player.drive.x, player.drive.y, player.busZ);
   if (player.drive.bump === 0) player.bumps++;
   if (player.overlapping) player.overlapping = onOtherPlayer();
 }
@@ -3140,7 +3158,7 @@ function placeVehicle(dt) {
   const g = player.bus.group,
     c = player.drive.center;
   /** @param {number} x @param {number} y */
-  const sh = (x, y) => hf.surface(x, y, player.busZ);
+  const sh = (x, y) => underPlayer(x, y, player.busZ);
   player.busZ = sh(player.drive.x, player.drive.y);
   const z = sh(c.x, c.y);
   g.position.set(player.drive.x, player.busZ, -player.drive.y);
@@ -3153,7 +3171,7 @@ function placeVehicle(dt) {
   for (const w of player.bus.wheels) w.rotation.z -= (player.drive.v * dt) / 0.5;
   renderRearBody(dt, sh);
   if (player.rail && player.tramLook) {
-    player.tramLook.placeModules(player.rail.modules(), sh);
+    player.tramLook.placeModules(player.rail.modules());
     player.tramLook.setCab(player.lever, Math.abs(player.drive.v) * 3.6, !player.doors.closed);
   }
 
@@ -3179,7 +3197,7 @@ function bodyPose() {
   /** surface height at a point of the bus frame (ahead, to the right), with its distance from the bus point */
   const sample = (/** @type {number} */ ahead, /** @type {number} */ side) => {
     const q = player.drive.point(ahead, side);
-    return { z: hf.surface(q.x, q.y, player.busZ), distance: Math.hypot(ahead, side) };
+    return { z: underPlayer(q.x, q.y, player.busZ), distance: Math.hypot(ahead, side) };
   };
   const tilt = bodyTilt(
     {
@@ -3320,7 +3338,6 @@ function renderView(dt, rect) {
     tramDirections,
     cx,
     cy,
-    (x, y, zRef) => hf.surface(x, y, zRef),
     (tram) => greetingFlash(tramKey(tram)),
   );
   otherBuses.draw(
@@ -3749,7 +3766,7 @@ function playerHud() {
   const c = player.drive.center;
   player.hud.alt.textContent = Math.round(player.busZ) + ' m';
   const sl =
-    slopeAlong((x, y) => hf.surface(x, y, player.busZ), c.x, c.y, player.drive.h, player.busZ, 10, S.drive) *
+    slopeAlong((x, y) => underPlayer(x, y, player.busZ), c.x, c.y, player.drive.h, player.busZ, 10, S.drive) *
     100;
   player.hud.slope.textContent = (sl > 0 ? '+' : '') + sl.toFixed(1) + ' %';
   const st = player.track.stops[player.service.next];
