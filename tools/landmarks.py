@@ -1082,7 +1082,18 @@ GARE_DE_GRENOBLE = Composite(
         Pane((85.0, 78.1), (94.0, 78.1), 4.9, 5.7, 'dark_letters', STATION_NAME),
     ),
 )
-COMPOSITES = (MUSEE_DE_GRENOBLE, FINS_BUILDING, GARE_DE_GRENOBLE)
+# The glazed link between the museum and the Tour de l'Isle (BD TOPO outline, height read on the LiDAR HD).
+TOUR_DE_L_ISLE_LINK = Composite(
+    "Tour de l'Isle, link to the museum",
+    None,
+    0,
+    0,
+    prisms=(
+        Prism(((-3868.0, -2032.8), (-3869.7, -2034.3), (-3859.7, -2037.4), (-3859.2, -2035.5)), 9.0, 'glass'),
+    ),
+    level=(-3866.0, -2039.0),
+)
+COMPOSITES = (MUSEE_DE_GRENOBLE, FINS_BUILDING, GARE_DE_GRENOBLE, TOUR_DE_L_ISLE_LINK)
 
 
 def leaning(ring: Sequence[Sequence[float]], taper: float) -> list[list[float]]:
@@ -1193,11 +1204,13 @@ def composites(
 @dataclass(frozen=True)
 class Side:
     """A wall of a castle: the middles of its columns of windows, those of its dormers with their width, and
-    those of its arched doors, all along it from its first corner seen from outside (m)."""
+    those of its arched doors, all along it from its first corner seen from outside (m). `openings` are single
+    windows out of the columns: middle, sill, width, height, panes across, panes up."""
 
     windows: tuple[float, ...] = ()
     dormers: tuple[tuple[float, float], ...] = ()
     arches: tuple[float, ...] = ()
+    openings: tuple[tuple[float, float, float, float, int, int], ...] = ()
 
 
 BLIND = Side()
@@ -1208,7 +1221,8 @@ class CastleBlock:
     """A block of a castle under a hipped roof: its corners counterclockwise, its ridge along sides 0 and 2,
     the hips at sides 1 and 3 `hips` long (m, 0: the roof runs into another block). A `dome` tops it
     instead of a roof when `ridge` is None. The drawing of its walls starts `shift` higher than the rest.
-    A `flat` roof has neither slates nor tiles."""
+    A `flat` roof has neither slates nor tiles. `corbels` carry the top of its walls out of them: how far, the
+    foot and the head of the corbels, and the distance between two of them (m)."""
 
     ring: tuple[Point, Point, Point, Point]
     eave: float
@@ -1217,6 +1231,7 @@ class CastleBlock:
     sides: tuple[Side, Side, Side, Side] = (BLIND, BLIND, BLIND, BLIND)
     shift: float = 0.0
     flat: bool = False
+    corbels: tuple[float, float, float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -1270,8 +1285,8 @@ class Castle:
     above the ground at `level`. `storeys` gives the drawing of its walls: the string course under each
     storey, the sill and the head of its windows, and their width; `shapes` the shape of these windows
     ('plain', 'shutters', 'arch' or 'bay'). A plainer building of the same shapes takes a `look` ('cream',
-    'ochre' or 'bays'), and may have no outline (`osm` None). The buildings of the data whose centre lies in
-    `cover` are left out too."""
+    'ochre', 'bays' or 'keep'), and may have no outline (`osm` None). The buildings of the data whose centre
+    lies in `cover` are left out too."""
 
     name: str
     osm: tuple[str, int] | None
@@ -1690,13 +1705,56 @@ METAL_ROOFED_BUILDINGS = Castle(
     look='bays',
     cover=metal_rectangle((-4.0, 51.0), (-33.0, 52.0)),
 )
-CASTLES = (CHATEAU_DE_VIZILLE, UPPER_TILED_BUILDING, LOWER_TILED_BUILDING, METAL_ROOFED_BUILDINGS)
+
+# The Tour de l'Isle, the medieval keep on the quay beside the Musée de Grenoble: its outline, its eaves, its
+# ridge and its chimney are read on the IGN LiDAR HD (Licence Ouverte 2.0), above the quay at 214.4 m; its
+# windows and its machicolations are measured on photos of the two sides seen from the river (Wikimedia
+# Commons). No photo shows the sides toward the museum: they are left blind.
+KEEP_ALONG = (-0.721, -0.693)  # its side on the quay, from the north corner to the west one
+TOUR_DE_L_ISLE = Castle(
+    "Tour de l'Isle",
+    None,
+    (-3879.0, -2026.0),
+    (),
+    blocks=(
+        CastleBlock(
+            oblong((-3873.3, -2025.4), KEEP_ALONG, 11.7, 9.5),
+            18.5,
+            20.7,
+            (6.0, 6.0),
+            (
+                Side(
+                    openings=(
+                        (2.4, 14.1, 0.6, 0.65, 1, 1),
+                        (6.4, 13.2, 0.7, 1.4, 1, 1),
+                        (6.4, 7.5, 1.35, 2.5, 2, 2),
+                        (2.3, 6.6, 0.55, 2.0, 1, 1),
+                        (5.9, 2.8, 0.2, 1.2, 1, 1),
+                    )
+                ),
+                Side(openings=((4.75, 12.9, 1.5, 1.45, 2, 1), (5.4, 7.6, 0.8, 2.2, 1, 2))),
+                BLIND,
+                BLIND,
+            ),
+            corbels=(0.8, 15.5, 17.1, 0.95),
+        ),
+    ),
+    chimneys=(Stack((-3878.4, -2031.6), (1.4, 0.9), 43.9, 18.0, 21.9),),
+    look='keep',
+)
+CASTLES = (
+    CHATEAU_DE_VIZILLE,
+    UPPER_TILED_BUILDING,
+    LOWER_TILED_BUILDING,
+    METAL_ROOFED_BUILDINGS,
+    TOUR_DE_L_ISLE,
+)
 
 
 def castle_record(castle: Castle) -> dict[str, Any]:
     """The castle document: {name, level: [x, y] (where its heights start), storeys, blocks: [{ring, eave,
-    ridge, hips, sides, shift, flat?}], domes, towers, terraces: [{ring, tops, rails, sides}], chimneys:
-    [{ring, foot, top}], shapes?, look?, cover?}."""
+    ridge, hips, sides, shift, flat?, corbels?}], domes, towers, terraces: [{ring, tops, rails, sides}],
+    chimneys: [{ring, foot, top}], shapes?, look?, cover?}."""
 
     def place(point: Point) -> list[float]:
         return [round(point[0], 1), round(point[1], 1)]
@@ -1707,7 +1765,8 @@ def castle_record(castle: Castle) -> dict[str, Any]:
         return [place(p) for p in points]
 
     def side(s: Side) -> dict[str, Any]:
-        return {'windows': s.windows, 'dormers': s.dormers, 'arches': s.arches}
+        openings = {'openings': s.openings} if s.openings else {}
+        return {'windows': s.windows, 'dormers': s.dormers, 'arches': s.arches, **openings}
 
     def stack_ring(stack: Stack) -> list[list[float]]:
         a = math.radians(stack.heading)
@@ -1731,6 +1790,7 @@ def castle_record(castle: Castle) -> dict[str, Any]:
                 'sides': [side(s) for s in b.sides],
                 'shift': b.shift,
                 **({'flat': True} if b.flat else {}),
+                **({'corbels': b.corbels} if b.corbels else {}),
             }
             for b in castle.blocks
         ],
