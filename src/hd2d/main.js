@@ -78,7 +78,18 @@ import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
 import { BillboardPool } from './instances.js';
-import { SegmentGrid, kerbSegments, laneOffsets, offsetAt, placeStops } from './kerb.js';
+import {
+  SegmentGrid,
+  TileKerbs,
+  kerbSegments,
+  laneOffsets,
+  offsetAt,
+  placeStop,
+  placeStops,
+  shelterProbes,
+} from './kerb.js';
+import { networkStops, polesAround } from './cityStops.js';
+import { CityStopsLook } from './stops3d.js';
 import {
   drivingRoute,
   finish,
@@ -540,6 +551,12 @@ let fleetRoutes = [];
  * @type {NearbyLines<import('../common/types.js').LineData, import('./fleet.js').FleetDirection & {route?: number}> | null}
  */
 let nearbyLines = null;
+/**
+ * every stop of the city around the pedestrian (#205): how it is drawn, the kerbs it stands at, all the stops
+ * of the map, and what it was made for the last time
+ * @type {{look: CityStopsLook, kerbs: TileKerbs, all: import('./cityStops.js').CityStop[], at: {x: number, y: number} | null, tiles: number, next: number} | null}
+ */
+let cityStops = null;
 /** cars and bikes around the bus (#49) @type {Traffic} */
 let traffic;
 /** @type {TrafficLook} */
@@ -1098,7 +1115,8 @@ async function load() {
     {
       map,
       tiles,
-      stops: [...players.flatMap((one) => (one.isTram ? [] : one.places)), ...otherPlaces],
+      // around a pedestrian, the stops of every line (followCityStops)
+      stops: walker ? [] : [...players.flatMap((one) => (one.isTram ? [] : one.places)), ...otherPlaces],
       guides: drivers.map((one) => one.guide),
       line: first.line,
       streets,
@@ -1174,7 +1192,16 @@ async function load() {
   minimap = new Minimap($('map'), map, first.line);
   minimap.onPick = pickOnMap;
   minimap.setTrack(first.track);
-  minimap.setOtherStops(otherPlaces);
+  if (walker)
+    cityStops = {
+      look: new CityStopsLook(scene),
+      kerbs: new TileKerbs(tiles, tileIndex, 16),
+      all: networkData ? networkStops(networkData, S.world.stopMerge) : [],
+      at: null,
+      tiles: 0,
+      next: 0,
+    };
+  else minimap.setOtherStops(otherPlaces);
   const lineIds = networkData
     ? networkData.lines.map((/** @type {{id: string}} */ l) => l.id)
     : [first.line.id];
@@ -3160,6 +3187,7 @@ function render(dt) {
   for (const one of drivers) one.crowd.update(dt, one.service.onBoard);
   streamTiles(viewers());
   followNearbyLines();
+  followCityStops();
   world.tiles.update(viewers(), S.tiles.buildBudget);
   signalLook.update();
   tramSignalLook?.update(tramLight);
@@ -3398,7 +3426,53 @@ function linesAround(busLines, directions, serviceDay, get, routeSteps) {
 /** Once per frame: the bus lines near the pedestrian run, the far ones sleep; the boards follow (#205). */
 function followNearbyLines() {
   if (!walker || !nearbyLines) return;
-  if (nearbyLines.update(walker.drive.center, rideVehicle()?.line ?? null)) stopBoardsOf();
+  if (!nearbyLines.update(walker.drive.center, rideVehicle()?.line ?? null)) return;
+  stopBoardsOf();
+  if (cityStops) cityStops.at = null;
+}
+
+/**
+ * The stops of every line around the pedestrian (#205), in the city and on the map: placed again when it has
+ * moved, when a line has joined or left, or when a tile has brought its kerbs.
+ */
+function followCityStops() {
+  if (!walker || !cityStops) return;
+  const p = S.walk.stops,
+    { x, y } = walker.drive.center;
+  const moved = cityStops.at ? Math.hypot(cityStops.at.x - x, cityStops.at.y - y) : Infinity;
+  if (moved < p.refreshDistance && cityStops.tiles === stream.streamed.size) return;
+  if (performance.now() < cityStops.next) return;
+  cityStops.next = performance.now() + p.refreshInterval * 1000;
+  cityStops.at = { x, y };
+  cityStops.tiles = stream.streamed.size;
+  const { kerbs } = cityStops;
+  // the vehicles of the fleet drive in their lane: the kerb is on the right of their own track
+  const params = { ...S.world, laneOffset: 0, bodyWidth: S.bus.bodyWidth };
+  const poles = polesAround(
+    departureDirections.filter((direction) => direction.departures.length),
+    x,
+    y,
+    p.radius,
+    (track, stop) => placeStop(track, stop, kerbs, params),
+    S.world.stopMerge,
+  ).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+  /** @param {string} line */
+  const look = (line) => lineLooks.get(line) ?? { color: '#808080', text: '#ffffff' };
+  cityStops.look.show(
+    poles.map((pole) => ({
+      ...pole,
+      z: hf.h(pole.shelterX, pole.shelterY) + (pole.tram ? S.trams.platformHeight : 0),
+      // the platforms have their own shelters (#187); a narrow sidewalk only has room for the pole
+      shelter:
+        !pole.tram && !shelterProbes({ ...pole, kerb: true }).some((at) => world.index.hitWithin(...at, 0)),
+      badges: pole.lines.map((id) => ({ id, ...look(id) })),
+    })),
+  );
+  minimap.setCityStops({
+    near: poles,
+    far: cityStops.all.filter((stop) => Math.hypot(stop.x - x, stop.y - y) > p.radius),
+    look,
+  });
 }
 
 /**

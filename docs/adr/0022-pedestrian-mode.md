@@ -33,6 +33,11 @@ of the timetable, ask for the stop and get off. The game only knows players that
   streets a few milliseconds per frame, then runs from its timetable; beyond `walk.lines.dropRadius` it
   sleeps (no departure to simulate) until it is near again, except the line ridden. The directions of a
   fleet are only ever added, so the "direction:departure" keys never change meaning.
+- Every stop shows on foot (owner, amended 2026-12-23): the poles around the pedestrian are placed from the
+  lines running there and the kerbs of the loaded tiles (`src/hd2d/cityStops.js`, pure), one for all the
+  lines of a place, and drawn again as it moves (`src/hd2d/stops3d.js`, three draw calls). The map takes the
+  stops of the whole network from `network.json`, which has no names: names and line badges come with the
+  lines near the pedestrian.
 - Values in `game.json` (`walk`), each added by the pull request that first uses it.
 
 ## Consequences
