@@ -9,13 +9,15 @@
  */
 import * as THREE from 'three';
 import { tramway, worldPoints } from './tramway.js';
+import { railway } from './railway.js';
+import { nearLines } from './railwayGeometry.js';
 import { shelterProbes } from './kerb.js';
 import { platformShelters } from './platformShelters.js';
 import { gabledRoof, hippedRoof, isGable } from './roofs.js';
 import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
 import { quayWalls, waterSurface } from './water.js';
-import { deckFromRecord, parapetOnOtherDeck } from './ground.js';
+import { deckFromRecord, parapetOnOtherDeck, pierOnRoad } from './ground.js';
 import { coveredSegments, headwallShown, tunnelTriangles } from './tunnel.js';
 import { dashPattern, dashSegments } from './markings.js';
 import { BillboardPool } from './instances.js';
@@ -587,23 +589,6 @@ function streetDetails(ground, tiles, street) {
   const group = new THREE.Group();
   group.add(m, lines);
   return group;
-}
-
-/**
- * Whether a square pier of half side `s` at (x, y) would stand on a road below the deck, or too close to it:
- * the pier then moves on along the deck, to the central reserve or the verge.
- * @param {Ground} ground @param {number} x @param {number} y @param {number} s
- * @param {number} clearance gap kept to the edge of the carriageway (m)
- */
-function pierOnRoad(ground, x, y, s, clearance) {
-  const r = s + clearance;
-  return [
-    [0, 0],
-    [-r, -r],
-    [r, -r],
-    [r, r],
-    [-r, r],
-  ].some(([dx, dy]) => ground.onRoad(x + dx, y + dy));
 }
 
 /**
@@ -1919,7 +1904,7 @@ function tileObjects(ground, tiles, landmarks = null) {
 // ------------------------------------------------------------------ assembly
 /**
  * @param {THREE.Scene} scene @param {Ground} hf
- * @param {{map: import('../common/types.js').MapData | null, tiles: Map<string, TileData>, stops: import('./kerb.js').StopPlace[], guides: import('./guidance.js').GuidanceLine[], line: import('../common/types.js').LineData, streets: import('./lamps.js').BuiltUpStreets, landmarks: import('./landmarks.js').LandmarksData | null, roads: import('../common/types.js').RoadsData}} data
+ * @param {{map: import('../common/types.js').MapData | null, tiles: Map<string, TileData>, stops: import('./kerb.js').StopPlace[], guides: import('./guidance.js').GuidanceLine[], line: import('../common/types.js').LineData, streets: import('./lamps.js').BuiltUpStreets, landmarks: import('./landmarks.js').LandmarksData | null, railways: import('./railway.js').RailwaysData | null, roads: import('../common/types.js').RoadsData}} data
  * @param {import('../world/track.js').Track[]} tracks the route of each player, with its guidance line in `data.guides` (#51)
  * @param {import('../settings/settings.js').Settings} settings
  * @param {SeasonLook} season landscape of the date of the game (#70)
@@ -1953,6 +1938,32 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
     const [x0, y0] = tileOrigin(hf, key);
     return { key, rect: { x0, y0, x1: x0 + ix.size, y1: y0 + ix.size } };
   });
+  /**
+   * What the train tracks of a tile are drawn on: the ground, its roads and the tram tracks around.
+   * @param {string} key @returns {import('./railwayGeometry.js').RailwayGround}
+   */
+  const railwayGround = (key) => {
+    const [i, j] = key.split('_').map(Number);
+    /** @type {number[][][]} */
+    const trams = [];
+    for (const di of [-1, 0, 1])
+      for (const dj of [-1, 0, 1]) {
+        const near = `${i + di}_${j + dj}`;
+        const [ox, oy] = tileOrigin(hf, near);
+        for (const rail of data.tiles.get(near)?.rails ?? []) trams.push(worldPoints(rail, ox, oy));
+      }
+    const tramHalf = settings.trams.trackBedWidth / 2,
+      pierHalf = settings.railway.bedWidth / 2;
+    return {
+      h: (x, y) => hf.h(x, y),
+      onRoad: (x, y) => hf.onRoad(x, y),
+      keepClear: (x, y) => hf.onRoad(x, y) || nearLines(trams, x, y, tramHalf + street.pierClearance),
+      waterLevel: (x, y) => hf.waterLevel(x, y),
+      pierBlocked: (x, y) =>
+        pierOnRoad(hf, x, y, pierHalf, street.pierClearance) ||
+        nearLines(trams, x, y, tramHalf + pierHalf + street.pierClearance),
+    };
+  };
   const tileSet = new TileSet(
     scene,
     tiles,
@@ -1982,6 +1993,16 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
         ),
         streetLamps(hf, data.streets.keep(placesAlong(kerbLines(hf, one), lights.lampSpacing)), lights),
       );
+      const trains = railway(
+        railwayGround(key),
+        data.railways?.tiles[key],
+        tileOrigin(hf, key),
+        settings.railway,
+        settings.trams.gauge,
+        { road: street.roadLift + street.markingLift, sidewalk: street.kerbHeight + street.markingLift },
+        season.land,
+      );
+      if (trains) streets.add(trains);
       const shelters = tramShelters(hf, tile, tileOrigin(hf, key), settings.trams);
       if (shelters) streets.add(shelters);
       const houses = buildings(hf, objects.buildings, seedOf(key), walls(lights), street);

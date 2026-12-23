@@ -588,6 +588,23 @@ export class Ground {
 }
 
 /**
+ * Whether a square pier of half side `s` at (x, y) would stand on a road below the deck, or too close to it:
+ * the pier then moves on along the deck, to the central reserve or the verge.
+ * @param {{onRoad: (x: number, y: number) => boolean}} ground @param {number} x @param {number} y @param {number} s
+ * @param {number} clearance gap kept to the edge of the carriageway (m)
+ */
+export function pierOnRoad(ground, x, y, s, clearance) {
+  const r = s + clearance;
+  return [
+    [0, 0],
+    [-r, -r],
+    [r, -r],
+    [r, r],
+    [-r, r],
+  ].some(([dx, dy]) => ground.onRoad(x + dx, y + dy));
+}
+
+/**
  * Even-odd point in polygon test over all the rings (outline and holes).
  * @param {number[][]} rings [x, y, ...] @param {number} x @param {number} y
  */

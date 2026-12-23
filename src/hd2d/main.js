@@ -870,7 +870,7 @@ async function load() {
       if (!r.ok) throw new Error(f);
       return r.json();
     });
-  const [index, networkData, map, terrain, tileIndex, roads, landmarks, tracks, ...lineDatas] =
+  const [index, networkData, map, terrain, tileIndex, roads, landmarks, tracks, railways, ...lineDatas] =
     await Promise.all(
       loadProgress.track('data', [
         get('lines/index.json'),
@@ -884,6 +884,8 @@ async function load() {
         get('landmarks.json').catch(() => null),
         // the tracks of every tram: the players', and the other trams in the world (#140)
         get('tracks.json').catch(() => null),
+        // the train tracks (ADR 0023), only drawn
+        get('railways.json').catch(() => null),
         // the line of each player (#51)
         ...players.map((one) => get(`lines/${encodeURIComponent(one.seat.line)}.json`)),
       ]),
@@ -1138,6 +1140,7 @@ async function load() {
       line: first.line,
       streets,
       landmarks,
+      railways,
       roads,
     },
     // a pedestrian has no route: no guidance strip, and no building is left out of its collisions (#205)

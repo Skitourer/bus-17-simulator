@@ -173,6 +173,7 @@ RAIL_PIECE = 50.0  # m: tram tracks are cut into pieces of this length, each sto
 POLE_SPACING = 30.0
 POLE_CLEARANCE = 1.6  # m from any other track axis: half a 2.65 m tram and half a 0.25 m pole (#179)
 TRACK_CLEARANCE = 2.0  # m from a track axis kept free of buildings and trees: half a 2.65 m tram and a margin
+RAILWAY_TREE_CLEARANCE = 4.0  # m from a train track axis kept free of trees: the clearing along a railway
 TERRACE_JUNCTION_MARGIN = 2.0  # m around a junction surface kept free of terraces (#108)
 # --tiles: the tiles around the chosen ones whose tilted roads choose the terraces (a terrace is a road
 # stretch of a few hundred metres at most)
@@ -224,6 +225,18 @@ def platform_zone(tracks: dict[str, Any]) -> BaseGeometry:
         [
             Polygon([(flat[k] / 10, flat[k + 1] / 10) for k in range(0, len(flat), 2)]).buffer(0)
             for flat in tracks['platforms']
+        ]
+    )
+
+
+def railway_zone(axes: list[list[float]]) -> BaseGeometry:
+    """The train tracks of map.json and RAILWAY_TREE_CLEARANCE m on each side: no tree grows there."""
+    return union_all(
+        [
+            LineString(list(zip(flat[::2], flat[1::2], strict=True))).buffer(
+                RAILWAY_TREE_CLEARANCE, quad_segs=2
+            )
+            for flat in axes
         ]
     )
 
@@ -326,10 +339,11 @@ def buildings_and_trees(
     passages: BaseGeometry,
     origin: Point,
     tram_area: BaseGeometry,
+    railway: BaseGeometry,
 ) -> tuple[Footprints, Footprints, dict[TileKey, list[Point]]]:
     """Buildings clipped off the carriageway (`surface`) and the tram tracks and platforms (`tram_area`),
     without the canopies and shelters of the tram stops, their parts over passages, and trees cleared of
-    roads and buildings, grouped by tile."""
+    roads, buildings and train tracks (`railway`), grouped by tile."""
     bx0, by0 = origin
     buildings: Footprints = defaultdict(list)
     over: Footprints = defaultdict(list)
@@ -357,7 +371,9 @@ def buildings_and_trees(
             buildings[tile_of(c.x, c.y, bx0, by0)].append((head, part))
     osm = [(v[k] / 10, v[k + 1] / 10) for v in [data['trees']] for k in range(0, len(v), 2)]
     trees = clear_trees(
-        osm + seeded_trees(polys, TREE_SEED), keep_out_zone(surface, TREE_CLEARANCE), footprints
+        osm + seeded_trees(polys, TREE_SEED),
+        union_all([keep_out_zone(surface, TREE_CLEARANCE), railway]),
+        footprints,
     )
     by_tile: defaultdict[TileKey, list[Point]] = defaultdict(list)
     for x, y in trees:
@@ -584,6 +600,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         passage_zone(edges),
         (bx0, by0),
         union_all([rails_area, platform_zone(tracks)]),
+        railway_zone(map_data['lines']['rail']),
     )
     portals: defaultdict[TileKey, list[tuple[float, float, float, float]]] = defaultdict(list)
     for portal in tunnel_portals(edges):

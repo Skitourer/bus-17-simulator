@@ -20,7 +20,7 @@ def test_progress_prints_one_line_per_tenth_in_a_log(capsys: pytest.CaptureFixtu
 
 
 def test_steps_from_resumes_at_a_step() -> None:
-    assert [name for name, _, _ in steps_from('streets')] == ['streets', 'landmarks']
+    assert [name for name, _, _ in steps_from('streets')] == ['streets', 'railways', 'landmarks']
     assert len(steps_from('line')) == len(STEPS)
     with pytest.raises(SystemExit):
         steps_from('nowhere')
