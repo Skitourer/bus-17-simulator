@@ -1,6 +1,6 @@
 # ADR 0022 : Le piéton, un genre de joueur qui marche librement et voyage dans la flotte
 
-_[English](0022-pedestrian-mode.md)_ · Statut : acceptée · Date : 2026-12-21 · Amendée : 2026-12-21 (la pull request de la marche : collisions, souris, départ ; l'arrêt de départ), 2026-12-23 (toutes les lignes)
+_[English](0022-pedestrian-mode.md)_ · Statut : acceptée · Date : 2026-12-21 · Amendée : 2026-12-21 (la pull request de la marche : collisions, souris, départ ; l'arrêt de départ), 2026-12-23 (toutes les lignes ; la marche à bord)
 
 ## Contexte
 
@@ -38,6 +38,11 @@ derniers commentaires de #205.
   d'après son horaire ; au-delà de `walk.lines.dropRadius` elle dort (aucun départ à simuler) jusqu'à ce
   qu'elle soit de nouveau proche, sauf la ligne empruntée. Les sens d'une flotte ne sont jamais
   qu'ajoutés : les clés « sens:départ » ne changent donc jamais de signification.
+- À pied, tous les arrêts se voient (propriétaire, amendé le 2026-12-23) : les poteaux autour du piéton sont
+  placés d'après les lignes qui y roulent et les bordures des tuiles chargées (`src/hd2d/cityStops.js`,
+  pur), un seul pour toutes les lignes d'un endroit, et redessinés quand il se déplace
+  (`src/hd2d/stops3d.js`, trois appels de dessin). La carte prend les arrêts de tout le réseau dans
+  `network.json`, qui n'a pas les noms : noms et pastilles viennent avec les lignes proches du piéton.
 - Valeurs dans `game.json` (`walk`), chacune ajoutée par la pull request qui s'en sert la première.
 
 ## Conséquences
@@ -69,6 +74,18 @@ derniers commentaires de #205.
   passage sur un trajet en boucle) et l'horloge du jeu (`?time=`, `gameplay.serviceLeadTime` avant le
   passage du service) ; le départ reste celui du service, la flotte et l'horaire ne changent donc pas.
 - Les monuments restent traversables à pied jusqu'à #324.
+- À bord (amendé le 2026-12-23) : le piéton est un second `Walk`, dans le repère du véhicule, dont les caisses
+  sont déroulées en un seul plan droit (`ridePlan.js`) ; la pose des caisses le place dans le monde, avec un
+  fondu autour des soufflets. Ses obstacles sont les boîtes mêmes qui sont dessinées (`busRoom.js`,
+  `tramBody.js`) : ce qu'on voit est ce qui bloque ; les places debout qui gêneraient l'allée ou l'accès à une
+  porte ne servent pas. Seul le véhicule emprunté a un intérieur, dessiné comme dans les vues de cabine ; un
+  tram est alors dessiné avec des modules ouverts.
+- Descendre (amendé le 2026-12-23) : l'action et la demande d'arrêt marchent toujours de n'importe où à bord, le
+  piéton n'est donc jamais coincé ; passer une porte ouverte à pied a le même effet à tout arrêt. Le piéton
+  sort par la porte la plus proche de lui.
+- Les autres passagers viennent de `drawService`, tirés d'après le service, comme quand un joueur le conduit
+  (`rideCrowd.js`). Ils vont par l'allée jusqu'à une porte et inversement ; ils attendent un peu derrière le
+  joueur, puis le traversent plutôt que de le bloquer.
 
 ## Alternatives rejetées
 
@@ -82,5 +99,7 @@ derniers commentaires de #205.
 - Garder les lignes qui traversent les tuiles chargées autour de la ligne choisie, comme pour les
   conducteurs : un piéton qui s'en éloigne arrive dans des rues dont les bus ne sont que sur la carte.
 - Un moteur physique pour les collisions : une dépendance pour un disque face à quelques tests de points.
+- Descendre seulement en marchant jusqu'à une porte : un joueur qui ne la trouve pas, ou sur téléphone,
+  manquerait l'arrêt.
 - Tourner au clavier (gauche et droite font tourner le piéton) : le propriétaire veut la visée à la souris
   avec des pas de côté.

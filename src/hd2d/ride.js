@@ -26,6 +26,7 @@
  * @property {readonly RideDirection[]} directions by direction index, as in the fleet
  * @property {readonly number[]} doors distance of each door behind the `s` of a vehicle along its track (m):
  * 0 for the front door of a bus, the offsets of `doorOffsets` along the modules of a tram
+ * @property {readonly number[]} [exits] the doors to get off by, when there are more than to board, as `doors`
  * @property {number} halfWidth half the width of the body (m)
  * @property {{running: ReadonlyMap<string, FleetBus>, hold: (key: string, until: number) => void}} fleet
  */
@@ -74,11 +75,12 @@ export function rideLeg(direction, s, tolerance) {
  * The doors of a vehicle on one side, front first, on the outside of its body.
  * @param {RideFleet} fleet @param {FleetBus} vehicle @param {number} side 1 right, -1 left
  * @param {number} [out] distance beyond the side of the body (m)
+ * @param {readonly number[]} [doors] the doors wanted, those to board by default
  * @returns {Place[]} `h` is the heading of the track at the door
  */
-export function doorPlaces(fleet, vehicle, side, out = 0) {
+export function doorPlaces(fleet, vehicle, side, out = 0, doors = fleet.doors) {
   const direction = fleet.directions[vehicle.dir];
-  return fleet.doors.map((offset) => {
+  return doors.map((offset) => {
     const at = vehicle.s - offset;
     const p = direction.track.pos(at, direction.lane(at) + side * (fleet.halfWidth + out));
     return { x: p.x, y: p.y, h: p.h };
@@ -134,27 +136,33 @@ export function onBoardPose(fleets, ref) {
  * Where a passenger gets off: out of the doors on `side`, `alightOffset` beyond the body, then one more step
  * out from every door at each round (`alightTries` rounds), then the same on the other side; the first place
  * `free` accepts (never on a track, a
- * building or water: the caller decides). When none is free, the first place tried.
+ * building or water: the caller decides). When none is free, the first place tried. The doors are tried from
+ * the nearest to the passenger, who walks about on board.
  * @param {RideFleet} fleet @param {FleetBus} vehicle @param {number} side 1 right, -1 left
  * @param {(x: number, y: number) => boolean} free whether a pedestrian may stand there
- * @param {RideSettings} params
+ * @param {RideSettings} params @param {Point} pos where the passenger is
  * @returns {Place}
  */
-export function alightPoint(fleet, vehicle, side, free, params) {
+export function alightPoint(fleet, vehicle, side, free, params, pos) {
   /** @type {Place[]} */
   const tries = [];
   for (const sideTried of [side, -side])
     for (let k = 1; k <= params.alightTries; k++)
-      tries.push(...doorPlaces(fleet, vehicle, sideTried, k * params.alightOffset));
+      tries.push(
+        ...doorPlaces(fleet, vehicle, sideTried, k * params.alightOffset, fleet.exits).sort(
+          (a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y),
+        ),
+      );
   // nearest first on the stop side: each door one step out, then each door two steps out…
   return tries.find((place) => free(place.x, place.y)) ?? tries[0];
 }
 
 /**
  * @typedef {object} RideInput what the pedestrian does in an update
- * @property {Point} pos where the pedestrian stands while walking (m)
+ * @property {Point} pos where the pedestrian stands, on the ground or on board (m)
  * @property {boolean} action the context action was pressed: board, alight from a tram at a platform, request
  * the stop on a bus
+ * @property {boolean} [out] on board, the pedestrian walked out through an open door
  * @property {boolean} request the dedicated "stop requested" button was pressed (nothing on a tram)
  */
 
@@ -280,17 +288,20 @@ export class Ride {
     const fleet = fleets[service.fleet];
     const vehicle = fleet.fleet.running.get(service.key);
     // the service is over (gone after its last stop): put off where the vehicle was last seen
-    if (!vehicle) return this.alight(now, fleet, /** @type {FleetBus} */ (this.last), free, 'terminus');
+    if (!vehicle)
+      return this.alight(now, fleet, /** @type {FleetBus} */ (this.last), free, 'terminus', input.pos);
     this.last = vehicle;
     const direction = fleet.directions[vehicle.dir];
     const stop = vehicle.dwelling ? stopAt(direction, vehicle.s, this.p.stopTolerance) : -1;
     if (stop >= 0 && stop === direction.track.stops.length - 1)
-      return this.alight(now, fleet, vehicle, free, 'terminus');
+      return this.alight(now, fleet, vehicle, free, 'terminus', input.pos);
     if (stop >= 0 && this.phase === 'stopRequested' && stop >= this.requested)
-      return this.alight(now, fleet, vehicle, free, 'alight');
+      return this.alight(now, fleet, vehicle, free, 'alight', input.pos);
+    // out through a door: they open at every stop served, asked for or not
+    if (input.out && stop >= 0) return this.alight(now, fleet, vehicle, free, 'alight', input.pos);
     // a tram has no stop request: it serves every stop
     if (fleet.kind === 'tram')
-      return input.action && stop >= 0 ? this.alight(now, fleet, vehicle, free, 'alight') : [];
+      return input.action && stop >= 0 ? this.alight(now, fleet, vehicle, free, 'alight', input.pos) : [];
     if (!(input.request || input.action) || this.phase === 'stopRequested') return [];
     const next = nextStopOf(direction, vehicle.s, this.p.stopTolerance);
     if (next < 0) return [];
@@ -302,12 +313,13 @@ export class Ride {
   /**
    * Get off the vehicle at the stop it stands at, or where it was last seen.
    * @param {number} now @param {RideFleet} fleet @param {FleetBus} vehicle @param {(x: number, y: number) =>
-   * boolean} free @param {'alight' | 'terminus'} event @returns {RideEvent[]}
+   * boolean} free @param {'alight' | 'terminus'} event @param {Point} pos where the passenger is
+   * @returns {RideEvent[]}
    */
-  alight(now, fleet, vehicle, free, event) {
+  alight(now, fleet, vehicle, free, event, pos) {
     const direction = fleet.directions[vehicle.dir];
     const stop = stopAt(direction, vehicle.s, this.p.stopTolerance);
-    this.at = alightPoint(fleet, vehicle, sideAt(direction, Math.max(0, stop)), free, this.p);
+    this.at = alightPoint(fleet, vehicle, sideAt(direction, Math.max(0, stop)), free, this.p, pos);
     this.phase = 'alighting';
     this.until = now + this.p.alightTime;
     this.requested = -1;

@@ -265,20 +265,21 @@ function drawScreens(g, speed, maxSpeed, doorsOpen, lineId, colour) {
 }
 
 /** Colours of the parts of a passenger room, but the seats (line colour) and the bellows (settings). */
-const ROOM_COLOURS = {
+export const ROOM_COLOURS = {
   floor: '#4b4f57',
   ceiling: '#eef0f2',
   wall: '#d9dbe0',
   pillar: '#3a3f48',
   cabFloor: '#3c4048',
   seatBack: '#2a2e38',
+  pole: '#f2c230',
 };
 
 /**
  * The passenger room of a module in merged boxes (#234): one mesh per part, a few draw calls per module.
  * @param {import('./tramBody.js').RoomBox[]} list @param {(part: import('./tramBody.js').Part) => THREE.Material} material
  */
-function roomMeshes(list, material) {
+export function roomMeshes(list, material) {
   const group = new THREE.Group();
   /** @type {Map<import('./tramBody.js').Part, number[][]>} */
   const parts = new Map();
@@ -505,12 +506,13 @@ function headlightHalos(S, length) {
 /**
  * A tram of the other services (#140): the modules and the pantograph, without the cab inside.
  * @param {TramBus} geometry @param {Settings} S @param {{id: string, color: string}} line
+ * @param {boolean} [open] open ends and hollow bellows, for the tram a pedestrian looks out of (#205)
  */
-export function makeOtherTram(geometry, S, line) {
+export function makeOtherTram(geometry, S, line, open = false) {
   const lengths = geometry.tram.modules;
   const kinds = moduleKinds(lengths.length);
-  // seen from outside only: closed modules and solid bellows
-  const parts = lengths.map((length, k) => module(S.tramCar, line, length, kinds[k], false));
+  // seen from outside only: closed modules and solid bellows, unless `open`
+  const parts = lengths.map((length, k) => module(S.tramCar, line, length, kinds[k], open));
   const middle = Math.floor(parts.length / 2);
   const panto = pantograph(S.tramCar.bodyHeight, S.trams.wireHeight);
   panto.position.x = lengths[middle] / 2;

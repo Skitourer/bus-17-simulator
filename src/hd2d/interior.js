@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import { wheelPose } from './views.js';
+import { LEVEL } from './busRoom.js';
 
 /** @typedef {import('../settings/settings.js').Settings['bus']} BusSettings */
 
@@ -19,10 +20,12 @@ export const INTERIOR_LAYER = 1;
  * with a cleared depth. The camera is inside the bus, so nothing of the world lies between it and the
  * interior, whereas the road decals, pulled towards the camera by their polygon offset, show through the
  * floor at grazing angles.
- * @param {THREE.WebGLRenderer} renderer @param {THREE.Scene} scene @param {THREE.Camera} camera
+ * @param {THREE.WebGLRenderer} renderer @param {THREE.Scene} scene @param {THREE.PerspectiveCamera} camera
  * @param {THREE.Object3D} interior
+ * @param {number} [interiorNear] nearer clipping plane for the interior alone, for a walker who comes close to its
+ * walls (#205): the world would lose its depth precision with it (m)
  */
-export function renderFromInside(renderer, scene, camera, interior) {
+export function renderFromInside(renderer, scene, camera, interior, interiorNear = camera.near) {
   interior.visible = false;
   renderer.render(scene, camera);
   interior.visible = true;
@@ -36,15 +39,21 @@ export function renderFromInside(renderer, scene, camera, interior) {
   renderer.autoClear = false;
   renderer.shadowMap.autoUpdate = false;
   renderer.clearDepth();
+  const near = camera.near;
+  if (near !== interiorNear) {
+    camera.near = interiorNear;
+    camera.updateProjectionMatrix();
+  }
   renderer.render(scene, camera);
+  if (near !== interiorNear) {
+    camera.near = near;
+    camera.updateProjectionMatrix();
+  }
   renderer.autoClear = true;
   renderer.shadowMap.autoUpdate = shadows;
   scene.background = background;
   camera.layers.mask = layers;
 }
-
-/** Interior heights (m above the road) of a low-floor city bus; windows between the sill and the header. */
-const LEVEL = { floor: 0.35, sill: 1.05, header: 2.45, ceiling: 2.95 };
 
 const COLOURS = {
   floor: '#4b4f57',

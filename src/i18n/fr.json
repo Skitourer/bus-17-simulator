@@ -217,8 +217,8 @@
     "tramKeys": "<b>{keyAccelerate}</b> accélérer · <b>{keyBrake}</b> freiner/reculer · <b>{keySteer}</b> tourner · <b>{keyDoors}</b> portes · <b>{keyHorn}</b> klaxon · <b>{keyWipers}</b> essuie-glaces · <b>{keyHeadlights}</b> phares · <b>{keyCamera}</b> caméra · <b>souris</b> tourner la vue · <b>{keyResetView}</b> revenir à la vue · <b>molette</b> zoom · <b>{keyMap}</b> carte · <b>{keyPause}</b> pause · <b>{keyMenu}</b> menu",
     "tramPadKeys": "<b>{padAccelerate} / {padBrake}</b> accélérer / freiner · <b>{padSteer}</b> tourner · <b>{padDoors}</b> portes · <b>{padHorn}</b> klaxon · <b>clic {padWipers}</b> essuie-glaces · <b>{padHeadlights}</b> phares · <b>{padCamera}</b> caméra · <b>RS</b> tourner la vue · <b>clic {padResetView}</b> revenir à la vue · <b>{padMap}</b> carte · <b>{padPause}</b> pause · <b>{padMenu}</b> menu (en pause)",
     "seatKeys": "<b>Joueur 1</b> : <b>{p1Move}</b> conduire · <b>{p1Doors}</b> portes · <b>{p1IndicatorLeft} / {p1IndicatorRight}</b> clignotants · <b>{p1Horn}</b> klaxon · <b>{p1Wipers}</b> essuie-glaces · <b>{p1Headlights}</b> phares · <b>{p1Camera}</b> caméra — <b>Joueur 2</b> : <b>{p2Move}</b> conduire · <b>{p2Doors}</b> portes · <b>{p2IndicatorLeft} / {p2IndicatorRight}</b> clignotants · <b>{p2Horn}</b> klaxon · <b>{p2Wipers}</b> essuie-glaces · <b>{p2Headlights}</b> phares · <b>{p2Camera}</b> caméra — <b>joueurs 3 et 4</b> : manette · <b>{keyMap}</b> carte · <b>{keyPause}</b> pause · <b>{keyMenu}</b> menu",
-    "walkKeys": "<b>clic</b> diriger à la souris (<b>Échap</b> la libère) · <b>souris</b> tourner · <b>{keyAccelerate} / {keyBrake}</b> avancer / reculer · <b>{keySteer}</b> pas de côté · <b>{keyRun}</b> courir · <b>{keyCamera}</b> vue à hauteur des yeux · <b>{keyResetView}</b> revenir à la vue · <b>molette</b> zoom · <b>{keyMap}</b> carte · <b>{keyReplace}</b> revenir sur le trottoir · <b>{keyDoors}</b> monter / descendre · <b>{keyStopRequest}</b> demander l'arrêt (bus) · <b>{keyPause}</b> pause · <b>{keyMenu}</b> menu",
-    "walkPadKeys": "<b>LS</b> avancer / reculer, tourner · <b>clic {padRun}</b> courir · <b>RS</b> tourner la caméra · <b>{padCamera}</b> vue à hauteur des yeux · <b>clic {padResetView}</b> revenir à la vue · <b>{padMap}</b> carte · <b>{padReplace}</b> revenir sur le trottoir · <b>{padDoors}</b> monter / descendre · <b>{padStopRequest}</b> demander l'arrêt (bus) · <b>{padPause}</b> pause · <b>{padMenu}</b> menu (en pause)",
+    "walkKeys": "<b>clic</b> diriger à la souris (<b>Échap</b> la libère) · <b>souris</b> tourner · <b>{keyAccelerate} / {keyBrake}</b> avancer / reculer · <b>{keySteer}</b> pas de côté · <b>{keyRun}</b> courir · <b>{keyCamera}</b> vue à hauteur des yeux, ou derrière le véhicule · <b>{keyResetView}</b> revenir à la vue · <b>molette</b> zoom · <b>{keyMap}</b> carte · <b>{keyReplace}</b> revenir sur le trottoir · <b>{keyDoors}</b> monter / descendre · <b>{keyStopRequest}</b> demander l'arrêt (bus) · <b>{keyPause}</b> pause · <b>{keyMenu}</b> menu",
+    "walkPadKeys": "<b>LS</b> avancer / reculer, tourner · <b>clic {padRun}</b> courir · <b>RS</b> tourner la caméra · <b>{padCamera}</b> vue à hauteur des yeux, ou derrière le véhicule · <b>clic {padResetView}</b> revenir à la vue · <b>{padMap}</b> carte · <b>{padReplace}</b> revenir sur le trottoir · <b>{padDoors}</b> monter / descendre · <b>{padStopRequest}</b> demander l'arrêt (bus) · <b>{padPause}</b> pause · <b>{padMenu}</b> menu (en pause)",
     "loadingCity": "Construction de Grenoble…",
     "loadingStreets": "Construction des rues et des immeubles…",
     "loadingTiles": "Chargement des quartiers…",
@@ -285,17 +285,17 @@
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
   "news": {
-    "version": "0.7.0",
+    "version": "0.8.0",
     "title": "Nouveautés de la version {version}",
     "versionOnly": "v{version}",
     "details": "v{version} · Tout le détail",
     "items": {
-      "1": "Nouveau : le mode À pied, pour se promener dans la ville",
-      "2": "Des essuie-glaces, sinon la pluie et la neige couvrent la vitre",
-      "3": "On entend les voitures, bus et trams autour de soi",
-      "4": "Cinq nouveaux monuments, dont la Halle Sainte-Claire et l’église Saint-Louis"
+      "1": "À pied, monte dans n’importe quel bus ou tram, sur toutes les lignes",
+      "2": "À bord, promène-toi parmi les passagers et regarde par les fenêtres",
+      "3": "Tous les arrêts en ville et sur la carte, avec les prochains passages",
+      "4": "Cinq nouveaux monuments, dont la préfecture et Sainte-Marie-d’en-Haut"
     },
-    "also": "Et aussi : prochain arrêt annoncé à mi-chemin, avance ou retard selon où tu es, prochain signal en cabine du tram, départ des trams avant leur premier arrêt, bus de ta ligne qui saluent, ponts de tram et trottoirs corrigés"
+    "also": "Et aussi : phares à allumer ou éteindre, choix de la ligne plus clair, arrêt de départ au choix à pied, tous les trams se saluent, voitures et bus ne bloquent plus les rails, messages mieux placés sur téléphone"
   },
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
@@ -382,7 +382,8 @@
     "cabin": "Cabine",
     "passenger": "Passager",
     "eyeLevel": "À hauteur des yeux",
-    "thirdPerson": "Derrière le piéton"
+    "thirdPerson": "Derrière le piéton",
+    "behindVehicle": "Derrière le véhicule"
   },
   "debug": {
     "panelShort": "{fps} i/s · {calls} appels · {triangles} k triangles · {tiles} tuiles",

@@ -1,6 +1,13 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { cartouche, insideMansion, museumRows, rusticatedRows, storeyRows } from '../../src/hd2d/mansion.js';
+import {
+  cartouche,
+  conventRows,
+  insideMansion,
+  museumRows,
+  rusticatedRows,
+  storeyRows,
+} from '../../src/hd2d/mansion.js';
 import { SETTINGS } from './fixtures.js';
 
 describe('cartouche', () => {
@@ -133,5 +140,36 @@ describe('museumRows', () => {
     // (tools/landmarks.py)
     expect(upper[0] + upper[1]).toBeLessThanOrEqual(16.6 - values.corniceHeight);
     expect(lower[0] + lower[1]).toBeLessThanOrEqual(11.5 - values.corniceHeight);
+  });
+});
+
+describe('conventRows', () => {
+  const c = { sill: 1.2, storeyHeight: 4, windowHeight: 1.8 };
+  it('stacks one window a storey, each a storey over the last', () => {
+    expect(conventRows(c, 3)).toEqual([
+      [1.2, 1.8],
+      [5.2, 1.8],
+      [9.2, 1.8],
+    ]);
+    expect(conventRows(c, 1)).toEqual([[1.2, 1.8]]);
+  });
+  it('refuses other walls', () => {
+    expect(() => conventRows(c, 6)).toThrow('6 storeys');
+    expect(() => conventRows(c, 0)).toThrow('0 storeys');
+  });
+  it('fits the windows of the settings over the plinth and under the eaves of each wing', () => {
+    const values = SETTINGS.mansions.convent;
+    expect(conventRows(values, 1)[0][0]).toBeGreaterThanOrEqual(values.plinthHeight);
+    // the Monastère de Sainte-Marie-d'en-Haut: the lowest of its walls over their terrace, 10 m for two
+    // storeys, 12 m for three, 17.1 m for four and 19.5 m for five (tools/landmarks.py)
+    for (const [storeys, height] of [
+      [2, 10],
+      [3, 12],
+      [4, 17.1],
+      [5, 19.5],
+    ]) {
+      const [sill, tall] = conventRows(values, storeys)[storeys - 1];
+      expect(sill + tall).toBeLessThanOrEqual(height - values.corniceHeight);
+    }
   });
 });
