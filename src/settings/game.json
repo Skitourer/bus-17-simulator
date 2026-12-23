@@ -4560,6 +4560,90 @@
       "min": 0.5,
       "max": 3,
       "doc": "Width of the door on a landing, half its height."
+    },
+    "whiteColor": {
+      "value": "#eef0ee",
+      "unit": "colour",
+      "doc": "White canopies, flagpoles and letters.",
+      "source": "Wikimedia Commons, File:Gare de Grenoble été2017 1.jpg"
+    },
+    "solarColor": {
+      "value": "#2c3a57",
+      "unit": "colour",
+      "doc": "Solar panels on the flat roofs.",
+      "source": "IGN aerial images (Licence Ouverte 2.0)"
+    },
+    "stoneColor": {
+      "value": "#d3c9ba",
+      "unit": "colour",
+      "doc": "Pale stone laid in courses.",
+      "source": "Wikimedia Commons, File:Gare ferroviaire Grenoble.JPG"
+    },
+    "stoneJointColor": {
+      "value": "#aea291",
+      "unit": "colour",
+      "doc": "Open joints of the stone, and hollows of the fluted concrete.",
+      "source": "Wikimedia Commons, File:Gare ferroviaire Grenoble.JPG"
+    },
+    "stoneTile": {
+      "value": 5,
+      "unit": "m",
+      "min": 1,
+      "max": 20,
+      "doc": "Side of the drawing of the stone, after which it repeats."
+    },
+    "stoneCourse": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.125,
+      "max": 2,
+      "doc": "Height of a course of stone, one in three half as high.",
+      "source": "Wikimedia Commons, File:Gare ferroviaire Grenoble.JPG"
+    },
+    "tintedColor": {
+      "value": "#6f553a",
+      "unit": "colour",
+      "doc": "Tinted glass, bronze.",
+      "source": "Wikimedia Commons, File:格勒诺布尔站.jpg"
+    },
+    "tintedSpacing": {
+      "value": 2.3,
+      "unit": "m",
+      "min": 0.5,
+      "max": 8,
+      "doc": "Distance from one light mullion to the next in the tinted glass.",
+      "source": "Wikimedia Commons, File:格勒诺布尔站.jpg"
+    },
+    "tintedHeight": {
+      "value": 6.1,
+      "unit": "m",
+      "min": 1,
+      "max": 20,
+      "doc": "Height of the drawing of the tinted glass, stretched over that of its wall.",
+      "source": "IGN LiDAR HD (Licence Ouverte 2.0), from the canopy to the roof"
+    },
+    "tintedTransom": {
+      "value": 1.35,
+      "unit": "m",
+      "min": 0.25,
+      "max": 5,
+      "doc": "Distance from the top of the tinted glass to its transom.",
+      "source": "Wikimedia Commons, File:格勒诺布尔站.jpg"
+    },
+    "fluteWidth": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.25,
+      "max": 4,
+      "doc": "Width of a flute of the fluted concrete.",
+      "source": "Wikimedia Commons, File:Gare ferroviaire Grenoble.JPG"
+    },
+    "letterTexel": {
+      "value": 0.03125,
+      "unit": "m",
+      "min": 0.01,
+      "max": 0.25,
+      "doc": "Size of a pixel of the letters of a name, finer than the walls so that they can be read."
     }
   },
   "castles": {

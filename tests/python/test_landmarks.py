@@ -5,6 +5,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from build_landmarks import tram_zone
 from landmarks import (
     ANNEX_REACH,
     CABLE_CAR_WAY,
@@ -63,9 +64,10 @@ from landmarks import (
     sections,
     shell_rim,
     shells,
+    shelter,
     stadiums,
 )
-from shapely import LineString, Polygon
+from shapely import LineString, Polygon, unary_union
 from shapely import Point as ShapelyPoint
 
 
@@ -335,6 +337,22 @@ def test_a_composite_stands_in_its_frame_and_keeps_off_the_roads() -> None:
         composites([outline], flat, street)
     far = LineString([(-300.0, 0.0), (-300.0, -74.0)])
     assert len(composites([outline], flat, far)) == 2
+
+
+def test_a_shelter_stands_on_posts_under_its_roof() -> None:
+    ring = ((0.0, 0.0), (20.0, 0.0), (20.0, 4.0), (0.0, 4.0))
+    roof, *posts = shelter(ring, 3.0, 3.5, 'white', 0.5, 10.0)
+    assert roof.foot == 3.0 and roof.top == 3.5
+    assert [(p.foot, p.top) for p in posts] == [(None, 3.0)] * 2
+    middles = [Polygon(p.ring).centroid for p in posts]  # type: ignore[arg-type]
+    assert [(round(m.x, 2), round(m.y, 2)) for m in middles] == [(5, 2), (15, 2)]
+
+
+def test_a_volume_may_stand_on_a_train_platform_but_not_on_a_tram_platform() -> None:
+    tram, train = [0, 10, 300, 10, 300, 40, 0, 40, 0, 10], [0, 900, 300, 900, 300, 940, 0, 940, 0, 900]
+    zone = unary_union(tram_zone({'edges': [[0, 1, 1, 0, 0, 0, 300, 0]], 'platforms': [tram, train]}))
+    assert zone.contains(ShapelyPoint(15.0, 3.5))
+    assert not zone.intersects(ShapelyPoint(15.0, 92.0))
 
 
 def test_leaning_walls_keep_their_corners_and_lean_by_the_same_width() -> None:

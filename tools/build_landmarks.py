@@ -41,10 +41,12 @@ Output (local frame of the lines, metres):
                    the BD TOPO buildings under the roof are left out)
     "composites": [ { "name", "level": [x, y], "cover"?: [[x, y], ...],
                       "prisms": [ { "ring": [[x, y], ...], "foot", "top",
-                                    "skin": "panel" | "glass" | "metal" | "concrete" | "slate",
+                                    "skin": "panel" | "glass" | "stone" | "metal" | "white" | "concrete" |
+                                            "slate" | "solar",
                                     "cap"?: [[x, y], ...], "tops"?: [m, ...] } ],
                       "panes": [ { "line": [[x, y], [x, y]], "foot", "top",
-                                   "skin": "glass" | "fins" | "doors" | "stairs" } ],
+                                   "skin": "glass" | "fins" | "doors" | "stairs" | "tinted" | "flutes" |
+                                           "letters" | "dark_letters", "text"?: what the letters read } ],
                       "vaults": [ { "ring": [[x, y] x 4], "foot", "eave", "ridge" } ] } ]
                   (modern buildings drawn by hand, #298: flat volumes, on the ground when `foot` is null,
                    their walls leaning to the ring `cap`, their top sloping by `tops` at each corner;
@@ -182,7 +184,8 @@ def bd_topo() -> list[Footprint]:
 
 
 def tram_zone(tracks: dict[str, Any]) -> list[BaseGeometry]:
-    """The tram tracks out to their overhead line poles, and the platforms (tracks.json, decimetres)."""
+    """The tram tracks out to their overhead line poles, and the platforms along them (tracks.json, in
+    decimetres). The platforms of the trains and of the buses are left out: roofs stand on them."""
     reach = POLE_OFFSET + POLE_HALF_WIDTH
     out: list[BaseGeometry] = []
     for edge in tracks['edges']:
@@ -190,8 +193,11 @@ def tram_zone(tracks: dict[str, Any]) -> list[BaseGeometry]:
         out.append(
             LineString([(flat[i] / 10, flat[i + 1] / 10) for i in range(0, len(flat), 2)]).buffer(reach)
         )
+    lines = unary_union(out)
     for ring in tracks['platforms']:
-        out.append(Polygon([(ring[i] / 10, ring[i + 1] / 10) for i in range(0, len(ring), 2)]))
+        platform = Polygon([(ring[i] / 10, ring[i + 1] / 10) for i in range(0, len(ring), 2)])
+        if platform.intersects(lines):
+            out.append(platform)
     return out
 
 

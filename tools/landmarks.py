@@ -741,7 +741,7 @@ class Prism:
 
     ring: tuple[Spot, ...]
     top: float
-    skin: str  # 'panel', 'glass', 'metal', 'concrete' or 'slate'
+    skin: str  # 'panel', 'glass', 'stone', 'metal', 'white', 'concrete', 'slate' or 'solar'
     foot: float | None = None  # None: it stands on the ground
     taper: float = 0.0
     tops: tuple[float, ...] = ()
@@ -750,13 +750,15 @@ class Prism:
 @dataclass(frozen=True)
 class Pane:
     """A window on a wall, from its left to its right end seen from outside, or a strip of a drawing:
-    windows between coloured fins, tall doors, or a stair climbing along the wall."""
+    windows between coloured fins, tall doors, a stair climbing along the wall, tinted glass between light
+    mullions, fluted concrete, or the white or dark letters of `text`."""
 
     left: Spot
     right: Spot
     foot: float
     top: float
-    skin: str = 'glass'  # 'glass', 'fins', 'doors' or 'stairs'
+    skin: str = 'glass'  # 'glass', 'fins', 'doors', 'stairs', 'tinted', 'flutes', 'letters' or 'dark_letters'
+    text: str = ''  # what the letters read
 
 
 @dataclass(frozen=True)
@@ -992,7 +994,109 @@ FINS_BUILDING = Composite(
     level=(-6700.0, -3875.0),
     cover=slab(-6749.0, -6644.0, -3866.0, -3845.0),
 )
-COMPOSITES = (MUSEE_DE_GRENOBLE, FINS_BUILDING)
+# The Gare de Grenoble, rebuilt for the 1968 Winter Olympics (Wikipédia FR, Gare de Grenoble), with its canopy
+# along the square, the entrance on the Europole side and the roofs of its platforms. Every height is read on
+# the IGN LiDAR HD (Licence Ouverte 2.0), above the square at 211.9 m; the edges there and on OSM (ways
+# 1304708472, 195340318, 195339412, 1190481601, 709189729) and BD TOPO (the platform roofs); the
+# solar panels on the IGN aerial images. The skins from Wikimedia Commons: File:Gare de Grenoble 2008.jpg,
+# File:Gare ferroviaire Grenoble.JPG (stone corner, fluted concrete, flagpoles), File:格勒诺布尔站.jpg (tinted
+# glass, 2.3 m between mullions), File:Gare de Grenoble été2017 1.jpg (canopy) and File:Entrée ouest de la
+# gare de Grenoble au niveau de la rue de la Frise (1).jpg (Europole side). No photo shows the platform side
+# nor the north gable, drawn like the others; the posts of the roofs are placed at a regular distance.
+# u runs along the square from north to south, v from the square towards the tracks.
+STATION_END = 153.2
+STATION_DEPTH = 18.2
+STATION_TOP = 10.3
+STATION_NAME = 'GARE DE GRENOBLE'
+STATION_STONE = 9.0  # m, the stone corner along the square, without windows
+
+
+def shelter(
+    ring: tuple[Point, Point, Point, Point], foot: float, top: float, skin: str, row: float, spacing: float
+) -> tuple[Prism, ...]:
+    """A flat roof on a row of posts, `row` of the way across from side 0-1 to side 3-2."""
+    half = 0.12  # m, half the width of a post
+    count = max(2, round(math.dist(ring[0], ring[1]) / spacing))
+
+    def post(number: int) -> Prism:
+        along = (number + 0.5) / count
+        (u0, v0), (u1, v1) = (
+            (a[0] + (b[0] - a[0]) * along, a[1] + (b[1] - a[1]) * along)
+            for a, b in ((ring[0], ring[1]), (ring[3], ring[2]))
+        )
+        u, v = u0 + (u1 - u0) * row, v0 + (v1 - v0) * row
+        return Prism(slab(u - half, u + half, v - half, v + half), foot, skin)
+
+    return Prism(ring, top, skin, foot), *(post(number) for number in range(count))
+
+
+# the two rows of solar panels between the joints of the roof
+STATION_SOLAR = tuple(
+    Prism(slab(u0, u1, v0, v1), STATION_TOP + 0.4, 'solar', STATION_TOP + 0.1)
+    for u0, u1 in ((3.0, 16.0), (22.0, 39.0), (43.0, 66.0), (69.0, 118.0))
+    for v0, v1 in ((2.0, 7.0), (10.5, 15.5))
+)
+# the porches of the Europole side, the same towards the street and towards the platforms
+STATION_PORCHES = ((71.0, 81.0), (84.5, 94.5), (98.0, 108.0))
+GARE_DE_GRENOBLE = Composite(
+    'Gare de Grenoble',
+    ('way', 1304708472),
+    30919415,
+    6665236560,
+    cover=slab(-151.0, 221.0, -5.8, 5.0),
+    prisms=(
+        Prism(slab(-1.4, STATION_END, -0.4, STATION_DEPTH), STATION_TOP, 'stone'),
+        Prism(
+            slab(-1.6, STATION_END + 0.2, -0.6, STATION_DEPTH + 0.2), STATION_TOP + 0.2, 'slate', STATION_TOP
+        ),
+        *STATION_SOLAR,
+        # the machine rooms on the roof
+        Prism(slab(16.7, 20.0, 9.5, 13.0), 12.7, 'concrete', STATION_TOP),
+        Prism(slab(46.0, 52.0, 13.5, 17.5), 12.8, 'concrete', STATION_TOP),
+        Prism(slab(142.8, 146.4, 6.0, 11.0), 12.4, 'concrete', STATION_TOP),
+        # the canopy hangs from the front of the station, then stands on posts up to the bus station
+        Prism(slab(-16.0, 144.6, -5.0, -0.4), 4.1, 'white', 3.6),
+        *shelter(((-98.0, -5.0), (-16.0, -5.0), (-16.0, -0.4), (-98.0, -0.4)), 3.6, 4.1, 'white', 0.5, 8.0),
+        *shelter(((-149.0, -5.6), (-98.0, -5.6), (-98.0, -1.4), (-149.0, -1.4)), 2.8, 3.1, 'white', 0.5, 8.0),
+        *shelter(((174.5, -4.8), (219.0, -4.8), (219.0, -1.2), (174.5, -1.2)), 3.8, 4.1, 'white', 0.5, 8.0),
+        # the bus station, behind the canopy
+        Prism(slab(-92.0, -68.0, 1.0, 8.5), 10.2, 'panel'),
+        # three flagpoles at the stone corner
+        *(Prism(slab(u, u + 0.15, -2.1, -1.95), 15.0, 'white') for u in (145.0, 146.2, 147.4)),
+        # the roofs of the platforms
+        *shelter(((15.4, 18.8), (41.8, 18.8), (41.8, 22.4), (15.4, 22.4)), 3.3, 3.7, 'concrete', 0.6, 12.0),
+        *shelter(((41.8, 18.6), (272.7, 17.5), (272.7, 24.4), (41.8, 25.8)), 3.3, 3.7, 'concrete', 0.6, 12.0),
+        *shelter(((-9.5, 31.7), (275.5, 30.2), (275.3, 36.9), (-9.5, 38.6)), 3.3, 3.7, 'concrete', 0.5, 12.0),
+        *shelter(
+            ((-11.6, 46.1), (165.5, 45.0), (165.5, 51.0), (-11.6, 51.9)), 3.3, 3.7, 'concrete', 0.5, 12.0
+        ),
+        # the entrance on the Europole side
+        Prism(slab(66.0, 117.0, 64.3, 75.0), 6.2, 'panel'),
+        Prism(slab(62.3, 66.0, 64.3, 75.0), 4.9, 'white', 4.4),
+        *(
+            Prism(slab(u0, u1, v0, v1), 4.9, 'white', 4.4)
+            for u0, u1 in STATION_PORCHES
+            for v0, v1 in ((60.5, 64.3), (75.0, 78.3))
+        ),
+    ),
+    panes=(
+        Pane((STATION_END - STATION_STONE, -0.4), (0.0, -0.4), 4.1, STATION_TOP - 0.1, 'tinted'),
+        Pane((STATION_END - STATION_STONE, -0.4), (0.0, -0.4), 0.0, 3.4),
+        Pane((0.0, STATION_DEPTH), (STATION_END - 2.0, STATION_DEPTH), 4.1, STATION_TOP - 0.1, 'tinted'),
+        Pane((0.0, STATION_DEPTH), (STATION_END - 2.0, STATION_DEPTH), 0.4, 3.2),
+        # the south gable: stone at the corner, then fluted concrete, then tinted glass
+        Pane((STATION_END, 13.0), (STATION_END, 4.4), 0.0, STATION_TOP - 0.1, 'flutes'),
+        Pane((STATION_END, STATION_DEPTH - 0.6), (STATION_END, 13.6), 4.1, STATION_TOP - 0.1, 'tinted'),
+        *(
+            pane
+            for u0, u1 in STATION_PORCHES
+            for pane in (Pane((u0, 75.0), (u1, 75.0), 0.3, 4.3), Pane((u1, 64.3), (u0, 64.3), 0.3, 4.3))
+        ),
+        Pane((100.0, -4.9), (89.0, -4.9), 4.1, 5.1, 'letters', STATION_NAME),
+        Pane((85.0, 78.1), (94.0, 78.1), 4.9, 5.7, 'dark_letters', STATION_NAME),
+    ),
+)
+COMPOSITES = (MUSEE_DE_GRENOBLE, FINS_BUILDING, GARE_DE_GRENOBLE)
 
 
 def leaning(ring: Sequence[Sequence[float]], taper: float) -> list[list[float]]:
@@ -1013,8 +1117,8 @@ def composite_record(
     composite: Composite, element: dict[str, Any] | None, to_xy: Projection
 ) -> dict[str, Any]:
     """The composite document: {name, level: [x, y] (where its heights start), prisms: [{ring, foot, top,
-    skin, cap?, tops?}], panes: [{line, foot, top, skin}], vaults: [{ring, foot, eave, ridge}],
-    cover?: ring}."""
+    skin, cap?, tops?}], panes: [{line, foot, top, skin, text?}],
+    vaults: [{ring, foot, eave, ridge}], cover?: ring}."""
     if composite.osm is None:
 
         def at(spot: Spot) -> list[float]:
@@ -1070,6 +1174,7 @@ def composite_parts(
         'prisms': [prism(p) for p in composite.prisms],
         'panes': [
             {'line': [at(p.left), at(p.right)], 'foot': p.foot, 'top': round(p.top, 1), 'skin': p.skin}
+            | ({'text': p.text} if p.text else {})
             for p in composite.panes
         ],
         'vaults': [
