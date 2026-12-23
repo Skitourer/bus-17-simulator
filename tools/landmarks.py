@@ -731,6 +731,192 @@ def shells(
     return out
 
 
+Spot = Point | int  # a place in the frame of a composite, or an OSM node of its outline
+
+
+@dataclass(frozen=True)
+class Prism:
+    """A volume of a composite building: walls of one skin on a ring, flat on top."""
+
+    ring: tuple[Spot, ...]
+    top: float
+    skin: str  # 'panel', 'glass' or 'metal'
+    foot: float | None = None  # None: it stands on the ground
+
+
+@dataclass(frozen=True)
+class Pane:
+    """A window on a wall, from its left to its right end seen from outside."""
+
+    left: Spot
+    right: Spot
+    foot: float
+    top: float
+
+
+@dataclass(frozen=True)
+class Vault:
+    """A flat curved roof on glazed sides, its ridge halfway between corners 0-1 and 2-3."""
+
+    ring: tuple[Spot, Spot, Spot, Spot]
+    foot: float
+    eave: float
+    ridge: float
+
+
+@dataclass(frozen=True)
+class Composite:
+    """A modern building drawn by hand as volumes set in its own frame: u along a facade, v into the building
+    (m); heights above the ground in front of the origin."""
+
+    name: str
+    osm: tuple[str, int]
+    origin: int  # OSM nodes: the frame starts here,
+    along: int  # its u axis points there
+    prisms: tuple[Prism, ...]
+    panes: tuple[Pane, ...] = ()
+    vaults: tuple[Vault, ...] = ()
+
+
+def slab(u0: float, u1: float, v0: float, v1: float) -> tuple[Point, Point, Point, Point]:
+    """A rectangle along the axes of the frame."""
+    return ((u0, v0), (u1, v0), (u1, v1), (u0, v1))
+
+
+def skylight(u0: float, u1: float, v0: float, v1: float, foot: float, top: float) -> tuple[Prism, Prism]:
+    """A glazed skylight under its flat metal roof."""
+    ring = slab(u0, u1, v0, v1)
+    return Prism(ring, top - 0.3, 'glass', foot), Prism(ring, top, 'metal', top - 0.3)
+
+
+# The Musée de Grenoble, Olivier and Antoine Félix-Faure and Philippe Macary (Groupe 6), 1994 (Wikipédia FR,
+# Musée de Grenoble). Every height and every edge that is not an OSM node is read on the IGN LiDAR HD (Licence
+# Ouverte 2.0), above the lawn at 213.4 m: the great hall and its ten skylights, two in each 15 m bay; the
+# gallery bent along the quay behind its parapet; the long vaulted roof between the hall and the north-east
+# rooms; the entrance under its overhanging roof, the low glazed restaurant before it; the wing along the
+# sports ground. The skins, the windows of the quay and the dark joints between the bays from Wikimedia
+# Commons: File:Musee Grenoble.JPG, File:GRENOBLE25.JPG (entrance, Simdaperce 2007, CC BY-SA 3.0),
+# File:Grenoble - Musee.jpg (quay) and File:Musée de Grenoble.JPG (from above, Milky 2008, CC BY-SA 3.0).
+# The windows are placed on the photos within about 2 m. The wing stops 5 m short of its real end, where the
+# carriageway of the game runs.
+HALL_BAY = 15.0
+QUAY = (335614343, 335614337, 335614323, 34960566, 9040319177, 9040319179, 9040319178, 34960564)
+QUAY_END = (12102791881, 12102791882, 34960563)
+MUSEE_DE_GRENOBLE = Composite(
+    'Musée de Grenoble',
+    ('way', 5107373),
+    335614340,
+    34960568,
+    prisms=(
+        Prism(slab(0, 73.5, 0, 37.5), 13.9, 'panel'),
+        *(
+            prism
+            for bay in range(5)
+            for start in (1.5, 7.9)
+            for prism in skylight(bay * HALL_BAY + start, bay * HALL_BAY + start + 4.0, 1.5, 35.5, 13.9, 16.7)
+        ),
+        Prism((*QUAY, *QUAY_END, (-8.0, 78.0), (0.0, 78.0), (0.0, -0.1)), 14.0, 'panel'),
+        Prism(slab(-4, 0, 5, 75), 14.8, 'metal', 14.0),
+        Prism(slab(14.7, 73.5, 52.5, 73), 15.8, 'panel'),
+        Prism(slab(14.7, 73.5, 73, 79.9), 12.6, 'panel'),
+        Prism(slab(0, 14.7, 52.5, 72), 5.3, 'panel'),
+        Prism(((73.5, 17.9), (105.0, 17.9), (96.5, 82.0), (73.5, 73.0)), 13.8, 'panel'),
+        Prism(((74.0, 18.4), (104.5, 18.4), (96.0, 81.5), (74.0, 72.5)), 16.3, 'glass', 13.8),
+        Prism(((73.5, 16.2), (107.5, 16.2), (97.0, 84.0), (73.5, 75.0)), 17.0, 'metal', 16.3),
+        Prism((335614351, 335614350, 34960569, 335614347, (93.3, 17.9), (75.0, 17.9)), 2.4, 'panel'),
+        Prism((335614351, 335614350, 34960569, 335614347, (93.3, 17.9), (75.0, 17.9)), 7.5, 'glass', 2.4),
+        Prism(((74.8, 5.3), (84.0, 6.2), (95.0, 9.3), (107.0, 16.2), (74.8, 16.2)), 8.1, 'metal', 7.5),
+        Prism(((74.0, 79.9), (97.5, 79.9), (83.0, 121.0), (81.5, 133.5), (74.0, 133.5)), 11.2, 'panel'),
+        *(
+            Prism(slab(77.5, u1, v0, v0 + 2.6), 13.7, 'metal', 11.2)
+            for v0, u1 in (
+                (82.6, 90.0),
+                (88.6, 87.5),
+                (94.6, 86.0),
+                (102.8, 84.0),
+                (108.8, 82.5),
+                (114.8, 82.0),
+            )
+        ),
+    ),
+    panes=(
+        # the two tall windows at the river end of the lawn front
+        Pane((3.0, 0.0), (6.5, 0.0), 1.5, 10.0),
+        Pane((8.0, 0.0), (11.5, 0.0), 1.5, 10.0),
+        # the dark base of the lawn front and the joints between its bays
+        Pane((0.0, 0.0), (73.5, 0.0), 0.0, 1.0),
+        *(Pane((bay * HALL_BAY - 0.6, 0.0), (bay * HALL_BAY, 0.0), 1.0, 13.9) for bay in range(1, 5)),
+        # the ribbon and the bay window over the restaurant
+        Pane((79.0, 17.9), (92.5, 17.9), 9.9, 11.0),
+        Pane((96.0, 17.9), (104.0, 17.9), 9.2, 12.4),
+        Pane((94.0, 17.9), (104.5, 17.9), 1.5, 6.5),
+        # the strip under the parapet of the quay
+        *(Pane(QUAY[k + 1], QUAY[k], 12.6, 13.3) for k in range(1, 7)),
+        # its five tall windows
+        Pane((-22.77, 16.51), (-22.15, 15.49), 4.0, 9.0),
+        Pane((-28.0, 27.06), (-27.56, 25.94), 4.0, 9.0),
+        Pane((-31.45, 38.08), (-31.15, 36.92), 4.0, 9.0),
+        Pane((-33.42, 49.6), (-33.31, 48.4), 4.0, 9.0),
+        Pane((-34.39, 60.6), (-34.29, 59.4), 4.0, 9.0),
+    ),
+    vaults=(Vault(((-3.0, 39.5), (93.0, 39.5), (93.0, 52.5), (-3.0, 52.5)), 13.9, 18.6, 19.4),),
+)
+COMPOSITES = (MUSEE_DE_GRENOBLE,)
+
+
+def composite_record(composite: Composite, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
+    """The composite document: {name, level: [x, y] (where its heights start), prisms: [{ring, foot, top,
+    skin}], panes: [{line, foot, top}], vaults: [{ring, foot, eave, ridge}]}."""
+    origin = node_point(element, composite.origin, to_xy)
+    end = node_point(element, composite.along, to_xy)
+    length = math.dist(origin, end)
+    ux, uy = (end[0] - origin[0]) / length, (end[1] - origin[1]) / length
+
+    def inwards() -> int:
+        """The side of the u axis the building lies on."""
+        middle = Polygon(geometry(element, to_xy)).representative_point()
+        return 1 if ux * (middle.y - origin[1]) - uy * (middle.x - origin[0]) > 0 else -1
+
+    side = inwards()
+
+    def at(spot: Spot) -> list[float]:
+        if isinstance(spot, int):
+            x, y = node_point(element, spot, to_xy)
+        else:
+            u, v = spot
+            x, y = origin[0] + ux * u - side * uy * v, origin[1] + uy * u + side * ux * v
+        return [round(x, 1), round(y, 1)]
+
+    return {
+        'name': composite.name,
+        'level': at((0.0, -1.0)),
+        'prisms': [
+            {'ring': [at(q) for q in p.ring], 'foot': p.foot, 'top': round(p.top, 1), 'skin': p.skin}
+            for p in composite.prisms
+        ],
+        'panes': [{'line': [at(p.left), at(p.right)], 'foot': p.foot, 'top': p.top} for p in composite.panes],
+        'vaults': [
+            {'ring': [at(q) for q in v.ring], 'foot': v.foot, 'eave': v.eave, 'ridge': v.ridge}
+            for v in composite.vaults
+        ],
+    }
+
+
+def composites(
+    elements: Sequence[dict[str, Any]], to_xy: Projection, keep_out: BaseGeometry | None = None
+) -> list[dict[str, Any]]:
+    """The composite buildings whose outline is among the elements; with `keep_out` (carriageway, tram
+    tracks), one is refused if a volume standing on the ground does not keep ROAD_CLEARANCE from it."""
+    by_key = {(e['type'], e['id']): e for e in elements}
+    out = [composite_record(c, by_key[c.osm], to_xy) for c in COMPOSITES if c.osm in by_key]
+    if keep_out is not None:
+        for record in out:
+            standing = [Polygon(p['ring']) for p in record['prisms'] if p['foot'] is None]
+            if min(volume.distance(keep_out) for volume in standing) < ROAD_CLEARANCE:
+                raise ValueError(f'{record["name"]}: closer than {ROAD_CLEARANCE} m to a road or a track')
+    return out
+
+
 @dataclass(frozen=True)
 class Portal:
     """A portal standing out of the facade wall: its pairs of columns on the plinths of the OSM outline, `u`

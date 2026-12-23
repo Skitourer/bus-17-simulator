@@ -9,6 +9,7 @@ from landmarks import (
     ANNEX_REACH,
     CABLE_CAR_WAY,
     CHURCHES,
+    COMPOSITES,
     DEFAULT_HEIGHT,
     FORT_NODE,
     GATES,
@@ -39,6 +40,7 @@ from landmarks import (
     church_record,
     churches,
     clear_of_road,
+    composites,
     four_corners,
     gates,
     hall_body,
@@ -298,6 +300,33 @@ def test_a_shell_roof_has_its_arms_between_its_supports_and_keeps_off_the_roads(
     with pytest.raises(ValueError, match='track'):
         shells([outline], flat, street)
     assert len(shells([outline], flat, LineString([(-90.0, -90.0), (90.0, -90.0)]))) == 1
+
+
+def test_a_composite_stands_in_its_frame_and_keeps_off_the_roads() -> None:
+    composite = COMPOSITES[0]
+    nodes = {n for prism in composite.prisms for n in prism.ring if isinstance(n, int)}
+    nodes |= {n for pane in composite.panes for n in (pane.left, pane.right) if isinstance(n, int)}
+    others = sorted(nodes - {composite.origin, composite.along})
+    # a fictitious outline whose u axis runs south and v axis east, the other nodes on an arc to the north
+    arc = [
+        (100 + 40 * math.cos(a), 40 * math.sin(a)) for a in (3 * k / len(others) for k in range(len(others)))
+    ]
+    points = [(100.0, 0.0), (100.0, -74.0), (200.0, -74.0), *arc]
+    outline = way(composite.osm[1], [(x / 1000, y / 1000) for x, y in points])
+    outline['nodes'] = [composite.origin, composite.along, 1, *others]
+    (found,) = composites([outline], flat)
+    hall = found['prisms'][0]
+    assert hall['foot'] is None and hall['skin'] == 'panel'
+    assert hall['ring'] == [[100, 0], [100, -73.5], [137.5, -73.5], [137.5, 0]]
+    # the heights start on the ground in front of the origin, outside
+    assert found['level'] == [99, 0]
+    assert len(found['prisms']) == len(composite.prisms) and len(found['panes']) == len(composite.panes)
+    assert len(found['vaults'][0]['ring']) == 4
+    street = LineString([(99.0, 0.0), (99.0, -74.0)]).buffer(0.8)
+    with pytest.raises(ValueError, match='track'):
+        composites([outline], flat, street)
+    far = LineString([(-300.0, 0.0), (-300.0, -74.0)])
+    assert len(composites([outline], flat, far)) == 1
 
 
 def test_a_church_frame_runs_from_the_apse_to_the_facade() -> None:
