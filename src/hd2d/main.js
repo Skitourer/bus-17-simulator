@@ -493,7 +493,6 @@ const VIEW_COUNT = CAMS.length + INTERIOR.length;
 const splitView = players.length > 1;
 for (const one of players) {
   one.mirrors = new Mirrors(renderer, S.camera.mirrors, one.shape);
-  one.hud.mirrorC.hidden = !showsInsideMirror(one.isTram, splitView);
   // the pedestrian has a single view (#205)
   one.camMode = one.isWalker ? 0 : +(new URLSearchParams(location.search).get('cam') || 0) % VIEW_COUNT;
 }
@@ -3356,7 +3355,10 @@ function renderView(dt, rect) {
   else post.render(scene, camera, inside ? player.bus.interior : null, rect, innerHeight);
   if (inside === 'cabin') {
     // smaller mirrors on a phone, clear of the touch controls (#281)
-    player.mirrors.compact = document.body.classList.contains('compact');
+    const compact = document.body.classList.contains('compact');
+    player.mirrors.compact = compact;
+    const insideMirror = showsInsideMirror(player.isTram, splitView, compact);
+    player.hud.mirrorC.hidden = !insideMirror;
     // the players in turn, so that the frames stay even
     const refresh = (frameCount + players.indexOf(player)) % mirrorInterval === 0;
     player.mirrors.render(
@@ -3365,7 +3367,7 @@ function renderView(dt, rect) {
       player.bus.interior,
       rect,
       innerHeight,
-      showsInsideMirror(player.isTram, splitView),
+      insideMirror,
       refresh,
     );
     const rects = player.mirrors.rects(rect.w, rect.h);

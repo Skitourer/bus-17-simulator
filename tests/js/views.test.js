@@ -41,13 +41,27 @@ describe('views from inside the bus', () => {
     expect(left.x).toBe(1280 - right.x - right.w);
   });
 
-  it('makes the exterior mirrors of a phone smaller and higher, above the steering area', () => {
-    const m = SETTINGS.camera.mirrors;
-    const phone = mirrorRects(844, 390, m, true);
-    const pc = mirrorRects(844, 390, m);
-    expect(phone.left.w).toBeLessThan(pc.left.w);
-    expect(phone.left.y + phone.left.h).toBeLessThan(390 * (1 - SETTINGS.touch.steerHeight));
-  });
+  // phones in landscape (CSS px), with the bottom of the next-stop panel, its lamps on a second row, and the
+  // top of the row of touch buttons, both measured in the browser
+  it.each([
+    [640, 320, 90, 164],
+    [740, 360, 90, 164],
+    [800, 340, 82, 164],
+    [844, 390, 90, 166],
+    [915, 412, 93, 167],
+    [932, 430, 95, 171],
+  ])(
+    'puts the smaller exterior mirrors of a %i x %i phone between the next-stop panel and the buttons',
+    (width, height, panelBottom, buttonsTop) => {
+      const m = SETTINGS.camera.mirrors;
+      const phone = mirrorRects(width, height, m, true);
+      expect(phone.left.w).toBeLessThan(mirrorRects(width, height, m).left.w);
+      for (const mirror of [phone.left, phone.right]) {
+        expect(mirror.y).toBeGreaterThan(panelBottom);
+        expect(mirror.y + mirror.h).toBeLessThan(buttonsTop);
+      }
+    },
+  );
 
   it('puts the interior mirror in the middle at the top of the windscreen (#42)', () => {
     const m = SETTINGS.camera.mirrors;
@@ -76,13 +90,17 @@ describe('views from inside the bus', () => {
 
 describe('showsInsideMirror', () => {
   it('keeps the interior mirror in the cab of a bus, in a solo game only (#42, #51)', () => {
-    expect(showsInsideMirror(false, false)).toBe(true);
-    expect(showsInsideMirror(false, true)).toBe(false);
+    expect(showsInsideMirror(false, false, false)).toBe(true);
+    expect(showsInsideMirror(false, true, false)).toBe(false);
+  });
+
+  it('shows no interior mirror on a phone', () => {
+    expect(showsInsideMirror(false, false, true)).toBe(false);
   });
 
   it('shows no interior mirror in the cab of a tram, solo or split screen', () => {
-    expect(showsInsideMirror(true, false)).toBe(false);
-    expect(showsInsideMirror(true, true)).toBe(false);
+    expect(showsInsideMirror(true, false, false)).toBe(false);
+    expect(showsInsideMirror(true, true, false)).toBe(false);
   });
 });
 

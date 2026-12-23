@@ -37,11 +37,12 @@ export function steeringWheelAngle(wheelAngle, ratio) {
 /**
  * Whether the cab view shows the interior mirror (#42): not in a tram, whose driver sits in a closed cab
  * with no view down the passenger room (asked by the owner), nor in a split screen, where it would hide too
- * much of a smaller view (#51).
+ * much of a smaller view (#51), nor on the compact HUD of a phone (asked by the owner, 2026-12-23).
  * @param {boolean} tram the vehicle driven is a tram @param {boolean} splitView several players share the screen
+ * @param {boolean} compact the compact HUD of a phone shows
  */
-export function showsInsideMirror(tram, splitView) {
-  return !tram && !splitView;
+export function showsInsideMirror(tram, splitView, compact) {
+  return !tram && !splitView && !compact;
 }
 
 /**
@@ -67,23 +68,25 @@ export function compactCabView(view, aspect) {
 /**
  * Screen rectangles of the mirrors (CSS pixels, origin at the top left): the two exterior ones on the left
  * and right edges of the windscreen, the interior one (#42) in the middle at the top of the windscreen.
- * With the compact HUD of a phone (#281) the exterior ones are smaller and higher, clear of the steering area.
+ * With the compact HUD of a phone (#281) the exterior ones are smaller and higher, between the next-stop panel
+ * and the touch buttons; the interior one does not show there (showsInsideMirror).
  * @param {number} width @param {number} height screen size @param {Settings['camera']['mirrors']} mirrors
  * @param {boolean} [compact]
  */
 export function mirrorRects(width, height, mirrors, compact = false) {
   const w = Math.round(width * (compact ? mirrors.compactWidthShare : mirrors.widthShare)),
     h = Math.round(w / mirrors.aspect);
-  const y = Math.round(height * (compact ? mirrors.compactTop : mirrors.top));
+  const y = Math.round(
+    compact ? Math.max(mirrors.compactTopMin, height * mirrors.compactTop) : height * mirrors.top,
+  );
   const margin = Math.round(width * 0.015);
   const iw = Math.round(width * mirrors.insideWidthShare),
     ih = Math.round(iw / mirrors.insideAspect);
   return {
     left: { x: margin, y, w, h },
     right: { x: width - margin - w, y, w, h },
-    // on a phone the middle of the top edge holds the touch buttons: the interior mirror moves left of them
     inside: {
-      x: Math.round(width * (compact ? mirrors.compactInsideCentre : 0.5) - iw / 2),
+      x: Math.round((width - iw) / 2),
       y: Math.round(height * mirrors.insideTop),
       w: iw,
       h: ih,
