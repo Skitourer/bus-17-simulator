@@ -19,6 +19,10 @@ describe('messagesCorner', () => {
     expect(messagesCorner([nextStop], mirror, 10)).toEqual({ x: 82, y: 77 });
   });
 
+  it('stays under the header, off the edge of the screen, when no other panel shows', () => {
+    expect(messagesCorner([header], null, 10)).toEqual({ x: 10, y: 36 });
+  });
+
   it('keeps the gap from the corner of the screen when no panel shows', () => {
     expect(messagesCorner([], null, 10)).toEqual({ x: 10, y: 10 });
   });

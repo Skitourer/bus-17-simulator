@@ -576,15 +576,16 @@ function toast(text, kind = 'info') {
   d.className = 'toast ' + kind;
   d.textContent = text;
   player.hud.toasts.appendChild(d);
-  placeMessages();
   setTimeout(() => d.remove(), 2800);
 }
 
-/** On the compact HUD of a phone, the messages of the player go under what shows in the left column. */
-function placeMessages() {
+/**
+ * On the compact HUD of a phone, the messages of a player go under what shows in the left column.
+ * @param {Player['hud']} hud
+ */
+function placeMessages(hud) {
   if (!document.body.classList.contains('compact')) return;
-  const { sae, departures, offroute, toasts, mirrorL } = player.hud;
-  const seat = /** @type {HTMLElement} */ (toasts.parentElement);
+  const seat = /** @type {HTMLElement} */ (hud.toasts.parentElement);
   const origin = seat.getBoundingClientRect();
   const shown = (/** @type {HTMLElement[]} */ ...elements) =>
     elements
@@ -596,12 +597,20 @@ function placeMessages() {
         top: box.top - origin.top,
         bottom: box.bottom - origin.top,
       }));
-  const mirror = shown(mirrorL)[0] ?? null;
-  const warning = messagesCorner(shown(sae, departures), mirror, S.touch.gap);
+  const header = /** @type {HTMLElement} */ (seat.querySelector('.syn'));
+  const panels = [hud.sae, hud.departures, hud.mirrorC, header];
+  const mirror = shown(hud.mirrorL)[0] ?? null;
+  const warning = messagesCorner(shown(...panels), mirror, S.touch.gap);
+  const list = messagesCorner(shown(...panels, hud.offroute), mirror, S.touch.gap);
   seat.style.setProperty('--messages-x', `${warning.x}px`);
   seat.style.setProperty('--off-route-y', `${warning.y}px`);
-  const list = messagesCorner(shown(sae, departures, offroute), mirror, S.touch.gap);
   seat.style.setProperty('--messages-y', `${list.y}px`);
+}
+// a panel that shows, hides or grows moves the messages, even one already on screen
+for (const { hud } of players) {
+  const observer = new ResizeObserver(() => placeMessages(hud));
+  for (const panel of [hud.sae, hud.departures, hud.offroute, hud.mirrorL, hud.mirrorC])
+    observer.observe(panel);
 }
 
 /**
@@ -2698,11 +2707,7 @@ function followService(dt) {
   player.progress = n.s;
   // a tram cannot leave its track, which runs on behind the start of the route where its service starts
   player.offT = !player.isTram && n.d > G.offRouteDistance ? player.offT + dt : 0;
-  const onRoute = player.offT < G.offRouteDelay;
-  if (player.hud.offroute.hidden !== onRoute) {
-    player.hud.offroute.hidden = onRoute;
-    placeMessages();
-  }
+  player.hud.offroute.hidden = player.offT < G.offRouteDelay;
 
   // stop service: the front door (front right of the bus) at the stop, doors open long enough; the first
   // door of a tram on the platform side, anywhere near its place (#139)
@@ -3120,7 +3125,6 @@ function renderView(dt, rect) {
   else if (inside) insideCamera(dt, inside);
   else followCamera(dt, m, sh);
   for (const one of drivers) one.bus.interior.visible = one === player && inside !== null;
-  const cabinChanged = player.frame.classList.contains('cabin') !== (inside === 'cabin');
   player.frame.classList.toggle('cabin', inside === 'cabin');
   // the pedestrian's camera stands close to it, and to the walls behind it (#205)
   const fov = walkView
@@ -3199,8 +3203,6 @@ function renderView(dt, rect) {
     placeFrame(player.hud.mirrorR, rects.right);
     placeFrame(player.hud.mirrorC, rects.inside);
   }
-  // the left mirror, which the messages keep clear of, came or went
-  if (cabinChanged) placeMessages();
 }
 
 /**
