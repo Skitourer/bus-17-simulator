@@ -1,9 +1,10 @@
 // @ts-check
 /**
  * Riding a bus or a tram as a passenger (#205): the pedestrian stands by a door of a vehicle at a stop, which
- * waits for them a little, boards, rides, requests the stop, gets off at the next stop (at any platform on a
- * tram), and is put off at the terminus when the service ends. Pure logic, no Three.js; the vehicles are those
- * of the fleets (fleet.js), read again at every update because `Fleet.update` recreates them at each step.
+ * waits for them a little, boards, rides, requests the stop of a bus, gets off at the next stop (a tram has no
+ * stop request: it serves every stop and the passenger gets off at any of them), and is put off at the
+ * terminus when the service ends. Pure logic, no Three.js; the vehicles are those of the fleets (fleet.js),
+ * read again at every update because `Fleet.update` recreates them at each step.
  */
 
 /** @typedef {import('../settings/settings.js').Settings['ride']} RideSettings */
@@ -152,9 +153,9 @@ export function alightPoint(fleet, vehicle, side, free, params) {
 /**
  * @typedef {object} RideInput what the pedestrian does in an update
  * @property {Point} pos where the pedestrian stands while walking (m)
- * @property {boolean} action the context action was pressed: board, alight from a tram at a platform, or else
- * request the stop
- * @property {boolean} request the dedicated "stop requested" button was pressed
+ * @property {boolean} action the context action was pressed: board, alight from a tram at a platform, request
+ * the stop on a bus
+ * @property {boolean} request the dedicated "stop requested" button was pressed (nothing on a tram)
  */
 
 /**
@@ -269,7 +270,7 @@ export class Ride {
   }
 
   /**
-   * On board: request the stop, get off at the stop requested (at any platform of a tram with the action),
+   * On board: request the stop of a bus and get off there, or get off a tram at any platform with the action,
    * put off at the terminus or once the service has gone.
    * @param {number} now @param {RideInput} input @param {readonly RideFleet[]} fleets
    * @param {(x: number, y: number) => boolean} free @returns {RideEvent[]}
@@ -287,8 +288,9 @@ export class Ride {
       return this.alight(now, fleet, vehicle, free, 'terminus');
     if (stop >= 0 && this.phase === 'stopRequested' && stop >= this.requested)
       return this.alight(now, fleet, vehicle, free, 'alight');
-    if (input.action && stop >= 0 && fleet.kind === 'tram')
-      return this.alight(now, fleet, vehicle, free, 'alight');
+    // a tram has no stop request: it serves every stop
+    if (fleet.kind === 'tram')
+      return input.action && stop >= 0 ? this.alight(now, fleet, vehicle, free, 'alight') : [];
     if (!(input.request || input.action) || this.phase === 'stopRequested') return [];
     const next = nextStopOf(direction, vehicle.s, this.p.stopTolerance);
     if (next < 0) return [];

@@ -225,11 +225,12 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
 - Voyager comme passager : un bus ou un tram à l'arrêt attend jusqu'à `ride.holdTime` le piéton à l'une
   de ses portes ; « Monter » (Espace, A de la manette, le gros bouton sur téléphone) le fait monter. À bord,
   la caméra reste derrière le véhicule, le pupitre montre son prochain arrêt, la distance, l'heure et
-  l'écart à l'horaire, le bandeau ses arrêts, et le prochain arrêt est annoncé à mi-chemin. La demande
+  l'écart à l'horaire, le bandeau ses arrêts, et le prochain arrêt est annoncé à mi-chemin. En bus, la demande
   d'arrêt (B, X de la manette, modifiables dans les réglages ; le bouton « Arrêt demandé » sur téléphone ; une fois par arrêt) fait sonner
-  la cloche et allume le voyant ; le passager descend au prochain arrêt. En tram, « Descendre » fait
-  descendre à n'importe quel quai. Au terminus, tout le monde descend. Le passager est déposé à côté des
-  portes, jamais sur une voie de tram.
+  la cloche et allume le voyant ; le passager descend au prochain arrêt. Un tram n'a pas de
+  demande d'arrêt (ni bouton, ni touche, ni cloche, ni voyant) : « Descendre » fait descendre à n'importe quel
+  quai. Trams et bus desservent tous leurs arrêts, même en retard (`fleet.lateDwellTime`). Au terminus, tout le
+  monde descend. Le passager est déposé à côté des portes, jamais sur une voie de tram.
 - À venir : la vue assise à bord.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)

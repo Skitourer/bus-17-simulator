@@ -2249,13 +2249,14 @@ function passengerHud() {
 
 /**
  * The action at hand, as a prompt with its key, or as the touch buttons: board the vehicle waiting at the
- * door, get off a tram at a platform, request the stop on board.
+ * door, get off a tram at a platform, request the stop on board a bus (a tram has no stop request).
  * @param {ReturnType<typeof rideVehicle>} at
  */
 function showRideAction(at) {
+  const onTram = at?.owner.kind === 'tram';
   const atPlatform =
     at !== null &&
-    at.owner.kind === 'tram' &&
+    onTram &&
     at.vehicle.dwelling &&
     stopAt(at.direction, at.vehicle.s, S.ride.stopTolerance) >= 0;
   const what =
@@ -2263,7 +2264,7 @@ function showRideAction(at) {
       ? 'board'
       : aboard() && atPlatform
         ? 'alight'
-        : ride.phase === 'onBoard'
+        : ride.phase === 'onBoard' && !onTram
           ? 'request'
           : null;
   const pad = [...padOwners.values()].includes(players.indexOf(player));
@@ -2275,13 +2276,13 @@ function showRideAction(at) {
   const request = /** @type {HTMLElement} */ (document.querySelector('#touch [data-action=stopRequest]'));
   action.hidden = what !== 'board' && what !== 'alight';
   if (!action.hidden) action.textContent = t(what === 'board' ? 'touch.board' : 'touch.alight');
-  request.hidden = !aboard();
+  request.hidden = !aboard() || onTram;
   request.classList.toggle('lit', ride.phase === 'stopRequested');
 }
 
 /**
  * The SAE of the vehicle ridden, as its passengers see it: the next stop, the distance to it, its time and
- * the gap to the timetable, the stop request lamp, the route strip.
+ * the gap to the timetable, the stop request lamp of a bus, the route strip.
  * @param {NonNullable<ReturnType<typeof rideVehicle>>} at
  */
 function passengerSae(at) {
@@ -2289,6 +2290,7 @@ function passengerSae(at) {
   const hud = player.hud;
   const stops = direction.track.stops;
   const leg = rideLeg(direction, vehicle.s, S.ride.stopTolerance);
+  hud.saeAlight.hidden = at.owner.kind === 'tram';
   hud.saeAlight.classList.toggle('on', ride.phase === 'stopRequested');
   if (leg) {
     const stop = stops[leg.next];
@@ -4308,7 +4310,7 @@ function showRanking() {
  */
 function runAction(action, repeat) {
   if (player.isWalker && !WALK_ACTIONS.includes(action)) return false;
-  // the pedestrian's action boards, or gets off a tram; the stop request rings on board (#205)
+  // the pedestrian's action boards, or gets off a tram; the stop request rings on board a bus (#205)
   if (player.isWalker && (action === 'doors' || action === 'stopRequest')) {
     if (!repeat) rideAsked[action === 'doors' ? 'action' : 'request'] = true;
     return true;
