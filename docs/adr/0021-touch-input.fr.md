@@ -1,6 +1,6 @@
 # ADR 0021 : Commandes tactiles à côté du clavier et de la manette
 
-_[English](0021-touch-input.md)_ · Statut : acceptée · Date : 2026-12-20 · Modifiée : 2026-12-21 (le manipulateur du tram revient au neutre ; la disposition à pied), 2026-12-23 (le bouton du bus coincé)
+_[English](0021-touch-input.md)_ · Statut : acceptée · Date : 2026-12-20 · Modifiée : 2026-12-21 (le manipulateur du tram revient au neutre ; la disposition à pied), 2026-12-23 (le bouton du bus coincé ; pas de rétroviseur intérieur)
 
 ## Contexte
 
@@ -55,8 +55,10 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
   comme sur PC ; c'est la vue conducteur qui est recadrée (`camera.cabin` et `camera.tramCabin`,
   valeurs `compact*`) : l'œil plus près du pare-brise et un peu plus incliné vers le bas, le champ de
   vision réglé en largeur (jamais plus haut que sur PC), pour que la route remplisse le milieu et que
-  le toit, le bandeau et les montants ne fassent qu'encadrer les bords. Les rétroviseurs et le bouton
-  de retour à la vue sont placés à l'écart des boutons tactiles.
+  le toit, le bandeau et les montants ne fassent qu'encadrer les bords. Les rétroviseurs
+  extérieurs tiennent entre le panneau du prochain arrêt et les boutons tactiles, et le rétroviseur
+  intérieur du bus n'est pas affiché (choix du propriétaire, 2026-12-23). Le bouton de retour à la vue est
+  à l'écart de tout cela.
 - Rejeté : masquer le haut de la cabine et les montants sur téléphone (essayé d'abord) : le
   propriétaire avait l'impression de conduire une décapotable.
 - Tailles, zone morte et course dans `game.json` (`touch`, et `tramLever` pour le manipulateur), textes

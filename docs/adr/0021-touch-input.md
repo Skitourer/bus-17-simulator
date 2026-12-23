@@ -1,6 +1,6 @@
 # ADR 0021: Touch input beside the keyboard and the gamepad
 
-_[Français](0021-touch-input.fr.md)_ · Status: accepted · Date: 2026-12-20 · Amended: 2026-12-21 (the tram lever springs back; the walking layout), 2026-12-23 (the button of a stuck bus)
+_[Français](0021-touch-input.fr.md)_ · Status: accepted · Date: 2026-12-20 · Amended: 2026-12-21 (the tram lever springs back; the walking layout), 2026-12-23 (the button of a stuck bus; no interior mirror)
 
 ## Context
 
@@ -50,8 +50,9 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
   button. The bus and tram cabs stay whole, as on a PC; the driver's view is framed again instead
   (`camera.cabin` and `camera.tramCabin`, `compact*` values): the eye nearer the windscreen and
   pitched a little lower, the field of view set across the screen (never taller than on a PC), so that
-  the road fills the middle and the roof, header and pillars only frame the edges. The mirrors and the
-  button that brings the view back are placed clear of the touch buttons.
+  the road fills the middle and the roof, header and pillars only frame the edges. The exterior
+  mirrors sit between the next-stop panel and the touch buttons, and the interior mirror of the bus is left
+  out (owner's choice, 2026-12-23). The button that brings the view back is clear of them all.
 - Rejected: hiding the top of the cab and the pillars on a phone (tried first): the owner found it felt
   like driving a convertible.
 - Sizes, dead zone and travel in `game.json` (`touch`, and `tramLever` for the lever), texts in `fr.json`
