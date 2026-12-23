@@ -182,12 +182,14 @@ export class RideInside {
   /**
    * @param {Settings} S @param {THREE.Scene} scene @param {import('./tram3d.js').TramBus} tram
    * @param {Surface} surface drawn surface nearest to an altitude
+   * @param {Surface} railSurface the same under a tram, which stays on its track
    */
-  constructor(S, scene, tram, surface) {
+  constructor(S, scene, tram, surface, railSurface) {
     this.S = S;
     this.scene = scene;
     this.tram = tram;
     this.surface = surface;
+    this.railSurface = railSurface;
     this.p = S.ride.inside;
     this.plans = { bus: busPlan(S.bus), tram: tramPlan(S.tramCar, tram.tram) };
     /** rooms and open trams made so far, by kind and line @type {Map<string, {room: Room, outside: ReturnType<typeof makeOtherTram> | null}>} */
@@ -298,7 +300,7 @@ export class RideInside {
       const { modules } = this.tram.tram;
       this.zRef = vehicle.z;
       const poses = modulePoses(track, vehicle.s, this.tram.tram);
-      this.frames = tramFrames(poses, modules, this.zRef, this.surface);
+      this.frames = tramFrames(poses, modules, this.zRef, this.railSurface);
     } else {
       // a bus keeps to the road it was on last, as the other buses are drawn (#147)
       this.frames = busFrames(vehicle, this.S.bus, this.zRef, this.surface);
@@ -350,7 +352,7 @@ export class RideInside {
     room.place(this.frames, this.openSide);
     room.drawPeople(this.ride.crowd, this.frames, this.S);
     room.setNight(light?.night ?? 0, this.p.nightLight, light?.billboard ?? [1, 1, 1]);
-    outside?.place(this.frames, (x, y) => this.surface(x, y, this.zRef));
+    outside?.place(this.frames, (x, y) => this.railSurface(x, y, this.zRef));
     return room.group;
   }
 

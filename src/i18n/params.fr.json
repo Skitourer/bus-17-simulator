@@ -396,6 +396,7 @@
   "world.railPostSpacing": "Distance entre deux poteaux de la glissière métallique.",
   "world.deckCatch": "Un bus plus proche que cela de la hauteur d'un tablier de pont roule sur le tablier ; plus bas, il passe dessous.",
   "world.deckMargin": "L'eau n'arrête pas un bus jusqu'à cette distance au-delà des côtés et des extrémités d'un tablier de pont : les tabliers OSM sont aussi étroits que la chaussée, les berges sont de biais aux extrémités des ponts et le bus dérive dans sa voie (3 m permettent au pilote automatique de franchir les deux ponts du tracé).",
+  "world.terraceBlend": "Des terrasses de route qui se chevauchent à moins que cela en hauteur ne font qu'un pour une voie de tram, qui passe de l'une à l'autre sans marche ; plus loin, ce sont deux routes l'une au-dessus de l'autre.",
   "world.kerbSearch": "Un arrêt cherche la bordure jusqu'à cette distance à droite de l'axe du tracé (la rue la plus large du tracé la place à 7.3 m, à Verdun – Préfecture) ; au-delà, il garde sa position GTFS.",
   "world.stopMerge": "Un arrêt d'un autre tracé de la ligne (l'autre sens) a son propre abri, sauf s'il y en a déjà un aussi près (les services partiels partagent les arrêts de leur sens).",
   "world.shelterSetback": "Distance de la bordure au milieu de l'abri : son toit de 2 m de profondeur reste alors au-dessus du trottoir de 2.5 m et ne gêne pas un bus le long de la bordure.",

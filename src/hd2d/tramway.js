@@ -48,7 +48,7 @@ export function worldPoints(flat, ox, oy) {
 
 /**
  * The tram tracks, platforms and poles of tiles, as one mesh of vertex colours.
- * @param {{h: (x: number, y: number) => number, deckAt: (x: number, y: number) => number | null}} ground drawn
+ * @param {{h: (x: number, y: number) => number, trackHeight: (x: number, y: number) => number, deckAt: (x: number, y: number) => number | null}} ground drawn
  * ground heights and bridge decks
  * @param {{origin: number[], rails: number[][], bridgeRails: number[][], platforms: number[][], poles: number[][]}[]} tiles
  * @param {import('../settings/settings.js').Settings['trams']} trams
@@ -74,6 +74,7 @@ export function tramway(ground, tiles, trams, lift) {
   /** height of the ground, or of the deck for the tracks on bridges (#155) */
   let base = (/** @type {number} */ x, /** @type {number} */ y) => ground.h(x, y);
   const onGround = base;
+  const onTrack = (/** @type {number} */ x, /** @type {number} */ y) => ground.trackHeight(x, y);
   const onDeck = (/** @type {number} */ x, /** @type {number} */ y) => ground.deckAt(x, y) ?? ground.h(x, y);
   /** @param {number} x @param {number} y @param {number} up */
   const at = (x, y, up) => [x, base(x, y) + up, -y];
@@ -93,7 +94,7 @@ export function tramway(ground, tiles, trams, lift) {
       ...tile.rails.map((r) => /** @type {[number[], boolean]} */ ([r, false])),
       ...tile.bridgeRails.map((r) => /** @type {[number[], boolean]} */ ([r, true])),
     ]) {
-      base = deck ? onDeck : onGround;
+      base = deck ? onDeck : onTrack;
       const axis = densify(worldPoints(flat, ox, oy), trams.railSampleStep);
       const half = trams.trackBedWidth / 2;
       band(offsetLine(axis, half), offsetLine(axis, -half), lift, bed);
