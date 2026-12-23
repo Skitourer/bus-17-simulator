@@ -183,7 +183,7 @@ function mansion(ground, m, p) {
         p,
       ),
     );
-  group.add(...porchMeshes(m.porches ?? [], v, p));
+  if (m.porches?.length) group.add(...porchMeshes(m.porches, v, p));
   for (const a of m.apses ?? []) group.add(apse(a, base, v, slate, p));
   group.add(textured(dormerFronts, dormerDrawing(windows)));
   if (m.front) group.add(...frontispiece(m.front, base, v, stone, p));
