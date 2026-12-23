@@ -2,12 +2,15 @@
 /**
  * Mansions drawn by hand (#298), from the `mansions` of data/grenoble/landmarks.json: the Hôtel de
  * Lesdiguières (1602), the Hôtel de préfecture de l'Isère (1866), the former bishop's palace, the Musée de
- * l'Ancien Évêché, and the Musée-bibliothèque (1870). Walls on the whole outline and round its courts, each part
+ * l'Ancien Évêché, the Musée-bibliothèque (1870) and the Monastère de Sainte-Marie-d'en-Haut (1619), on its
+ * terraces up the hillside. Walls on the whole outline and round its courts, each part
  * up to the eaves of its wing with a bay of windows on one to three storeys over a plinth: render with
  * shutters, or ashlar between pilasters under the bands of the storeys (the museum's on one or two storeys over
  * a tall plinth); or on one to four storeys over a banded ground floor, render with framed windows; the slopes of the hipped roofs of its wings, of slate (of canal tiles over rusticated walls), cut
  * at the outline by the build, and the walls closing them where they are cut above the eaves; dormers with a
- * pediment along the facades;
+ * pediment along the facades; walls of render with shutters over a plinth of grey stone under flat tiles on
+ * up to five storeys, each wing from the terrace it stands on, the plinth down to the lowest ground; bell-cotes
+ * hung with slate with arched openings under a slate spire on the ridges;
  * a frontispiece of dressed stone with its arched doors, balcony and carved band, under a dormer with a
  * clock; round towers of two stones under a slate cone.
  */
@@ -20,12 +23,13 @@ import { insideRings } from './ground.js';
 
 /**
  * @typedef {object} MansionData
- * @property {string} name @property {'render' | 'ashlar' | 'rusticated' | 'museum'} facade the drawing of the walls
- *   and the cover of the roofs
+ * @property {string} name @property {'render' | 'ashlar' | 'rusticated' | 'museum' | 'convent'} facade the drawing
+ *   of the walls and the cover of the roofs
  * @property {number[][]} outline [x, y] (m)
- * @property {{eave: number, storeys: number, along: number, line: number[][]}[]} walls the outline in parts
- *   from its first corner, each up to the eaves of its wing (m) with its rows of windows; the length of the
- *   outline before it, so that the bays run on from part to part
+ * @property {{eave: number, storeys: number, along: number, line: number[][], floor?: number}[]} walls the
+ *   outline in parts from its first corner, each up to the eaves of its wing (m) with its rows of windows; the
+ *   length of the outline before it, so that the bays run on from part to part; the terrace its storeys start
+ *   from on a hillside (m, default 0: the lowest ground)
  * @property {{eave: number, ring: number[][], holes: number[][][]}[]} tops the flat tops of the parts of the
  *   walls, the courts left open
  * @property {number[][][]} roofs planar slopes, [[x, y, z], ...] (m)
@@ -38,6 +42,9 @@ import { insideRings } from './ground.js';
  *   the foot of its clock on the facade
  * @property {{centre: number[], radius: number, base: number, wall: number, top: number}[]} towers round
  *   towers: the top of the base of other stone, of the walls and of the cone (m)
+ * @property {{centre: number[], sides: number, radius: number, foot: number, wall: number, top: number}[]}
+ *   [lanterns] bell-cotes on the ridges: the foot of their walls under the slopes, the top of the walls and
+ *   of the spire (m)
  */
 
 /**
@@ -97,11 +104,12 @@ function mansion(ground, m, p) {
   // the walls, a bay of the drawing repeated along each part: one mesh for each height and rows of windows
   const look = facadeLook(m.facade, p);
   const bay = look.bay;
-  /** @type {Map<string, {eave: number, storeys: number, P: number[], U: number[]}>} */ const walls =
-    new Map();
+  /** @type {Map<string, {eave: number, storeys: number, floor: number, P: number[], U: number[]}>} */
+  const walls = new Map();
   for (const wall of m.walls) {
-    const key = `${wall.eave}/${wall.storeys}`;
-    if (!walls.has(key)) walls.set(key, { eave: wall.eave, storeys: wall.storeys, P: [], U: [] });
+    const floor = wall.floor ?? 0;
+    const key = `${wall.eave}/${wall.storeys}/${floor}`;
+    if (!walls.has(key)) walls.set(key, { eave: wall.eave, storeys: wall.storeys, floor, P: [], U: [] });
     const mesh = /** @type {{P: number[], U: number[]}} */ (walls.get(key));
     const lengths = runningLengths(wall.line);
     for (let k = 0; k + 1 < wall.line.length; k++) {
@@ -140,10 +148,14 @@ function mansion(ground, m, p) {
 
   const group = new THREE.Group();
   for (const w of walls.values())
-    group.add(textured(w, wallDrawing(m.facade, w.eave - base, -base, w.storeys, p), true));
+    group.add(textured(w, wallDrawing(m.facade, w.eave - base, w.floor - base, w.storeys, p), true));
   group.add(textured(dormerFronts, dormerDrawing(p)));
   if (m.front) group.add(...frontispiece(m.front, base, v, stone, p));
   for (const t of m.towers) group.add(tower(t, base, v, slate, p));
+  // the spires of the bell-cotes stay slate over roofs of tiles
+  /** @type {number[]} */ const spires = [];
+  for (const l of m.lanterns ?? []) group.add(lantern(l, v, spires, p));
+  if (spires.length) group.add(lambert(spires, p.slateColor, true));
   group.add(lambert(slate, look.roof, true), lambert(render, look.plain, true));
   if (stone.length) group.add(lambert(stone, p.stoneColor, true));
   return group;
@@ -159,6 +171,8 @@ function facadeLook(facade, p) {
   if (facade === 'museum') return { bay: p.museum.bayLength, plain: p.museum.wallColor, roof: p.slateColor };
   if (facade === 'rusticated')
     return { bay: p.rusticated.bayLength, plain: p.rusticated.wallColor, roof: p.rusticated.roofColor };
+  if (facade === 'convent')
+    return { bay: p.convent.bayLength, plain: p.convent.renderColor, roof: p.convent.roofColor };
   return { bay: p.bayLength, plain: p.renderColor, roof: p.slateColor };
 }
 
@@ -275,20 +289,44 @@ function frontispiece(f, base, v, stone, p) {
  * @param {(x: number, y: number, z: number) => number[]} v @param {number[]} slate @param {MansionSettings} p
  */
 function tower(t, base, v, slate, p) {
-  const n = p.towerSegments;
+  const walls = roundWalls(t, p.towerSegments, base, p.towerOverhang, v, slate, p);
+  for (let k = 0; k < walls.U.length; k += 2) walls.U[k] /= p.towerSegments;
+  return textured(walls, towerDrawing(2 * Math.PI * t.radius, t, base, p));
+}
+
+/**
+ * A bell-cote on a ridge: its walls hung with slate, an arched opening on each side, drawn once a side, and
+ * its slate spire with a finial (added to `spires`).
+ * @param {NonNullable<MansionData['lanterns']>[number]} l
+ * @param {(x: number, y: number, z: number) => number[]} v @param {number[]} spires @param {MansionSettings} p
+ */
+function lantern(l, v, spires, p) {
+  const walls = roundWalls(l, l.sides, l.foot, p.convent.lanternOverhang, v, spires, p);
+  const side = 2 * l.radius * Math.sin(Math.PI / l.sides);
+  return textured(walls, lanternDrawing(side, l.wall - l.foot, p), true);
+}
+
+/**
+ * The walls of `n` faces round a centre from `foot` to `t.wall`, u counting the faces; their roof of `n`
+ * slopes, out `overhang` past them, up to `t.top`, and the finial over it (added to `slate`).
+ * @param {{centre: number[], radius: number, wall: number, top: number}} t @param {number} n @param {number} foot
+ * @param {number} overhang @param {(x: number, y: number, z: number) => number[]} v @param {number[]} slate
+ * @param {MansionSettings} p
+ */
+function roundWalls(t, n, foot, overhang, v, slate, p) {
   const [cx, cy] = t.centre;
   /** @type {{P: number[], U: number[]}} */ const walls = { P: [], U: [] };
   const around = (/** @type {number} */ k, /** @type {number} */ r) => {
     const a = (k / n) * 2 * Math.PI;
     return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
   };
-  const o = p.towerOverhang,
+  const o = overhang,
     eaves = t.wall - (o * (t.top - t.wall)) / t.radius;
   for (let k = 0; k < n; k++) {
     const [x0, y0] = around(k, t.radius),
       [x1, y1] = around(k + 1, t.radius);
-    quad(walls.P, [v(x0, y0, base), v(x1, y1, base), v(x1, y1, t.wall), v(x0, y0, t.wall)]);
-    walls.U.push(k / n, 0, (k + 1) / n, 0, (k + 1) / n, 1, k / n, 0, (k + 1) / n, 1, k / n, 1);
+    quad(walls.P, [v(x0, y0, foot), v(x1, y1, foot), v(x1, y1, t.wall), v(x0, y0, t.wall)]);
+    walls.U.push(k, 0, k + 1, 0, k + 1, 1, k, 0, k + 1, 1, k, 1);
     const [e0, f0] = around(k, t.radius + o),
       [e1, f1] = around(k + 1, t.radius + o);
     slate.push(...v(e0, f0, eaves), ...v(e1, f1, eaves), ...v(cx, cy, t.top));
@@ -306,33 +344,39 @@ function tower(t, base, v, slate, p) {
       [x1, y1] = ring[(k + 1) % 4];
     slate.push(...v(x0, y0, t.top - 0.5), ...v(x1, y1, t.top - 0.5), ...v(cx, cy, t.top + p.finialHeight));
   }
-  return textured(walls, towerDrawing(2 * Math.PI * t.radius, t, base, p));
+  return walls;
 }
+
+/**
+ * The colours and sizes of render walls with shutters: the mansion's own, or a group of its settings.
+ * @typedef {Pick<MansionSettings, 'bayLength' | 'renderColor' | 'plinthColor' | 'plinthHeight' | 'stoneColor' |
+ *   'shutterColor' | 'slatColor' | 'corniceHeight' | 'windowWidth' | 'shutterWidth' | 'frame'>} RenderLook
+ */
 
 /**
  * A window with its stone frame between two shutters, its sill at y.
  * @param {CanvasRenderingContext2D} g @param {number} x middle @param {number} y @param {number} height
- * @param {MansionSettings} p
+ * @param {RenderLook} r @param {MansionSettings} p
  */
-function shutteredWindow(g, x, y, height, p) {
-  const half = p.windowWidth / 2;
-  g.fillStyle = p.shutterColor;
-  g.fillRect(x - half - p.shutterWidth, y, p.shutterWidth, height);
-  g.fillRect(x + half, y, p.shutterWidth, height);
+function shutteredWindow(g, x, y, height, r, p) {
+  const half = r.windowWidth / 2;
+  g.fillStyle = r.shutterColor;
+  g.fillRect(x - half - r.shutterWidth, y, r.shutterWidth, height);
+  g.fillRect(x + half, y, r.shutterWidth, height);
   // the slats of the shutters, a shadow every few texels
-  g.fillStyle = p.slatColor;
+  g.fillStyle = r.slatColor;
   for (let z = y; z < y + height; z += p.texel * 3) {
-    g.fillRect(x - half - p.shutterWidth, z, p.shutterWidth, p.texel);
-    g.fillRect(x + half, z, p.shutterWidth, p.texel);
+    g.fillRect(x - half - r.shutterWidth, z, r.shutterWidth, p.texel);
+    g.fillRect(x + half, z, r.shutterWidth, p.texel);
   }
-  g.fillStyle = p.stoneColor;
-  g.fillRect(x - half, y - p.frame, p.windowWidth, height + 2 * p.frame);
+  g.fillStyle = r.stoneColor;
+  g.fillRect(x - half, y - r.frame, r.windowWidth, height + 2 * r.frame);
   g.fillStyle = p.windowColor;
-  g.fillRect(x - half + p.frame, y, p.windowWidth - 2 * p.frame, height);
+  g.fillRect(x - half + r.frame, y, r.windowWidth - 2 * r.frame, height);
   // the mullion and the transom of the casement
-  g.fillStyle = p.stoneColor;
+  g.fillStyle = r.stoneColor;
   g.fillRect(x - p.texel / 2, y, p.texel, height);
-  g.fillRect(x - half + p.frame, y + height * 0.7, p.windowWidth - 2 * p.frame, p.texel);
+  g.fillRect(x - half + r.frame, y + height * 0.7, r.windowWidth - 2 * r.frame, p.texel);
 }
 
 /**
@@ -345,7 +389,8 @@ function wallDrawing(facade, height, foot, count, p) {
   if (facade === 'ashlar') return ashlarDrawing(height, foot, storeyRows(p.ashlar, count), p.ashlar, p);
   if (facade === 'museum') return ashlarDrawing(height, foot, museumRows(p.museum, count), p.museum, p);
   if (facade === 'rusticated') return rusticatedDrawing(height, foot, rusticatedRows(p.rusticated, count), p);
-  return bayDrawing(height, foot, storeyRows(p, count), p);
+  if (facade === 'convent') return bayDrawing(height, foot, conventRows(p.convent, count), p.convent, p);
+  return bayDrawing(height, foot, storeyRows(p, count), p, p);
 }
 
 /**
@@ -440,18 +485,33 @@ function ashlarDrawing(height, foot, rows, a, p) {
 /**
  * A bay of the walls: render over a stone plinth, a shuttered window on each storey, the cornice.
  * @param {number} height @param {number} foot @param {number[][]} rows sill and height of the windows of
- *   each storey @param {MansionSettings} p
+ *   each storey @param {RenderLook} r @param {MansionSettings} p
  */
-function bayDrawing(height, foot, rows, p) {
-  const width = p.bayLength;
+function bayDrawing(height, foot, rows, r, p) {
+  const width = r.bayLength;
   const { c, g } = canvasOf(width, height, p.texel);
-  g.fillStyle = p.renderColor;
+  g.fillStyle = r.renderColor;
   g.fillRect(0, 0, width, height);
-  g.fillStyle = p.plinthColor;
-  g.fillRect(0, 0, width, foot + p.plinthHeight);
-  for (const [sill, tall] of rows) shutteredWindow(g, width / 2, foot + sill, tall, p);
-  g.fillStyle = p.stoneColor;
-  g.fillRect(0, height - p.corniceHeight, width, p.corniceHeight);
+  g.fillStyle = r.plinthColor;
+  g.fillRect(0, 0, width, foot + r.plinthHeight);
+  for (const [sill, tall] of rows) shutteredWindow(g, width / 2, foot + sill, tall, r, p);
+  g.fillStyle = r.stoneColor;
+  g.fillRect(0, height - r.corniceHeight, width, r.corniceHeight);
+  return c;
+}
+
+/**
+ * A side of a bell-cote, `height` from the foot of its walls under the roof: hung with slate, an arched
+ * opening under its spire.
+ * @param {number} width @param {number} height @param {MansionSettings} p
+ */
+function lanternDrawing(width, height, p) {
+  const r = p.convent;
+  const { c, g } = canvasOf(width, height, p.texel);
+  g.fillStyle = p.slateColor;
+  g.fillRect(0, 0, width, height);
+  const feet = height - r.lanternArchTop - r.lanternArchHeight;
+  archedOpening(g, width / 2, feet, r.lanternArchWidth, r.lanternArchHeight, p.windowColor, 0, p.slateColor);
   return c;
 }
 
@@ -512,6 +572,18 @@ export function museumRows(m, count) {
   ];
   if (count < 1 || count > rows.length) throw new Error(`museum walls of ${count} storeys`);
   return rows.slice(0, count);
+}
+
+/**
+ * The sill and the height of the windows of each storey of the convent's walls, from its floor up: storeys of
+ * one height, a window of one size on each (#298).
+ * @param {Pick<MansionSettings['convent'], 'sill' | 'storeyHeight' | 'windowHeight'>} c
+ * @param {number} count 1 to 5
+ * @returns {number[][]}
+ */
+export function conventRows(c, count) {
+  if (count < 1 || count > 5) throw new Error(`convent walls of ${count} storeys`);
+  return Array.from({ length: count }, (_, k) => [c.sill + k * c.storeyHeight, c.windowHeight]);
 }
 
 /**

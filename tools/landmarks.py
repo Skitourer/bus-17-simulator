@@ -894,7 +894,8 @@ class Wing:
     at both ends (m), to run into the roof of a neighbouring wing. The roof rises from its `eave` (None: the
     eaves of the mansion) to `ridge`, over walls of `storeys` rows of windows (1 to 3, 4 on rusticated walls:
     FACADE_STOREYS), and `dormers` stand evenly along the span on its facade slope, where the facade is a
-    wall of the outline (m)."""
+    wall of the outline (m). On a hillside its storeys start from its `floor`, the terrace it stands on over
+    the lowest ground of the outline (m): its walls go on down to that ground as a plinth."""
 
     face: tuple[int, int]
     depth: float
@@ -904,6 +905,7 @@ class Wing:
     dormers: int = 0
     eave: float | None = None
     storeys: int = 3
+    floor: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -930,6 +932,20 @@ class Frontispiece:
 
 
 @dataclass(frozen=True)
+class Lantern:
+    """A bell-cote on the ridge of the wing `wing` (its index in the mansion), `along` its face from the first
+    node (m): `sides` faces of `radius`, open walls up to `wall` over the ridge, a slate spire up to `top`
+    over it (m)."""
+
+    wing: int
+    along: float
+    sides: int
+    radius: float
+    wall: float
+    top: float
+
+
+@dataclass(frozen=True)
 class Mansion:
     """A mansion drawn by hand: walls on the whole OSM outline, each part up to the eaves of its wing (`eave`
     by default), its wings under hipped roofs that stay inside the outline (out to the eaves, never over a
@@ -943,6 +959,7 @@ class Mansion:
     towers: tuple[RoundTower, ...] = ()
     frontispiece: Frontispiece | None = None
     facade: str = 'render'  # the drawing of its walls and roofs: a key of FACADE_STOREYS
+    lanterns: tuple[Lantern, ...] = ()
 
 
 # The Hôtel de Lesdiguières, begun in 1602 by Pierre La Cuisse for François de Bonne, duc de Lesdiguières,
@@ -1065,9 +1082,54 @@ MUSEE_BIBLIOTHEQUE = Mansion(
     ),
     facade='museum',
 )
-MANSIONS = (HOTEL_DE_LESDIGUIERES, PREFECTURE_DE_L_ISERE, ANCIEN_EVECHE, MUSEE_BIBLIOTHEQUE)
-# the rows of windows each drawing of the walls has (mansion.js, storeyRows, rusticatedRows and museumRows)
-FACADE_STOREYS = {'render': (1, 2, 3), 'ashlar': (1, 2, 3), 'rusticated': (1, 2, 3, 4), 'museum': (1, 2)}
+# The convent of the Visitation founded in 1619 up the hillside of the Bastille, over the quai Perrière and
+# the Isère; the Musée dauphinois since 1968 (Wikipédia FR, Musée dauphinois). OSM relation 1102624: one outer
+# way round its court, its wings on terraces up to 22.1 m over the montée Chalemont (the lowest ground of the
+# outline, 239.9 m in the RGE ALTI of the game). BD TOPO covers it with one block of 2451 m2, 18.5 m high from
+# 246.7 m, its lowest roof at 265.2 m. The south range over the montée (from node 822175759 to node 822175720,
+# 12 m deep) has its eaves at 24.1 m over the lowest ground (264.0 m, just under that roof), five rows of
+# windows from its terrace at 4.6 m, and the hexagonal bell-cote on its ridge, hung with slate, open arches
+# under a slate spire, as on Wikimedia Commons, File:Musée_Dauphinois_-_Grenoble.JPG (Milky, FAL) and
+# File:Extérieur_du_Musée_dauphinois.jpg (Jack Trebor Prod, GFDL). The west end (822175821 to 822175869) steps
+# down the montée to 17.8 m, the low east wing along it (822175777 to 822175792) to 13 m. The ranges up the
+# slope (the west range from 822175864, the north range from 822175851, the east range from 12818799341) stand
+# on terraces at 14.4 to 22.1 m; their eaves at 32.1 m (272.0 m) are estimated two storeys over the south
+# range's, as they rise over it seen from the quai on File:Musée_dauphinois.jpg and
+# File:Musée_dauphinois02.jpg (simdaperce, CC BY-SA 3.0). Render walls with dark shutters on
+# File:Musée_dauphinois_2.jpg (Exilexi, CC BY 4.0); tiles, flat in the court, from above on
+# File:Musée_Dauphinois_(Grenoble).jpg (Jean-Paul Corlin, CC BY-SA 4.0). The dormers of the court are not
+# drawn.
+SAINTE_MARIE_D_EN_HAUT = Mansion(
+    "Monastère de Sainte-Marie-d'en-Haut",
+    ('relation', 1102624),
+    24.1,
+    (
+        Wing((822175759, 822175720), 12.0, 26.8, storeys=5, floor=4.6),
+        Wing((822175821, 822175869), 10.0, 20.0, eave=17.8, storeys=3, floor=5.8),
+        Wing((822175864, 822175746), 9.5, 34.2, eave=32.1, storeys=4, floor=14.4),
+        Wing((822175851, 822175864), 7.6, 33.8, eave=32.1, storeys=2, floor=22.1),
+        Wing((12818799341, 822175802), 11.5, 34.7, eave=32.1, storeys=4, floor=15.0),
+        Wing((822175777, 822175792), 9.0, 15.0, eave=13.0, storeys=3, floor=0.5),
+    ),
+    facade='convent',
+    lanterns=(Lantern(0, 34.0, 6, 1.3, 3.0, 7.0),),
+)
+MANSIONS = (
+    HOTEL_DE_LESDIGUIERES,
+    PREFECTURE_DE_L_ISERE,
+    ANCIEN_EVECHE,
+    MUSEE_BIBLIOTHEQUE,
+    SAINTE_MARIE_D_EN_HAUT,
+)
+# the rows of windows each drawing of the walls has (mansion.js: storeyRows, rusticatedRows, museumRows and
+# conventRows)
+FACADE_STOREYS = {
+    'render': (1, 2, 3),
+    'ashlar': (1, 2, 3),
+    'rusticated': (1, 2, 3, 4),
+    'museum': (1, 2),
+    'convent': (1, 2, 3, 4, 5),
+}
 MANSION_OVERHANG = 0.4  # m, the eaves out of the walls (churches.eaveOverhang of game.json)
 # m, a dormer stands on the facade where the outline runs this close to it: the walls of the cadastre bend
 # by up to 0.7 m off the straight facade of a wing (Hôtel de Lesdiguières, node 713845659)
@@ -1183,7 +1245,7 @@ def neighbours_of(outline: Polygon, bd: Sequence[Footprint]) -> BaseGeometry:
     return unary_union([p for p in near if p.intersection(outline).area < p.area / 2])
 
 
-Storeys = tuple[float, int]  # the eaves of a part of the walls (m) and its rows of windows
+Storeys = tuple[float, int, float]  # the eaves of a part of the walls (m), its rows of windows, its floor (m)
 
 
 def wing_area(wing: Wing, element: dict[str, Any], to_xy: Projection) -> Polygon:
@@ -1199,7 +1261,9 @@ def wing_parts(mansion: Mansion, element: dict[str, Any], to_xy: Projection) -> 
     what no wing covers, and the bits thinner than 2 SLIVER, go to the part they share the longest border
     with (else to the nearest wing)."""
     outline = snapped(outline_of(element, to_xy))
-    wings = [((w.eave or mansion.eave, w.storeys), wing_area(w, element, to_xy)) for w in mansion.wings]
+    wings = [
+        ((w.eave or mansion.eave, w.storeys, w.floor), wing_area(w, element, to_xy)) for w in mansion.wings
+    ]
     rows = FACADE_STOREYS.get(mansion.facade)
     if rows is None:
         raise ValueError(f'{mansion.name}: no drawing of the walls "{mansion.facade}"')
@@ -1258,7 +1322,7 @@ def part_of(parts: dict[Storeys, BaseGeometry], point: Point) -> Storeys:
 def walls_of(ring: Sequence[Point], parts: dict[Storeys, BaseGeometry]) -> list[dict[str, Any]]:
     """The walls along a closed outline from its first corner, split where it passes from one part to another:
     {eave, storeys, along: the length of the outline before the wall (the windows run on from wall to wall),
-    line: [[x, y], ...]}."""
+    line: [[x, y], ...]}, and the floor of its storeys when it stands on a terrace."""
     cuts = unary_union([part.boundary for part in parts.values()])
     pieces: list[tuple[Storeys, Point, Point, float]] = []
     run = 0.0  # the length of the outline up to the end of the edge
@@ -1278,9 +1342,18 @@ def walls_of(ring: Sequence[Point], parts: dict[Storeys, BaseGeometry]) -> list[
             pieces.append((key, (a.x, a.y), (b.x, b.y), run - math.dist((round(a.x, 1), round(a.y, 1)), q)))
     out: list[dict[str, Any]] = []
     for key, a, b, along in pieces:
-        if not out or (out[-1]['eave'], out[-1]['storeys']) != key:
+        if not out or (out[-1]['eave'], out[-1]['storeys'], out[-1].get('floor', 0.0)) != key:
             start = [round(a[0], 1), round(a[1], 1)]
-            out.append({'eave': key[0], 'storeys': key[1], 'along': round(along, 3), 'line': [start]})
+            wall: dict[str, Any] = {
+                'eave': key[0],
+                'storeys': key[1],
+                'along': round(along, 3),
+                'line': [start],
+            }
+            # walls on the ground keep the record of the mansions on flat ground
+            if key[2]:
+                wall['floor'] = key[2]
+            out.append(wall)
         corner = [round(b[0], 1), round(b[1], 1)]
         if corner != out[-1]['line'][-1]:
             out[-1]['line'].append(corner)
@@ -1298,8 +1371,8 @@ def steps_of(outline: Polygon, parts: dict[Storeys, BaseGeometry]) -> list[list[
     (four corners [x, y, z], the foot first)."""
     out: list[list[list[float]]] = []
     edge = outline.boundary.buffer(0.001)
-    for (high, _), upper in parts.items():
-        for (low, _), lower in parts.items():
+    for (high, _, _), upper in parts.items():
+        for (low, _, _), lower in parts.items():
             if low >= high:
                 continue
             shared = upper.boundary.intersection(lower.buffer(0.05)).difference(edge)
@@ -1469,6 +1542,25 @@ def frontispiece_of(
     }
 
 
+def lantern_of(
+    lantern: Lantern, mansion: Mansion, element: dict[str, Any], pitch: float, to_xy: Projection
+) -> dict[str, Any]:
+    """A bell-cote on a ridge: {centre: [x, y], sides, radius, foot, wall, top}, its walls from `foot`, where
+    the slopes on both sides of the ridge pass under them, its spire up to `top` (m)."""
+    wing = mansion.wings[lantern.wing]
+    a, d, n, _ = face_frame(element, wing.face, to_xy)
+    w = wing.depth / 2
+    centre = (a[0] + d[0] * lantern.along + n[0] * w, a[1] + d[1] * lantern.along + n[1] * w)
+    return {
+        'centre': [round(centre[0], 1), round(centre[1], 1)],
+        'sides': lantern.sides,
+        'radius': lantern.radius,
+        'foot': round(wing.ridge - pitch * lantern.radius, 2),
+        'wall': wing.ridge + lantern.wall,
+        'top': wing.ridge + lantern.top,
+    }
+
+
 def mansion_record(
     mansion: Mansion, element: dict[str, Any], to_xy: Projection, bd: Sequence[Footprint]
 ) -> dict[str, Any]:
@@ -1487,7 +1579,9 @@ def mansion_record(
     ring = ring_of(walls_plan, f'{mansion.name}: the walls')
     courts = [ring_of(Polygon(court), f'{mansion.name}: a court') for court in walls_plan.interiors]
     tops = [
-        top_of(piece, eave, mansion.name) for (eave, _), part in parts.items() for piece in polygons_of(part)
+        top_of(piece, eave, mansion.name)
+        for (eave, _, _), part in parts.items()
+        for piece in polygons_of(part)
     ]
     record: dict[str, Any] = {
         'name': mansion.name,
@@ -1520,6 +1614,11 @@ def mansion_record(
 
         walls = (outline, front)
         record['dormers'] += dormers_of(wing, element, pitch, walls, (eave, heights), to_xy)
+    # only a mansion with bell-cotes has the key: the others keep their record
+    if mansion.lanterns:
+        record['lanterns'] = [
+            lantern_of(c, mansion, element, roofs[c.wing][2], to_xy) for c in mansion.lanterns
+        ]
     return record
 
 
