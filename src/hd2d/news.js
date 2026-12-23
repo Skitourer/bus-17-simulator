@@ -36,12 +36,13 @@ export function releaseNotesUrl(version) {
 }
 
 /**
- * Item shown `elapsed` seconds after the card appeared, each one for `period` seconds, then round again.
- * @param {number} elapsed s @param {number} period s, above 0 @param {number} itemCount above 0
+ * Time a line stays on the card, s: long enough to read it, never below the shortest time.
+ * @param {string} text
+ * @param {{itemPeriod: number, readingSpeed: number}} settings s, characters per second above 0
  */
-export function newsIndex(elapsed, period, itemCount) {
-  if (!(period > 0) || !(itemCount > 0)) throw new Error('news period and item count must be above 0');
-  return Math.floor(Math.max(0, elapsed) / period) % itemCount;
+export function linePeriod(text, settings) {
+  if (!(settings.readingSpeed > 0)) throw new Error('news reading speed must be above 0');
+  return Math.max(settings.itemPeriod, text.length / settings.readingSpeed);
 }
 
 /**

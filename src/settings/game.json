@@ -10248,7 +10248,14 @@
       "unit": "s",
       "min": 1,
       "max": 30,
-      "doc": "Time each news item of the current version stays on the loading screen before the next one; long enough to read one short sentence."
+      "doc": "Shortest time a news item of the current version stays on the loading screen before the next one; long enough to read one short sentence. A long line stays longer (readingSpeed)."
+    },
+    "readingSpeed": {
+      "value": 17,
+      "unit": "char/s",
+      "min": 5,
+      "max": 60,
+      "doc": "Reading speed that sets how long a long news item stays on the loading screen: its number of characters / readingSpeed, never below itemPeriod. 17 is the usual limit for subtitles; lower leaves more time."
     },
     "fade": {
       "value": 0.6,
