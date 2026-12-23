@@ -4,11 +4,12 @@
  * Perret, the walls of the Bastille fortifications and the Bastille cable car with its two trains of
  * spherical cabins, the Stade des Alpes, the city gates, the Halle Sainte-Claire, the churches and the
  * Hôtel de Lesdiguières (#298). The buildings of the BD TOPO at the place of the tower, of the monuments, the
- * stadiums, the gates, the halls, the shells, the composites, the churches and the mansions are left out (see `skips`).
+ * stadiums, the gates, the halls, the shells, the composites, the castles, the churches and the mansions are left out (see `skips`).
  */
 import * as THREE from 'three';
 import { cablePath, shuttle } from './cablecar.js';
 import { buildMonuments, insideMonument } from './monuments.js';
+import { buildCastles, insideCastle } from './castle.js';
 import { buildChurches, insideChurch } from './church.js';
 import { buildGates, insideGate } from './gate.js';
 import { buildHalls, insideHall } from './hall.js';
@@ -32,6 +33,7 @@ import { buildStadiums, insideStadium } from './stadium.js';
  * @property {import('./hall.js').HallData[]} [halls] covered markets drawn by hand
  * @property {import('./shellGeometry.js').ShellData[]} [shells] halls under crossing vaults drawn by hand
  * @property {import('./composite.js').CompositeData[]} [composites] modern buildings drawn by hand
+ * @property {import('./castle.js').CastleData[]} [castles] castles drawn by hand
  * @property {import('./church.js').ChurchData[]} [churches] churches drawn by hand
  * @property {import('./mansion.js').MansionData[]} [mansions] mansions drawn by hand
  */
@@ -50,6 +52,7 @@ export function skips(data, x, y) {
     insideHall(data.halls ?? [], x, y) ||
     insideShell(data.shells ?? [], x, y) ||
     insideComposite(data.composites ?? [], x, y) ||
+    insideCastle(data.castles ?? [], x, y) ||
     insideChurch(data.churches ?? [], x, y) ||
     insideMansion(data.mansions ?? [], x, y)
   );
@@ -64,6 +67,7 @@ export function skips(data, x, y) {
  * @param {import('../settings/settings.js').Settings['halls']} halls shape and colours of the covered markets
  * @param {import('../settings/settings.js').Settings['shells']} shells shape and colours of the shell roofs
  * @param {import('../settings/settings.js').Settings['composites']} composites colours of the modern buildings
+ * @param {import('../settings/settings.js').Settings['castles']} castles shape and colours of the castles
  * @param {import('../settings/settings.js').Settings['churches']} churches shape and colours of the churches
  * @param {import('../settings/settings.js').Settings['mansions']} mansions shape and colours of the mansions
  */
@@ -78,6 +82,7 @@ export function buildLandmarks(
   halls,
   shells,
   composites,
+  castles,
   churches,
   mansions,
 ) {
@@ -88,6 +93,7 @@ export function buildLandmarks(
   scene.add(buildHalls(ground, data.halls ?? [], halls));
   scene.add(buildShells(ground, data.shells ?? [], shells));
   scene.add(buildComposites(ground, data.composites ?? [], composites));
+  scene.add(buildCastles(ground, data.castles ?? [], castles));
   scene.add(buildChurches(ground, data.churches ?? [], churches));
   scene.add(buildMansions(ground, data.mansions ?? [], mansions));
   scene.add(walls(ground, data.walls, p));

@@ -8,6 +8,7 @@ import pytest
 from landmarks import (
     ANNEX_REACH,
     CABLE_CAR_WAY,
+    CASTLES,
     CHURCHES,
     COMPOSITES,
     DEFAULT_HEIGHT,
@@ -25,6 +26,8 @@ from landmarks import (
     WALL_REACH,
     Aisle,
     Apse,
+    Castle,
+    CastleBlock,
     Chimney,
     Footprint,
     Frontispiece,
@@ -35,12 +38,15 @@ from landmarks import (
     Section,
     Wing,
     as_way,
+    castle_record,
+    castles,
     centroid,
     church_frame,
     church_record,
     churches,
     clear_of_road,
     composites,
+    flight,
     four_corners,
     gates,
     hall_body,
@@ -327,6 +333,44 @@ def test_a_composite_stands_in_its_frame_and_keeps_off_the_roads() -> None:
         composites([outline], flat, street)
     far = LineString([(-300.0, 0.0), (-300.0, -74.0)])
     assert len(composites([outline], flat, far)) == 1
+
+
+def test_a_castle_keeps_its_rings_counterclockwise_and_off_the_roads() -> None:
+    castle = CASTLES[0]
+    assert castles([way(1, [(0, 0), (1, 0), (1, 1)])]) == []
+    outline = way(castle.osm[1], [(0, 0), (1, 0), (1, 1)])
+    (found,) = castles([outline])
+    assert len(found['blocks']) == len(castle.blocks) and len(found['terraces']) == len(castle.terraces)
+    for part in (*found['blocks'], *found['terraces'], *found['chimneys']):
+        assert Polygon(part['ring']).exterior.is_ccw
+    for terrace in found['terraces']:
+        assert len(terrace['tops']) == len(terrace['ring'])
+    # the columns of windows and the dormers stay on their side
+    for block in found['blocks']:
+        corners = [*block['ring'], block['ring'][0]]
+        for side, a, b in zip(block['sides'], corners, corners[1:], strict=False):
+            assert list(side['windows']) == sorted(side['windows'])
+            assert all(0 < at < math.dist(a, b) for at in side['windows'])
+            assert all(width / 2 < at < math.dist(a, b) - width / 2 for at, width in side['dormers'])
+    tower = castle.towers[0]
+    x, y = tower.centre
+    street = LineString([(x - 50, y - tower.radius - 1), (x + 50, y - tower.radius - 1)])
+    with pytest.raises(ValueError, match='road'):
+        castles([outline], street)
+    assert len(castles([outline], LineString([(0.0, 0.0), (10.0, 0.0)]))) == 1
+
+
+def test_a_castle_refuses_a_clockwise_ring() -> None:
+    block = CastleBlock(((0.0, 0.0), (0.0, 10.0), (10.0, 10.0), (10.0, 0.0)), 5.0, 8.0)
+    with pytest.raises(ValueError, match='clockwise'):
+        castle_record(Castle('Castle', ('way', 1), (0.0, 0.0), ((1.0, 2.0, 3.0, 1.0),), (block,)))
+
+
+def test_a_flight_of_steps_rises_along_a_wall_either_way() -> None:
+    right = flight((0.0, 0.0), (1.0, 0.0), (10.0, 2.0), (0.0, 3.0), (0.0, 4.0))
+    assert right.ring == ((2, 0), (10, 0), (10, 3), (2, 3)) and right.tops == (4, 0, 0, 4)
+    left = flight((0.0, 0.0), (1.0, 0.0), (-10.0, -2.0), (0.0, 3.0), (0.0, 4.0))
+    assert left.ring == ((-10, 0), (-2, 0), (-2, 3), (-10, 3)) and left.tops == (0, 4, 4, 0)
 
 
 def test_a_church_frame_runs_from_the_apse_to_the_facade() -> None:

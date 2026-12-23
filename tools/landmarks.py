@@ -6,7 +6,7 @@ elements with wall heights from the IGN BD TOPO. Pure functions; local frame in 
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import pairwise
 from typing import Any
 
@@ -915,6 +915,386 @@ def composites(
             if min(volume.distance(keep_out) for volume in standing) < ROAD_CLEARANCE:
                 raise ValueError(f'{record["name"]}: closer than {ROAD_CLEARANCE} m to a road or a track')
     return out
+
+
+@dataclass(frozen=True)
+class Side:
+    """A wall of a castle: the middles of its columns of windows, those of its dormers with their width, and
+    those of its arched doors, all along it from its first corner seen from outside (m)."""
+
+    windows: tuple[float, ...] = ()
+    dormers: tuple[tuple[float, float], ...] = ()
+    arches: tuple[float, ...] = ()
+
+
+BLIND = Side()
+
+
+@dataclass(frozen=True)
+class CastleBlock:
+    """A block of a castle under a hipped roof: its corners counterclockwise, its ridge along sides 0 and 2,
+    the hips at sides 1 and 3 `hips` long (m, 0: the roof runs into another block). A `dome` tops it
+    instead of a roof when `ridge` is None. The drawing of its walls starts `shift` higher than the rest."""
+
+    ring: tuple[Point, Point, Point, Point]
+    eave: float
+    ridge: float | None
+    hips: tuple[float, float] = (0.0, 0.0)
+    sides: tuple[Side, Side, Side, Side] = (BLIND, BLIND, BLIND, BLIND)
+    shift: float = 0.0
+
+
+@dataclass(frozen=True)
+class CastleDome:
+    """The square dome over the walls of a block (its index), and the lantern on it (m)."""
+
+    block: int
+    top: float
+    lantern_radius: float
+    lantern_wall: float
+    lantern_top: float
+
+
+@dataclass(frozen=True)
+class CastleTower:
+    """A round tower under a cone, its foot spreading out by `batter` (m)."""
+
+    centre: Point
+    radius: float
+    wall: float
+    top: float
+    batter: float = 0.0
+
+
+@dataclass(frozen=True)
+class Terrace:
+    """A solid with a flat or sloping top (a terrace, a flight of steps): its corners counterclockwise, the
+    height of its top at each, its sides and those that carry a balustrade."""
+
+    ring: tuple[Point, ...]
+    tops: tuple[float, ...]
+    rails: tuple[int, ...] = ()
+    sides: tuple[tuple[int, Side], ...] = ()
+
+
+@dataclass(frozen=True)
+class Stack:
+    """A chimney: its middle, its size along and across `heading` (degrees, counterclockwise from the east),
+    its foot inside the roof and its top (m)."""
+
+    at: Point
+    size: tuple[float, float]
+    heading: float
+    foot: float
+    top: float
+
+
+@dataclass(frozen=True)
+class Castle:
+    """A castle drawn by hand as blocks, towers and terraces placed in the frame of the world (m); heights
+    above the ground at `level`. `storeys` gives the drawing of its walls: the string course under each
+    storey, the sill and the head of its windows, and their width."""
+
+    name: str
+    osm: tuple[str, int]
+    level: Point
+    storeys: tuple[tuple[float, float, float, float], ...]
+    blocks: tuple[CastleBlock, ...]
+    domes: tuple[CastleDome, ...] = ()
+    towers: tuple[CastleTower, ...] = ()
+    terraces: tuple[Terrace, ...] = ()
+    chimneys: tuple[Stack, ...] = ()
+
+
+def oblong(corner: Point, along: Point, length: float, depth: float) -> tuple[Point, Point, Point, Point]:
+    """A rectangle from a corner: `length` along the direction `along`, then `depth` to its left."""
+    size = math.hypot(*along)
+    ux, uy = along[0] / size, along[1] / size
+    (x, y), (dx, dy) = corner, (-uy * depth, ux * depth)
+    end = (x + ux * length, y + uy * length)
+    return corner, end, (end[0] + dx, end[1] + dy), (x + dx, y + dy)
+
+
+def flight(
+    middle: Point,
+    along: Point,
+    span: tuple[float, float],
+    depth: tuple[float, float],
+    tops: tuple[float, float],
+) -> Terrace:
+    """A flight of steps in front of a terrace: from `span[0]` to `span[1]` along a wall from its middle,
+    `depth` into it, its top rising from `tops[0]` to `tops[1]`, a balustrade on its front."""
+    size = math.hypot(*along)
+    ux, uy = along[0] / size, along[1] / size
+    if span[0] > span[1]:
+        span, tops = (span[1], span[0]), (tops[1], tops[0])
+
+    def at(s: float, d: float) -> Point:
+        return middle[0] + ux * s - uy * d, middle[1] + uy * s + ux * d
+
+    ring = (at(span[0], depth[0]), at(span[1], depth[0]), at(span[1], depth[1]), at(span[0], depth[1]))
+    return Terrace(ring, (tops[0], tops[1], tops[1], tops[0]), rails=(0,))
+
+
+# The Château de Vizille, begun about 1602 for François de Bonne, duc de Lesdiguières, with the monumental
+# staircase of the park; the Musée de la Révolution française since 1984 (Wikipédia FR, Château de Vizille).
+# OSM way 104135294 holds the castle and its upper terrace in one outline, up to 3 m beside the walls, and the
+# BD TOPO has one block for it: every edge and height is read on the IGN LiDAR HD (Licence Ouverte 2.0) in the
+# frame of the world, above the garden at 281 m. The wings, the pavilions at their ends, the round towers, the
+# stair tower under its dome where the wings meet, the low terraces in front of them, the flights of the
+# staircase, the upper terrace behind its wall with arches, and the pavilion at its north end. The storeys are
+# scaled by the 29.2 m of the eaves on Wikimedia Commons, File:Vizille-chateau-panorama.jpg (from the lake);
+# the windows, the dormers and the arches are placed on it, on File:Château de Vizille et musée de la
+# Révolution française, depuis l'est, Vizille, 2026.jpg, on the views of that series from the south and the
+# south-east, and on File:Château de Vizille façade nord 2017-08-25.jpg (Jérôme Villafruela, CC BY-SA), within
+# about 1 m. Those of the west side are estimated. Not drawn: the portal with the bronze horseman, the lions
+# of the staircase.
+VIZILLE_STAIRS = ((-596.9, -15348.5), (0.880, 0.475))  # the middle of the foot of the staircase, along it
+VIZILLE_LOW = 15.9  # m, the low terraces
+VIZILLE_HIGH = 9.1  # m, the upper terrace
+VIZILLE_PAIR = Side((3.9, 6.3), ((5.1, 4.6),))  # two windows under one broad dormer
+
+
+def vizille_stairs() -> tuple[Terrace, ...]:
+    """The staircase towards the park: from both ends to a landing, back out to the sides, in to the top."""
+    middle, along = VIZILLE_STAIRS
+    niche = ((0, Side(arches=(1.8,))),)
+    return (
+        flight(middle, along, (-13.0, -1.8), (0.3, 3.2), (0.0, 4.7)),
+        flight(middle, along, (13.0, 1.8), (0.3, 3.2), (0.0, 4.7)),
+        replace(flight(middle, along, (-1.8, 1.8), (0.3, 3.2), (4.7, 4.7)), sides=niche),
+        flight(middle, along, (-1.8, -10.0), (3.2, 4.9), (4.7, 6.5)),
+        flight(middle, along, (1.8, 10.0), (3.2, 4.9), (4.7, 6.5)),
+        flight(middle, along, (-13.0, -10.0), (3.2, 6.6), (6.5, 6.5)),
+        flight(middle, along, (13.0, 10.0), (3.2, 6.6), (6.5, 6.5)),
+        flight(middle, along, (-10.0, -1.8), (4.9, 6.6), (6.5, 8.4)),
+        flight(middle, along, (10.0, 1.8), (4.9, 6.6), (6.5, 8.4)),
+        flight(middle, along, (-1.8, 1.8), (3.2, 6.6), (8.4, 8.4)),
+    )
+
+
+CHATEAU_DE_VIZILLE = Castle(
+    'Château de Vizille',
+    ('way', 104135294),
+    (-575.0, -15345.0),
+    (
+        (6.0, 7.3, 8.6, 1.0),
+        (11.0, 12.0, 14.9, 1.5),
+        (16.2, 17.8, 20.8, 1.4),
+        (21.9, 23.0, 25.6, 1.4),
+        (27.0, 30.4, 31.7, 0.9),
+    ),
+    blocks=(
+        # the north wing, its first side towards the terrace, from the east
+        CastleBlock(
+            oblong((-580.1, -15323.5), (-0.932, 0.362), 38.0, 11.7),
+            29.2,
+            34.6,
+            (0.0, 6.0),
+            (
+                Side(
+                    (9.5, 14.8, 19.9, 22.3, 28.8, 33.8),
+                    ((9.5, 2.2), (14.8, 2.2), (21.1, 4.6), (28.8, 2.2), (33.8, 2.2)),
+                ),
+                Side((3.5, 8.3)),
+                Side((18.0, 23.0, 28.0), ((23.0, 2.2),)),
+                BLIND,
+            ),
+        ),
+        # the pavilion at its east end, its first side towards the garden
+        CastleBlock(
+            oblong((-583.9, -15341.4), (0.524, 0.852), 19.6, 10.2),
+            29.2,
+            35.0,
+            (4.0, 4.0),
+            (
+                Side((3.8, 9.8, 15.8), ((3.8, 2.2), (9.8, 2.2), (15.8, 2.2)), (9.8,)),
+                VIZILLE_PAIR,
+                BLIND,
+                VIZILLE_PAIR,
+            ),
+        ),
+        # the west wing, its first side towards the court
+        CastleBlock(
+            oblong((-617.3, -15353.9), (0.31, 0.951), 31.0, 11.7),
+            28.4,
+            33.8,
+            (0.0, 0.0),
+            (
+                Side((6.5, 12.5, 18.5), ((6.5, 2.2), (18.5, 2.2))),
+                BLIND,
+                Side((5.0, 10.5, 16.0), ((5.0, 2.2), (10.5, 2.2), (16.0, 2.2))),
+                BLIND,
+            ),
+        ),
+        # the pavilion at its south end, its first side towards the south
+        CastleBlock(
+            oblong((-635.0, -15348.3), (0.949, -0.312), 17.5, 10.2),
+            28.4,
+            34.8,
+            (0.0, 4.0),
+            (
+                Side((3.5, 8.0, 12.5), ((3.5, 2.2), (8.0, 2.2), (12.5, 2.2))),
+                BLIND,
+                Side((11.0, 15.0)),
+                Side((3.3, 6.9)),
+            ),
+        ),
+        # the wall between the north-west tower and the wing
+        CastleBlock(oblong((-625.8, -15322.2), (0.98, -0.2), 7.0, 2.4), 25.0, 27.6),
+        # the square stair tower under the dome
+        CastleBlock(
+            oblong((-615.0, -15328.4), (0.932, -0.362), 8.4, 8.4),
+            33.4,
+            None,
+            sides=(Side((4.2,)), Side((4.2,)), Side((4.2,)), Side((4.2,))),
+        ),
+        # the pavilion at the north end of the upper terrace
+        CastleBlock(
+            oblong((-591.9, -15268.6), (0.13, 0.99), 9.4, 9.6),
+            20.2,
+            26.5,
+            (4.0, 4.0),
+            (Side((2.6, 6.8)), Side((2.6, 7.0)), Side((2.6, 6.8)), Side((2.6, 7.0))),
+            shift=-2.0,
+        ),
+    ),
+    domes=(CastleDome(5, 40.8, 1.0, 43.9, 45.6),),
+    towers=(
+        CastleTower((-613.5, -15353.2), 3.9, 30.0, 40.0, 0.9),
+        CastleTower((-627.0, -15319.1), 3.0, 23.6, 31.5),
+        CastleTower((-599.4, -15258.8), 2.6, 21.0, 31.5),
+    ),
+    terraces=(
+        # the upper terrace, from the pavilion along the garden
+        Terrace(
+            (
+                (-573.6, -15325.0),
+                (-549.2, -15282.2),
+                (-590.5, -15260.5),
+                (-600.5, -15268.5),
+                (-609.5, -15283.0),
+                (-617.0, -15298.0),
+                (-624.6, -15316.2),
+                (-619.3, -15318.3),
+            ),
+            (VIZILLE_HIGH,) * 8,
+            (0, 1),
+            ((0, Side(arches=(3.0, 13.0, 23.5, 30.0, 39.0))),),
+        ),
+        # the low terrace on the street
+        Terrace(
+            ((-627.6, -15322.5), (-632.0, -15338.6), (-624.8, -15340.0), (-619.3, -15322.0)),
+            (VIZILLE_LOW,) * 4,
+            (0,),
+        ),
+        # the low terrace round the court
+        Terrace(
+            (
+                (-611.8, -15349.5),
+                (-606.9, -15333.5),
+                (-604.0, -15331.1),
+                (-591.5, -15336.4),
+                (-589.5, -15331.0),
+                (-605.0, -15325.0),
+                (-612.0, -15331.0),
+                (-617.0, -15349.0),
+            ),
+            (VIZILLE_LOW,) * 8,
+            (0, 1, 2),
+            ((0, Side((3.6, 8.2, 13.2))), (2, Side((2.8, 6.4, 10.0)))),
+        ),
+        # the top of the staircase in the court
+        Terrace(((-610.1, -15348.2), (-592.1, -15338.4), (-604.0, -15331.1), (-606.9, -15333.5)), (8.3,) * 4),
+        # the foot of the south pavilion
+        Terrace(
+            ((-635.2, -15348.5), (-633.8, -15355.0), (-617.0, -15356.0), (-617.5, -15353.5)),
+            (10.4,) * 4,
+            (0, 1),
+        ),
+        *vizille_stairs(),
+    ),
+    chimneys=(
+        Stack((-611.3, -15317.5), (1.4, 2.6), -21.0, 30.0, 38.0),
+        Stack((-603.5, -15321.5), (1.4, 3.6), -21.0, 30.0, 39.5),
+        Stack((-588.3, -15328.0), (1.4, 2.6), -21.0, 30.0, 37.8),
+        Stack((-617.6, -15336.0), (2.4, 1.2), -18.0, 29.0, 36.8),
+        Stack((-619.6, -15343.8), (2.4, 1.2), -18.0, 29.0, 36.8),
+        Stack((-581.4, -15335.0), (1.2, 1.4), 58.0, 28.0, 34.5),
+        Stack((-578.2, -15329.9), (1.2, 1.4), 58.0, 28.0, 34.5),
+        Stack((-611.0, -15351.2), (1.3, 1.3), -18.0, 28.0, 37.0),
+    ),
+)
+CASTLES = (CHATEAU_DE_VIZILLE,)
+
+
+def castle_record(castle: Castle) -> dict[str, Any]:
+    """The castle document: {name, level: [x, y] (where its heights start), storeys, blocks: [{ring, eave,
+    ridge, hips, sides, shift}], domes, towers, terraces: [{ring, tops, rails, sides}], chimneys: [{ring,
+    foot, top}]}."""
+
+    def place(point: Point) -> list[float]:
+        return [round(point[0], 1), round(point[1], 1)]
+
+    def ring(points: Sequence[Point]) -> list[list[float]]:
+        if not Polygon(points).exterior.is_ccw:
+            raise ValueError(f'{castle.name}: a ring runs clockwise, its walls would face inwards')
+        return [place(p) for p in points]
+
+    def side(s: Side) -> dict[str, Any]:
+        return {'windows': s.windows, 'dormers': s.dormers, 'arches': s.arches}
+
+    def stack_ring(stack: Stack) -> list[list[float]]:
+        a = math.radians(stack.heading)
+        (length, width), (x, y) = stack.size, stack.at
+        corner = (
+            x - (math.cos(a) * length - math.sin(a) * width) / 2,
+            y - (math.sin(a) * length + math.cos(a) * width) / 2,
+        )
+        return ring(oblong(corner, (math.cos(a), math.sin(a)), length, width))
+
+    return {
+        'name': castle.name,
+        'level': place(castle.level),
+        'storeys': castle.storeys,
+        'blocks': [
+            {
+                'ring': ring(b.ring),
+                'eave': b.eave,
+                'ridge': b.ridge,
+                'hips': b.hips,
+                'sides': [side(s) for s in b.sides],
+                'shift': b.shift,
+            }
+            for b in castle.blocks
+        ],
+        'domes': [asdict(d) for d in castle.domes],
+        'towers': [asdict(t) for t in castle.towers],
+        'terraces': [
+            {
+                'ring': ring(t.ring),
+                'tops': [round(z, 1) for z in t.tops],
+                'rails': t.rails,
+                'sides': [[k, side(s)] for k, s in t.sides],
+            }
+            for t in castle.terraces
+        ],
+        'chimneys': [{'ring': stack_ring(c), 'foot': c.foot, 'top': c.top} for c in castle.chimneys],
+    }
+
+
+def castles(elements: Sequence[dict[str, Any]], keep_out: BaseGeometry | None = None) -> list[dict[str, Any]]:
+    """The castles whose outline is among the elements; with `keep_out` (carriageway, tram tracks), one is
+    refused if a block, a tower or a terrace does not keep ROAD_CLEARANCE from it."""
+    known = {(e['type'], e['id']) for e in elements}
+    chosen = [c for c in CASTLES if c.osm in known]
+    if keep_out is not None:
+        for c in chosen:
+            solids: list[BaseGeometry] = [Polygon(part.ring) for part in (*c.blocks, *c.terraces)]
+            solids += [ShapelyPoint(t.centre).buffer(t.radius + t.batter) for t in c.towers]
+            if min(solid.distance(keep_out) for solid in solids) < ROAD_CLEARANCE:
+                raise ValueError(f'{c.name}: closer than {ROAD_CLEARANCE} m to a road or a track')
+    return [castle_record(c) for c in chosen]
 
 
 @dataclass(frozen=True)
