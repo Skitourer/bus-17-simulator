@@ -10244,7 +10244,7 @@
   },
   "news": {
     "itemPeriod": {
-      "value": 4,
+      "value": 6,
       "unit": "s",
       "min": 1,
       "max": 30,
