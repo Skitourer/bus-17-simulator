@@ -2821,6 +2821,25 @@ function pushTraffic(dt) {
 }
 
 /**
+ * The touch button that puts the bus back on its route, only while it is stuck or off the road (#281); a tram
+ * cannot leave its track.
+ * @param {number} dt @param {number} routeDistance m, from the bus to its route
+ */
+function offerReplace(dt, routeDistance) {
+  const { x, y } = player.drive.center;
+  const stuck = player.stuck.update(dt, {
+    x,
+    y,
+    // the brake that holds the bus still is not a try to back up
+    pushing: Boolean(player.input.up) || (Boolean(player.input.down) && !player.drive.braking),
+    doorsClosed: player.doors.closed,
+    onRoad: hf.onRoad(x, y) || hf.onDeck(x, y, player.busZ) || hf.tunnelAt(x, y) !== null,
+    routeDistance,
+  });
+  /** @type {HTMLElement} */ (document.querySelector('#touch [data-action=replace]')).hidden = !stuck;
+}
+
+/**
  * The current player along its route once the world has moved: its bump and red lights, its progress, and
  * the service of its stops.
  * @param {number} dt
@@ -2850,6 +2869,7 @@ function followService(dt) {
   // a tram cannot leave its track, which runs on behind the start of the route where its service starts
   player.offT = !player.isTram && n.d > G.offRouteDistance ? player.offT + dt : 0;
   player.hud.offroute.hidden = player.offT < G.offRouteDelay;
+  if (touch && !player.isTram) offerReplace(dt, n.d);
 
   // stop service: the front door (front right of the bus) at the stop, doors open long enough; the first
   // door of a tram on the platform side, anywhere near its place (#139)
@@ -4583,6 +4603,7 @@ function runAction(action, repeat) {
     if (!inVehicle()) replaceWalker(player.walk, true);
   } else if (action === 'replace' && !player.isTram) {
     placeOnRoute(player.progress - player.shape.rearOverhang);
+    player.stuck.reset();
     toast(t('toast.busReplaced'));
   } else return false;
   return true;

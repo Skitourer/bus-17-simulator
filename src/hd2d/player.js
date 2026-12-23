@@ -16,6 +16,7 @@ import { toSec } from '../common/service.js';
 import { newRecord } from './score.js';
 import { WiperStalk } from './wipers.js';
 import { HeadlightSwitch } from './headlights.js';
+import { StuckWatch } from './stuck.js';
 
 /** @typedef {import('../settings/settings.js').Settings} Settings */
 /** @typedef {import('../world/track.js').Track} Track */
@@ -162,6 +163,8 @@ export class Player {
     /** distance along the route (m) and time spent off it (s) */
     this.progress = 0;
     this.offT = 0;
+    /** whether the bus is stuck or off the road (#281) */
+    this.stuck = new StuckWatch(S.stuck);
 
     // score
     /** red lights run (#77) */

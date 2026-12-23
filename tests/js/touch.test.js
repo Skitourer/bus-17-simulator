@@ -43,6 +43,7 @@ describe('touchLayout', () => {
       'horn',
       'wipers',
       'headlights',
+      'replace',
       'camera',
       'pause',
       'map',
@@ -61,7 +62,7 @@ describe('touchLayout', () => {
         'camera',
         'wipers',
         'headlights',
-        'headlights',
+        'replace',
       ]))
         expect(overlap(rects[name], mirrors[side]), `${name} and the ${side} mirror`).toBe(false);
   });
@@ -75,6 +76,7 @@ describe('touchLayout', () => {
       'horn',
       'wipers',
       'headlights',
+      'replace',
       'camera',
       'pause',
       'map',
@@ -98,6 +100,13 @@ describe('touchLayout', () => {
       expect(r.y + r.h).toBeLessThanOrEqual(320);
     }
     expect(short.minimap.h).toBeGreaterThanOrEqual(2 * p.buttonSize);
+  });
+
+  it('keeps the button of a stuck bus clear of everything, on a short phone too', () => {
+    const { replace, ...others } = touchLayout(640, 320, p, { top: 38, speed: { w: 114, h: 64 } });
+    // the lever is the tram's, where a bus has its wheel
+    for (const [name, r] of Object.entries(others))
+      if (name !== 'lever') expect(overlap(replace, r), name).toBe(false);
   });
 
   it('keeps the steering area left of the speed panel, at the bottom left', () => {
