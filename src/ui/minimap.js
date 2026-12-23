@@ -6,6 +6,7 @@
  */
 import { t } from '../i18n/i18n.js';
 import { mapFrame } from '../hd2d/split.js';
+import { placeLabels } from './stopLabels.js';
 
 const STYLE = {
   land: '#ece7da',
@@ -22,6 +23,14 @@ const STYLE = {
 };
 /** arrow of each player on the map (#51): the first in orange as with one player */
 const PLAYER_COLOURS = ['#ff7a1a', '#2f9bff', '#c04bd6', '#2fbf5a'];
+
+/**
+ * @typedef {object} CityStops the stops of every line, for a pedestrian (#205)
+ * @property {readonly {x: number, y: number}[]} far those away from the pedestrian: a dot
+ * @property {readonly {x: number, y: number, h: number, name?: string, lines: readonly string[]}[]} near those
+ * around it, nearest first: their name and the badges of their lines where there is room
+ * @property {(line: string) => {color: string, text: string}} look colours of a line badge
+ */
 
 export class Minimap {
   /**
@@ -43,6 +52,8 @@ export class Minimap {
     this.busView = 'all';
     /** @type {{x: number, y: number}[]} stops of the other routes of the line */
     this.otherStops = [];
+    /** every stop of the city, for a pedestrian (#205) @type {CityStops | null} */
+    this.cityStops = null;
     this.zoom = 0.6; // CSS pixels per metre
     this.cx = 0;
     this.cy = 0; // centre of the view (metres)
@@ -101,6 +112,75 @@ export class Minimap {
   /** @param {{x: number, y: number}[]} stops the stops of the other routes of the line */
   setOtherStops(stops) {
     this.otherStops = stops;
+  }
+
+  /** @param {CityStops} stops */
+  setCityStops(stops) {
+    this.cityStops = stops;
+  }
+
+  /**
+   * Every stop of the city: dots, and near the pedestrian the badges of their lines with their name, where
+   * there is room.
+   * @param {(x: number, y: number) => number[]} toS place on the canvas @param {number} w @param {number} h
+   */
+  _drawCityStops(toS, w, h) {
+    if (!this.cityStops) return;
+    const g = this.g;
+    const { far, near, look } = this.cityStops;
+    const radius = this.zoom > 0.3 ? 3 : 1.5;
+    /** @param {{x: number, y: number}} stop */
+    const seen = (stop) => {
+      const [x, y] = toS(stop.x, stop.y);
+      return x > -10 && y > -10 && x < w + 10 && y < h + 10 ? { x, y } : null;
+    };
+    g.fillStyle = '#ffffff';
+    g.strokeStyle = '#1f6e38';
+    g.lineWidth = radius > 2 ? 2 : 1;
+    for (const stop of [...far, ...near]) {
+      const at = seen(stop);
+      if (!at) continue;
+      g.beginPath();
+      g.arc(at.x, at.y, radius, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    if (this.zoom < 0.4) return;
+    // a name in 8 px capitals, once zoomed in as for the stops of the line, and under it a row of badges
+    const named = this.zoom > 1.2;
+    const nameFont = g.font,
+      badgeFont = 'bold 10px system-ui, sans-serif';
+    const top = named ? 12 : 0;
+    const shown = near.flatMap((stop) => {
+      const at = seen(stop);
+      if (!at) return [];
+      const name = (named && stop.name) || '';
+      const nameWidth = g.measureText(name).width;
+      g.font = badgeFont;
+      const badges = stop.lines.map((line) => ({ line, w: g.measureText(line).width + 6 }));
+      g.font = nameFont;
+      const row = badges.reduce((sum, badge) => sum + badge.w + 2, -2);
+      return [{ ...at, h: stop.h, name, badges, w: Math.max(row, nameWidth), tall: top + 13 }];
+    });
+    for (const { index, x, y } of placeLabels(shown, 8)) {
+      const { name, badges } = shown[index];
+      g.fillStyle = '#1a1a1a';
+      g.strokeStyle = 'rgba(255,255,255,0.85)';
+      g.lineWidth = 3;
+      g.strokeText(name, x, y + 9);
+      g.fillText(name, x, y + 9);
+      g.font = badgeFont;
+      let left = x;
+      for (const badge of badges) {
+        const colours = look(badge.line);
+        g.fillStyle = colours.color;
+        g.fillRect(left, y + top, badge.w, 13);
+        g.fillStyle = colours.text;
+        g.fillText(badge.line, left + 3, y + top + 10);
+        left += badge.w + 2;
+      }
+      g.font = nameFont;
+    }
   }
 
   /** Next vehicle view: every line, then without the trams, then the chosen line only, then none. */
@@ -331,8 +411,12 @@ export class Minimap {
       g.fill();
       g.stroke();
     }
+    this._drawCityStops(toS, w, h);
+    // near a pedestrian, the stops of its line are among those of the city, on their sidewalk
+    const drawn = this.cityStops?.near ?? [];
     tr.stops.forEach((st, i) => {
       const p = tr.pos(st.s, 0);
+      if (drawn.some((stop) => stop.name === st.name)) return;
       const [sx, sy] = toS(p.x, p.y);
       if (sx < -40 || sy < -20 || sx > w + 40 || sy > h + 20) return;
       const next = i === nextStop;

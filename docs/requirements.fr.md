@@ -221,6 +221,10 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
 - Les autres bus et trams accélèrent et freinent comme le véhicule conduit par un joueur (`drive`,
   `tramDrive`) et respectent les limites de vitesse ; en retard, ils desservent quand même tous les arrêts,
   pendant `fleet.lateDwellTime`.
+- Les arrêts de toutes les lignes sont dressés autour du piéton (`walk.stops.radius`) : abri et poteau pour
+  un bus, poteau sur le quai pour un tram, chacun une seule fois, son panneau avec le numéro de chaque ligne
+  qui le dessert. La carte montre tous les arrêts du réseau ; ceux proches du piéton ont les pastilles
+  colorées de leurs lignes, et leur nom une fois la carte zoomée, là où il y a la place.
 - On peut monter dans n'importe quel bus ou tram, de n'importe quelle ligne, partout sur la carte : les
   lignes de bus roulent autour du piéton (`walk.lines`) et le suivent, toutes les lignes de tram roulent.
 - À bord, le passager entend le moteur et les portes comme quand on conduit ce bus ou ce tram.

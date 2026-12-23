@@ -38,6 +38,11 @@ derniers commentaires de #205.
   d'après son horaire ; au-delà de `walk.lines.dropRadius` elle dort (aucun départ à simuler) jusqu'à ce
   qu'elle soit de nouveau proche, sauf la ligne empruntée. Les sens d'une flotte ne sont jamais
   qu'ajoutés : les clés « sens:départ » ne changent donc jamais de signification.
+- À pied, tous les arrêts se voient (propriétaire, amendé le 2026-12-23) : les poteaux autour du piéton sont
+  placés d'après les lignes qui y roulent et les bordures des tuiles chargées (`src/hd2d/cityStops.js`,
+  pur), un seul pour toutes les lignes d'un endroit, et redessinés quand il se déplace
+  (`src/hd2d/stops3d.js`, trois appels de dessin). La carte prend les arrêts de tout le réseau dans
+  `network.json`, qui n'a pas les noms : noms et pastilles viennent avec les lignes proches du piéton.
 - Valeurs dans `game.json` (`walk`), chacune ajoutée par la pull request qui s'en sert la première.
 
 ## Conséquences

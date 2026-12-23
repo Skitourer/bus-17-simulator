@@ -10208,6 +10208,29 @@
         "doc": "Pedestrian mode (#205): time per frame spent matching the roads of a bus line that comes near, so that walking or riding never stutters."
       }
     },
+    "stops": {
+      "radius": {
+        "value": 500,
+        "unit": "m",
+        "min": 100,
+        "max": 1000,
+        "doc": "Pedestrian mode (#205): the stops of every line within this distance of the pedestrian stand in the city, and have their name and the numbers of their lines on the map; farther, they are dots on the map. Below walk.lines.loadRadius, so that all their lines are known."
+      },
+      "refreshDistance": {
+        "value": 60,
+        "unit": "m",
+        "min": 5,
+        "max": 300,
+        "doc": "Pedestrian mode (#205): the stops around the pedestrian are chosen again after it has moved this far."
+      },
+      "refreshInterval": {
+        "value": 1,
+        "unit": "s",
+        "min": 0.1,
+        "max": 10,
+        "doc": "Pedestrian mode (#205): the stops around the pedestrian are chosen again at most once in this time, while the city loads around it."
+      }
+    },
     "camera": {
       "distance": {
         "value": 4.5,

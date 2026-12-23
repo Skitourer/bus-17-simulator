@@ -151,6 +151,37 @@ export function stopPole(line) {
   return c;
 }
 
+/**
+ * Pole of a stop served by several lines: a white sign with the number of each on its colour, up to three on
+ * top of each other, then in two columns; the one of a single line looks like `stopPole`.
+ * @param {readonly {id: string, color: string, text: string}[]} badges the first six are shown
+ */
+export function linesPole(badges) {
+  const [c, g] = cv(48, 64);
+  const shown = badges.slice(0, 6);
+  // 4 px per character, as `digits`
+  const width = Math.max(12, ...shown.map(({ id }) => 4 * id.length + 1));
+  const rows = Math.min(3, shown.length),
+    columns = Math.ceil(shown.length / 3);
+  const board = columns * (width + 1) + 1;
+  const left = 24 - Math.floor(board / 2);
+  g.fillStyle = '#6a6f78';
+  g.fillRect(23, 14, 2, 50);
+  g.fillStyle = '#ffffff';
+  g.fillRect(left, 2, board, 8 * rows + 6);
+  shown.forEach(({ id, color, text }, k) => {
+    const x = left + 1 + Math.floor(k / 3) * (width + 1),
+      y = 3 + (k % 3) * 8;
+    g.fillStyle = color;
+    g.fillRect(x, y, width, 7);
+    digits(g, id, x + Math.floor((width - 4 * id.length + 1) / 2), y + 1, text);
+  });
+  g.fillStyle = '#222';
+  g.fillRect(left + 2, 8 * rows + 4, board - 4, 1);
+  g.fillRect(left + 2, 8 * rows + 6, board - 8, 1);
+  return c;
+}
+
 /** Colours of the people: skin tones, hair, tops and trousers (picked by seed). */
 const PEOPLE = {
   skin: ['#f1c7a5', '#d9a27a', '#a8714d', '#6e4630'],
