@@ -25,6 +25,10 @@ by the cars under it (#75).
   ground follows the ramps into a trench with steep banks; the streets beyond the ramps and the
   road above stay put. Tiles get the tunnel floors (`tunnels`: road edge, then the bridge record
   format), drawn with walls and a ceiling, and driven like decks (`Ground.surface`).
+- A tram bridge ending on a river bank took the height of the bank, below the quay its track crosses
+  at grade just after: the deck end rises until the track, at 8 % at most, reaches the quay road
+  (`raised_deck_ends`), and the streets crossing the track in between rise to it, their rise
+  fading along the road bridge they come from (`raised_roads`, both in `tools/trackbed.py`).
 - In the game, traffic lanes on a bridge drive on the deck (`Ground.deckAt`), those in an
   underpass on its floor (`Ground.tunnelAt`), the others on the ground; cars ignore obstacles more than `traffic.levelGap` (3 m) above or below them, and the
   bus neither hits nor pushes cars on another level.
