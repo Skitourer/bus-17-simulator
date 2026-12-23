@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { PIECE, bankSide, railwayGeometry, samplesOf } from '../../src/hd2d/railwayGeometry.js';
+import { PIECE, bankSide, railwayGeometry, nearLines, samplesOf } from '../../src/hd2d/railwayGeometry.js';
 import { parseSettings } from '../../src/settings/settings.js';
 import game from '../../src/settings/game.json';
 
@@ -11,6 +11,7 @@ const LIFTS = { road: 0.05, sidewalk: 0.15 };
 const flat = (more = {}) => ({
   h: () => 0,
   onRoad: () => false,
+  keepClear: () => false,
   waterLevel: () => null,
   pierBlocked: () => false,
   ...more,
@@ -47,11 +48,11 @@ describe('train tracks', () => {
     expect(bank.wall).toBe(false);
     expect(-bank.line[2][2]).toBeGreaterThan(R.bedWidth / 2 + 3);
     expect(bank.line[2][1]).toBeCloseTo(-R.groundOverlap);
-    const beside = bankSide(flat({ onRoad: (_, y) => y > 4 }), p, 1, R);
+    const beside = bankSide(flat({ keepClear: (_, y) => y > 4 }), p, 1, R);
     expect(beside.wall).toBe(true);
     expect(-beside.line[2][2]).toBeCloseTo(R.bedWidth / 2);
     // the other side is free
-    expect(bankSide(flat({ onRoad: (_, y) => y > 4 }), p, -1, R).wall).toBe(false);
+    expect(bankSide(flat({ keepClear: (_, y) => y > 4 }), p, -1, R).wall).toBe(false);
   });
 
   it('keeps the side of a track in a cutting under its bed', () => {
@@ -80,6 +81,18 @@ describe('train tracks', () => {
     expect(new Set(flush.parts)).toEqual(new Set(['crossing', 'rail']));
     expect(Math.min(...heights(flush.positions))).toBeCloseTo(LIFTS.road);
     expect(Math.max(...heights(flush.positions))).toBeCloseTo(LIFTS.sidewalk + 0.01);
+  });
+
+  it('knows the tram tracks beside a pier or a bank', () => {
+    const tram = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+    ];
+    expect(nearLines([tram], 5, 2, 3)).toBe(true);
+    expect(nearLines([tram], 12, 9, 3)).toBe(true);
+    expect(nearLines([tram], 5, 5, 3)).toBe(false);
+    expect(nearLines([], 5, 2, 3)).toBe(false);
   });
 
   it('leaves out a piece without length', () => {

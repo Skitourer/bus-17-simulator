@@ -32,7 +32,15 @@ AT_GRADE, EMBANKMENT = 1.0, 2.0
 # m from the road to the track on a bridge above it: a 3.1 m bus, its margin and the 0.8 m deck. Lower than
 # overpasses.CLEARANCE: most of these streets really dip under the railway, which the terrain does not show
 BRIDGE_RISE = 4.5
-RISE_GRADE = 0.02  # m/m: how fast a track raised for a bridge comes back to its height
+# m from a tram track to the train track above it: the contact wire at 6 m (trams.wireHeight in game.json),
+# the 0.8 m deck and a margin
+TRAM_RISE = 7.0
+# m/m: how fast a track raised for a bridge, or lowered under one, comes back to its height; at 2 % the bridge
+# over the trams would lift the tracks between the platforms of the Gare de Grenoble, 110 m away
+RISE_GRADE = 0.035
+DECK_ROOM = (
+    1.5  # m from the ballast to the top of a road or tram deck above it: the deck, the rails, a margin
+)
 # m: a track over a road this close to a railway bridge is still the bridge: the road is wider than the bridge
 BRIDGE_REACH = 12.0
 FLOOR_GRADE = 0.045  # m/m: a track climbs to a rise of the ground no steeper than this
@@ -116,13 +124,25 @@ def spread(net: Network, start: FloatArray, loss: float) -> FloatArray:
     return best
 
 
-def kinds(net: Network, bridge: BoolArray, on_road: BoolArray) -> IntArray:
+def kinds(
+    net: Network, bridge: BoolArray, on_road: BoolArray, on_tram: BoolArray, under_deck: BoolArray
+) -> IntArray:
     """BALLAST, BRIDGE or CROSSING for every sample: a track on a road is a level crossing, unless it is the
-    end of a railway bridge over that road."""
-    reach = spread(net, np.where(bridge, BRIDGE_REACH, -np.inf), 1.0)
-    out = np.where(on_road, CROSSING, BALLAST)
-    out[bridge | (on_road & (reach >= 0))] = BRIDGE
+    end of a railway bridge over that road or over tram tracks (`on_tram`), or the road ends there on a bridge
+    over the railway (`under_deck`)."""
+    over = spread(net, np.where(bridge, BRIDGE_REACH, -np.inf), 1.0) >= 0
+    under = spread(net, np.where(under_deck, BRIDGE_REACH, -np.inf), 1.0) >= 0
+    out = np.where(on_road & ~under, CROSSING, BALLAST)
+    out[bridge | ((on_road | on_tram) & over)] = BRIDGE
     return out.astype(np.intp)
+
+
+def conflicts(height: FloatArray, kind: IntArray, needed: FloatArray, deck: FloatArray) -> BoolArray:
+    """The samples of a bridge lower than `needed` over what passes below, and those cutting through a deck
+    (`deck`: height of the road or tram deck above, NaN without one)."""
+    low: BoolArray = (kind == BRIDGE) & (height < needed - 0.05)
+    cut: BoolArray = (kind != BRIDGE) & (height > deck - DECK_ROOM + 0.05)
+    return low | cut
 
 
 def raised(ground: FloatArray, mapped: FloatArray) -> FloatArray:
@@ -213,10 +233,21 @@ def track_heights(
     return _above_floors(net, target, known, floor, crossing, kind)
 
 
-def cleared(net: Network, height: FloatArray, kind: IntArray, road: FloatArray) -> FloatArray:
-    """`height` raised to BRIDGE_RISE over the roads under the bridges (`road`: their height, NaN elsewhere),
-    and eased back along the track on both sides."""
-    wanted = np.where((kind == BRIDGE) & ~np.isnan(road), road + BRIDGE_RISE, -np.inf)
+def lowered(
+    net: Network, height: FloatArray, kind: IntArray, mapped: FloatArray, deck: FloatArray
+) -> FloatArray:
+    """`height` taken under the decks the track would cut through, at its BD TOPO altitude when that is lower
+    still, and eased back on both sides. The terrain has no cutting there: the ground hides the track."""
+    cut = (kind == BALLAST) & (height > deck - DECK_ROOM)
+    ceiling = np.where(cut, np.fmin(deck - DECK_ROOM, mapped), np.inf)
+    under = np.minimum(height, -spread(net, -ceiling, RISE_GRADE))
+    return np.where(kind == BALLAST, under, height)
+
+
+def cleared(net: Network, height: FloatArray, kind: IntArray, needed: FloatArray) -> FloatArray:
+    """`height` raised to `needed` on the bridges (the room of what passes below, NaN elsewhere), and eased
+    back along the track on both sides."""
+    wanted = np.where((kind == BRIDGE) & ~np.isnan(needed), needed, -np.inf)
     lacking = np.where(wanted > height, wanted, -np.inf)
     lifted = np.maximum(height, spread(net, lacking, RISE_GRADE))
     crossing = kind == CROSSING
@@ -235,7 +266,8 @@ def _above_floors(
     """A smooth profile through `target`, solved again with a pull upwards wherever it dips under `floor`."""
     # the terrain has bumps no railway has: the track starts to climb well before them, except from a crossing
     cap = -spread(net, np.where(crossing, -target, -np.inf), CROSSING_GRADE)
-    floor = np.maximum(floor, np.minimum(spread(net, np.where(crossing, -np.inf, floor), FLOOR_GRADE), cap))
+    climb = np.minimum(spread(net, np.where(crossing, -np.inf, floor), FLOOR_GRADE), cap)
+    floor = np.maximum(floor, climb)
     target = np.where(crossing, target, np.maximum(np.minimum(target, np.maximum(cap, floor)), floor))
     tied = pairs(net, target, kind)
     weight = np.where(crossing, CROSSING_WEIGHT, known)

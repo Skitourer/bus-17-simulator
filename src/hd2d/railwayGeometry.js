@@ -12,8 +12,10 @@ export const PIECE = { ballast: 0, bridge: 1, crossing: 2 };
  * @typedef {object} RailwayGround
  * @property {(x: number, y: number) => number} h ground height (m)
  * @property {(x: number, y: number) => boolean} onRoad
+ * @property {(x: number, y: number) => boolean} keepClear whether a bank here would cover a road or a tram track
  * @property {(x: number, y: number) => number | null} waterLevel
- * @property {(x: number, y: number) => boolean} pierBlocked whether a pier here would stand on a road
+ * @property {(x: number, y: number) => boolean} pierBlocked whether a pier here would stand on a road or a
+ * tram track
  */
 /** @typedef {{x: number, y: number, z: number, nx: number, ny: number, s: number}} Sample nx, ny: to the left; s: m from the start */
 /** @typedef {'rail' | 'ballast' | 'bank' | 'wall' | 'deck' | 'crossing'} Part */
@@ -63,12 +65,28 @@ export function samplesOf(record, [ox, oy], step) {
   return out;
 }
 
+/**
+ * Whether (x, y) lies within `reach` m of one of the polylines.
+ * @param {number[][][]} lines [x, y] points (m) @param {number} x @param {number} y @param {number} reach
+ */
+export function nearLines(lines, x, y, reach) {
+  return lines.some((line) =>
+    line.some(([ax, ay], k) => {
+      if (k + 1 === line.length) return false;
+      const dx = line[k + 1][0] - ax,
+        dy = line[k + 1][1] - ay;
+      const f = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(ax + dx * f - x, ay + dy * f - y) < reach;
+    }),
+  );
+}
+
 /** The vertex `d` m to the left of a sample, at height `z`. @param {Sample} p @param {number} d @param {number} z @returns {Vertex} */
 const beside = (p, d, z) => [p.x + p.nx * d, z, -(p.y + p.ny * d)];
 
 /**
  * One side of the bed at a sample, from its edge down to the ground: a ballast shoulder, then a grass bank, or a
- * wall straight down where the bank would spread over a road.
+ * wall straight down where the bank would spread over a road or a tram track.
  * @param {RailwayGround} ground @param {Sample} p @param {number} side 1 left, -1 right @param {RailwaySettings} r
  * @returns {{line: [Vertex, Vertex, Vertex], wall: boolean}}
  */
@@ -84,7 +102,7 @@ export function bankSide(ground, p, side, r) {
     high &&
     [0, 0.5, 1].some((f) => {
       const d = (half + shoulder + run * f) * side;
-      return ground.onRoad(p.x + p.nx * d, p.y + p.ny * d);
+      return ground.keepClear(p.x + p.nx * d, p.y + p.ny * d);
     });
   const knee = wall ? half : half + shoulder;
   const foot = wall ? half : knee + run;

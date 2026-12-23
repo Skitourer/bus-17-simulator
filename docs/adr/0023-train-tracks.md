@@ -16,7 +16,10 @@ most streets that dip under it stay flat.
   TOPO. The pure logic is in `tools/railways.py`.
 - A track within 1 m of the ground lies on it, as the altitudes are precise to 1.5 m; over 2 m it stands
   on an embankment. A track on a road is a level crossing, flush with it. A bridge leaves at least 4.5 m
-  above the road below, and the track comes back down at 2 %.
+  above the road below, 7 m above tram tracks for their wire, and the track comes back down at 3.5 %.
+- Under a road or tram deck that the terrain reaches, the track goes under the deck, at its BD TOPO
+  altitude when lower, and the ground hides it there. The build lists any place left where a train track
+  cuts through a deck, or leaves too little room for a bus or a tram.
 - One least-squares profile over the whole network smooths the heights, keeps parallel tracks level
   with each other and hangs a bridge between its ends.
 - The game draws them with the streets of each tile (`src/hd2d/railwayGeometry.js`, pure, and
