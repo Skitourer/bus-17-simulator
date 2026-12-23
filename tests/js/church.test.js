@@ -1,6 +1,7 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { insideChurch, prism, upperStorey } from '../../src/hd2d/church.js';
+import { insideChurch, upperStorey } from '../../src/hd2d/church.js';
+import { prism } from '../../src/hd2d/churchParts.js';
 import { runningLengths } from '../../src/hd2d/drawing.js';
 import { parseSettings } from '../../src/settings/settings.js';
 import game from '../../src/settings/game.json';

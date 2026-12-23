@@ -5094,6 +5094,391 @@
       "max": 24,
       "integer": true,
       "doc": "Rings of the dome of the tower from its eaves to its top (more: rounder)."
+    },
+    "aisled": {
+      "renderColor": {
+        "value": "#c9c6be",
+        "unit": "colour",
+        "doc": "Roughcast of the walls.",
+        "source": "Colour picked on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), #979794, lightened to the sun"
+      },
+      "stoneColor": {
+        "value": "#d9d8d2",
+        "unit": "colour",
+        "doc": "Dressed stone of the orders, the attic, the frames and the cross.",
+        "source": "Colour picked on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), #989a9a, lightened to the sun"
+      },
+      "shadeColor": {
+        "value": "#6f6f6d",
+        "unit": "colour",
+        "doc": "Shade under the cornices, in the niches and between the mouldings.",
+        "source": "Colour picked on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), #3d3e3f, lightened to the sun"
+      },
+      "stepsColor": {
+        "value": "#a3a7a6",
+        "unit": "colour",
+        "doc": "Stone of the steps.",
+        "source": "Colour picked on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), #696d6d, lightened to the sun"
+      },
+      "doorColor": {
+        "value": "#b8741c",
+        "unit": "colour",
+        "doc": "Varnished wood of the door.",
+        "source": "Colour picked on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), #8b4f03, lightened to the sun"
+      },
+      "dialColor": {
+        "value": "#f4f3ee",
+        "unit": "colour",
+        "doc": "White dial of the clock.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0)"
+      },
+      "roofColor": {
+        "value": "#a8655c",
+        "unit": "colour",
+        "doc": "Tiles of the roofs.",
+        "source": "Between the two slopes of the nave picked on the IGN aerial view, #8c6d72 in the shade and #d4a697 in the sun"
+      },
+      "soffitColor": {
+        "value": "#8d7a66",
+        "unit": "colour",
+        "doc": "Wood under the eaves of the tower.",
+        "source": "Colour picked on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), #53473d, lightened to the sun"
+      },
+      "quoinColor": {
+        "value": "#a4977f",
+        "unit": "colour",
+        "doc": "Ochre stone of the quoins and of the openings of the belfry.",
+        "source": "Colour picked on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), #645b4c, lightened to the sun"
+      },
+      "bayLength": {
+        "value": 4.5,
+        "unit": "m",
+        "min": 2,
+        "max": 10,
+        "doc": "Length of a bay of the side walls, one window each.",
+        "source": "Estimated: the side walls are on no photo found"
+      },
+      "windowWidth": {
+        "value": 1.1,
+        "unit": "m",
+        "min": 0.4,
+        "max": 3,
+        "doc": "Width of the windows of the side walls.",
+        "source": "Estimated: the side walls are on no photo found"
+      },
+      "lowerWall": {
+        "value": 8.0,
+        "unit": "m",
+        "min": 4,
+        "max": 12,
+        "doc": "Height of the drawing of the walls of the aisles, up to the top of their lean-to roofs.",
+        "source": "Top of the lean-to roofs of the aisles (tools/landmarks.py)"
+      },
+      "lowerSill": {
+        "value": 2.6,
+        "unit": "m",
+        "min": 0.5,
+        "max": 5,
+        "doc": "Height of the sills of the windows of the aisles.",
+        "source": "Estimated: the side walls are on no photo found"
+      },
+      "lowerHeight": {
+        "value": 2.0,
+        "unit": "m",
+        "min": 0.5,
+        "max": 4,
+        "doc": "Height of the windows of the aisles.",
+        "source": "Estimated: the side walls are on no photo found"
+      },
+      "upperSill": {
+        "value": 9.4,
+        "unit": "m",
+        "min": 7,
+        "max": 14,
+        "doc": "Height of the sills of the windows of the nave, over the aisles.",
+        "source": "Estimated: the side walls are on no photo found"
+      },
+      "upperHeight": {
+        "value": 2.0,
+        "unit": "m",
+        "min": 0.5,
+        "max": 4,
+        "doc": "Height of the windows of the nave.",
+        "source": "Estimated: the side walls are on no photo found"
+      },
+      "frame": {
+        "value": 0.25,
+        "unit": "m",
+        "min": 0,
+        "max": 1,
+        "doc": "Width of the stone frames.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "stepsHeight": {
+        "value": 0.65,
+        "unit": "m",
+        "min": 0.2,
+        "max": 2,
+        "doc": "Height of the steps, of the sill of the door and of the base of the facade.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "orderTop": {
+        "value": 5.5,
+        "unit": "m",
+        "min": 3,
+        "max": 10,
+        "doc": "Top of the pilasters of the lower order.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "corniceTop": {
+        "value": 6.85,
+        "unit": "m",
+        "min": 4,
+        "max": 11,
+        "doc": "Top of the cornice of the lower order.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "corniceHeight": {
+        "value": 0.35,
+        "unit": "m",
+        "min": 0.1,
+        "max": 1,
+        "doc": "Height of the cornices.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "atticTop": {
+        "value": 7.75,
+        "unit": "m",
+        "min": 5,
+        "max": 12,
+        "doc": "Top of the attic over the lower order.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "pilasterWidth": {
+        "value": 0.8,
+        "unit": "m",
+        "min": 0.3,
+        "max": 2,
+        "doc": "Width of the pilasters.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "sideWidth": {
+        "value": 3.8,
+        "unit": "m",
+        "min": 1,
+        "max": 8,
+        "doc": "Width of the front of an aisle.",
+        "source": "OSM way 150136786"
+      },
+      "sideSetback": {
+        "value": 0.8,
+        "unit": "m",
+        "min": 0,
+        "max": 3,
+        "doc": "Setback of the fronts of the aisles behind the front of the nave.",
+        "source": "OSM way 150136786"
+      },
+      "frontDepth": {
+        "value": 0.6,
+        "unit": "m",
+        "min": 0.2,
+        "max": 2,
+        "doc": "Thickness of the front standing over the roofs.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0)"
+      },
+      "doorWidth": {
+        "value": 1.6,
+        "unit": "m",
+        "min": 0.8,
+        "max": 4,
+        "doc": "Width of the door.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "doorHeight": {
+        "value": 3.4,
+        "unit": "m",
+        "min": 2,
+        "max": 6,
+        "doc": "Height of the door.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "canopyWidth": {
+        "value": 3.2,
+        "unit": "m",
+        "min": 1,
+        "max": 6,
+        "doc": "Width of the canopy over the door.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "canopyTop": {
+        "value": 5.0,
+        "unit": "m",
+        "min": 3,
+        "max": 8,
+        "doc": "Top of the canopy over the door.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "nicheWidth": {
+        "value": 1.0,
+        "unit": "m",
+        "min": 0.3,
+        "max": 2,
+        "doc": "Width of the niches.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "nicheSill": {
+        "value": 2.9,
+        "unit": "m",
+        "min": 1,
+        "max": 5,
+        "doc": "Height of the sills of the niches.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "nicheHeight": {
+        "value": 2.0,
+        "unit": "m",
+        "min": 0.5,
+        "max": 4,
+        "doc": "Height of the niches, to the crown of their arch.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "clockHeight": {
+        "value": 10.1,
+        "unit": "m",
+        "min": 6,
+        "max": 16,
+        "doc": "Height of the middle of the clock.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "clockRadius": {
+        "value": 0.6,
+        "unit": "m",
+        "min": 0.2,
+        "max": 2,
+        "doc": "Radius of the dial of the clock.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "clockRing": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0.1,
+        "max": 1,
+        "doc": "Width of the stone ring round the clock.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "friezeHeight": {
+        "value": 0.75,
+        "unit": "m",
+        "min": 0.1,
+        "max": 2,
+        "doc": "Height of the band under the cornice of the pediment.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "pedimentBase": {
+        "value": 13.2,
+        "unit": "m",
+        "min": 8,
+        "max": 20,
+        "doc": "Top of the cornice under the pediment.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "pedimentTop": {
+        "value": 15.9,
+        "unit": "m",
+        "min": 10,
+        "max": 25,
+        "doc": "Top of the pediment, over the ridge of the nave.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "pedimentOverhang": {
+        "value": 0.45,
+        "unit": "m",
+        "min": 0,
+        "max": 2,
+        "doc": "Overhang of the pediment on each side of the upper storey.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "crossHeight": {
+        "value": 1.1,
+        "unit": "m",
+        "min": 0.3,
+        "max": 3,
+        "doc": "Height of the stone cross on the pediment.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "belfrySill": {
+        "value": 0.7,
+        "unit": "m",
+        "min": 0,
+        "max": 3,
+        "doc": "Height of the sill of the opening over the foot of the belfry.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "belfryWidth": {
+        "value": 1.4,
+        "unit": "m",
+        "min": 0.4,
+        "max": 3,
+        "doc": "Width of the opening of the belfry.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "belfryHeight": {
+        "value": 2.8,
+        "unit": "m",
+        "min": 1,
+        "max": 5,
+        "doc": "Height of the opening of the belfry.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "slat": {
+        "value": 0.45,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1,
+        "doc": "Spacing of the slats in the opening of the belfry.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "quoinHeight": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1,
+        "doc": "Height of a quoin of the belfry.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "towerOverhang": {
+        "value": 0.8,
+        "unit": "m",
+        "min": 0.1,
+        "max": 2,
+        "doc": "Overhang of the roof of the tower.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "towerCrossHeight": {
+        "value": 2.6,
+        "unit": "m",
+        "min": 0.5,
+        "max": 5,
+        "doc": "Height of the iron cross of the tower.",
+        "source": "Measured on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0), its camera solved on the OSM outline (tools/landmarks.py)"
+      },
+      "steps": {
+        "value": 5,
+        "unit": "count",
+        "min": 1,
+        "max": 15,
+        "integer": true,
+        "doc": "Number of steps in front of the door.",
+        "source": "Counted on Wikimedia Commons, File:Eglise_Saint_Ferjus_-_La_Tronche.JPG (Milky 2011, CC0)"
+      },
+      "foundation": {
+        "value": 0.5,
+        "unit": "m",
+        "min": 0,
+        "max": 3,
+        "doc": "Depth of the walls under the lowest ground of the outline.",
+        "source": "As the other churches (src/hd2d/church.js)"
+      }
     }
   },
   "mansions": {

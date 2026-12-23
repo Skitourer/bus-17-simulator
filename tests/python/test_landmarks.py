@@ -21,6 +21,7 @@ from landmarks import (
     STADIUMS,
     TOWER_WAY,
     WALL_REACH,
+    Aisle,
     Apse,
     Chimney,
     Footprint,
@@ -33,6 +34,7 @@ from landmarks import (
     as_way,
     centroid,
     church_frame,
+    church_record,
     churches,
     clear_of_road,
     four_corners,
@@ -782,3 +784,34 @@ def test_the_palais_du_parlement_joins_its_white_and_its_grey_facades_on_the_squ
     # the length of the outline between the two pavilions of the extension
     assert sum(s.length for s in square) == pytest.approx(54.0, abs=0.5)
     assert {w.storeys for w in palace.wings} == {2}
+
+
+def test_an_aisled_church_keeps_its_apse_apart_from_the_annexes_and_leans_their_roofs_on_the_nave() -> None:
+    church = next(c for c in CHURCHES if c.style == 'aisled')
+    a = math.radians(church.facade_heading)
+    along, across = (math.cos(a), math.sin(a)), (math.sin(a), -math.cos(a))
+    # a fictitious church 34 x 16 m: a nave between two aisles, an apse 6 m deep, an annex longer than it
+    corners = [
+        *((0, 6), (0, 10), (6, 11), (6, 16), (34, 16), (34, 0)),
+        *((2, 0), (2, 4), (6, 4), (6, 5), (0, 6)),
+    ]
+    points = [(t * along[0] + u * across[0], t * along[1] + u * across[1]) for t, u in corners]
+    fictitious = replace(
+        church,
+        name='Église fictive',
+        nave_t=(6.0, 34.0),
+        nave_u=(5.0, 11.0),
+        tower_t=None,
+        steps=None,
+        aisles=(Aisle((2.0, 34.0), 0.0, 5.0, 4.0, 8.0), Aisle((6.0, 34.0), 16.0, 11.0, 4.0, 8.0)),
+    )
+    element = way(1, [(x / 1000, y / 1000) for x, y in points])
+    found = church_record(fictitious, element, flat)
+    # the apse, without the annex beside it
+    assert Polygon(found['apse']['ring']).area == pytest.approx(30.0, abs=1.0)
+    for aisle in found['aisles']:
+        for x, y, z in aisle['ring']:
+            u = x * across[0] + y * across[1]
+            low = u if u < 8 else 16 - u
+            assert z == pytest.approx(4.0 + 4.0 * min(1.0, low / 5.0), abs=0.15)
+    assert 'aisles' not in church_record(replace(fictitious, aisles=()), element, flat)
