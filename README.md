@@ -110,7 +110,7 @@ uv run poe build-data --from streets   # resume from a step
 ```
 
 The steps (`build_line`, `build_map`, `build_terrain`, `build_buildings`, `build_roads`,
-`build_streets`, `build_landmarks`) can also be run one by one with `uv run python tools/<step>.py`.
+`build_streets`, `build_railways`, `build_landmarks`) can also be run one by one with `uv run python tools/<step>.py`.
 The first build of the whole network takes about an hour of IGN elevation requests (ADR 0014).
 
 The world tiles are built in parallel, one process per core but two (`--workers N` to change it). To
@@ -144,8 +144,8 @@ uv run poe audit --top 30 --json audit.json   # more, and every place in a JSON 
 
 - Source code: [MIT](LICENSE). Three.js (`vendor/`): MIT, © Three.js authors.
 - Route, stops, timetables: GTFS M réso (SMMAG), [ODbL](https://opendatacommons.org/licenses/odbl/).
-- Streets, buildings, trees, water, parks: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
-- Elevation: IGN RGE ALTI; buildings: IGN BD TOPO, completed with OpenStreetMap; [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
+- Streets, buildings, trees, water, parks, train tracks: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+- Elevation: IGN RGE ALTI; buildings and height of the train tracks: IGN BD TOPO, completed with OpenStreetMap; [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
 - Engine and door sounds: Work With Sounds on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Commons:Work_With_Sounds), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (see `assets/audio/CREDITS.md`).
 - Menu music: "Vintage Menu" by iamoneabe on [OpenGameArt](https://opengameart.org/content/vintage-menu), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 

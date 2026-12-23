@@ -35,6 +35,7 @@ export default defineConfig({
         'src/hd2d/patrol.js',
         'src/hd2d/autopilot.js',
         'src/hd2d/tramBody.js',
+        'src/hd2d/railwayGeometry.js',
         'src/hd2d/tramSignals.js',
         'src/hd2d/tramBlocks.js',
         'src/hd2d/speedLimits.js',
