@@ -2,12 +2,15 @@
 
 import math
 from dataclasses import replace
+from itertools import pairwise
 from typing import Any
 
 import pytest
 from build_landmarks import tram_zone
 from landmarks import (
     ANNEX_REACH,
+    BAY_GAP,
+    BAY_PITCH,
     CABLE_CAR_WAY,
     CASTLES,
     CHURCHES,
@@ -39,6 +42,7 @@ from landmarks import (
     Section,
     Wing,
     as_way,
+    bays,
     castle_record,
     castles,
     centroid,
@@ -1036,3 +1040,13 @@ def test_the_glazed_pavilion_keeps_eight_sides_at_every_level():
         # every side moves in by the same width, so the levels stay parallel
         assert Polygon(ring).exterior.distance(eaves.exterior) == pytest.approx(inset, abs=0.01)
         assert Polygon(ring).symmetric_difference(eaves.buffer(-inset, join_style='mitre')).area < 0.01
+
+
+def test_glazed_bays_fill_a_wall_by_groups_of_five() -> None:
+    places = bays(20.0).windows
+    steps = [b - a for a, b in pairwise(places)]
+    assert steps[:5] == pytest.approx([BAY_PITCH] * 4 + [BAY_PITCH + BAY_GAP], abs=0.011)
+    # centred in the wall, and none past its ends
+    assert places[0] == pytest.approx(20.0 - places[-1], abs=0.02)
+    assert places[0] >= BAY_PITCH / 2
+    assert bays(1.0).windows == ()

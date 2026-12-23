@@ -11,6 +11,7 @@ import {
 import { landmarkWalls } from '../../src/hd2d/landmarkWalls.js';
 import { skips } from '../../src/hd2d/landmarks.js';
 import { SETTINGS } from './fixtures.js';
+import landmarks from '../../data/grenoble/landmarks.json';
 
 /** @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 */
 const rect = (x0, y0, x1, y1) => [
@@ -152,11 +153,22 @@ describe('buildCastles', () => {
       look: /** @type {const} */ ('cream'),
       shapes: ['arch', 'shutters'],
     };
+    const { metalRoofColor } = SETTINGS.castles;
+    const bays = { ...tiled, look: /** @type {const} */ ('bays'), shapes: ['bay', 'bay'] };
+    expect(colours(bays)).toContain(metalRoofColor.slice(1));
     const { tileColor, brickColor, flatRoofColor } = SETTINGS.castles;
     for (const colour of [tileColor, brickColor, flatRoofColor]) {
       expect(colours(tiled)).toContain(colour.slice(1));
       expect(colours(plain)).not.toContain(colour.slice(1));
     }
+  });
+});
+
+describe('the bay pitch', () => {
+  it('is the width of a bay drawn by the game', () => {
+    const [building] = landmarks.castles.filter((c) => c.look === 'bays');
+    const [first, second] = building.blocks[0].sides[0].windows;
+    expect(second - first).toBeCloseTo(SETTINGS.castles.bayColumnWidth, 2);
   });
 });
 
@@ -167,6 +179,8 @@ describe('lookSettings', () => {
     const [cream, ochre] = [lookSettings('cream', p), lookSettings('ochre', p)];
     expect([cream.slateColor, ochre.slateColor]).toEqual([p.tileColor, p.tileColor]);
     expect([cream.renderColor, ochre.renderColor]).toEqual([p.creamColor, p.ochreColor]);
+    const metal = lookSettings('bays', p);
+    expect([metal.slateColor, metal.columnWidth]).toEqual([p.metalRoofColor, p.bayColumnWidth]);
     expect([cream.columnWidth, ochre.columnWidth]).toEqual([p.broadColumnWidth, p.columnWidth]);
   });
 });

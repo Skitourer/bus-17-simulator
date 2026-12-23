@@ -5006,6 +5006,40 @@
       "max": 6,
       "doc": "Width of a column of windows in the cream render, whose windows are broad.",
       "source": "Photos of a building drawn with it"
+    },
+    "metalRoofColor": {
+      "value": "#b4bfc5",
+      "unit": "colour",
+      "doc": "Metal roofs over the glazed bays.",
+      "source": "IGN aerial images"
+    },
+    "bayWallColor": {
+      "value": "#ddd4c0",
+      "unit": "colour",
+      "doc": "Render and pillars between the glazed bays.",
+      "source": "Photos of a building drawn with it"
+    },
+    "bayPanelColor": {
+      "value": "#5d5553",
+      "unit": "colour",
+      "doc": "Solid panel under the glass of a bay.",
+      "source": "Photos of a building drawn with it"
+    },
+    "bayPanelShare": {
+      "value": 0.32,
+      "unit": "ratio",
+      "min": 0,
+      "max": 0.8,
+      "doc": "Share of the height of a bay taken by its solid panel.",
+      "source": "Photos of a building drawn with it"
+    },
+    "bayColumnWidth": {
+      "value": 1.75,
+      "unit": "m",
+      "min": 1,
+      "max": 4,
+      "doc": "Width of a glazed bay with its pillar, as BAY_PITCH in tools/landmarks.py.",
+      "source": "Photos of a building drawn with it"
     }
   },
   "churches": {
