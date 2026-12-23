@@ -392,7 +392,8 @@ body:has(.picker[open]) {
   font-size: 14px;
   line-height: 1.6;
 }
-.help b {
+.help b,
+.help a {
   color: var(--txt);
 }
 .credits {
