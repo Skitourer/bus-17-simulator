@@ -164,6 +164,65 @@ describe('buildCastles', () => {
   });
 });
 
+describe('a keep', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('has its single windows in front of the wall and its top out on corbels', () => {
+    const context = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    const p = SETTINGS.castles;
+    const block = {
+      ...castle.blocks[0],
+      sides: [{ ...blind, openings: [[5, 3, 1, 2, 2, 2]] }, blind, blind, blind],
+      corbels: [0.8, 9, 10, 1],
+    };
+    const keep = { ...castle, look: /** @type {const} */ ('keep'), blocks: [block], domes: [], towers: [], terraces: [] }; // prettier-ignore
+    const [group] = buildCastles(/** @type {any} */ ({ h: () => 0 }), [keep], p).children;
+    const positions = (/** @type {string} */ colour) => {
+      const mesh = group.children.find(
+        (m) => /** @type {any} */ (m).material.color.getHexString() === colour.slice(1),
+      );
+      return [.../** @type {any} */ (mesh).geometry.attributes.position.array];
+    };
+    const glass = positions(p.glassColor);
+    // four panes of two triangles, on the front at y = 0
+    expect(glass).toHaveLength(4 * 6 * 3);
+    expect(Math.min(...glass.filter((_, i) => i % 3 === 2))).toBeCloseTo(p.relief, 3);
+    // the roof covers the walls carried out by the corbels
+    const roof = positions(p.keepTileColor).filter((_, i) => i % 3 === 2);
+    expect(Math.max(...roof)).toBeCloseTo(0.8 + p.eaveOverhang, 3);
+  });
+});
+
+describe('a striped building', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('has its clock, its belfry, its frieze and the arcade of its gallery', () => {
+    const context = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    const p = SETTINGS.castles;
+    /** @param {number[][]} clocks */
+    const meshes = (clocks) => {
+      const block = { ...castle.blocks[0], sides: [{ ...blind, clocks }, blind, blind, blind] };
+      const gallery = { ring: rect(0, -4, 20, 0), tops: [3, 3, 5, 5], rails: [], sides: [], gallery: true }; // prettier-ignore
+      const school = { ...castle, look: /** @type {const} */ ('striped'), blocks: [block], domes: [], towers: [], terraces: [gallery], belfries: [{ centre: [5, 5], radius: 1, foot: 15, wall: 18, top: 19 }] }; // prettier-ignore
+      return buildCastles(/** @type {any} */ ({ h: () => 0 }), [school], p).children[0].children;
+    };
+    const positions = (/** @type {any} */ mesh) => [...mesh.geometry.attributes.position.array];
+    const coloured = (/** @type {any[]} */ all, /** @type {string} */ colour) =>
+      positions(all.find((m) => m.material.color.getHexString() === colour.slice(1)));
+    const low = meshes([[10, 8, 1]]);
+    const face = coloured(low, p.glassColor);
+    expect(Math.max(...face.filter((_, i) => i % 3 === 1))).toBeCloseTo(9, 1);
+    const posts = coloured(low, p.stripedWoodColor).filter((_, i) => i % 3 === 1);
+    expect([Math.min(...posts), Math.max(...posts)]).toEqual([15, 18]);
+    // a clock as high as the frieze takes the frieze of its wall away
+    const count = (/** @type {any[]} */ all) =>
+      all.map(positions).reduce((sum, list) => sum + list.length, 0);
+    expect(count(low) - count(meshes([[10, 11.5, 1]]))).toBe(2 * 3 * 3);
+  });
+});
+
 describe('the bay pitch', () => {
   it('is the width of a bay drawn by the game', () => {
     const [building] = landmarks.castles.filter((c) => c.look === 'bays');
@@ -180,6 +239,8 @@ describe('lookSettings', () => {
     expect([cream.slateColor, ochre.slateColor]).toEqual([p.tileColor, p.tileColor]);
     expect([cream.renderColor, ochre.renderColor]).toEqual([p.creamColor, p.ochreColor]);
     const metal = lookSettings('bays', p);
+    expect(lookSettings('keep', p).renderColor).toBe(p.keepColor);
+    expect(lookSettings('striped', p).eaveOverhang).toBe(p.broadOverhang);
     expect([metal.slateColor, metal.columnWidth]).toEqual([p.metalRoofColor, p.bayColumnWidth]);
     expect([cream.columnWidth, ochre.columnWidth]).toEqual([p.broadColumnWidth, p.columnWidth]);
   });

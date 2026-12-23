@@ -30,6 +30,7 @@ from landmarks import (
     WALL_REACH,
     Aisle,
     Apse,
+    Belfry,
     Castle,
     CastleBlock,
     Chimney,
@@ -40,6 +41,8 @@ from landmarks import (
     Porch,
     RoundTower,
     Section,
+    Side,
+    Terrace,
     Wing,
     as_way,
     bays,
@@ -341,7 +344,8 @@ def test_a_composite_stands_in_its_frame_and_keeps_off_the_roads() -> None:
     with pytest.raises(ValueError, match='track'):
         composites([outline], flat, street)
     far = LineString([(-300.0, 0.0), (-300.0, -74.0)])
-    assert len(composites([outline], flat, far)) == 2
+    drawn_anyway = sum(c.osm is None for c in COMPOSITES)
+    assert len(composites([outline], flat, far)) == 1 + drawn_anyway
 
 
 def test_a_shelter_stands_on_posts_under_its_roof() -> None:
@@ -368,7 +372,8 @@ def test_leaning_walls_keep_their_corners_and_lean_by_the_same_width() -> None:
 
 def test_a_composite_without_outline_stands_in_the_frame_of_the_world() -> None:
     composite = next(c for c in COMPOSITES if c.osm is None)
-    (found,) = composites([], flat)
+    drawn_anyway = sum(c.osm is None for c in COMPOSITES)
+    found, *_ = composites([], flat)
     assert found['name'] == composite.name and found['level'] == list(composite.level)
     assert found['cover'] == [[round(x, 1), round(y, 1)] for x, y in composite.cover]  # type: ignore[misc]
     for prism in found['prisms']:
@@ -377,7 +382,7 @@ def test_a_composite_without_outline_stands_in_the_frame_of_the_world() -> None:
     x, y = composite.level
     with pytest.raises(ValueError, match='road'):
         composites([], flat, Polygon(composite.prisms[0].ring))  # type: ignore[arg-type]
-    assert len(composites([], flat, LineString([(x, y), (x + 1, y)]))) == 1
+    assert len(composites([], flat, LineString([(x, y), (x + 1, y)]))) == drawn_anyway
 
 
 def test_a_castle_keeps_its_rings_counterclockwise_and_off_the_roads() -> None:
@@ -413,6 +418,9 @@ def test_the_columns_of_windows_of_every_castle_stay_on_their_side() -> None:
             corners = [*block.ring, block.ring[0]]
             for side, a, b in zip(block.sides, corners, corners[1:], strict=False):
                 assert all(0 < at < math.dist(a, b) for at in side.windows), castle.name
+                for middle, sill, width, height, *_ in side.openings:
+                    assert width / 2 < middle < math.dist(a, b) - width / 2, castle.name
+                    assert sill + height < block.eave, castle.name
 
 
 def test_a_plainer_building_carries_its_look_and_its_windows() -> None:
@@ -430,6 +438,26 @@ def test_a_plainer_building_carries_its_look_and_its_windows() -> None:
     found = castle_record(building)
     assert found['shapes'] == ('arch',) and found['look'] == 'cream' and len(found['cover']) == 4
     assert found['blocks'][0]['flat'] and 'flat' not in found['blocks'][1]
+    side = Side(openings=((5.0, 1.0, 1.0, 1.0, 2, 1),))
+    keep = CastleBlock(
+        square_ring, 5.0, 8.0, sides=(side, Side(), Side(), Side()), corbels=(0.8, 3.0, 4.0, 1.0)
+    )
+    (block,) = castle_record(replace(building, blocks=(keep,)))['blocks']
+    assert block['corbels'] == (0.8, 3.0, 4.0, 1.0)
+    assert block['sides'][0]['openings'] == side.openings and 'openings' not in block['sides'][1]
+    assert 'corbels' not in found['blocks'][0]
+    clock = CastleBlock(square_ring, 5.0, 8.0, sides=(Side(clocks=((5.0, 4.0, 0.5),)), side, side, side))
+    school = castle_record(
+        replace(
+            building,
+            blocks=(clock,),
+            terraces=(Terrace(square_ring, (3.0,) * 4, gallery=True), Terrace(square_ring, (3.0,) * 4)),
+            belfries=(Belfry((1.0, 1.0), 1.0, 8.0, 10.0, 11.0),),
+        )
+    )
+    assert school['blocks'][0]['sides'][0]['clocks'] == ((5.0, 4.0, 0.5),)
+    assert school['terraces'][0]['gallery'] and 'gallery' not in school['terraces'][1]
+    assert school['belfries'][0]['wall'] == 10.0 and 'belfries' not in found
     bare = castle_record(replace(building, shapes=(), look='', cover=()))
     assert not {'shapes', 'look', 'cover'} & set(bare)
 
