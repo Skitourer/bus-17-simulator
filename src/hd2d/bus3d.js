@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { digits } from './sprites.js';
 import { makeInterior } from './interior.js';
 import { eyePosition } from './views.js';
+import { STANDARD_DOORS } from './busRoom.js';
 import { boxes } from './instances.js';
 
 /** @typedef {import('./trailer.js').BusGeometry} BusSettings */
@@ -53,8 +54,6 @@ function tex(w, h, draw) {
  * @property {boolean} [open] doors drawn open (dark doorways)
  */
 
-/** Right side doors: front, middle and rear doors of a 12 m bus (m from the front). */
-const STANDARD_DOORS = [0.6, 5.2, 9.0];
 /** Articulated bus: two doors on each body (m from the front of the body). */
 const FRONT_BODY_DOORS = [0.6, 5.2];
 const REAR_BODY_DOORS = [0.8, 5.6];

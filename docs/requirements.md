@@ -218,14 +218,22 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
   keep to the speed limits; a late one still serves every stop, for `fleet.lateDwellTime`.
 - On board, the passenger hears the engine and the doors as when driving that bus or tram.
 - Riding as a passenger: a bus or a tram at a stop waits up to `ride.holdTime` for the walker at one of its
-  doors; "Monter" (Space, gamepad A, the big button on a phone) boards it. On board the camera stays behind
-  the vehicle, the panel shows its next stop, distance, time and gap to the timetable, the strip its stops,
+  doors; "Monter" (Space, gamepad A, the big button on a phone) boards it. On board, the panel shows its next stop, distance, time and gap to the timetable, the strip its stops,
   and the next stop is announced halfway to it. On a bus, the stop request (B, gamepad X, both changeable in the settings; the "Arrêt demandé" button
   on a phone; once per stop) rings the bell and lights the lamp; the passenger gets off at the next stop. A
   tram has no stop request (no button, key, bell nor lamp): "Descendre" gets off at any platform. Trams and
   buses serve every stop, late ones too (`fleet.lateDwellTime`). At the terminus everyone gets off. The passenger is put
   off beside the doors, never on a tram track.
-- Coming next: the seated view on board.
+- Walking about on board: the walker sees through its eyes and moves as on the ground (keyboard, mouse,
+  gamepad, touch stick), carried along by the vehicle, through every module of a tram. Walls, seats, the
+  driver's cab and standing passengers stop it, never in the aisle nor on the way to a door. The doors open at
+  the stops, on the platform side: walking out through one gets off there, asked for or not; "Descendre" and
+  the stop request work from anywhere on board, and the passenger comes out by the nearest door. C ("Vue")
+  switches to the view behind the vehicle (the walker then stays where it is) and back; the choice is kept
+  for the next ride.
+- Other passengers ride along, seated and standing, as many as when driving that service (day, hour, stop);
+  they keep their places between two stops, some get off and on at each stop, and nobody stands where the
+  player is. The room is lit at night (`ride.inside`).
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
 

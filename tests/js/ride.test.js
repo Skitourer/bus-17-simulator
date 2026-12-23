@@ -292,13 +292,41 @@ describe('alightPoint', () => {
 
   it('never on the track: one step out after the other until a free place', () => {
     // the carriageway with its track is 3 m on each side of the route
-    const point = alightPoint(ride, vehicle, 1, (_x, y) => Math.abs(y) > 3, params);
+    const point = alightPoint(ride, vehicle, 1, (_x, y) => Math.abs(y) > 3, params, vehicle);
     expect(point.y).toBeCloseTo(-bus.bodyWidth / 2 - 2 * params.alightOffset);
   });
 
   it('then the other side, and the first place tried when none is free', () => {
-    expect(alightPoint(ride, vehicle, 1, (_x, y) => y > 0, params).y).toBeCloseTo(2.275);
-    expect(alightPoint(ride, vehicle, 1, () => false, params).y).toBeCloseTo(-2.275);
+    expect(alightPoint(ride, vehicle, 1, (_x, y) => y > 0, params, vehicle).y).toBeCloseTo(2.275);
+    expect(alightPoint(ride, vehicle, 1, () => false, params, vehicle).y).toBeCloseTo(-2.275);
+  });
+});
+
+describe('getting off on foot', () => {
+  it('walks out through an open door of a bus without a stop request, by the nearest exit', () => {
+    const { fleet, ride: rideFleet } = busFleet();
+    const fleets = [{ ...rideFleet, exits: [0, 5, 9] }];
+    const ride = new Ride(params);
+    fleet.update(5, 0.1, [far]);
+    ride.update(5, { pos: { x: 0, y: -3 }, action: true, request: false }, fleets, always);
+    run(fleet, ride, fleets, 5.1, 100, { x: 0, y: 0 });
+    fleet.update(100, 0.1, [far]);
+    // between two stops, no door is open
+    const out = { action: false, request: false, out: true };
+    expect(ride.update(100, { pos: { x: 0, y: 0 }, ...out }, fleets, always)).toEqual([]);
+    const there = run(
+      fleet,
+      ride,
+      fleets,
+      100.1,
+      400,
+      { x: 0, y: 0 },
+      () => fleet.buses[0].dwelling && fleet.buses[0].s > 500,
+    );
+    expect(ride.phase).toBe('onBoard');
+    const pos = { x: 1000 - 8.5, y: -1.2 };
+    expect(ride.update(there.t + 0.1, { pos, ...out }, fleets, always)).toEqual(['alight']);
+    expect(ride.at?.x).toBeCloseTo(991);
   });
 });
 
