@@ -29,6 +29,8 @@ export const PAD_BINDINGS = Object.freeze({
   resetView: 11,
   // the press of the left stick, the last free button of the standard layout (16 is kept by the system)
   wipers: 10,
+  // the pedestrian runs with the press of the left stick, as in action games; it has no wipers (#205)
+  run: 10,
   // the passenger's stop request (#205): the horn button, a pedestrian having no horn
   stopRequest: 2,
   // no button left free: the player binds one in the settings if they want it
@@ -39,11 +41,11 @@ export const PAD_BINDINGS = Object.freeze({
 /** @typedef {Readonly<Record<PadAction, number>>} PadBindings */
 
 /** Actions of the pedestrian alone (#205): each may share a button with an action of the driver alone. */
-const WALK_ONLY = Object.freeze(/** @type {PadAction[]} */ (['stopRequest']));
+const WALK_ONLY = Object.freeze(/** @type {PadAction[]} */ (['stopRequest', 'run']));
 
 /** Actions of the driver that the pedestrian also has: no walking action shares their button. */
 const SHARED = Object.freeze(
-  /** @type {PadAction[]} */ (['doors', 'map', 'pause', 'menu', 'resetView', 'replace']),
+  /** @type {PadAction[]} */ (['doors', 'camera', 'map', 'pause', 'menu', 'resetView', 'replace']),
 );
 
 /**
@@ -226,24 +228,35 @@ export function padPlaceholders(bindings) {
 }
 
 /**
- * Walking from the left stick of the gamepad (#205): forward (pushed up) and back, steps aside, each 0 to 1.
- * The dead zone applies to how far the stick is pushed, not to each axis, and the result stays in the unit
- * disc, so that walking on a diagonal is no faster than straight on.
- * @param {PadState} pad @param {PadSettings} p @returns {import('./types.js').DriveInput}
+ * Walking from the left stick of the gamepad (#205): pushed up it walks forward, down back, each 0 to 1;
+ * pushed across it turns the walker on itself, -1 (left) to 1 (right), as in a third-person action game,
+ * the right stick turning the camera (owner, 2026-12-21). The dead zone applies to how far the stick is
+ * pushed, not to each axis, and the result stays in the unit disc.
+ * @param {PadState} pad @param {PadSettings} p
+ * @returns {{move: import('./types.js').DriveInput, turn: number}}
  */
 export function padWalk(pad, p) {
   const x = pad.axes[0] ?? 0,
     y = pad.axes[1] ?? 0;
   const length = Math.hypot(x, y);
-  if (length <= p.stickDeadZone) return { up: 0, down: 0, left: 0, right: 0 };
+  if (length <= p.stickDeadZone) return { move: { up: 0, down: 0, left: 0, right: 0 }, turn: 0 };
   const push = deadZone(Math.min(1, length), p.stickDeadZone) / length;
   // the stick axis is positive downwards: pushed up, it walks forward
   return {
-    up: Math.max(0, -y * push),
-    down: Math.max(0, y * push),
-    left: Math.max(0, -x * push),
-    right: Math.max(0, x * push),
+    move: { up: Math.max(0, -y * push), down: Math.max(0, y * push), left: 0, right: 0 },
+    turn: x * push,
   };
+}
+
+/**
+ * Whether the walker runs after a frame of the gamepad: the run button (the press of the left stick)
+ * starts or stops running, and the walker stops running once the stick rests, as in action games.
+ * @param {boolean} running now @param {boolean} pressed the run button went down this frame
+ * @param {boolean} moving the left stick is out of its dead zone
+ */
+export function padRunning(running, pressed, moving) {
+  if (pressed) return !running;
+  return running && moving;
 }
 
 /**

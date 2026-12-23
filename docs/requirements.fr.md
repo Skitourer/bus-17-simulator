@@ -143,13 +143,13 @@ Structure d'un thème (à conserver dans le code) :
 
 ### 4.2 Trafic
 
-| ID      | Exigence                                                                                                                                         | Priorité | Statut                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ---------------------------------------------- |
-| TRAF-01 | Bus de la même ligne **en sens inverse**, calés si possible sur les vrais horaires.                                                              | P0       | FAIT (sans horaires)                           |
-| TRAF-02 | Bus de la même ligne **devant et derrière**, eux aussi aux vrais horaires.                                                                       | P0       | FAIT (sans horaires)                           |
-| TRAF-03 | Voitures dans les deux sens ; un véhicule derrière le joueur ne le traverse pas, il attend.                                                      | P0       | FAIT                                           |
-| TRAF-04 | Après un accrochage, **le bus ne reste jamais coincé** : marche arrière disponible + bouton « replacer le bus sur la route ».                    | P0       | Partiel (marche arrière faite, bouton à faire) |
-| TRAF-05 | Les voitures **n'attendent jamais sur les voies de tram** : à une traversée, elles ne s'engagent que si elles ont la place de dégager les voies. | P0       | FAIT                                           |
+| ID      | Exigence                                                                                                                                                                                                                                   | Priorité | Statut                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ---------------------------------------------- |
+| TRAF-01 | Bus de la même ligne **en sens inverse**, calés si possible sur les vrais horaires.                                                                                                                                                        | P0       | FAIT (sans horaires)                           |
+| TRAF-02 | Bus de la même ligne **devant et derrière**, eux aussi aux vrais horaires.                                                                                                                                                                 | P0       | FAIT (sans horaires)                           |
+| TRAF-03 | Voitures dans les deux sens ; un véhicule derrière le joueur ne le traverse pas, il attend.                                                                                                                                                | P0       | FAIT                                           |
+| TRAF-04 | Après un accrochage, **le bus ne reste jamais coincé** : marche arrière disponible + bouton « replacer le bus sur la route ».                                                                                                              | P0       | Partiel (marche arrière faite, bouton à faire) |
+| TRAF-05 | Les voitures et les autres bus **n'attendent jamais sur les voies de tram** : à une traversée, ils ne s'engagent que s'ils ont la place de dégager les voies, et celui qui s'y trouve quand le feu passe au rouge avance pour les dégager. | P0       | FAIT                                           |
 
 ### 4.3 Véhicules et progression
 
@@ -205,9 +205,13 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
   pont.
 - Commandes d'un jeu d'action : la souris tourne le piéton et sa vue (un clic la capture, Échap la rend ;
   Échap ou P ouvre la pause), haut et bas font avancer et reculer, gauche et droite font un pas de côté, Maj fait
-  courir ; le stick gauche de la manette fait marcher et faire des pas de côté, le stick droit regarde ;
+  courir ; le stick gauche de la manette fait avancer, reculer et tourner le piéton, son clic fait courir
+  jusqu'à ce que le stick revienne au repos, le stick droit tourne la caméra autour du piéton (à hauteur des
+  yeux, il regarde) ;
   sur téléphone, un stick sous le pouce gauche et un glissement à droite pour regarder.
-- La caméra reste derrière le piéton (troisième personne), devant un mur situé derrière lui.
+- La caméra reste derrière le piéton (troisième personne), devant un mur situé derrière lui ; C (Y de la
+  manette, le bouton « Vue » sur téléphone) passe à la vue à hauteur des yeux (`walk.eyeHeight`, le piéton
+  n'est plus dessiné) et revient.
 - Les voitures freinent pour lui ; un bus ou un tram qui roule sur lui le pousse de côté avec un
   avertissement (pas de fin de partie).
 - « Replacer » (R) le remet sur le trottoir libre le plus proche.
@@ -222,7 +226,7 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
   la cloche et allume le voyant ; le passager descend au prochain arrêt. En tram, « Descendre » fait
   descendre à n'importe quel quai. Au terminus, tout le monde descend. Le passager est déposé à côté des
   portes, jamais sur une voie de tram.
-- À venir : la vue à hauteur d'yeux, la vue assise.
+- À venir : la vue assise à bord.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)
 

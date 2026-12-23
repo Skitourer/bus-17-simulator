@@ -1,7 +1,8 @@
 // @ts-check
 /**
- * The third-person view of the pedestrian (#205, ADR 0022): the camera stays behind the walker, turned with
- * its heading, which the mouse, the right stick or a swipe sets; their vertical moves tilt it. Same frame as
+ * The views of the pedestrian (#205, ADR 0022): behind the walker (third person), turned with its heading,
+ * which the mouse, the right stick or a swipe sets, their vertical moves tilting it; or through its eyes
+ * (eye level, C), the same moves looking around. Same frame as
  * `walk.js`: x east, y north, heading 0 = east, counter-clockwise. Pure: the obstacles are injected.
  */
 
@@ -60,4 +61,37 @@ export function clearDistance(blocked, target, h, pitch, distance, p) {
     if (blocked(x, y)) return Math.max(p.minDistance, Math.min(distance, d - p.wallMargin));
   }
   return distance;
+}
+
+/**
+ * The view through the walker's eyes: `eyeHeight` m above its feet, looking along its heading, `pitch` rad
+ * under the horizon (the same sign as behind the walker: a move of the mouse down looks down).
+ * @param {Point3} feet @param {number} h heading (rad) @param {number} pitch rad @param {number} eyeHeight m
+ * @returns {{target: Point3, eye: Point3}}
+ */
+export function eyeLevelView(feet, h, pitch, eyeHeight) {
+  const eye = { x: feet.x, y: feet.y, z: feet.z + eyeHeight };
+  const flat = Math.cos(pitch);
+  return {
+    eye,
+    target: { x: eye.x + Math.cos(h) * flat, y: eye.y + Math.sin(h) * flat, z: eye.z - Math.sin(pitch) },
+  };
+}
+
+/**
+ * The pitch range of a view: through the eyes, from the tops of the buildings to the feet.
+ * @param {boolean} eyeLevel @param {Pick<WalkCameraSettings, 'minPitch' | 'maxPitch' | 'eyeMinPitch' | 'eyeMaxPitch'>} p
+ */
+export function pitchRange(eyeLevel, p) {
+  return eyeLevel
+    ? { minPitch: p.eyeMinPitch, maxPitch: p.eyeMaxPitch }
+    : { minPitch: p.minPitch, maxPitch: p.maxPitch };
+}
+
+/**
+ * The pitch a view starts with, and comes back to (V): level through the eyes, above the walker behind it.
+ * @param {boolean} eyeLevel @param {Pick<WalkCameraSettings, 'pitch'>} p
+ */
+export function restPitch(eyeLevel, p) {
+  return eyeLevel ? 0 : p.pitch;
 }
