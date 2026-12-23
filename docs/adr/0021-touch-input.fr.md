@@ -1,6 +1,6 @@
 # ADR 0021 : Commandes tactiles à côté du clavier et de la manette
 
-_[English](0021-touch-input.md)_ · Statut : acceptée · Date : 2026-12-20 · Modifiée : 2026-12-21 (le manipulateur du tram revient au neutre ; la disposition à pied)
+_[English](0021-touch-input.md)_ · Statut : acceptée · Date : 2026-12-20 · Modifiée : 2026-12-21 (le manipulateur du tram revient au neutre ; la disposition à pied), 2026-12-23 (le bouton du bus coincé)
 
 ## Contexte
 
@@ -29,6 +29,10 @@ des commandes analogiques (`src/common/gamepad.js`) ; les deux aboutissent à un
   (tenu), vue, pause, carte ; un bouton plein écran là où le navigateur a le plein écran de page, qui
   verrouille aussi l'horizontale quand il le peut. Un téléphone tenu debout affiche une invitation à le
   tourner.
+- Le bouton qui replace un bus sur son parcours (R au clavier) n'apparaît que s'il est utile (choix du
+  propriétaire, 2026-12-23) : le conducteur appuie depuis quelques secondes sans avancer, portes fermées, ou
+  le bus est hors de toute route depuis quelques secondes (`src/hd2d/stuck.js`, `stuck` dans `game.json`). Un
+  tram ne peut pas quitter ses rails et n'a pas ce bouton.
 - Une seule disposition (`touchLayout`) place toutes les commandes et la minicarte, autour du bandeau et
   du panneau de vitesse mesurés sur la page, pour que rien n'en recouvre une autre ; le HUD est réduit
   sur les écrans peu hauts (`--hud-scale`).

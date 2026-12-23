@@ -10092,6 +10092,36 @@
       "doc": "Right stick at full travel turns the view like a mouse drag of this many pixels per second (see camera.orbit)."
     }
   },
+  "stuck": {
+    "pushDelay": {
+      "value": 4,
+      "unit": "s",
+      "min": 1,
+      "max": 60,
+      "doc": "On a phone, the button that puts a stuck bus back on its route shows after this long with a pedal pressed and the doors closed, without leaving the place (#281). A bus that waits with no pedal pressed is not stuck."
+    },
+    "radius": {
+      "value": 2,
+      "unit": "m",
+      "min": 0.5,
+      "max": 20,
+      "doc": "A bus that has not moved this far still counts as in the same place: a stuck bus rocks back and forth against what holds it."
+    },
+    "offRoadDelay": {
+      "value": 3,
+      "unit": "s",
+      "min": 0.5,
+      "max": 60,
+      "doc": "The same button shows after this long off any road, and hides as soon as the bus is on a road again."
+    },
+    "routeReach": {
+      "value": 6,
+      "unit": "m",
+      "min": 1,
+      "max": 50,
+      "doc": "This close to its route, a bus is never off the road: bus stations and forecourts have no road drawn."
+    }
+  },
   "touch": {
     "steerWidth": {
       "value": 0.45,
