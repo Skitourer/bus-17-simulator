@@ -1,6 +1,6 @@
 # ADR 0022: The pedestrian, a kind of player that walks freely and rides the fleet
 
-_[Français](0022-pedestrian-mode.fr.md)_ · Status: accepted · Date: 2026-12-21 · Amended: 2026-12-21 (the walking pull request: collisions, the mouse, the start; the start stop), 2026-12-23 (any line)
+_[Français](0022-pedestrian-mode.fr.md)_ · Status: accepted · Date: 2026-12-21 · Amended: 2026-12-21 (the walking pull request: collisions, the mouse, the start; the start stop), 2026-12-23 (any line; walking on board)
 
 ## Context
 
@@ -66,6 +66,17 @@ of the timetable, ask for the stop and get off. The game only knows players that
   (`?time=`, `gameplay.serviceLeadTime` before the service is due there); the departure stays the
   service's own, so the fleet and the timetable are unchanged.
 - Landmarks stay crossable on foot until #324.
+- On board (amended 2026-12-23): the walker is a second `Walk`, in the frame of the vehicle, its bodies
+  unrolled into one straight floor plan (`ridePlan.js`); the poses of the bodies put it in the world, blended
+  around the bellows. Its obstacles are the very boxes drawn (`busRoom.js`, `tramBody.js`), so what is seen is
+  what blocks; standing places that would narrow the aisle or the way to a door are not used. Only the
+  vehicle ridden gets an inside, drawn as in the cab views; a tram is then drawn with open modules.
+- Getting off (amended 2026-12-23): the action and the stop request keep working from anywhere on board, so
+  the walker can never be trapped; walking out through an open door does the same at any stop. The walker
+  comes out by the door nearest to it.
+- The other passengers come from `drawService`, seeded by the service, as when a player drives it
+  (`rideCrowd.js`). They walk by the aisle to a door and back; they wait a little behind the player, then pass
+  through it rather than block it.
 
 ## Rejected alternatives
 
@@ -79,4 +90,5 @@ of the timetable, ask for the stop and get off. The game only knows players that
 - Keeping the lines through the tiles loaded around the chosen line, as for the drivers: a pedestrian who
   rides away from them reaches streets whose buses are only on the map.
 - A physics engine for the collisions: a dependency for a disc against a few point tests.
+- Getting off only by walking to a door: a player who does not find it, or on a phone, would miss the stop.
 - Keyboard turning (left and right turn the walker): the owner wants mouse look with strafing.

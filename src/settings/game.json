@@ -7889,6 +7889,92 @@
       "min": 0.5,
       "max": 15,
       "doc": "On board (#205): the camera looks at this point above the route in the middle of the vehicle ridden, about its roof, so that the street ahead shows over it."
+    },
+    "inside": {
+      "radius": {
+        "value": 0.22,
+        "unit": "m",
+        "min": 0.1,
+        "max": 0.3,
+        "doc": "Half-width of the walker inside a bus or a tram: narrower than in the street, to pass between the seats (0.7 m apart). (#205)"
+      },
+      "passengerRadius": {
+        "value": 0.2,
+        "unit": "m",
+        "min": 0.1,
+        "max": 0.3,
+        "doc": "Half-width of a standing passenger, who stops the walker. (#205)"
+      },
+      "clearance": {
+        "value": 0.05,
+        "unit": "m",
+        "min": 0,
+        "max": 0.2,
+        "doc": "Room left beside the walker in the aisle and on the way to the doors, where nobody stands. (#205)"
+      },
+      "standingShare": {
+        "value": 0.25,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Share of the passengers who would rather stand by a door than sit. (#205)"
+      },
+      "patience": {
+        "value": 2,
+        "unit": "s",
+        "min": 0,
+        "max": 10,
+        "doc": "A passenger getting on or off waits this long behind the player before squeezing past. (#205)"
+      },
+      "seatedDrop": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0,
+        "max": 0.8,
+        "doc": "How much lower than standing a seated passenger is. (#205)"
+      },
+      "driverLook": {
+        "value": 1,
+        "unit": "index",
+        "min": 0,
+        "max": 11,
+        "doc": "Which of the people sprites drives the bus or the tram. (#205)"
+      },
+      "nightLight": {
+        "value": 0.55,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Light of the lamps inside at night, as a share of the colours of the room. (#205)"
+      },
+      "near": {
+        "value": 0.1,
+        "unit": "m",
+        "min": 0.03,
+        "max": 0.3,
+        "doc": "Nearest distance drawn inside the vehicle: under the radius of the walker, so that the walls it touches are not cut open. (#205)"
+      },
+      "leafPanel": {
+        "value": 0.6,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.2,
+        "doc": "Height of the solid panel at the bottom of a shut door, under its glass. (#205)"
+      },
+      "leafTop": {
+        "value": 2.1,
+        "unit": "m",
+        "min": 1.8,
+        "max": 2.4,
+        "doc": "Height of the doors seen from inside. (#205)"
+      },
+      "leafFrame": {
+        "value": 0.07,
+        "unit": "m",
+        "min": 0.02,
+        "max": 0.2,
+        "doc": "Width of the frames of the doors seen from inside. (#205)"
+      }
     }
   },
   "fleet": {

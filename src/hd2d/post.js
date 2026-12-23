@@ -74,14 +74,15 @@ export class Post {
 
   /**
    * Render the scene, then put it on its part of the screen: the view of one player (#51).
-   * @param {THREE.Scene} scene @param {THREE.Camera} camera
+   * @param {THREE.Scene} scene @param {THREE.PerspectiveCamera} camera
    * @param {THREE.Object3D | null} interior inside of the bus when the camera is in it
    * @param {{x: number, y: number, w: number, h: number}} rect part of the screen, from its top left (CSS px)
    * @param {number} height screen height (CSS px)
+   * @param {number} [interiorNear] nearer clipping plane for the interior (m)
    */
-  render(scene, camera, interior, rect, height) {
+  render(scene, camera, interior, rect, height, interiorNear) {
     this.r.setRenderTarget(this.rt);
-    if (interior) renderFromInside(this.r, scene, camera, interior);
+    if (interior) renderFromInside(this.r, scene, camera, interior, interiorNear);
     else this.r.render(scene, camera);
     this.r.setRenderTarget(null);
     // WebGL viewports start at the bottom left

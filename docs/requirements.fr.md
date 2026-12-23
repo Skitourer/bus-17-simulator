@@ -230,14 +230,23 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
 - À bord, le passager entend le moteur et les portes comme quand on conduit ce bus ou ce tram.
 - Voyager comme passager : un bus ou un tram à l'arrêt attend jusqu'à `ride.holdTime` le piéton à l'une
   de ses portes ; « Monter » (Espace, A de la manette, le gros bouton sur téléphone) le fait monter. À bord,
-  la caméra reste derrière le véhicule, le pupitre montre son prochain arrêt, la distance, l'heure et
+  le pupitre montre son prochain arrêt, la distance, l'heure et
   l'écart à l'horaire, le bandeau ses arrêts, et le prochain arrêt est annoncé à mi-chemin. En bus, la demande
   d'arrêt (B, X de la manette, modifiables dans les réglages ; le bouton « Arrêt demandé » sur téléphone ; une fois par arrêt) fait sonner
   la cloche et allume le voyant ; le passager descend au prochain arrêt. Un tram n'a pas de
   demande d'arrêt (ni bouton, ni touche, ni cloche, ni voyant) : « Descendre » fait descendre à n'importe quel
   quai. Trams et bus desservent tous leurs arrêts, même en retard (`fleet.lateDwellTime`). Au terminus, tout le
   monde descend. Le passager est déposé à côté des portes, jamais sur une voie de tram.
-- À venir : la vue assise à bord.
+- Se promener à bord : le piéton voit par ses yeux et marche comme dehors (clavier, souris, manette, stick
+  tactile), emporté par le véhicule, dans tous les modules d'un tram. Les parois, les sièges, la cabine et les
+  passagers debout l'arrêtent, jamais dans l'allée ni devant une porte. Les portes s'ouvrent aux arrêts, du
+  côté du quai : en passer une à pied fait descendre là, demandé ou non ; « Descendre » et la demande d'arrêt
+  marchent de n'importe où à bord, et le passager sort par la porte la plus proche. C (« Vue ») passe à la vue
+  derrière le véhicule (le piéton reste alors où il est) et revient ; le choix est gardé pour le prochain
+  trajet.
+- D'autres passagers voyagent aussi, assis et debout, aussi nombreux que quand on conduit ce service (jour,
+  heure, arrêt) ; ils gardent leur place entre deux arrêts, certains descendent et montent à chaque arrêt, et
+  personne ne se tient là où est le joueur. L'habitacle est éclairé la nuit (`ride.inside`).
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)
 

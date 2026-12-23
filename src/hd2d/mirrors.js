@@ -71,7 +71,7 @@ export class Mirrors {
 
   /**
    * Render one mirror into its pixels, then flipped into its rectangle of the screen.
-   * @param {THREE.Scene} scene @param {THREE.Camera} camera @param {THREE.WebGLRenderTarget} target
+   * @param {THREE.Scene} scene @param {THREE.PerspectiveCamera} camera @param {THREE.WebGLRenderTarget} target
    * @param {{x: number, y: number, w: number, h: number}} rect @param {number} height screen height
    * @param {THREE.Object3D} [interior] inside of the bus, drawn over the world in a second pass
    * @param {boolean} [refresh] false: show the last image of the mirror without drawing the world again

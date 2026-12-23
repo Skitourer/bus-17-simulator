@@ -8,7 +8,7 @@
 
 /** @typedef {import('../settings/settings.js').Settings['tramCar']} TramCar */
 /** @typedef {'front' | 'middle' | 'back'} ModuleKind */
-/** @typedef {'floor' | 'ceiling' | 'wall' | 'pillar' | 'cabFloor' | 'seat' | 'seatBack' | 'bellows'} Part */
+/** @typedef {'floor' | 'ceiling' | 'wall' | 'pillar' | 'cabFloor' | 'seat' | 'seatBack' | 'bellows' | 'pole'} Part */
 /** @typedef {{part: Part, from: number[], to: number[]}} RoomBox two opposite corners [x, y, z] */
 /** @typedef {{from: number[], to: number[]}} Box */
 
@@ -31,7 +31,7 @@ export const ROOM = {
  * two rows, half-width of the aisle, and the half-length kept free in front of a door (the double door
  * of the side texture is 1.5 m wide, plus room to stand).
  */
-const SEATS = { depth: 0.45, pitch: 0.95, aisle: 0.35, doorClearance: 0.9 };
+export const SEATS = { depth: 0.45, pitch: 0.95, aisle: 0.35, doorClearance: 0.9 };
 
 /**
  * Places to stand in front of a door once the seats are taken (#278), as offsets from the door (m): along
@@ -145,7 +145,18 @@ export function seatRows(length, kind, car) {
   const start = kind === 'back' ? rear + ROOM.cabLength : rear,
     end = kind === 'front' ? front - ROOM.cabLength : front;
   const doors = doorsOf(length, kind, car.frontDoorSetback).sort((a, b) => a - b);
-  const bounds = [start, ...doors.flatMap((at) => [at - SEATS.doorClearance, at + SEATS.doorClearance]), end];
+  return packRows([
+    start,
+    ...doors.flatMap((at) => [at - SEATS.doorClearance, at + SEATS.doorClearance]),
+    end,
+  ]);
+}
+
+/**
+ * Start of each row of seats packed from the back of each free stretch.
+ * @param {number[]} bounds start and end of each stretch, flat, in order (m) @returns {number[]}
+ */
+export function packRows(bounds) {
   // the gap between two rows is also kept at each end of a stretch
   const gap = SEATS.pitch - SEATS.depth;
   /** @type {number[]} */
@@ -154,6 +165,21 @@ export function seatRows(length, kind, car) {
     for (let x = bounds[k] + gap; x + SEATS.depth <= bounds[k + 1] - gap + 1e-9; x += SEATS.pitch)
       rows.push(x);
   return rows;
+}
+
+/**
+ * The stretches of a wall from `from` to `to` left by its door openings.
+ * @param {number} from @param {number} to @param {readonly number[]} doors middle of each opening, in order
+ * @param {number} half half-width of an opening, 0 for a wall without openings (m)
+ * @returns {[number, number][]}
+ */
+export function wallStretches(from, to, doors, half) {
+  if (half <= 0) return [[from, to]];
+  const ends = [from, ...doors.flatMap((at) => [at - half, at + half]), to];
+  /** @type {[number, number][]} */
+  const out = [];
+  for (let k = 0; k < ends.length; k += 2) if (ends[k + 1] > ends[k]) out.push([ends[k], ends[k + 1]]);
+  return out;
 }
 
 /**
@@ -169,10 +195,12 @@ function roomEnds(length, kind) {
  * pillars, the seats, the shell of each cab (raised floor, corner pillars, partition with its door), the
  * portal at each open end and, but in the front module, the lining of the bellows in front of it.
  * @param {number} length @param {ModuleKind} kind @param {TramCar} car
+ * @param {number} [doorHalf] half-width of the door openings cut in the walls, for the room a pedestrian walks
+ * in (m); 0 leaves the walls whole, as seen from the cab
  * @returns {{boxes: RoomBox[], seats: number[][], standing: number[][]}} seats: where a seated passenger
  * sits; standing: where a standing passenger stands, in the door areas
  */
-export function passengerRoom(length, kind, car) {
+export function passengerRoom(length, kind, car, doorHalf = 0) {
   const { rear, front } = roomEnds(length, kind);
   const half = car.bodyWidth / 2 - 0.06;
   const { floor, sill, header, ceiling } = ROOM;
@@ -182,15 +210,20 @@ export function passengerRoom(length, kind, car) {
   const add = (part, from, to) => boxes.push({ part, from, to });
   add('floor', [rear, floor - 0.04, -half], [front, floor, half]);
   add('ceiling', [rear, ceiling, -half], [front, ceiling + 0.04, half]);
+  const doors = doorsOf(length, kind, car.frontDoorSetback);
   for (const s of [-1, 1]) {
-    add('wall', [rear, floor, s * half - 0.03], [front, sill, s * half + 0.03]);
+    for (const [x0, x1] of wallStretches(rear, front, doors, doorHalf))
+      add('wall', [x0, floor, s * half - 0.03], [x1, sill, s * half + 0.03]);
     add('wall', [rear, header, s * half - 0.03], [front, ceiling, s * half + 0.03]);
   }
   // no pillar in the cabs: their windscreen wraps round
   const windowsFrom = kind === 'back' ? rear + ROOM.cabLength + 0.3 : rear,
     windowsTo = kind === 'front' ? front - ROOM.cabLength - 0.3 : front;
-  for (let x = windowsFrom; x + 0.1 <= windowsTo + 1e-9; x += ROOM.pillarPitch)
+  for (let x = windowsFrom; x + 0.1 <= windowsTo + 1e-9; x += ROOM.pillarPitch) {
+    // none across a door opening
+    if (doors.some((at) => x < at + doorHalf && x + 0.1 > at - doorHalf && doorHalf > 0)) continue;
     for (const s of [-1, 1]) add('pillar', [x, sill, s * half - 0.05], [x + 0.1, header, s * half + 0.05]);
+  }
   if (kind === 'front') cabShell(add, front, -1, half);
   if (kind === 'back') cabShell(add, rear, 1, half);
   const gangway = gangwayHalfWidth(car);
@@ -209,7 +242,7 @@ export function passengerRoom(length, kind, car) {
       add('seatBack', [x, 0.8, z0], [x + 0.08, 1.4, z1]);
       for (const share of [0.25, 0.75]) seats.push([x + 0.25, floor + 0.15, z0 + (z1 - z0) * share]);
     }
-  const standing = doorsOf(length, kind, car.frontDoorSetback).flatMap((door) =>
+  const standing = doors.flatMap((door) =>
     STANDING.along.flatMap((along) => STANDING.across.map((across) => [door + along, floor, across])),
   );
   return { boxes, seats, standing };
