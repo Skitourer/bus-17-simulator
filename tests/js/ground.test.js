@@ -155,14 +155,6 @@ describe('Ground', () => {
     expect(apart.trackHeight(10, 10)).toBeCloseTo(2.4);
   });
 
-  it('keeps a tram on its track where the end of a road deck crosses it lower (Gières)', () => {
-    // a road deck 4 m wide at 1 m along y = 10, over the track on the ground at 2 m
-    const ground = oneTile([2, 2, 2, 2, 2, 2, 2, 2, 2], [[40, 0, 100, 10, 200, 100, 10]]);
-    expect(ground.surface(10, 10, 2)).toBeCloseTo(1); // a bus takes the deck
-    expect(ground.railSurface(10, 10, 2)).toBeCloseTo(2);
-    expect(ground.railSurface(10, 10, 1.2)).toBeCloseTo(1); // a tram whose track is on the deck
-  });
-
   it('drives an underpass floor near its height, the street above it otherwise (#86)', () => {
     // floor 4 m wide along y = 10 at -6 m, under flat ground at 0 m
     const tile = oneTile([0, 0, 0, 0, 0, 0, 0, 0, 0]);

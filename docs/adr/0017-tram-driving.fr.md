@@ -17,10 +17,11 @@ libre (`Drive`), une ou deux caisses, arrêts au trottoir.
   rééchantillonnées tous les `step` m. Ses `x, y, h` sont ceux du module avant : le reste du jeu
   voit un bus.
 - Le tram compte cinq modules (`tramCar`), chacun la corde entre ses deux extrémités sur la voie.
-- Un tram reste à la hauteur de sa voie (`Ground.trackHeight`, `Ground.railSurface`) et à plat en
-  travers : lu comme un bus, sur le premier tablier ou la première terrasse à portée, il penchait
-  de 22° à Gières, où les bouts de deux ponts routiers croisent la voie, et faisait des marches
-  entre les rues du quai de l'Isère.
+- Un tram reste à la hauteur de sa voie, quoi qui la croise : le sol dessiné le long de la voie
+  (`Ground.trackHeight`, ou le tablier du pont), ramené à 8 % au plus (`evenGrade`), donne à chaque
+  module sa hauteur et sa pente, et il reste à plat en travers. Lu comme un bus, sur le premier
+  tablier ou la première terrasse à portée, il penchait de 22° à Gières, où les bouts de deux ponts
+  routiers croisent la voie, et faisait une marche là où une plateforme murée commence.
 - Un arrêt est desservi avec la première porte côté quai, l'avant du tram un peu avant le bout du
   quai ; les voyageurs attendent sur le quai.
 - Les sons du tram (sifflement de traction, roulement, crissement, bips des portes, gong) et le

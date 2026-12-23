@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   RailDrive,
   doorOffsets,
+  evenGrade,
   modulePoses,
   nearestAlong,
   railChain,
@@ -273,6 +274,33 @@ describe('modulePoses', () => {
     const back = rail.pos(50),
       front = rail.pos(60);
     expect(pose.h).toBeCloseTo(Math.atan2(front.y - back.y, front.x - back.x));
+  });
+
+  it('puts each module on the slope of the track', () => {
+    // 100 m of track rising by 5 %
+    const pts = Array.from({ length: 101 }, (_, k) => [k, 0, k * 0.05]).flat();
+    const poses = modulePoses(trackFromPoints(pts, 1), 60, { modules: [10, 8], gap: 1, length: 19 });
+    expect(poses.map((pose) => +pose.z.toFixed(6))).toEqual([2.5, 2.05]);
+    for (const pose of poses) expect(pose.pitch).toBeCloseTo(Math.atan(0.05));
+  });
+});
+
+describe('evenGrade', () => {
+  it('leaves a slope within the grade alone', () => {
+    const heights = [0, 0.05, 0.1, 0.05, 0];
+    expect(evenGrade(heights, 1, 0.08)).toEqual(heights);
+  });
+
+  it('passes a step of the ground on an even slope (a walled bed 0.9 m higher, line E)', () => {
+    const step = 2,
+      heights = Array.from({ length: 30 }, (_, k) => (k < 15 ? 206.6 : 207.5));
+    const even = evenGrade(heights, step, 0.08);
+    for (let k = 1; k < even.length; k++)
+      expect(Math.abs(even[k] - even[k - 1])).toBeLessThanOrEqual(0.08 * step + 1e-9);
+    // half of the step at most on each side, and the ground again farther on
+    expect(Math.max(...even.map((z, k) => Math.abs(z - heights[k])))).toBeLessThan(0.45);
+    expect(even[0]).toBeCloseTo(206.6);
+    expect(even[29]).toBeCloseTo(207.5);
   });
 });
 

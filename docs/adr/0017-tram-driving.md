@@ -16,9 +16,11 @@ controls the speed, the doors and the gong. The game was written for a bus: free
   distance along the matched tracks of the route (`tracks.json`), resampled every `step` m. Its
   `x, y, h` are those of the front module, so the rest of the game sees a bus.
 - The tram is five modules (`tramCar`), each the chord between its two ends on the track.
-- A tram stays at the height of its track (`Ground.trackHeight`, `Ground.railSurface`) and level across:
-  read like a bus, on the first deck or terrace within reach, it tilted by 22° at Gières where the
-  ends of two road bridges cross the track, and stepped between the roads of the Isère quay.
+- A tram stays at the height of its track, whatever crosses it: the ground drawn along the track
+  (`Ground.trackHeight`, or the bridge deck), kept to 8 % at most (`evenGrade`), gives every module its
+  height and slope, and it stays level across. Read like a bus, on the first deck or terrace within
+  reach, it tilted by 22° at Gières where the ends of two road bridges cross the track, and stepped
+  where a walled bed begins.
 - A stop is served with the first door on the platform side, the front of the tram a little
   before the far end of the platform; the people wait on the platform.
 - The tram sounds (traction whine, rolling, squeal, door beeps, gong) and the bus horn are

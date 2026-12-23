@@ -9618,6 +9618,13 @@
     }
   },
   "trams": {
+    "maxGrade": {
+      "value": 0.08,
+      "unit": "m/m",
+      "min": 0.01,
+      "max": 0.2,
+      "doc": "Steepest slope a tram follows along its track, the limit of the track beds in the tile data (TRACK_GRADE_MAX, tools/trackbed.py): where the drawn ground steps, the tram passes on this slope."
+    },
     "otherTramsDrawn": {
       "value": 8,
       "unit": "trams",

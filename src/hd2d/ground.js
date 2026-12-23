@@ -566,26 +566,6 @@ export class Ground {
   }
 
   /**
-   * Surface under a tram whose track is at height `zRef`: the nearest to it among the decks, the tunnel floors,
-   * the terraces and the ground. A tram stays on its track, so a road deck or a terrace crossing it at
-   * another height does not catch it, unlike a bus (`surface`).
-   * @param {number} x @param {number} y @param {number} zRef
-   */
-  railSurface(x, y, zRef) {
-    let best = this.trackHeight(x, y);
-    const nearer = (/** @type {Map<string, Deck[]>} */ byTile, /** @type {number} */ reach) => {
-      for (const deck of this.tileDecks(byTile, x, y)) {
-        const z = deckHeight(deck, x, y);
-        if (z !== null && Math.abs(z - zRef) < Math.min(reach, Math.abs(best - zRef))) best = z;
-      }
-    };
-    nearer(this.decksByTile, this.deckCatch);
-    nearer(this.tunnelsByTile, this.deckCatch);
-    nearer(this.terracesByTile, Infinity);
-    return best;
-  }
-
-  /**
    * Slope (m/m) along a heading on the drivable surface.
    * @param {number} x @param {number} y @param {number} hd @param {number} zRef
    */
