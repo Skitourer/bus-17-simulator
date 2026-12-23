@@ -1,6 +1,14 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { clampPitch, clearDistance, lookMove, thirdPersonView } from '../../src/hd2d/walkView.js';
+import {
+  clampPitch,
+  clearDistance,
+  eyeLevelView,
+  lookMove,
+  pitchRange,
+  restPitch,
+  thirdPersonView,
+} from '../../src/hd2d/walkView.js';
 import { SETTINGS } from './fixtures.js';
 
 const P = SETTINGS.walk.camera;
@@ -49,5 +57,30 @@ describe('clearDistance (#205)', () => {
 
   it('never comes nearer than its shortest distance', () => {
     expect(clearDistance(() => true, target, 0, 0, 4, P)).toBe(P.minDistance);
+  });
+});
+
+describe('eyeLevelView (#205)', () => {
+  it('looks from the eyes of the walker along its heading', () => {
+    const { eye, target } = eyeLevelView({ x: 10, y: 20, z: 5 }, Math.PI / 2, 0, 1.6);
+    expect(eye).toEqual({ x: 10, y: 20, z: 6.6 });
+    expect(target.x).toBeCloseTo(10);
+    expect(target.y).toBeCloseTo(21);
+    expect(target.z).toBeCloseTo(6.6);
+  });
+
+  it('looks down when the pitch grows, as the mouse moves down', () => {
+    const { eye, target } = eyeLevelView({ x: 0, y: 0, z: 0 }, 0, 0.5, 1.6);
+    expect(target.z).toBeLessThan(eye.z);
+    expect(target.x - eye.x).toBeCloseTo(Math.cos(0.5));
+  });
+
+  it('has its own pitch range and rest pitch: level at eye height, above the walker behind it', () => {
+    expect(pitchRange(true, P)).toEqual({ minPitch: P.eyeMinPitch, maxPitch: P.eyeMaxPitch });
+    expect(pitchRange(false, P)).toEqual({ minPitch: P.minPitch, maxPitch: P.maxPitch });
+    expect(restPitch(true, P)).toBe(0);
+    expect(restPitch(false, P)).toBe(P.pitch);
+    // looking up at the buildings, beyond what the camera behind the walker allows
+    expect(lookMove(0, -1e4, 0, 0.01, pitchRange(true, P)).pitch).toBe(P.eyeMinPitch);
   });
 });

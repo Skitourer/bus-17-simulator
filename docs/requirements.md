@@ -143,13 +143,13 @@ Structure of a theme (to be kept in the code):
 
 ### 4.2 Traffic
 
-| ID      | Requirement                                                                                                     | Priority | Status                               |
-| ------- | --------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------ |
-| TRAF-01 | Buses of the same line **in the opposite direction**, set on the real timetables if possible.                   | P0       | DONE (without timetables)            |
-| TRAF-02 | Buses of the same line **ahead and behind**, also on the real timetables.                                       | P0       | DONE (without timetables)            |
-| TRAF-03 | Cars in both directions; a vehicle behind the player does not drive through them, it waits.                     | P0       | DONE                                 |
-| TRAF-04 | After a bump, **the bus never stays stuck**: reverse available + "put the bus back on the road" button.         | P0       | Partial (reverse done, button to do) |
-| TRAF-05 | Cars **never wait on the tram tracks**: at a crossing they enter only with the room to clear the tracks beyond. | P0       | DONE                                 |
+| ID      | Requirement                                                                                                                                                                                                  | Priority | Status                               |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------------------------------ |
+| TRAF-01 | Buses of the same line **in the opposite direction**, set on the real timetables if possible.                                                                                                                | P0       | DONE (without timetables)            |
+| TRAF-02 | Buses of the same line **ahead and behind**, also on the real timetables.                                                                                                                                    | P0       | DONE (without timetables)            |
+| TRAF-03 | Cars in both directions; a vehicle behind the player does not drive through them, it waits.                                                                                                                  | P0       | DONE                                 |
+| TRAF-04 | After a bump, **the bus never stays stuck**: reverse available + "put the bus back on the road" button.                                                                                                      | P0       | Partial (reverse done, button to do) |
+| TRAF-05 | Cars and the other buses **never wait on the tram tracks**: at a crossing they enter only with the room to clear the tracks beyond, and one caught on them when the light turns red drives on to clear them. | P0       | DONE                                 |
 
 ### 4.3 Vehicles and progression
 
@@ -204,9 +204,11 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
   vehicles stop it, it climbs a kerb but not a terrace wall, and never falls off a bridge.
 - Controls of an action game: the mouse turns the walker and its view (click to capture it, Esc gives it
   back; Esc or P opens the pause), up and down walk forward and back, left and right step aside, Shift runs;
-  the gamepad's left stick walks and steps aside, its right stick looks; on a phone, a stick under the left
+  the gamepad's left stick walks forward and back and turns the walker, its press runs until the stick
+  rests, its right stick turns the camera around the walker (at eye level, it looks); on a phone, a stick under the left
   thumb and a swipe on the right to look.
-- The camera stays behind the walker (third person), in front of a wall behind it.
+- The camera stays behind the walker (third person), in front of a wall behind it; C (gamepad Y, the
+  "Vue" button on a phone) switches to the eye-level view (`walk.eyeHeight`, the walker unseen) and back.
 - The cars brake for it; a bus or a tram that drives onto it pushes it aside with a warning (no game over).
 - "Replace" (R) puts it back on the nearest free sidewalk.
 - At a bus pole or along a tram platform (`walk.stopReach`), a "Prochains passages" board lists the next
@@ -219,7 +221,7 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
   on a phone; once per stop) rings the bell and lights the lamp; the passenger gets off at the next stop. On
   a tram, "Descendre" gets off at any platform. At the terminus everyone gets off. The passenger is put
   off beside the doors, never on a tram track.
-- Coming next: the eye-level view, the seated view.
+- Coming next: the seated view on board.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
 

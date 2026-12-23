@@ -7,6 +7,7 @@
  */
 
 import { approachSpeed, stopLineAhead } from './signals.js';
+import { clearsTracks, holdBeforeTracks, routeCrossingZones } from './trackCrossings.js';
 import { limitAt } from './tramSignals.js';
 
 /** @typedef {import('../settings/settings.js').Settings['fleet']} FleetSettings */
@@ -104,6 +105,9 @@ function wrapAngle(a) {
  * @property {(s: number) => number} lane offset of the bus lane at `s` (m to the right)
  * @property {RouteStopLine[]} [lines] stop lines of the traffic lights along the route
  * @property {Float64Array} [limits] speed limit at each point of the track (m/s, #266)
+ * @property {Uint8Array} [ground] 0 where the point of the track is on a bridge deck, 1 on the ground
+ * @property {number[]} [trackZones] stretches of the track that cross the tram tracks, flat [start, end, ...]
+ * along it (m), set by Fleet.crossTracks
  */
 
 /** @typedef {{x: number, y: number, h: number, length: number}} FleetPlayer a player's vehicle */
@@ -149,6 +153,29 @@ export class Fleet {
     this.holds.set(key, until);
   }
 
+  /**
+   * Find where the routes cross the tram tracks on the ground, so that the buses never wait on them: the same
+   * crossings as those of the cars, as wide as a bus.
+   * @param {number[][]} trackEdges edges of tracks.json (level, then the axis in decimetres)
+   * @param {number} tramWidth body width of a tram (m)
+   * @param {{trackMargin: number, trackSample: number, trackCrossAngle: number}} crossings how the cars
+   * find them (traffic settings)
+   */
+  crossTracks(trackEdges, tramWidth, crossings) {
+    const ground = trackEdges
+      .filter((e) => e[3] === 0)
+      .map((e) => Float64Array.from(e.slice(4), (v) => v / 10));
+    for (const direction of this.directions)
+      direction.trackZones = routeCrossingZones(direction.track, ground, (i) => direction.ground?.[i] !== 0, {
+        // a bus body this close to the axis of a track overlaps a tram on it
+        reach: tramWidth / 2 + this.bus.bodyWidth / 2 + crossings.trackMargin,
+        sample: crossings.trackSample,
+        crossAngle: crossings.trackCrossAngle,
+        // a bus cannot wait between two tracks closer than its length
+        merge: this.bus.bodyLength + this.p.gap,
+      });
+  }
+
   /** @returns {FleetBus[]} */
   get buses() {
     return [...this.running.values()];
@@ -163,7 +190,10 @@ export class Fleet {
     /** @type {Map<string, FleetBus>} */
     const next = new Map();
     this.directions.forEach((direction, dir) => {
-      /** @type {number[]} back of what blocks the buses of this direction, along its route (m) */
+      /**
+       * Back of what blocks the buses of this direction, along its route (m), and its speed (m/s).
+       * @type {{back: number, v: number}[]}
+       */
       const blockers = [];
       players.forEach((player, k) => {
         const hints = (this.hints[k] ??= this.directions.map(() => 0));
@@ -184,7 +214,8 @@ export class Fleet {
         hints[dir] = p.s;
         // a player blocks this direction when driving in its lane, the same way
         if (p.d < this.p.laneTolerance && Math.abs(wrapAngle(player.h - p.h)) < this.p.headingTolerance)
-          blockers.push(p.s - player.length / 2);
+          // the speed of a player is not known: it counts as standing, which never puts a bus on the tracks
+          blockers.push({ back: p.s - player.length / 2, v: 0 });
       });
       /** @type {{key: string, dep: number, target: {s: number, dwelling: boolean}}[]} */
       const wanted = [];
@@ -214,17 +245,41 @@ export class Fleet {
             previous.s + limitAt(direction.limits, direction.track.step, wasFront, this.bus.bodyLength) * dt,
           );
         const signals = this.signals;
+        const length = this.bus.bodyLength;
         if (previous && signals) {
-          const light = direction.lines
+          const zones = this.zonesAround(direction, wasFront);
+          const hold = {
+            minGap: this.p.gap,
+            trackClearMargin: this.p.trackClearMargin,
+            maxBraking: signals.maxBraking,
+          };
+          // a bus that has come to the tracks stands there, as at a stop line: its last step ended its stop
+          const atTracks = zones.some((start, k) => k % 2 === 0 && start >= 0 && start <= signals.atLine);
+          const speed = atTracks ? 0 : previous.v;
+          let light = direction.lines
             ? stopLineAhead(direction.lines, wasFront, signals.light, previous.v, signals)
             : null;
+          // on tracks just before the line when it turns red: it drives on to clear them
+          if (light !== null && clearsTracks(zones, light, length, speed, hold)) light = null;
           const block = signals.blockGap?.(dir, key, wasFront) ?? null;
           const gap = light === null ? block : block === null ? light : Math.min(light, block);
+          // never waits on the tracks: before them, unless there is room to stop beyond them
+          let before =
+            light === null
+              ? Infinity
+              : holdBeforeTracks(zones, light, 0, length, speed, { ...hold, minGap: 0 });
+          for (const blocker of blockers)
+            if (wasFront <= blocker.back)
+              before = Math.min(
+                before,
+                holdBeforeTracks(zones, blocker.back - wasFront, blocker.v, length, speed, hold),
+              );
+          const stop = gap === null ? before : Math.min(gap, before);
           // a comfortable stop at the line: never faster than what still stops there
-          if (gap !== null)
-            s = Math.min(s, previous.s + Math.min(gap, approachSpeed(gap, signals.braking) * dt));
+          if (stop !== Infinity)
+            s = Math.min(s, previous.s + Math.min(stop, approachSpeed(stop, signals.braking) * dt));
         }
-        for (const back of blockers)
+        for (const { back } of blockers)
           // only what is ahead blocks: a bus already alongside or past keeps going
           if (wasFront <= back && s + setback > back - this.p.gap) s = back - this.p.gap - setback;
         if (previous) s = Math.max(previous.s, s);
@@ -241,11 +296,25 @@ export class Fleet {
         const v = previous && dt > 0 ? (s - previous.s) / dt : 0;
         const braking = v < this.p.brakeSpeed || (previous !== undefined && v < previous.v - 1e-6);
         next.set(key, { dir, dep, s, v, dwelling, braking, x: pos.x, y: pos.y, z: pos.z, h: pos.h });
-        blockers.push(s + setback - this.bus.bodyLength);
+        blockers.push({ back: s + setback - this.bus.bodyLength, v });
       }
     });
     this.running = next;
     for (const [key, until] of this.holds) if (now >= until || !next.has(key)) this.holds.delete(key);
+  }
+
+  /**
+   * Stretches of tram tracks around a bus whose front is at `front`, flat [start, end, ...] from its front:
+   * those under it and ahead of it.
+   * @param {FleetDirection} direction @param {number} front @returns {number[]}
+   */
+  zonesAround(direction, front) {
+    const zones = direction.trackZones ?? [];
+    /** @type {number[]} */
+    const out = [];
+    for (let k = 0; k < zones.length; k += 2)
+      if (zones[k + 1] > front - this.bus.bodyLength) out.push(zones[k] - front, zones[k + 1] - front);
+    return out;
   }
 
   /**

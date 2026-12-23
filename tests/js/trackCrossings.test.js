@@ -1,7 +1,13 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import { RoadNetwork, Traffic } from '../../src/hd2d/traffic.js';
-import { crossingZones, holdBeforeTracks, mergeZones } from '../../src/hd2d/trackCrossings.js';
+import {
+  clearsTracks,
+  crossingZones,
+  holdBeforeTracks,
+  mergeZones,
+  routeCrossingZones,
+} from '../../src/hd2d/trackCrossings.js';
 import { SETTINGS } from './fixtures.js';
 
 const P = SETTINGS.traffic;
@@ -226,6 +232,8 @@ describe('holdBeforeTracks', () => {
   it('holds a car before the tracks when it would stop on them', () => {
     // the tracks 10 to 18 m ahead, a stopped car 20 m ahead: no room for a 4.3 m car beyond them
     expect(holdBeforeTracks([10, 18], 20, 0, 4.3, 0, p)).toBe(10);
+    // standing at their start, it keeps waiting there
+    expect(holdBeforeTracks([0, 8], 10, 0, 4.3, 0, p)).toBe(0);
   });
 
   it('lets it go with the room to clear them, a free road, a leader driving away, or a stop before them', () => {
@@ -379,5 +387,103 @@ describe('Traffic at the tram crossings', () => {
     light = 'green';
     run(traffic, 10);
     expect([west, short]).not.toContain(v.lane);
+  });
+
+  it('drives on to clear the tracks when the light turns red with the car on them', () => {
+    const { n, traffic } = crossing([
+      track([
+        [193, -50],
+        [193, 50],
+      ]),
+    ]);
+    const west = laneOf(n, 0, 1);
+    let light = /** @type {import('../../src/hd2d/signals.js').Light} */ ('green');
+    // a light with its stop line a metre before the junction, the tracks 7 m before it
+    traffic.signals = /** @type {import('../../src/hd2d/signals.js').SignalMap} */ (
+      /** @type {unknown} */ ({
+        approaches: new Map([[west, { group: 0, phase: 0, stopLine: 1 }]]),
+        light: () => light,
+      })
+    );
+    const v = car(traffic, west, 150, { v: 10, next: laneOf(n, 1, 3) });
+    run(traffic, 10, () => {
+      if (v.lane === west && front(v) > 192) light = 'red';
+    });
+    expect(light).toBe('red');
+    expect(v.lane).toBe(laneOf(n, 1, 3));
+  });
+
+  it('still stops at a red light before the tracks it has not reached', () => {
+    const { n, traffic } = crossing([
+      track([
+        [193, -50],
+        [193, 50],
+      ]),
+    ]);
+    const west = laneOf(n, 0, 1);
+    traffic.signals = /** @type {import('../../src/hd2d/signals.js').SignalMap} */ (
+      /** @type {unknown} */ ({
+        approaches: new Map([[west, { group: 0, phase: 0, stopLine: 1 }]]),
+        light: () => 'red',
+      })
+    );
+    const v = car(traffic, west, 150, { v: 10, next: laneOf(n, 1, 3) });
+    run(traffic, 10);
+    expect(v.lane).toBe(west);
+    expect(front(v)).toBeLessThan(193 - REACH);
+  });
+});
+
+describe('clearsTracks', () => {
+  const p = { minGap: 2, trackClearMargin: 0.5, maxBraking: 8 };
+
+  it('drives through a red light to clear the tracks it is on or can no longer stop before', () => {
+    // the front 2 m on the tracks, the line 4 m past them: no room for a 4.3 m car
+    expect(clearsTracks([-2, 6], 10, 4.3, 3, p)).toBe(true);
+    // its rear still on them
+    expect(clearsTracks([-6, -1], 2, 4.3, 0, p)).toBe(true);
+    // 3 m before them at 10 m/s: 6.25 m to stop
+    expect(clearsTracks([3, 9], 12, 4.3, 10, p)).toBe(true);
+  });
+
+  it('stops at the light when it can stop before the tracks, has room beyond them, or has left them', () => {
+    expect(clearsTracks([3, 9], 12, 4.3, 2, p)).toBe(false);
+    expect(clearsTracks([0, 6], 9, 4.3, 0, p)).toBe(false);
+    expect(clearsTracks([-2, 6], 11, 4.3, 3, p)).toBe(false);
+    expect(clearsTracks([-9, -5], 2, 4.3, 3, p)).toBe(false);
+    expect(clearsTracks([], 2, 4.3, 3, p)).toBe(false);
+    // the line before the tracks
+    expect(clearsTracks([3, 9], 2, 4.3, 10, p)).toBe(false);
+  });
+});
+
+describe('routeCrossingZones', () => {
+  const settings = { reach: 3, sample: 1, crossAngle: 30, merge: 16 };
+  const across = Float64Array.from([100, -50, 100, 50]);
+
+  /**
+   * A route of `n` points `step` m apart in s, drawn along x with the given spacing.
+   * @param {number} n @param {number} step @param {number} spacing
+   */
+  const route = (n, step, spacing) => ({
+    n,
+    step,
+    x: Float64Array.from({ length: n }, (_, i) => i * spacing),
+    y: new Float64Array(n),
+  });
+
+  it('finds the crossings along the driven line and gives them in distances along the route', () => {
+    const [start, end] = routeCrossingZones(route(101, 2, 2), [across], () => true, settings);
+    // within a sample of 3 m on either side of the track
+    expect(Math.abs(start - 97)).toBeLessThanOrEqual(1);
+    expect(Math.abs(end - 103)).toBeLessThanOrEqual(1);
+    // drawn points 1.5 m apart, still 2 m apart along the route: the track at x = 100 is at s = 133 m
+    const [shifted] = routeCrossingZones(route(101, 2, 1.5), [across], () => true, settings);
+    expect(Math.abs(shifted - (97 / 1.5) * 2)).toBeLessThanOrEqual(1.5);
+  });
+
+  it('leaves out the points on a bridge deck', () => {
+    const deck = (/** @type {number} */ i) => i < 45 || i > 55;
+    expect(routeCrossingZones(route(101, 2, 2), [across], deck, settings)).toEqual([]);
   });
 });

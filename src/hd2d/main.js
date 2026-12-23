@@ -102,9 +102,10 @@ import {
   padDrive,
   padLook,
   padState,
+  padRunning,
   padWalk,
 } from '../common/gamepad.js';
-import { clearDistance, lookMove, thirdPersonView } from './walkView.js';
+import { clearDistance, eyeLevelView, lookMove, pitchRange, restPitch, thirdPersonView } from './walkView.js';
 import { overlaps, pushOut } from './walkRules.js';
 import { MouseLook } from './mouseLook.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
@@ -528,6 +529,8 @@ let walkways;
 const mouseLook = new MouseLook(canvas);
 /** the run key is held (#205) */
 let runHeld = false;
+/** the pedestrian runs, from the press of the left stick until the stick rests (#205) */
+let padRun = false;
 /** game time of the last warning of the pedestrian pushed by a vehicle (s) */
 let pushedAt = -Infinity;
 /** @type {BillboardPool} */
@@ -548,8 +551,10 @@ const ride = new Ride(S.ride);
 const rideAsked = { action: false, request: false };
 /** index of the stop last announced to the passenger, so that each is announced once, halfway to it */
 let rideAnnounced = -1;
-/** how far the mouse turned the view around the vehicle ridden, from behind it (rad) */
-let rideYaw = 0;
+/** how far the view turned around the walker (right stick) or the vehicle ridden (mouse too), from behind it (rad) */
+let viewYaw = 0;
+/** The pedestrian looks through its own eyes (C), rather than from behind it (#205) */
+let eyeLevel = false;
 /** what stops the player's bus besides the water: buildings and the other buses @type {{hit: (x: number, y: number) => boolean}} */
 let solid;
 /** called with the game canvas right after the next frame is drawn, for a report screenshot (#193) @type {((canvas: HTMLCanvasElement) => void) | null} */
@@ -903,6 +908,7 @@ async function load() {
       track: new Track(drivingRoute(owner.line.routes[i], g), owner.line.step),
       lines: stopLinesOf(g),
       limits: limitsOf(g),
+      ground: g.ground,
     };
   });
   if (networkData)
@@ -920,7 +926,12 @@ async function load() {
           laneOffsets(routeTrack, kerbs, laneParamsOf(first)),
           guideParamsOf(first),
         );
-        return { track: new Track(drivingRoute(route, g), step), lines: stopLinesOf(g), limits: limitsOf(g) };
+        return {
+          track: new Track(drivingRoute(route, g), step),
+          lines: stopLinesOf(g),
+          limits: limitsOf(g),
+          ground: g.ground,
+        };
       },
       get,
       // the trams take the last part of the stage; a task break draws the bar
@@ -1008,8 +1019,9 @@ async function load() {
   for (const one of players)
     one.redLights = new RedLightWatch(signals, S.signals.redMinSpeed, S.signals.redLineMargin);
   traffic = new Traffic(network, S.traffic, Math.random, signals);
-  // the cars never wait on the tram tracks where a road crosses them
+  // the cars and the other buses never wait on the tram tracks where a road crosses them
   if (tracks) traffic.crossTracks(tracks.edges, S.tramCar.bodyWidth);
+  if (tracks) fleet.crossTracks(tracks.edges, S.tramCar.bodyWidth, S.traffic);
   // cars on a bridge drive on its deck, the others on the ground below it (#75)
   traffic.indicators = S.indicators;
   traffic.heightAt = (x, y, lane) =>
@@ -1208,7 +1220,7 @@ function followPrecipitation(inside, viewHeight) {
  * players' own routes always, with the services the players drive set apart. A player's route is driven along
  * its own guidance line; `drivable` makes the line of another route of a player's line.
  * @param {string} serviceDay
- * @param {(owner: Player, route: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array}} drivable
+ * @param {(owner: Player, route: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array, ground: Uint8Array}} drivable
  */
 function playerLineFleet(serviceDay, drivable) {
   /** @type {import('./fleet.js').FleetDirection[]} */
@@ -1229,7 +1241,12 @@ function playerLineFleet(serviceDay, drivable) {
       const driver = owners.find((one) => !one.isWalker && one.seat.route === i);
       if (!driver && !departures.length) return;
       const drive = driver
-        ? { track: driver.driveTrack, lines: driver.ownStopLines, limits: driver.busLimits }
+        ? {
+            track: driver.driveTrack,
+            lines: driver.ownStopLines,
+            limits: driver.busLimits,
+            ground: driver.guide.ground,
+          }
         : drivable(owners[0], i);
       directions.push({ ...drive, departures, lane: () => 0 });
       fleetLines.push(id);
@@ -1860,8 +1877,9 @@ function busWaiting(x, y) {
  * @param {number} x @param {number} y camera (m)
  */
 function drawWalkers(x, y) {
-  // the first sprite is kept for the pedestrian of the player (#205), drawn unless it rides a vehicle
-  const reserved = walker && !aboard() ? 1 : 0;
+  // the first sprite is kept for the pedestrian of the player (#205), drawn unless it rides a vehicle or the
+  // player looks through its eyes
+  const reserved = walker && !aboard() && !eyeLevel ? 1 : 0;
   const near = walkers.people
     .map((q) => ({ q, d: Math.hypot(q.x - x, q.y - y) }))
     .filter((item) => item.d <= S.pedestrians.drawDistance)
@@ -1961,7 +1979,12 @@ function stepWalker(dt) {
   const asked = flying
     ? still
     : combineInput(combineInput(player.keys, player.padInput), touch?.walkInput() ?? null);
-  walk.update({ ...asked, run: runHeld }, dt, (x, y, zRef) => hf.surface(x, y, zRef), walkerBlocked(walk));
+  walk.update(
+    { ...asked, run: runHeld || padRun },
+    dt,
+    (x, y, zRef) => hf.surface(x, y, zRef),
+    walkerBlocked(walk),
+  );
   player.busZ = walk.z;
 }
 
@@ -1978,9 +2001,9 @@ function lookAround(one) {
     [touch?.takeLook() ?? { x: 0, y: 0 }, C.touchSensitivity],
   ])) {
     if (flying || (!moved.x && !moved.y)) continue;
-    const look = lookMove(moved.x, moved.y, one.lookPitch, sensitivity, C);
+    const look = lookMove(moved.x, moved.y, one.lookPitch, sensitivity, pitchRange(eyeView(), C));
     // on board, the view turns around the vehicle; the vehicle keeps its way
-    if (aboard()) rideYaw += look.turn;
+    if (aboard()) viewYaw += look.turn;
     else walk.look(look.turn);
     one.lookPitch = look.pitch;
   }
@@ -2060,7 +2083,9 @@ function boardVehicle() {
   const leg = rideLeg(at.direction, at.vehicle.s, S.ride.stopTolerance);
   // boarded at a stop: the next one is announced halfway to it, as on board
   rideAnnounced = leg ? leg.next - 1 : Infinity;
-  rideYaw = 0;
+  viewYaw = 0;
+  // from the eyes of the walker to behind the vehicle: its usual tilt
+  player.lookPitch = restPitch(false, S.walk.camera);
   const track = at.direction.track;
   player.stopMarks = track.stops.map((stop) => {
     const mark = document.createElement('div');
@@ -2074,8 +2099,10 @@ function boardVehicle() {
   toast(t('ride.aboard', { line: at.line, terminus: terminusOf(at.direction) }), 'info');
 }
 
-/** Off the vehicle: the pedestrian's own line on the badge again. */
+/** Off the vehicle: the pedestrian's own line on the badge again, and its own view. */
 function leaveVehicle() {
+  viewYaw = 0;
+  player.lookPitch = restPitch(eyeLevel, S.walk.camera);
   player.hud.trStops.replaceChildren();
   player.stopMarks = [];
   showBadge(player.line.id);
@@ -2356,9 +2383,34 @@ function teleportWalker(walk, x, y, h) {
 function walkerCamera(dt, walk) {
   const C = S.walk.camera;
   const feet = { x: walk.x, y: walk.y, z: walk.z };
+  if (eyeView()) {
+    const { eye, target } = eyeLevelView(feet, walk.h, player.lookPitch, S.walk.eyeHeight);
+    camera.position.set(eye.x, eye.z, -eye.y);
+    camera.lookAt(target.x, target.z, -target.y);
+  } else behindWalker(walk, feet, C);
+  player.hud.camReset.hidden = true;
+  player.tunnelDark = tunnelShade(
+    player.tunnelDark,
+    inTunnel(walk.x, walk.y, walk.z) !== null,
+    dt,
+    S.tunnels,
+  );
+}
+
+/** Whether the camera is at the pedestrian's eyes: asked with C, and not on board (behind the vehicle). */
+function eyeView() {
+  return eyeLevel && !aboard();
+}
+
+/**
+ * The camera behind the pedestrian, or behind the vehicle it rides.
+ * @param {import('./walk.js').Walk} walk @param {{x: number, y: number, z: number}} feet
+ * @param {import('../settings/settings.js').Settings['walk']['camera']} C
+ */
+function behindWalker(walk, feet, C) {
   // on board, behind the vehicle ridden: the walker stands at its middle, turned with it (rideStep)
   const riding = aboard() ? rideFleets[/** @type {{fleet: number}} */ (ride.service).fleet].kind : null;
-  const h = walk.h + (riding ? rideYaw : 0);
+  const h = walk.h + viewYaw;
   const view = riding ? { height: S.ride.cameraHeight } : C;
   const halfLength = riding === 'tram' ? TRAM_SHAPE.tram.length / 2 : S.bus.bodyLength / 2;
   const far = (riding ? halfLength + S.ride.cameraBehind : C.distance) * player.zoom;
@@ -2369,13 +2421,6 @@ function walkerCamera(dt, walk) {
   const floor = hf.surface(eye.x, eye.y, walk.z) + C.groundClearance;
   camera.position.set(eye.x, Math.max(eye.z, floor), -eye.y);
   camera.lookAt(target.x, target.z, -target.y);
-  player.hud.camReset.hidden = true;
-  player.tunnelDark = tunnelShade(
-    player.tunnelDark,
-    inTunnel(walk.x, walk.y, walk.z) !== null,
-    dt,
-    S.tunnels,
-  );
 }
 
 /**
@@ -3047,7 +3092,13 @@ function renderView(dt, rect) {
   for (const one of drivers) one.bus.interior.visible = one === player && inside !== null;
   player.frame.classList.toggle('cabin', inside === 'cabin');
   // the pedestrian's camera stands close to it, and to the walls behind it (#205)
-  const fov = walkView ? S.walk.camera.fov : inside ? insideView(inside).fov : m.fov,
+  const fov = walkView
+      ? eyeView()
+        ? S.walk.camera.firstPersonFov
+        : S.walk.camera.fov
+      : inside
+        ? insideView(inside).fov
+        : m.fov,
     near = walkView ? S.walk.camera.near : inside ? S.camera.interiorNear : 1,
     aspect = rect.w / rect.h;
   if (camera.fov !== fov || camera.near !== near || camera.aspect !== aspect) {
@@ -3125,7 +3176,7 @@ function renderView(dt, rect) {
  * @param {import('./lineNetwork.js').NetworkData} network @param {{x0: number, y0: number, size: number}} tileIndex
  * @param {Map<string, unknown>} tiles loaded tiles @param {string} serviceDay "YYYYMMDD"
  * @param {import('./fleet.js').FleetDirection[]} directions completed in place
- * @param {(route: import('../common/types.js').Route, step: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array}} drivable
+ * @param {(route: import('../common/types.js').Route, step: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array, ground: Uint8Array}} drivable
  * @param {(file: string) => Promise<import('../common/types.js').LineData>} get
  * @param {(done: number, count: number) => Promise<void>} lineDone after each line: the loading goes on (#201)
  */
@@ -3880,6 +3931,8 @@ function pollPads(/** @type {number} */ dt) {
 function usePad(before, pad, dt) {
   const { pressed, released } = padChanges(before, pad, padBindings);
   for (const action of pressed) {
+    // running is read with the left stick, below
+    if (action === 'run') continue;
     const choice = terminusScreen && terminusChoice(action, terminusScreen.accept !== null);
     if (choice === 'accept') terminusScreen?.accept?.();
     else if (choice === 'menu') location.href = 'index.html';
@@ -3889,17 +3942,22 @@ function usePad(before, pad, dt) {
     else runAction(action, false);
   }
   if (released.includes('horn')) sound().hornStop();
-  player.padInput = paused
-    ? null
-    : player.walk
-      ? padWalk(pad, S.gamepad)
-      : padDrive(pad, padBindings, S.gamepad);
+  const stick = padWalk(pad, S.gamepad);
+  player.padInput = paused ? null : player.walk ? stick.move : padDrive(pad, padBindings, S.gamepad);
   const look = padLook(pad, S.gamepad);
-  // the right stick turns the pedestrian and tilts its view, at the turn rate pushed fully (#205)
+  // the left stick walks and turns the pedestrian; the right stick turns the camera around it, or around the
+  // vehicle it rides, and tilts it, at the turn rate pushed fully; at eye level it turns the walker (#205)
   if (player.walk && !flying && !paused) {
-    if (aboard()) rideYaw -= look.x * S.walk.turnRate * dt;
-    else player.walk.turn(-look.x, dt);
-    player.lookPitch = lookMove(0, look.y, player.lookPitch, S.walk.turnRate * dt, S.walk.camera).pitch;
+    padRun = padRunning(
+      padRun,
+      pressed.includes('run'),
+      stick.turn !== 0 || stick.move.up !== 0 || stick.move.down !== 0,
+    );
+    if (!aboard()) player.walk.turn(-stick.turn, dt);
+    if (eyeView()) player.walk.turn(-look.x, dt);
+    else viewYaw -= look.x * S.walk.turnRate * dt;
+    const range = pitchRange(eyeView(), S.walk.camera);
+    player.lookPitch = lookMove(0, look.y, player.lookPitch, S.walk.turnRate * dt, range).pitch;
   } else if ((look.x || look.y) && !flying) {
     const auto = autoView();
     player.orbit.drag(
@@ -4215,6 +4273,13 @@ function runAction(action, repeat) {
   else if (action === 'menu') {
     if (paused) location.href = 'index.html';
     else setPause(true);
+  } else if (action === 'camera' && player.isWalker) {
+    // on board the view stays behind the vehicle: a seat view comes later
+    if (aboard()) return true;
+    eyeLevel = !eyeLevel;
+    viewYaw = 0;
+    player.lookPitch = restPitch(eyeLevel, S.walk.camera);
+    toast(t('toast.camera', { name: t(eyeLevel ? 'camera.eyeLevel' : 'camera.thirdPerson') }));
   } else if (action === 'camera') {
     player.camMode = (player.camMode + 1) % VIEW_COUNT;
     player.zoom = player.isTram ? S.tramCar.cameraZoom : 1;
@@ -4222,8 +4287,8 @@ function runAction(action, repeat) {
     const id = interiorView();
     toast(t('toast.camera', { name: t(id ? 'camera.' + id : CAMS[player.camMode].name) }));
   } else if (action === 'resetView' && player.isWalker) {
-    player.lookPitch = S.walk.camera.pitch;
-    rideYaw = 0;
+    player.lookPitch = restPitch(eyeView(), S.walk.camera);
+    viewYaw = 0;
   } else if (action === 'resetView') player.orbit.reset();
   else if (action === 'guidance' && !player.isTram) {
     const strip = world.routes[players.indexOf(player)];
@@ -4259,6 +4324,7 @@ const WALK_ACTIONS = /** @type {readonly import('../common/keys.js').Action[]} *
   'replace',
   'doors',
   'stopRequest',
+  'camera',
 ]);
 
 /** Actions of the game keys shared by every player (#51). */

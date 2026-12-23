@@ -7798,6 +7798,13 @@
       "min": 10,
       "max": 500,
       "doc": "The player's bus is looked for along each route within this distance of where it was last found."
+    },
+    "trackClearMargin": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "A bus enters a tram crossing only if, stopped behind what is beyond (red light, bus or player ahead), its rear would stand this far past the tracks."
     }
   },
   "signals": {
@@ -10032,12 +10039,12 @@
   },
   "walk": {
     "speed": {
-      "value": 1.4,
+      "value": 1.6,
       "unit": "m/s",
       "min": 0.5,
       "max": 3,
       "doc": "Pedestrian mode (#205): walking speed.",
-      "source": "Usual free walking speed of adults, about 1.4 m/s (Browning et al. 2006, Journal of Applied Physiology)"
+      "source": "A brisk walk: the usual free walking speed of adults is about 1.4 m/s (Browning et al. 2006, Journal of Applied Physiology); the owner found it slow in the game (2026-12-21)"
     },
     "runSpeed": {
       "value": 3,
@@ -10082,6 +10089,14 @@
       "min": 0.1,
       "max": 5,
       "doc": "Pedestrian mode: highest drop the walker steps down; a deeper one (the side of a bridge deck, the top of a terrace wall) stops it, so it never falls off a bridge."
+    },
+    "eyeHeight": {
+      "value": 1.6,
+      "unit": "m",
+      "min": 1,
+      "max": 2.2,
+      "doc": "Pedestrian mode, eye-level view (C): height of the eye above the walker's feet.",
+      "source": "Eye height of a standing adult: the stature (about 1.70 m) less some 0.12 m"
     },
     "look": {
       "value": 3,
@@ -10184,6 +10199,28 @@
         "min": 0.05,
         "max": 1,
         "doc": "Pedestrian mode: near clipping plane of the camera, so close to the walker that a nearby wall is not cut away."
+      },
+      "firstPersonFov": {
+        "value": 70,
+        "unit": "°",
+        "min": 40,
+        "max": 100,
+        "doc": "Pedestrian mode, eye-level view: vertical field of view, wider than behind the walker so that the sidewalk at its feet stays in view.",
+        "source": "Usual first-person games, 60 to 75° vertical"
+      },
+      "eyeMinPitch": {
+        "value": -1.2,
+        "unit": "rad",
+        "min": -1.5,
+        "max": 0,
+        "doc": "Pedestrian mode, eye-level view: how far up the mouse looks (negative: above the horizon), to see the tops of the buildings."
+      },
+      "eyeMaxPitch": {
+        "value": 1.2,
+        "unit": "rad",
+        "min": 0,
+        "max": 1.5,
+        "doc": "Pedestrian mode, eye-level view: how far down the mouse looks, to see the ground at the walker's feet."
       },
       "groundClearance": {
         "value": 0.4,

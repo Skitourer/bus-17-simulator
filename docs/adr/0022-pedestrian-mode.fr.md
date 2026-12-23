@@ -18,8 +18,10 @@ derniers commentaires de #205.
   boucle de jeu propres aux véhicules l'ignorent.
 - Dirigé comme dans un jeu d'action, dans la vue à la troisième personne comme dans la vue à hauteur
   d'yeux : la souris donne le cap (capture du pointeur), haut et bas avancent et reculent selon ce cap,
-  gauche et droite font des pas de côté ; les touches ne tournent jamais. Manette : stick gauche pour
-  se déplacer, stick droit pour regarder (`walk.turnRate`).
+  gauche et droite font des pas de côté ; les touches ne tournent jamais. Manette, comme dans un jeu
+  d'action à la troisième personne (propriétaire, 2026-12-21) : le stick gauche fait avancer et reculer et
+  tourne le piéton sur lui-même, son clic fait courir jusqu'à ce que le stick revienne au repos ; le stick
+  droit tourne la caméra autour du piéton (à hauteur des yeux, il tourne le piéton) (`walk.turnRate`).
 - Marche libre partout (trottoirs, places, chaussée), pas sur les trottoirs du graphe routier : un disque de
   `walk.radius` glisse le long d'obstacles injectés (bâtiments par `FootprintIndex.hitWithin`, sans la
   tolérance de 1 m du test du bus ; eau ; véhicules), par pas pas plus longs que son rayon. Hauteurs
