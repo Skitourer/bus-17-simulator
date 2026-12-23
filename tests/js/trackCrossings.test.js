@@ -109,10 +109,11 @@ const front = (v) => v.s + v.length / 2;
 const rear = (v) => v.s - v.length / 2;
 
 /**
- * Two junctions 10 m apart, node 1 at (100, 0) m and node 2 at (110, 0) m, a tram track crossing the short
- * road between them at x = 104 m; a road from the west (node 0) leads to them.
+ * Two junctions 10 m apart, node 1 at (100, 0) m and node 2 at (110, 0) m, a road from the west (node 0)
+ * leading to them, and tram tracks across it: by default one on the short road between them.
+ * @param {number[]} [at] x of the tracks (m)
  */
-function twoJunctions() {
+function twoJunctions(at = [104]) {
   /** @type {import('../../src/common/types.js').RoadsData} */
   const roads = {
     attribution: '',
@@ -130,12 +131,12 @@ function twoJunctions() {
   const n = new RoadNetwork(roads, P.speeds);
   const traffic = new Traffic(n, { ...P, vehicles: 0 }, seeded(3));
   traffic.crossTracks(
-    [
+    at.map((x) =>
       track([
-        [104, -50],
-        [104, 50],
+        [x, -50],
+        [x, 50],
       ]),
-    ],
+    ),
     TRAM_WIDTH,
   );
   return { n, traffic };
@@ -431,6 +432,80 @@ describe('Traffic at the tram crossings', () => {
     run(traffic, 10);
     expect(v.lane).toBe(west);
     expect(front(v)).toBeLessThan(193 - REACH);
+  });
+
+  it('asks for its turn early enough to stop before the tracks at full speed', () => {
+    const { n, traffic } = crossing([
+      track([
+        [195, -50],
+        [195, 50],
+      ]),
+    ]);
+    const west = laneOf(n, 0, 1);
+    const fast = car(traffic, west, 60, { v: 16, desired: 16, next: laneOf(n, 1, 3) });
+    run(traffic, 15, () => traffic.reservations.set(1, { owner: 999, since: traffic.time }));
+    expect(fast.lane).toBe(west);
+    expect(fast.v).toBeLessThan(0.1);
+    expect(front(fast)).toBeLessThan(195 - REACH);
+  });
+
+  it('crosses in one go two tracks too close to wait between them, on either side of a junction', () => {
+    const { n, traffic } = twoJunctions([95, 104]);
+    const west = laneOf(n, 0, 1),
+      short = laneOf(n, 1, 2);
+    let light = /** @type {import('../../src/hd2d/signals.js').Light} */ ('green');
+    traffic.signals = /** @type {import('../../src/hd2d/signals.js').SignalMap} */ (
+      /** @type {unknown} */ ({
+        approaches: new Map([[short, { group: 0, phase: 0, stopLine: 1 }]]),
+        light: () => light,
+      })
+    );
+    // slow enough to stop between the two tracks, its rear still on the first one
+    const v = car(traffic, west, 60, { v: 3, desired: 3, next: short });
+    run(traffic, 25, () => {
+      if (v.lane === west && front(v) > 95 + REACH) light = 'red';
+    });
+    expect(light).toBe('red');
+    expect([west, short]).not.toContain(v.lane);
+  });
+
+  it('sees a queue beyond the next short road before driving on to its tracks', () => {
+    const { n, traffic } = twoJunctions();
+    const west = laneOf(n, 0, 1),
+      short = laneOf(n, 1, 2);
+    // a stopped car just after the second junction on each way out of it
+    for (const to of [4, 5]) car(traffic, laneOf(n, 2, to), P.carLength / 2 + 0.5, { desired: 0 });
+    const v = car(traffic, west, 60, { v: 10, next: short });
+    run(traffic, 15);
+    expect(v.v).toBeLessThan(0.1);
+    const along = v.lane === west ? front(v) : 100 + front(v);
+    expect(along).toBeLessThan(104 - REACH);
+  });
+
+  it('never makes a car appear on the tracks or too close to stop before them', () => {
+    const { n } = crossing([]);
+    const traffic = new Traffic(n, P, seeded(5));
+    traffic.crossTracks(
+      [10, 100, 190].map((x) =>
+        track([
+          [x, -50],
+          [x, 50],
+        ]),
+      ),
+      TRAM_WIDTH,
+    );
+    let seen = 0;
+    for (let k = 0; k < 300; k++) {
+      traffic.vehicles = [];
+      traffic.spawn([{ x: 100, y: 0 }], 0);
+      for (const v of traffic.vehicles) {
+        seen++;
+        const zones = traffic.trackZones[v.lane];
+        for (let q = 0; q < zones.length; q += 2)
+          expect(rear(v) >= zones[q + 1] || front(v) + (v.v * v.v) / (2 * P.braking) <= zones[q]).toBe(true);
+      }
+    }
+    expect(seen).toBeGreaterThan(300);
   });
 });
 
