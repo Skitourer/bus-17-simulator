@@ -7,6 +7,7 @@
  * that crosses an outline (a passage under the town hall, a gate in the walls of the Bastille), as the build
  * clips the other buildings off the carriageway. Pure logic, metres.
  */
+import { castleFootprint } from './castle.js';
 import { compositeFootprint } from './composite.js';
 import { gatePassage } from './gate.js';
 import { postRings } from './monuments.js';
@@ -80,6 +81,10 @@ function outlines(data, p) {
     ...(data.halls ?? []).flatMap((h) => [h.ring, ...h.annexes.map((a) => a.ring)]),
     ...(data.shells ?? []).flatMap(shellFootprint),
     ...(data.composites ?? []).flatMap(compositeFootprint),
+    ...(data.castles ?? []).flatMap((c) => [
+      ...castleFootprint(c),
+      ...c.towers.map((t) => polygon(t.centre, t.radius + t.batter, ROUND_SIDES)),
+    ]),
     ...(data.churches ?? []).flatMap((c) => [
       c.outline,
       ...(c.tower ? [c.tower.ring] : []),

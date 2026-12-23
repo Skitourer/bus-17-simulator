@@ -2030,6 +2030,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
         settings.halls,
         settings.shells,
         settings.composites,
+        settings.castles,
         settings.churches,
         settings.mansions,
       )

@@ -1,0 +1,135 @@
+// @ts-check
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildCastles,
+  castleFootprint,
+  hippedRoof,
+  insideCastle,
+  wallStretches,
+} from '../../src/hd2d/castle.js';
+import { landmarkWalls } from '../../src/hd2d/landmarkWalls.js';
+import { skips } from '../../src/hd2d/landmarks.js';
+import { SETTINGS } from './fixtures.js';
+
+/** @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 */
+const rect = (x0, y0, x1, y1) => [
+  [x0, y0],
+  [x1, y0],
+  [x1, y1],
+  [x0, y1],
+];
+const blind = { windows: [], dormers: [], arches: [] };
+const front = { windows: [4, 10, 16], dormers: [[4, 2.2], [13, 4.6]], arches: [10] }; // prettier-ignore
+/** @type {import('../../src/hd2d/castle.js').CastleData} a fictitious castle */
+const castle = {
+  name: 'Castle',
+  level: [0, -5],
+  storeys: [[3, 4, 5, 1], [6, 7, 9, 1.4]], // prettier-ignore
+  blocks: [
+    {
+      ring: rect(0, 0, 20, 10),
+      eave: 12,
+      ridge: 16,
+      hips: [4, 0],
+      sides: [front, blind, blind, blind],
+      shift: 0,
+    },
+    {
+      ring: rect(0, 10, 6, 16),
+      eave: 15,
+      ridge: null,
+      hips: [0, 0],
+      sides: [blind, blind, blind, blind],
+      shift: 0,
+    },
+  ],
+  domes: [{ block: 1, top: 20, lantern_radius: 1, lantern_wall: 22, lantern_top: 24 }],
+  towers: [{ centre: [-5, 0], radius: 3, wall: 12, top: 20, batter: 1 }],
+  terraces: [
+    { ring: rect(20, 0, 30, 10), tops: [0, 5, 5, 0], rails: [0], sides: [[1, { ...blind, windows: [5] }]] },
+  ],
+  chimneys: [{ ring: rect(9, 4, 10, 6), foot: 14, top: 18 }],
+};
+const data = { cable_car: { stations: [], pylons: [] }, towers: [], walls: [], castles: [castle] };
+
+describe('wallStretches', () => {
+  it('cuts a wall into render and columns of windows, end to end', () => {
+    expect(wallStretches(10, [3, 5, 9.5], 2)).toEqual([
+      [0, 2, false],
+      [2, 4, true],
+      [4, 6, true],
+      [6, 8.5, false],
+      [8.5, 10, true],
+    ]);
+    expect(wallStretches(10, [], 2)).toEqual([[0, 10, false]]);
+  });
+});
+
+describe('hippedRoof', () => {
+  it('ends in a hip on one side and in a gable on the other', () => {
+    const { slopes, gables } = hippedRoof(castle.blocks[0], 0.5);
+    expect(slopes).toHaveLength(3);
+    // the hip rises from the eaves of side 1 to the end of the ridge, 4 m inside
+    expect(slopes[2]).toEqual([[20.5, -0.5, 12], [20.5, 10.5, 12], [16, 5, 16]]); // prettier-ignore
+    expect(gables).toEqual([[[0, 10, 12], [0, 0, 12], [0, 5, 16]]]); // prettier-ignore
+  });
+
+  it('may end in two gables', () => {
+    const { slopes, gables } = hippedRoof({ ...castle.blocks[0], hips: [0, 0] }, 0);
+    expect(slopes).toHaveLength(2);
+    expect(gables).toHaveLength(2);
+  });
+});
+
+describe('what stands on the ground', () => {
+  it('blocks at the blocks, the terraces and the spread foot of the towers', () => {
+    expect(castleFootprint(castle)).toHaveLength(3);
+    const walls = landmarkWalls(data, { edges: [] }, { wallThickness: 1, pylonFoot: 1 });
+    expect(walls).toHaveLength(4);
+    expect(walls[3].ring[0]).toEqual([-1, 0]);
+  });
+
+  it('leaves out the buildings of the data in it', () => {
+    expect(insideCastle([castle], 10, 5)).toBe(true);
+    expect(insideCastle([castle], -5, 1)).toBe(true);
+    expect(insideCastle([castle], 40, 5)).toBe(false);
+    expect(skips(data, 25, 5)).toBe(true);
+    expect(skips(data, 40, 5)).toBe(false);
+  });
+});
+
+describe('buildCastles', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** @param {import('../../src/hd2d/castle.js').CastleData} c */
+  const build = (c) => {
+    const context = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const ground = /** @type {any} */ ({ h: () => 100 });
+    const [group] = buildCastles(ground, [c], SETTINGS.castles).children;
+    expect(error).not.toHaveBeenCalled();
+    return group;
+  };
+
+  it('gives every point a place and its drawing, up to the lantern', () => {
+    let top = 0;
+    for (const child of build(castle).children) {
+      const { position, uv } = /** @type {any} */ (child).geometry.attributes;
+      expect(position.count).toBeGreaterThan(0);
+      if (uv) expect(uv.count).toBe(position.count);
+      for (const value of position.array) expect(Number.isFinite(value)).toBe(true);
+      for (let k = 1; k < position.array.length; k += 3) top = Math.max(top, position.array[k]);
+    }
+    expect(top).toBeCloseTo(124 + SETTINGS.castles.finialHeight, 1);
+  });
+
+  it('draws a plain block with no mesh for what it does not have', () => {
+    const block = { ...castle.blocks[0], hips: [4, 4], sides: [blind, blind, blind, blind] };
+    const plain = { ...castle, blocks: [block], domes: [], towers: [], terraces: [], chimneys: [] };
+    expect(build(plain).children.length).toBeLessThan(build(castle).children.length);
+  });
+});

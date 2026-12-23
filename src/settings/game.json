@@ -4457,6 +4457,292 @@
       "source": "As the walls of the other landmarks (src/hd2d/hall.js)"
     }
   },
+  "castles": {
+    "renderColor": {
+      "value": "#dcc3a0",
+      "unit": "colour",
+      "doc": "Render of the walls.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "stoneColor": {
+      "value": "#b9a68c",
+      "unit": "colour",
+      "doc": "Stone of the string courses, quoins, frames, chimneys, balustrades and terraces.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "jointColor": {
+      "value": "#8f7f69",
+      "unit": "colour",
+      "doc": "Joints of the stone and the shadow under the string courses.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "shadeColor": {
+      "value": "#5f564a",
+      "unit": "colour",
+      "doc": "Shade between the balusters.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "slateColor": {
+      "value": "#6a6b74",
+      "unit": "colour",
+      "doc": "Slate of the roofs, the cones and the dome.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "woodColor": {
+      "value": "#6b2f22",
+      "unit": "colour",
+      "doc": "Red-brown wood of the windows.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "glassColor": {
+      "value": "#33363c",
+      "unit": "colour",
+      "doc": "Panes of the windows and arched doors, in the shade.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "texel": {
+      "value": 0.125,
+      "unit": "m",
+      "min": 0.05,
+      "max": 0.5,
+      "doc": "Size of a pixel of the drawings of the walls (8 per metre, the HD-2D resolution of the facades)."
+    },
+    "plainLength": {
+      "value": 2,
+      "unit": "m",
+      "min": 0.5,
+      "max": 10,
+      "doc": "Length after which the drawing of a wall without windows repeats."
+    },
+    "columnWidth": {
+      "value": 2.4,
+      "unit": "m",
+      "min": 1.5,
+      "max": 5,
+      "doc": "Width of wall drawn with a column of windows; two columns under a broad dormer touch.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "bandHeight": {
+      "value": 0.375,
+      "unit": "m",
+      "min": 0.125,
+      "max": 1,
+      "doc": "Height of a string course.",
+      "source": "Wikimedia Commons, File:Château de Vizille et musée de la Révolution française, depuis l'est, Vizille, 2026.jpg"
+    },
+    "frame": {
+      "value": 0.375,
+      "unit": "m",
+      "min": 0.125,
+      "max": 1,
+      "doc": "Width of the stone frame of a window or an arched door.",
+      "source": "Wikimedia Commons, File:Château de Vizille et musée de la Révolution française, depuis l'est, Vizille, 2026.jpg"
+    },
+    "courseHeight": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.2,
+      "max": 2,
+      "doc": "Height of a block of the frame of a window.",
+      "source": "Wikimedia Commons, File:Château de Vizille et musée de la Révolution française, depuis l'est, Vizille, 2026.jpg"
+    },
+    "transom": {
+      "value": 0.65,
+      "unit": "ratio",
+      "min": 0.3,
+      "max": 0.9,
+      "doc": "Height of the transom of a window, as a share of the window.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "quoinWidth": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.3,
+      "max": 3,
+      "doc": "Width of the quoins on each side of a corner.",
+      "source": "Wikimedia Commons, File:Château de Vizille et musée de la Révolution française, depuis l'est, Vizille, 2026.jpg"
+    },
+    "relief": {
+      "value": 0.15,
+      "unit": "m",
+      "min": 0.05,
+      "max": 0.5,
+      "doc": "How far quoins, dormers and arched doors stand out of the wall; keeps them from flickering."
+    },
+    "eaveOverhang": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Eaves out of the walls.",
+      "source": "IGN LiDAR HD (Licence Ouverte 2.0)"
+    },
+    "dormerSink": {
+      "value": 1.25,
+      "unit": "m",
+      "min": 0,
+      "max": 4,
+      "doc": "Foot of a dormer under the eaves.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "dormerRise": {
+      "value": 2,
+      "unit": "m",
+      "min": 0.5,
+      "max": 5,
+      "doc": "Top of the front of a dormer over the eaves.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "dormerGable": {
+      "value": 1.1,
+      "unit": "m",
+      "min": 0.2,
+      "max": 3,
+      "doc": "Height of the pediment of a dormer.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "dormerDrawnWidth": {
+      "value": 2.25,
+      "unit": "m",
+      "min": 1,
+      "max": 5,
+      "doc": "Width of the drawing of a dormer with one window.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "dormerWindow": {
+      "value": 1.25,
+      "unit": "m",
+      "min": 0.5,
+      "max": 3,
+      "doc": "Width of the window of a dormer.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "archColumn": {
+      "value": 3.5,
+      "unit": "m",
+      "min": 1,
+      "max": 8,
+      "doc": "Width of wall drawn with an arched door.",
+      "source": "Wikimedia Commons, File:Château de Vizille et musée de la Révolution française, depuis l'est, Vizille, 2026.jpg"
+    },
+    "archDrawnHeight": {
+      "value": 5.5,
+      "unit": "m",
+      "min": 2,
+      "max": 12,
+      "doc": "Height of wall drawn with an arched door, under the first string course.",
+      "source": "Wikimedia Commons, File:Château de Vizille et musée de la Révolution française, depuis l'est, Vizille, 2026.jpg"
+    },
+    "archWidth": {
+      "value": 2.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 6,
+      "doc": "Width of an arched door.",
+      "source": "Wikimedia Commons, File:Château de Vizille et musée de la Révolution française, depuis l'est, Vizille, 2026.jpg"
+    },
+    "archHeight": {
+      "value": 4.25,
+      "unit": "m",
+      "min": 1,
+      "max": 8,
+      "doc": "Height of an arched door.",
+      "source": "Wikimedia Commons, File:Château de Vizille et musée de la Révolution française, depuis l'est, Vizille, 2026.jpg"
+    },
+    "railHeight": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.3,
+      "max": 2,
+      "doc": "Height of a balustrade.",
+      "source": "Wikimedia Commons, File:Château de Vizille et musée de la Révolution française, depuis l'est, Vizille, 2026.jpg"
+    },
+    "balusterSpacing": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0.25,
+      "max": 2,
+      "doc": "Distance between two balusters.",
+      "source": "Wikimedia Commons, File:Château de Vizille et musée de la Révolution française, depuis l'est, Vizille, 2026.jpg"
+    },
+    "towerSegments": {
+      "value": 16,
+      "unit": "count",
+      "min": 6,
+      "max": 48,
+      "doc": "Faces of a round tower."
+    },
+    "towerWindowEvery": {
+      "value": 4,
+      "unit": "count",
+      "min": 1,
+      "max": 16,
+      "doc": "A column of windows every so many faces of a round tower.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "coneKneeHeight": {
+      "value": 0.2,
+      "unit": "ratio",
+      "min": 0.05,
+      "max": 0.9,
+      "doc": "Height where the cone of a tower stops flaring, as a share of the cone.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "coneKneeRadius": {
+      "value": 0.78,
+      "unit": "ratio",
+      "min": 0.2,
+      "max": 1,
+      "doc": "Radius of the cone there, as a share of the tower.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "domeSteps": {
+      "value": 6,
+      "unit": "count",
+      "min": 2,
+      "max": 20,
+      "doc": "Facets up a dome."
+    },
+    "lanternSides": {
+      "value": 6,
+      "unit": "count",
+      "min": 3,
+      "max": 16,
+      "doc": "Posts of the lantern of a dome.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "lanternPost": {
+      "value": 0.18,
+      "unit": "ratio",
+      "min": 0.05,
+      "max": 0.5,
+      "doc": "Half width of a post of the lantern, as a share of the space between two posts.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "finialWidth": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0.05,
+      "max": 1,
+      "doc": "Width of the foot of a finial.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "finialHeight": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.2,
+      "max": 5,
+      "doc": "Height of a finial over its roof.",
+      "source": "Wikimedia Commons, File:Vizille-chateau-panorama.jpg"
+    },
+    "foundation": {
+      "value": 1,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "Depth of the walls under the lowest ground around them."
+    }
+  },
   "churches": {
     "stoneColor": {
       "value": "#b8ae9b",

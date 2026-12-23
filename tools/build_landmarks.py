@@ -48,6 +48,19 @@ Output (local frame of the lines, metres):
                    windows on their walls, from left to right seen from outside, and curved roofs on glazed
                    sides, the ridge halfway between corners 0-1 and 2-3; heights above the ground at `level`;
                    the BD TOPO buildings inside the volumes on the ground are left out)
+    "castles": [ { "name", "level": [x, y], "storeys": [[course, sill, head, width], ...],
+                   "blocks": [ { "ring": [[x, y] x 4], "eave", "ridge" | null, "hips": [m, m], "shift",
+                                 "sides": [ { "windows", "dormers": [[at, width], ...], "arches" } x 4 ] } ],
+                   "domes": [ { "block", "top", "lantern_radius", "lantern_wall", "lantern_top" } ],
+                   "towers": [ { "centre": [x, y], "radius", "wall", "top", "batter" } ],
+                   "terraces": [ { "ring": [[x, y], ...], "tops": [m, ...], "rails": [side, ...],
+                                   "sides": [[side, { "windows", "dormers", "arches" }], ...] } ],
+                   "chimneys": [ { "ring": [[x, y] x 4], "foot", "top" } ] } ]
+                  (castles drawn by hand, #298: blocks under hipped roofs, the ridge along sides 0 and 2, or
+                   under a dome when `ridge` is null; round towers, their foot spreading by `batter`;
+                   terraces and flights of steps, the height of their top at each corner, a balustrade on
+                   their `rails`; windows, dormers and arched doors at metres along a side from its first
+                   corner; heights above the ground at `level`; the BD TOPO buildings inside are left out)
     "churches": [ { "name", "style": "basilica" | "chapel" | "classical" | "aisled",
                     "roof": "gabled" | "hipped",
                     "outline": [[x, y], ...], "eave", "ridge", "nave": [[x, y] x 4],
@@ -100,6 +113,7 @@ from typing import Any
 from geo import make_proj
 from landmarks import (
     CABLE_CAR_WAY,
+    CASTLES,
     CHURCHES,
     COMPOSITES,
     FORT_NODE,
@@ -112,6 +126,7 @@ from landmarks import (
     STADIUMS,
     TOWER_WAY,
     Footprint,
+    castles,
     churches,
     composites,
     gates,
@@ -144,6 +159,7 @@ ELEMENTS = sorted(
     | {h.osm for h in HALLS}
     | {s.osm for s in SHELLS}
     | {c.osm for c in COMPOSITES}
+    | {c.osm for c in CASTLES}
     | {c.osm for c in CHURCHES}
     | {m.osm for m in MANSIONS}
     | {('way', CABLE_CAR_WAY), ('way', TOWER_WAY), ('node', FORT_NODE)}
@@ -192,13 +208,14 @@ def main() -> None:
     doc['halls'] = halls(found, to_xy, keep_out)
     doc['shells'] = shells(found, to_xy, keep_out)
     doc['composites'] = composites(found, to_xy, keep_out)
+    doc['castles'] = castles(found, keep_out)
     doc['churches'] = churches(found, to_xy, keep_out)
     doc['mansions'] = mansions(found, to_xy, bd, keep_out)
     print(
         f'{len(doc["walls"])} murs, {len(doc["cable_car"]["pylons"])} pylones, '
         f'{len(doc["monuments"])} blocs, {len(doc["stadiums"])} stades, '
         f'{len(doc["gates"])} portes, {len(doc["halls"])} halles, '
-        f'{len(doc["shells"])} voutes, {len(doc["composites"])} composites, '
+        f'{len(doc["shells"])} voutes, {len(doc["composites"])} composites, {len(doc["castles"])} castles, '
         f'{len(doc["churches"])} eglises, '
         f'{len(doc["mansions"])} hotels particuliers'
     )
