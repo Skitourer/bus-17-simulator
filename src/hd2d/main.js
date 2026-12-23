@@ -53,6 +53,7 @@ import { StopService, drawService, serviceSeed } from './stops.js';
 import { Crowd } from './crowd.js';
 import { StressTest } from './stress.js';
 import { Fleet, projectOnTrack } from './fleet.js';
+import { motionOf } from './fleetMotion.js';
 import { daySchedule, linesThrough, mapColours, networkBuses } from './lineNetwork.js';
 import { OtherBuses } from './otherBuses.js';
 import { RoadNetwork, Traffic, nearestTo } from './traffic.js';
@@ -78,7 +79,16 @@ import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
 import { BillboardPool } from './instances.js';
 import { SegmentGrid, kerbSegments, laneOffsets, offsetAt, placeStops } from './kerb.js';
-import { drivingRoute, guidanceLanes, guidanceLine, laneSpot, offRoadStretches } from './guidance.js';
+import {
+  drivingRoute,
+  finish,
+  guidanceLanes,
+  guidanceLine,
+  guidanceSteps,
+  laneSpot,
+  offRoadStretches,
+} from './guidance.js';
+import { linesNear, NearbyLines } from './nearbyLines.js';
 import { Mirrors } from './mirrors.js';
 import { Player } from './player.js';
 import { INTERIOR_LAYER } from './interior.js';
@@ -107,10 +117,12 @@ import {
 } from '../common/gamepad.js';
 import { clearDistance, eyeLevelView, lookMove, pitchRange, restPitch, thirdPersonView } from './walkView.js';
 import { overlaps, pushOut } from './walkRules.js';
+import { messagesCorner } from './messages.js';
 import { MouseLook } from './mouseLook.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { Mixer, SoundPlayer } from './audio.js';
 import { Kind } from './passingSounds.js';
+import { RideSound } from './rideSound.js';
 import { PassingVoices } from './passingVoices.js';
 import {
   announceDue,
@@ -253,6 +265,16 @@ const speech = {
   queue: players.length > 1,
 };
 const sounds = players.map((one) => new SoundPlayer(S.audio, mixer, speech, one.isTram ? 'tram' : 'bus'));
+// a passenger hears the bus or the tram it rides with the sounds of its driver
+const rideSound =
+  walker &&
+  new RideSound(
+    {
+      bus: new SoundPlayer(S.audio, mixer, speech, 'bus'),
+      tram: new SoundPlayer(S.audio, mixer, speech, 'tram'),
+    },
+    { bus: S.drive, tram: S.tramDrive },
+  );
 /** the sounds of the current player */
 const sound = () => sounds[players.indexOf(player)];
 for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => mixer.wake());
@@ -425,6 +447,9 @@ let clouds = { sun: 1, sky: 1 };
 let precipitation = null;
 /** the traffic light rule of the buses: the decelerations of the traffic (#85) */
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
+// the other buses and trams speed up and slow down as when a player drives them
+const busMotion = motionOf(S.drive, S.traffic.braking);
+const tramMotion = motionOf(S.tramDrive, S.tramDrive.brakingStart);
 // the game starts at the first departure of the players, the service taken a little before it to reach the
 // first stop: the others wait for theirs (#51)
 const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0], S.gameplay.serviceLeadTime);
@@ -507,6 +532,12 @@ let networkStep = 0;
 let fleetLines = [];
 /** route of each direction of the fleet in its line file, to take its buses over (#218) @type {number[]} */
 let fleetRoutes = [];
+/**
+ * the bus lines run around the pedestrian, asleep once far away (#205); null for the drivers, whose lines
+ * all run
+ * @type {NearbyLines<import('../common/types.js').LineData, import('./fleet.js').FleetDirection & {route?: number}> | null}
+ */
+let nearbyLines = null;
 /** cars and bikes around the bus (#49) @type {Traffic} */
 let traffic;
 /** @type {TrafficLook} */
@@ -576,6 +607,40 @@ function toast(text, kind = 'info') {
   d.textContent = text;
   player.hud.toasts.appendChild(d);
   setTimeout(() => d.remove(), 2800);
+}
+
+/**
+ * On the compact HUD of a phone, the messages of a player go under what shows in the left column.
+ * @param {Player['hud']} hud
+ */
+function placeMessages(hud) {
+  if (!document.body.classList.contains('compact')) return;
+  const seat = /** @type {HTMLElement} */ (hud.toasts.parentElement);
+  const origin = seat.getBoundingClientRect();
+  const shown = (/** @type {HTMLElement[]} */ ...elements) =>
+    elements
+      .map((element) => element.getBoundingClientRect())
+      .filter((box) => box.width > 0)
+      .map((box) => ({
+        left: box.left - origin.left,
+        right: box.right - origin.left,
+        top: box.top - origin.top,
+        bottom: box.bottom - origin.top,
+      }));
+  const header = /** @type {HTMLElement} */ (seat.querySelector('.syn'));
+  const panels = [hud.sae, hud.departures, hud.mirrorC, header];
+  const mirror = shown(hud.mirrorL)[0] ?? null;
+  const warning = messagesCorner(shown(...panels), mirror, S.touch.gap);
+  const list = messagesCorner(shown(...panels, hud.offroute), mirror, S.touch.gap);
+  seat.style.setProperty('--messages-x', `${warning.x}px`);
+  seat.style.setProperty('--off-route-y', `${warning.y}px`);
+  seat.style.setProperty('--messages-y', `${list.y}px`);
+}
+// a panel that shows, hides or grows moves the messages, even one already on screen
+for (const { hud } of players) {
+  const observer = new ResizeObserver(() => placeMessages(hud));
+  for (const panel of [hud.sae, hud.departures, hud.offroute, hud.mirrorL, hud.mirrorC])
+    observer.observe(panel);
 }
 
 /**
@@ -894,45 +959,44 @@ async function load() {
     networkRoutes = daySchedule(networkData, serviceDay, S.fleet);
     networkStep = networkData.step;
   }
-  // the other services of the day on every route of the players' lines (a player's route shares its track
-  // and lane)
-  const { directions: fleetDirections, own } = playerLineFleet(serviceDay, (owner, i) => {
-    const route = owner.routes[i];
-    const g = guidanceLine(
-      route,
+  /**
+   * The route the fleet buses drive along a line route, with its lights and limits, for the vehicle of a
+   * player; in steps, for the lines started while the game runs.
+   * @param {import('../common/types.js').Route} route @param {number} step @param {Player} owner
+   */
+  const routeSteps = function* (route, step, owner) {
+    const routeTrack = new Track(route, step);
+    const g = yield* guidanceSteps(
+      routeTrack,
       roadLanes,
-      laneOffsets(route, kerbs, laneParamsOf(owner)),
+      laneOffsets(routeTrack, kerbs, laneParamsOf(owner)),
       guideParamsOf(owner),
     );
+    yield;
     return {
-      track: new Track(drivingRoute(owner.line.routes[i], g), owner.line.step),
+      track: new Track(drivingRoute(route, g), step),
       lines: stopLinesOf(g),
       limits: limitsOf(g),
       ground: g.ground,
     };
-  });
-  if (networkData)
+  };
+  // the other services of the day on every route of the players' lines (a player's route shares its track
+  // and lane)
+  const { directions: fleetDirections, own } = playerLineFleet(serviceDay, (owner, i) =>
+    finish(routeSteps(owner.line.routes[i], owner.line.step, owner)),
+  );
+  if (networkData) {
+    const busLines = networkData.lines.filter((/** @type {{mode?: string}} */ l) => l.mode !== 'tram');
+    // around a driver, every line through the loaded tiles; around a pedestrian, those near its stop
+    const start = first.track.stops[walkStartStop(first)];
+    const ids = walker
+      ? linesNear(busLines, start.x, start.y, S.walk.lines.loadRadius).map((line) => line.id)
+      : linesThrough(networkData, tileLoaded(tileIndex, tiles));
     await addOtherLines(
-      networkData,
-      tileIndex,
-      tiles,
+      ids.filter((id) => busLines.some((/** @type {{id: string}} */ l) => l.id === id)),
       serviceDay,
       fleetDirections,
-      (route, step) => {
-        const routeTrack = new Track(route, step);
-        const g = guidanceLine(
-          routeTrack,
-          roadLanes,
-          laneOffsets(routeTrack, kerbs, laneParamsOf(first)),
-          guideParamsOf(first),
-        );
-        return {
-          track: new Track(drivingRoute(route, g), step),
-          lines: stopLinesOf(g),
-          limits: limitsOf(g),
-          ground: g.ground,
-        };
-      },
+      (route, step) => finish(routeSteps(route, step, first)),
       get,
       // the trams take the last part of the stage; a task break draws the bar
       async (done, count) => {
@@ -940,18 +1004,37 @@ async function load() {
         await new Promise((r) => setTimeout(r, 0));
       },
     );
-  fleet = new Fleet(fleetDirections, S.fleet, S.bus, own, {
+    if (walker)
+      nearbyLines = linesAround(busLines, fleetDirections, serviceDay, get, (route, step) =>
+        routeSteps(route, step, first),
+      );
+  }
+  fleet = new Fleet(fleetDirections, S.fleet, { ...S.bus, motion: busMotion }, own, {
     light: (group, phase) => signals.light(group, phase),
-    ...lightRule,
+    atLine: S.signals.atLine,
   });
   tramDirections =
-    networkData && tracks ? await tramRoutes(networkData, tracks, tileIndex, tiles, serviceDay, get) : [];
+    networkData && tracks
+      ? await tramRoutes(
+          networkData,
+          tracks,
+          // a pedestrian may ride to any tram line: they are few, all of them run
+          walker ? () => true : tileLoaded(tileIndex, tiles),
+          serviceDay,
+          get,
+        )
+      : [];
   // the trams stop at their own signals (#139), the front of the tram at its platforms
   trams = new Fleet(
     tramDirections,
     // on one track, the player's tram blocks them whichever way it heads; the other track does not (#236)
     { ...S.fleet, laneTolerance: S.tramDrive.trackTolerance, headingTolerance: Infinity },
-    { bodyLength: TRAM_SHAPE.tram.length, bodyWidth: TRAM_SHAPE.bodyWidth, frontDoorSetback: 0 },
+    {
+      bodyLength: TRAM_SHAPE.tram.length,
+      bodyWidth: TRAM_SHAPE.bodyWidth,
+      frontDoorSetback: 0,
+      motion: tramMotion,
+    },
     players
       .filter((one) => one.isTram)
       .map((one) => ({
@@ -960,14 +1043,14 @@ async function load() {
       })),
     {
       light: (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red'),
-      ...lightRule,
+      atLine: S.signals.atLine,
       // the block signals (#237): the trams of the fleet are routes 0.. of the block sections
       blockGap: (dir, key, front) => blocks?.gap(dir, key, front) ?? null,
       appear: (dir, key, front) => blocks?.appear(dir, key, front, TRAM_SHAPE.tram.length) ?? true,
     },
   );
   if (walker) {
-    stopBoardsOf(fleetDirections);
+    stopBoardsOf();
     rideFleets = [
       { kind: 'bus', directions: fleetDirections, doors: [0], halfWidth: S.bus.bodyWidth / 2, fleet },
       {
@@ -2194,13 +2277,14 @@ function passengerHud() {
 
 /**
  * The action at hand, as a prompt with its key, or as the touch buttons: board the vehicle waiting at the
- * door, get off a tram at a platform, request the stop on board.
+ * door, get off a tram at a platform, request the stop on board a bus (a tram has no stop request).
  * @param {ReturnType<typeof rideVehicle>} at
  */
 function showRideAction(at) {
+  const onTram = at?.owner.kind === 'tram';
   const atPlatform =
     at !== null &&
-    at.owner.kind === 'tram' &&
+    onTram &&
     at.vehicle.dwelling &&
     stopAt(at.direction, at.vehicle.s, S.ride.stopTolerance) >= 0;
   const what =
@@ -2208,7 +2292,7 @@ function showRideAction(at) {
       ? 'board'
       : aboard() && atPlatform
         ? 'alight'
-        : ride.phase === 'onBoard'
+        : ride.phase === 'onBoard' && !onTram
           ? 'request'
           : null;
   const pad = [...padOwners.values()].includes(players.indexOf(player));
@@ -2220,13 +2304,13 @@ function showRideAction(at) {
   const request = /** @type {HTMLElement} */ (document.querySelector('#touch [data-action=stopRequest]'));
   action.hidden = what !== 'board' && what !== 'alight';
   if (!action.hidden) action.textContent = t(what === 'board' ? 'touch.board' : 'touch.alight');
-  request.hidden = !aboard();
+  request.hidden = !aboard() || onTram;
   request.classList.toggle('lit', ride.phase === 'stopRequested');
 }
 
 /**
  * The SAE of the vehicle ridden, as its passengers see it: the next stop, the distance to it, its time and
- * the gap to the timetable, the stop request lamp, the route strip.
+ * the gap to the timetable, the stop request lamp of a bus, the route strip.
  * @param {NonNullable<ReturnType<typeof rideVehicle>>} at
  */
 function passengerSae(at) {
@@ -2234,6 +2318,7 @@ function passengerSae(at) {
   const hud = player.hud;
   const stops = direction.track.stops;
   const leg = rideLeg(direction, vehicle.s, S.ride.stopTolerance);
+  hud.saeAlight.hidden = at.owner.kind === 'tram';
   hud.saeAlight.classList.toggle('on', ride.phase === 'stopRequested');
   if (leg) {
     const stop = stops[leg.next];
@@ -2426,11 +2511,10 @@ function behindWalker(walk, feet, C) {
 /**
  * The stops of the buses and trams of the fleets, where the pedestrian reads their next departures (#205):
  * every simulated direction, the bus ones with the line of each.
- * @param {import('./fleet.js').FleetDirection[]} busDirections
  */
-function stopBoardsOf(busDirections) {
+function stopBoardsOf() {
   departureDirections = [
-    ...busDirections.map((d, k) => ({ ...d, line: fleetLines[k], length: S.bus.bodyLength })),
+    ...fleet.directions.map((d, k) => ({ ...d, line: fleetLines[k], length: S.bus.bodyLength })),
     ...tramDirections.map((d) => ({ ...d, tram: true, length: TRAM_SHAPE.tram.length })),
   ];
   stopBoards = stopGroups(departureDirections, S.departures);
@@ -3010,6 +3094,7 @@ function render(dt) {
   world.landmarks?.update(clock.t);
   for (const one of drivers) one.crowd.update(dt, one.service.onBoard);
   streamTiles(viewers());
+  followNearbyLines();
   world.tiles.update(viewers(), S.tiles.buildBudget);
   signalLook.update();
   tramSignalLook?.update(tramLight);
@@ -3048,7 +3133,7 @@ function render(dt) {
       };
     }),
   ];
-  const skip = new Set([...fleetLines, ...tramDirections.map((d) => d.line)]);
+  const skip = new Set([...(nearbyLines?.awake ?? fleetLines), ...tramDirections.map((d) => d.line)]);
   const scheduled = networkBuses(networkRoutes, networkStep, clock.t, S.fleet, skip).map((o) => ({
     ...o,
     take: {
@@ -3173,18 +3258,14 @@ function renderView(dt, rect) {
 /**
  * The buses of the other lines through the loaded tiles drive in the world too (#130): their line files are
  * loaded and each route with departures that day becomes a direction of the fleet.
- * @param {import('./lineNetwork.js').NetworkData} network @param {{x0: number, y0: number, size: number}} tileIndex
- * @param {Map<string, unknown>} tiles loaded tiles @param {string} serviceDay "YYYYMMDD"
+ * @param {readonly string[]} through ids of the lines @param {string} serviceDay "YYYYMMDD"
  * @param {import('./fleet.js').FleetDirection[]} directions completed in place
  * @param {(route: import('../common/types.js').Route, step: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array, ground: Uint8Array}} drivable
  * @param {(file: string) => Promise<import('../common/types.js').LineData>} get
  * @param {(done: number, count: number) => Promise<void>} lineDone after each line: the loading goes on (#201)
  */
-async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, drivable, get, lineDone) {
-  const trams = new Set(network.lines.filter((l) => l.mode === 'tram').map((l) => l.id));
-  const ids = linesThrough(network, tileLoaded(tileIndex, tiles)).filter(
-    (id) => !players.some((one) => one.line.id === id) && !trams.has(id),
-  );
+async function addOtherLines(through, serviceDay, directions, drivable, get, lineDone) {
+  const ids = through.filter((id) => !players.some((one) => one.line.id === id));
   const others = await Promise.all(ids.map((id) => get(`lines/${encodeURIComponent(id)}.json`)));
   for (const [k, other] of others.entries()) {
     lineLooks.set(other.id, { color: other.color, text: other.text_color });
@@ -3197,6 +3278,56 @@ async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, 
     });
     await lineDone(k + 1, others.length);
   }
+}
+
+/**
+ * The bus lines around the pedestrian (#205): those of the fleet so far, and those that will come near it,
+ * read and built while the game runs.
+ * @param {import('./lineNetwork.js').NetworkData['lines']} busLines
+ * @param {import('./fleet.js').FleetDirection[]} directions of the fleet, with their lines in `fleetLines`
+ * @param {string} serviceDay "YYYYMMDD" @param {(file: string) => Promise<import('../common/types.js').LineData>} get
+ * @param {(route: import('../common/types.js').Route, step: number) => Generator<void, {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array, ground: Uint8Array}>} routeSteps
+ */
+function linesAround(busLines, directions, serviceDay, get, routeSteps) {
+  /** @type {NonNullable<typeof nearbyLines>} */
+  const around = new NearbyLines(busLines, S.walk.lines, {
+    clock: () => performance.now(),
+    fetch: (id) => get(`lines/${encodeURIComponent(id)}.json`),
+    *build(_, data) {
+      /** @type {(import('./fleet.js').FleetDirection & {route?: number})[]} */
+      const built = [];
+      for (const [route, shape] of data.routes.entries()) {
+        const departures = departuresOf(data, [route], serviceDay).map((d) => toSec(d.time));
+        if (!departures.length) continue;
+        const direction = { ...(yield* routeSteps(shape, data.step)), departures, lane: () => 0, route };
+        yield;
+        fleet.prepare(direction);
+        built.push(direction);
+        yield;
+      }
+      lineLooks.set(data.id, { color: data.color, text: data.text_color });
+      return built;
+    },
+    start(id, built) {
+      for (const direction of built) {
+        fleet.add(direction);
+        fleetLines.push(id);
+        fleetRoutes.push(direction.route ?? 0);
+      }
+    },
+  });
+  for (const id of new Set(fleetLines))
+    around.add(
+      id,
+      directions.filter((_, k) => fleetLines[k] === id),
+    );
+  return around;
+}
+
+/** Once per frame: the bus lines near the pedestrian run, the far ones sleep; the boards follow (#205). */
+function followNearbyLines() {
+  if (!walker || !nearbyLines) return;
+  if (nearbyLines.update(walker.drive.center, rideVehicle()?.line ?? null)) stopBoardsOf();
 }
 
 /**
@@ -3215,13 +3346,13 @@ function tileLoaded(tileIndex, tiles) {
  * The routes of the tram lines through the loaded tiles (#140), on their rail tracks, with their stops at
  * the platforms and their tram signals.
  * @param {import('./lineNetwork.js').NetworkData} network @param {import('./tram.js').TracksData} tracks
- * @param {{x0: number, y0: number, size: number}} tileIndex @param {Map<string, unknown>} tiles
+ * @param {(x: number, y: number) => boolean} inside whether a point is on the part of the world they run in
  * @param {string} serviceDay @param {(path: string) => Promise<any>} get
  * @returns {Promise<TramDirection[]>}
  */
-async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
+async function tramRoutes(network, tracks, inside, serviceDay, get) {
   const ids = new Set(network.lines.filter((l) => l.mode === 'tram').map((l) => l.id));
-  const through = linesThrough(network, tileLoaded(tileIndex, tiles)).filter((id) => ids.has(id));
+  const through = linesThrough(network, inside).filter((id) => ids.has(id));
   /** @type {import('../common/types.js').LineData[]} */
   const datas = await Promise.all(
     through.map(
@@ -3250,6 +3381,7 @@ async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
         track: rail,
         departures,
         lane: () => 0,
+        limits: bare.limits,
         lines: tramLines.map((l) => ({ s: l.s, group: l.group, phase: /** @type {0} */ (0) })),
         tramLines,
         line: data.id,
@@ -4021,7 +4153,10 @@ function frame(t) {
   players.forEach((one, k) =>
     sounds[k].setEngine(one.drive.v, one.throttle, paused || one.isWalker, one.drive.braking),
   );
-  hearVehicles();
+  const at = aboard() ? rideVehicle() : null;
+  const ridden = at && { kind: at.owner.kind, vehicle: at.vehicle };
+  rideSound?.update(ridden, paused);
+  hearVehicles(ridden?.vehicle);
   render(el);
 }
 requestAnimationFrame(frame);
@@ -4034,8 +4169,11 @@ const KEY_CAR = 1e3,
 /** @param {import('./fleet.js').FleetBus} b */
 const serviceKey = (b) => b.dir * 1e6 + b.dep;
 
-/** The cars, buses and trams around each player, offered to its voices (nothing before the audio starts). */
-function hearVehicles() {
+/**
+ * The cars, buses and trams around each player, offered to its voices (nothing before the audio starts).
+ * @param {import('./fleet.js').FleetBus} [ridden] vehicle the pedestrian rides, heard from inside instead
+ */
+function hearVehicles(ridden) {
   if (!passing || !mixer.context) return;
   for (let k = 0; k < players.length; k++) {
     const voices = passing[k],
@@ -4043,7 +4181,7 @@ function hearVehicles() {
       me = players[k].drive;
     if (!output.context || !output.master) continue;
     if (!voices.context) voices.start(output.context, output.master);
-    voices.begin(me.center.x, me.center.y, me.v, me.h);
+    voices.begin(me.center.x, me.center.y, ridden?.v ?? me.v, me.h);
     for (let j = 0; j < players.length; j++) {
       const other = players[j];
       if (j !== k)
@@ -4059,9 +4197,9 @@ function hearVehicles() {
     for (const v of traffic.vehicles)
       if (!v.bike && !v.gone) voices.offer(KEY_CAR + v.id, Kind.CAR, v.x, v.y, v.v, v.h);
     for (const b of fleet.running.values())
-      voices.offer(KEY_BUS + serviceKey(b), Kind.BUS, b.x, b.y, b.v, b.h);
+      if (b !== ridden) voices.offer(KEY_BUS + serviceKey(b), Kind.BUS, b.x, b.y, b.v, b.h);
     for (const b of trams.running.values())
-      voices.offer(KEY_TRAM + serviceKey(b), Kind.TRAM, b.x, b.y, b.v, b.h);
+      if (b !== ridden) voices.offer(KEY_TRAM + serviceKey(b), Kind.TRAM, b.x, b.y, b.v, b.h);
     voices.play(paused);
   }
 }
@@ -4246,7 +4384,7 @@ function showRanking() {
  */
 function runAction(action, repeat) {
   if (player.isWalker && !WALK_ACTIONS.includes(action)) return false;
-  // the pedestrian's action boards, or gets off a tram; the stop request rings on board (#205)
+  // the pedestrian's action boards, or gets off a tram; the stop request rings on board a bus (#205)
   if (player.isWalker && (action === 'doors' || action === 'stopRequest')) {
     if (!repeat) rideAsked[action === 'doors' ? 'action' : 'request'] = true;
     return true;

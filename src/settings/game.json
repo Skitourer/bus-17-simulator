@@ -443,6 +443,13 @@
       "max": 7200,
       "doc": "Split-screen game (#51): the other players pick a departure within this time of the first player's one. Every player leaves at once on its own timetable, but the world (daylight, the other buses and trams) follows the first departure: a wider window would put the players in a world out of step with their clock."
     },
+    "drivenLineShortcuts": {
+      "value": 3,
+      "unit": "lines",
+      "min": 0,
+      "max": 8,
+      "doc": "Lines already driven to their terminus offered as shortcuts under the chosen line in the menu, most stars first; 3 fit on one row of a phone. 0 hides them."
+    },
     "onTimeTolerance": {
       "value": 60,
       "unit": "s",
@@ -7757,12 +7764,33 @@
       "max": 120,
       "doc": "Time the other buses of the line stand at each stop, doors open."
     },
+    "lateDwellTime": {
+      "value": 5,
+      "unit": "s",
+      "min": 0,
+      "max": 60,
+      "doc": "Time a late bus or tram stands at each stop, instead of `dwellTime`, until it has caught up with its timetable: it serves every stop."
+    },
     "maxDwellShare": {
       "value": 0.4,
       "unit": "ratio",
       "min": 0,
       "max": 0.9,
       "doc": "The dwell never takes more than this share of the scheduled time to the next stop."
+    },
+    "doorSpeed": {
+      "value": 0.05,
+      "unit": "m/s",
+      "min": 0.001,
+      "max": 1,
+      "doc": "Slower than this a bus or tram at its stop has come to a stand: its doors open."
+    },
+    "maxLateness": {
+      "value": 900,
+      "unit": "s",
+      "min": 60,
+      "max": 7200,
+      "doc": "A bus or tram still running this long after its scheduled arrival at the terminus is taken out of service: something blocks it for good."
     },
     "catchUpSpeed": {
       "value": 14,
@@ -10148,6 +10176,37 @@
       "max": 20,
       "doc": "Pedestrian mode: the board of the next departures of a stop shows while the walker stands this close to where its buses or trams stop (along the whole stopped vehicle, so the whole length of a tram platform counts).",
       "source": "The middle of a bus lane is about 1.7 m from the kerb and the far edge of a 3 m sidewalk 4.7 m; the middle of the lane the other way is 5 m farther, so 5 m keeps the opposite pole of a street out"
+    },
+    "lines": {
+      "loadRadius": {
+        "value": 1000,
+        "unit": "m",
+        "min": 700,
+        "max": 5000,
+        "doc": "Pedestrian mode (#205): a bus line passing within this distance of the pedestrian runs in the city, its buses can be boarded. More than budget.spriteDistance, so that they are running before they are in sight, even when it comes near at the speed of a tram.",
+        "source": "Measured on the 2026 network: a median of 5 bus lines, 15 at most, pass within 1000 m of a stop, for 50 lines in all"
+      },
+      "dropRadius": {
+        "value": 1500,
+        "unit": "m",
+        "min": 700,
+        "max": 8000,
+        "doc": "Pedestrian mode (#205): a bus line farther than this from the pedestrian sleeps, unless it rides it: its buses are only drawn on the map, from the timetable. Beyond loadRadius, so that walking along the limit does not start and stop it in turn."
+      },
+      "checkInterval": {
+        "value": 1,
+        "unit": "s",
+        "min": 0.1,
+        "max": 10,
+        "doc": "Pedestrian mode (#205): time between two searches of the bus lines near the pedestrian."
+      },
+      "buildBudget": {
+        "value": 4,
+        "unit": "ms",
+        "min": 1,
+        "max": 50,
+        "doc": "Pedestrian mode (#205): time per frame spent matching the roads of a bus line that comes near, so that walking or riding never stutters."
+      }
     },
     "camera": {
       "distance": {

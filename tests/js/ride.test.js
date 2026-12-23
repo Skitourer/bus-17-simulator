@@ -10,6 +10,7 @@ import {
   rideLeg,
   stopAt,
 } from '../../src/hd2d/ride.js';
+import { motionOf } from '../../src/hd2d/fleetMotion.js';
 import { SETTINGS, straightTrack } from './fixtures.js';
 
 /** @typedef {import('../../src/hd2d/ride.js').RideFleet} RideFleet */
@@ -26,8 +27,9 @@ const params = {
   alightTries: 3,
   stopTolerance: 1,
 };
-const bus = { bodyLength: 12, bodyWidth: 2.55, frontDoorSetback: 0.9 };
-const tram = { bodyLength: 32, bodyWidth: 2.4, frontDoorSetback: 0 };
+const motion = motionOf(SETTINGS.tramDrive, SETTINGS.tramDrive.brakingStart);
+const bus = { bodyLength: 12, bodyWidth: 2.55, frontDoorSetback: 0.9, motion };
+const tram = { bodyLength: 32, bodyWidth: 2.4, frontDoorSetback: 0, motion };
 const far = { x: 0, y: 5000, h: 0, length: 12 };
 const always = () => true;
 
@@ -114,7 +116,7 @@ describe('boardable', () => {
     expect(boardable([ride], { x: 0, y: -6 }, 2.5, 1)).toBeNull();
     expect(boardable([ride], { x: 0, y: 3 }, 2.5, 1)).toBeNull(); // on the wrong side of the bus
     // between two stops, even next to its door
-    fleet.update(100, 0.1, [far]);
+    for (let t = 5; t < 100; t += 0.1) fleet.update(t, 0.1, [far]);
     const moving = fleet.buses[0];
     expect(moving.dwelling).toBe(false);
     expect(boardable([ride], { x: moving.s, y: -2 }, 2.5, 1)).toBeNull();
@@ -188,7 +190,8 @@ describe('Ride', () => {
     expect(ride.update(100.1, press, fleets, always)).toEqual([]);
     const rest = run(fleet, ride, fleets, 100.2, 300, { x: 0, y: 0 }, () => ride.phase === 'alighting');
     expect(rest.events.map((e) => e.event)).toEqual(['alight']);
-    expect(fleet.buses[0]).toMatchObject({ s: 1000, dwelling: true });
+    expect(fleet.buses[0].dwelling).toBe(true);
+    expect(fleet.buses[0].s).toBeCloseTo(1000);
     expect(ride.at?.x).toBeCloseTo(1000);
     expect(ride.at?.y).toBeCloseTo(-bus.bodyWidth / 2 - params.alightOffset);
     const after = run(fleet, ride, fleets, rest.t + 0.1, rest.t + 3, { x: 0, y: 0 });
@@ -246,6 +249,39 @@ describe('Ride', () => {
     ]);
     // the platform of B is on the left of the tram heading east
     expect(ride.at?.y).toBeCloseTo(tram.bodyWidth / 2 + params.alightOffset);
+  });
+});
+
+describe('Ride on a tram: no stop request, every stop served', () => {
+  /** On board since A, somewhere between A and B. */
+  function onBoardTram() {
+    const { fleet, ride: rideFleet } = tramFleet();
+    const fleets = [rideFleet];
+    const ride = new Ride(params);
+    fleet.update(5, 0.1, [far]);
+    ride.update(5, { pos: { x: 2 - 28, y: -2 }, action: true, request: false }, fleets, always);
+    run(fleet, ride, fleets, 5.1, 100, { x: 0, y: 0 });
+    expect(ride.phase).toBe('onBoard');
+    return { fleet, fleets, ride };
+  }
+
+  it('neither the request nor the action rings between two stops', () => {
+    const { fleet, fleets, ride } = onBoardTram();
+    fleet.update(100, 0.1, [far]);
+    for (const press of [
+      { action: false, request: true },
+      { action: true, request: false },
+    ])
+      expect(ride.update(100, { pos: { x: 0, y: 0 }, ...press }, fleets, always)).toEqual([]);
+    expect(ride).toMatchObject({ phase: 'onBoard', requested: -1 });
+  });
+
+  it('the request key does not get off at a platform either, only the action does', () => {
+    const { fleet, fleets, ride } = onBoardTram();
+    const there = run(fleet, ride, fleets, 100, 300, { x: 0, y: 0 }, () => fleet.buses[0].dwelling);
+    const pos = { x: 0, y: 0 };
+    expect(ride.update(there.t, { pos, action: false, request: true }, fleets, always)).toEqual([]);
+    expect(ride.update(there.t, { pos, action: true, request: false }, fleets, always)).toEqual(['alight']);
   });
 });
 
