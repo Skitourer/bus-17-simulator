@@ -873,9 +873,10 @@ MUSEE_DE_GRENOBLE = Composite(
     vaults=(Vault(((-3.0, 39.5), (93.0, 39.5), (93.0, 52.5), (-3.0, 52.5)), 13.9, 18.6, 19.4),),
 )
 # A modern building of grey concrete with coloured fins between its windows: a street front, a long wing with
-# tall doors, a hall under a curved roof, a low glazed pavilion and a tower with balconies. Every edge and
-# height is read on the IGN LiDAR HD (Licence Ouverte 2.0), above the ground at 217.4 m; the windows, the
-# doors and the colours are placed on photos, within about 1 m. The north side of the long wing is estimated.
+# tall doors, a hall under a curved roof, a low glazed pavilion with eight sides and a tower with balconies.
+# Every edge and height is read on the IGN LiDAR HD (Licence Ouverte 2.0), above the ground at 217.4 m; the
+# windows, the doors and the colours are placed on photos, within about 1 m. The north side of the long wing
+# is estimated.
 FINS_WING = ((-6749.0, -3866.3), (-6644.2, -3867.4))  # the south front of the long wing, from west to east
 FINS_DOORS = 18
 FINS_DOOR = 5.2  # m, from one pillar to the next
@@ -898,14 +899,23 @@ def fins_pillar(number: int) -> Prism:
     return Prism(ring, 4.4, 'concrete')
 
 
-FINS_PAVILION = (
-    (-6757.9, -3890.8),
-    (-6751.3, -3890.8),
-    (-6749.3, -3888.8),
-    (-6749.3, -3884.3),
-    (-6759.9, -3884.3),
-    (-6759.9, -3888.8),
-)
+def fins_octagon(inset: float) -> tuple[Point, ...]:
+    """The eight sides of the glazed pavilion, `inset` from its eaves (m)."""
+    x0, x1, y0, y1 = -6760.3 + inset, -6749.3 - inset, -3890.9 + inset, -3882.4 - inset
+    # the corners are cut at 45 degrees: moving every side in by the same width shortens the cuts
+    cut = 2.6 - inset * (2 - math.sqrt(2))
+    return (
+        (x0 + cut, y0),
+        (x1 - cut, y0),
+        (x1, y0 + cut),
+        (x1, y1 - cut),
+        (x1 - cut, y1),
+        (x0 + cut, y1),
+        (x0, y1 - cut),
+        (x0, y0 + cut),
+    )
+
+
 FINS_LEVEL = 3.2  # m, from one landing of the tower to the next
 FINS_BUILDING = Composite(
     'Modern building',
@@ -929,37 +939,13 @@ FINS_BUILDING = Composite(
         # the hall and the block between it and the wing
         Prism(slab(-6663.2, -6641.0, -3854.2, -3814.2), 12.2, 'concrete'),
         Prism(slab(-6658.5, -6649.2, -3859.5, -3854.2), 12.2, 'concrete', 8.9),
-        # the terrace and the glazed pavilion under its slate skirt
+        # the terrace, then the pavilion with eight sides beside it: its foot, its skirt spreading out under
+        # the windows, its glass all round and its broad sloping roof
         Prism(slab(-6758.4, -6751.0, -3884.3, -3881.2), 5.3, 'concrete'),
-        Prism(slab(-6757.5, -6751.7, -3889.3, -3884.3), 1.0, 'panel'),
-        Prism(
-            (
-                (-6757.2, -3889.4),
-                (-6752.0, -3889.4),
-                (-6750.9, -3888.2),
-                (-6750.9, -3884.4),
-                (-6758.3, -3884.4),
-                (-6758.3, -3888.2),
-            ),
-            2.0,
-            'slate',
-            1.0,
-            taper=-0.8,
-        ),
-        Prism(
-            (
-                (-6757.5, -3890.1),
-                (-6751.6, -3890.1),
-                (-6750.0, -3888.5),
-                (-6750.0, -3884.3),
-                (-6759.2, -3884.3),
-                (-6759.2, -3888.5),
-            ),
-            3.5,
-            'glass',
-            2.0,
-        ),
-        Prism(FINS_PAVILION, 4.8, 'slate', 3.4, taper=0.9),
+        Prism(fins_octagon(2.2), 0.9, 'concrete'),
+        Prism(fins_octagon(1.9), 2.1, 'slate', 0.8, taper=-1.4),
+        Prism(fins_octagon(0.6), 3.5, 'glass', 2.1),
+        Prism(fins_octagon(0.0), 4.8, 'slate', 3.4, taper=1.4),
         # the tower, its roof falling to the east, its landings, the low annex behind it
         Prism(slab(-6661.2, -6655.3, -3887.0, -3881.8), 32.8, 'concrete', tops=(32.8, 28.7, 28.7, 32.8)),
         *(
