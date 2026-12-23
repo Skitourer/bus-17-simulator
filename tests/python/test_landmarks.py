@@ -26,6 +26,7 @@ from landmarks import (
     Lantern,
     Mansion,
     RoundTower,
+    Section,
     Wing,
     as_way,
     centroid,
@@ -679,3 +680,43 @@ def test_the_monastere_de_sainte_marie_d_en_haut_climbs_the_hillside_on_its_terr
     # one hexagonal bell-cote on the ridge of the south range
     (lantern,) = convent.lanterns
     assert (lantern.wing, lantern.sides) == (0, 6)
+
+
+def test_composed_facades_go_round_the_outline_in_sections_and_carry_their_attics() -> None:
+    # a rectangle 20 m by 10 m, a node in the middle of its south face
+    corners = ((0, 0), (10, 0), (20, 0), (20, 10), (0, 10), (0, 0))
+    element = {
+        'type': 'way',
+        'id': 9,
+        'nodes': [1, 2, 3, 4, 5, 1],
+        'geometry': [{'lat': y / 1000, 'lon': x / 1000} for x, y in corners],
+    }
+    end, middle = Section('pavilion', 2.0, 1), Section('arcade', 6.0, 3, attic=1.0)
+    side = (Section('wing', 1.0, 2),)
+    # 10 m of sections stretch over the 20 m of the face
+    front = (end, middle, end)
+    faces = (((1, 3), front), ((3, 4), side), ((4, 5), side), ((5, 1), side))
+    museum = Mansion('Musée fictif', ('way', 9), 8.0, (Wing((1, 3), 10.0, 13.0),), facade='tuscan')
+    found = mansion_record(replace(museum, sections=faces), element, flat, [])
+    assert [(w['section'], w['bays'], w['line']) for w in found['walls'][:3]] == [
+        ('pavilion', 1, [[0.0, 0.0], [4.0, 0.0]]),
+        ('arcade', 3, [[4.0, 0.0], [10.0, 0.0], [16.0, 0.0]]),
+        ('pavilion', 1, [[16.0, 0.0], [20.0, 0.0]]),
+    ]
+    assert len(found['walls']) == 6 and found['walls'][-1]['line'] == [[0.0, 10.0], [0.0, 0.0]]
+    # the roof rises 5 m over 5 m: it reaches the top of the attic 1 m behind the facade
+    (attic,) = found['attics']
+    assert attic == {'ring': [[4.0, 0.0], [16.0, 0.0], [16.0, 1.0], [4.0, 1.0]], 'foot': 8.0, 'top': 9.0}
+    with pytest.raises(ValueError, match='go round'):
+        mansion_record(replace(museum, sections=faces[:3]), element, flat, [])
+
+
+def test_the_museum_d_histoire_naturelle_has_its_galleries_on_the_garden() -> None:
+    museum = MANSIONS[5]
+    assert museum.osm == ('way', 35095625)
+    garden, _, street, _ = (sections for _, sections in museum.sections)
+    assert [s.kind for s in garden] == ['pavilion', 'portico', 'arcade', 'portico', 'pavilion']
+    assert [s.kind for s in street] == ['pavilion', 'wing', 'arcade', 'wing', 'pavilion']
+    # its two long faces have the same bays, and fill the 71.6 m of the outline
+    assert [s.bays for s in garden] == [s.bays for s in street] == [3, 5, 3, 5, 3]
+    assert sum(s.length for s in garden) == pytest.approx(71.6, abs=0.2)
