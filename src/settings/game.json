@@ -4343,6 +4343,120 @@
       "source": "The ground falls by less than 1 m around the hall (IGN LiDAR HD)"
     }
   },
+  "composites": {
+    "panelColor": {
+      "value": "#fbfaf5",
+      "unit": "colour",
+      "doc": "White panels of the walls.",
+      "source": "Wikimedia Commons, File:Musee Grenoble.JPG"
+    },
+    "jointColor": {
+      "value": "#dcdcd7",
+      "unit": "colour",
+      "doc": "Joints between the panels.",
+      "source": "Wikimedia Commons, File:Musee Grenoble.JPG"
+    },
+    "glassColor": {
+      "value": "#6d888d",
+      "unit": "colour",
+      "doc": "Glass, reflecting the sky (opaque: there is no inside).",
+      "source": "Wikimedia Commons, File:Musee Grenoble.JPG"
+    },
+    "mullionColor": {
+      "value": "#2e3438",
+      "unit": "colour",
+      "doc": "Mullions and transoms.",
+      "source": "Wikimedia Commons, File:Musee Grenoble.JPG"
+    },
+    "metalColor": {
+      "value": "#aeb5c2",
+      "unit": "colour",
+      "doc": "Metal roofs and edges.",
+      "source": "OpenStreetMap, way 5107373, roof:colour"
+    },
+    "roofColor": {
+      "value": "#a3a3a0",
+      "unit": "colour",
+      "doc": "Flat roofs.",
+      "source": "IGN aerial images (Licence Ouverte 2.0)"
+    },
+    "texel": {
+      "value": 0.125,
+      "unit": "m",
+      "min": 0.05,
+      "max": 0.5,
+      "doc": "Size of a pixel of the drawings of the walls (8 per metre, the HD-2D resolution of the facades)."
+    },
+    "panelLength": {
+      "value": 3.75,
+      "unit": "m",
+      "min": 0.5,
+      "max": 10,
+      "doc": "Length of a panel.",
+      "source": "Wikimedia Commons, File:Musee Grenoble.JPG, four for each 15 m bay"
+    },
+    "panelTile": {
+      "value": 5,
+      "unit": "m",
+      "min": 1,
+      "max": 20,
+      "doc": "Height after which the drawing of the panels repeats: whole pairs of courses."
+    },
+    "broadCourse": {
+      "value": 0.875,
+      "unit": "m",
+      "min": 0.25,
+      "max": 3,
+      "doc": "Height of a broad course of panels.",
+      "source": "Wikimedia Commons, File:Musee Grenoble.JPG"
+    },
+    "narrowCourse": {
+      "value": 0.375,
+      "unit": "m",
+      "min": 0.125,
+      "max": 3,
+      "doc": "Height of the narrow course between two broad ones.",
+      "source": "Wikimedia Commons, File:Musee Grenoble.JPG"
+    },
+    "mullionSpacing": {
+      "value": 1.25,
+      "unit": "m",
+      "min": 0.3,
+      "max": 5,
+      "doc": "Width of a pane between two mullions.",
+      "source": "Wikimedia Commons, File:Musee Grenoble.JPG"
+    },
+    "transomSpacing": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.3,
+      "max": 5,
+      "doc": "Height of a pane between two transoms.",
+      "source": "Wikimedia Commons, File:Musee Grenoble.JPG"
+    },
+    "paneOffset": {
+      "value": 0.15,
+      "unit": "m",
+      "min": 0.01,
+      "max": 0.5,
+      "doc": "Distance of the windows in front of their wall, so that both do not flicker."
+    },
+    "vaultSteps": {
+      "value": 8,
+      "unit": "count",
+      "min": 2,
+      "max": 32,
+      "doc": "Flat pieces across a curved roof."
+    },
+    "foundation": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "Depth of the walls under the lowest ground around them.",
+      "source": "As the walls of the other landmarks (src/hd2d/hall.js)"
+    }
+  },
   "churches": {
     "stoneColor": {
       "value": "#b8ae9b",
