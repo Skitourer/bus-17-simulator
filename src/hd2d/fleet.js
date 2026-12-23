@@ -144,9 +144,6 @@ export class Fleet {
    */
   constructor(directions, params, bus, own, signals = null) {
     this.directions = directions;
-    for (const direction of directions)
-      if (direction.limits)
-        direction.envelope = brakingEnvelope(direction.limits, direction.track.step, bus.motion.braking);
     this.signals = signals;
     this.p = params;
     this.bus = bus;
@@ -166,6 +163,32 @@ export class Fleet {
      * @type {Map<string, number>}
      */
     this.holds = new Map();
+    /** finds the tram crossings of a route, set by crossTracks @type {((direction: FleetDirection) => number[]) | null} */
+    this.crossingZones = null;
+    for (const direction of directions) this.prepare(direction);
+  }
+
+  /**
+   * Prepare a direction: where it slows down for its speed limits, and where it crosses the tram tracks once
+   * they are known.
+   * @param {FleetDirection} direction
+   */
+  prepare(direction) {
+    if (direction.limits)
+      direction.envelope = brakingEnvelope(direction.limits, direction.track.step, this.bus.motion.braking);
+    if (this.crossingZones) direction.trackZones = this.crossingZones(direction);
+  }
+
+  /**
+   * Add a direction while the game runs, prepared before: its services appear where the timetable puts them.
+   * The directions keep their index, which is in the keys of the services.
+   * @param {FleetDirection} direction
+   */
+  add(direction) {
+    this.directions.push(direction);
+    // the players are looked for again along every route
+    this.hints = [];
+    this.farFrom = [];
   }
 
   /**
@@ -190,8 +213,8 @@ export class Fleet {
     const ground = trackEdges
       .filter((e) => e[3] === 0)
       .map((e) => Float64Array.from(e.slice(4), (v) => v / 10));
-    for (const direction of this.directions)
-      direction.trackZones = routeCrossingZones(direction.track, ground, (i) => direction.ground?.[i] !== 0, {
+    this.crossingZones = (direction) =>
+      routeCrossingZones(direction.track, ground, (i) => direction.ground?.[i] !== 0, {
         // a bus body this close to the axis of a track overlaps a tram on it
         reach: tramWidth / 2 + this.bus.bodyWidth / 2 + crossings.trackMargin,
         sample: crossings.trackSample,
@@ -199,6 +222,7 @@ export class Fleet {
         // a bus cannot wait between two tracks closer than its length
         merge: this.bus.bodyLength + this.p.gap,
       });
+    for (const direction of this.directions) direction.trackZones = this.crossingZones(direction);
   }
 
   /** @returns {FleetBus[]} */

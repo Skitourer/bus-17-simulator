@@ -216,6 +216,8 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
   terminus, time, "dans N min" or "à l'approche".
 - The other buses and trams speed up and slow down like the vehicle a player drives (`drive`, `tramDrive`) and
   keep to the speed limits; a late one still serves every stop, for `fleet.lateDwellTime`.
+- Any bus or tram of any line can be boarded, anywhere on the map: the bus lines run around the walker
+  (`walk.lines`) and follow it, all the tram lines run.
 - On board, the passenger hears the engine and the doors as when driving that bus or tram.
 - Riding as a passenger: a bus or a tram at a stop waits up to `ride.holdTime` for the walker at one of its
   doors; "Monter" (Space, gamepad A, the big button on a phone) boards it. On board the camera stays behind

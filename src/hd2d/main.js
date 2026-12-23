@@ -79,7 +79,16 @@ import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
 import { BillboardPool } from './instances.js';
 import { SegmentGrid, kerbSegments, laneOffsets, offsetAt, placeStops } from './kerb.js';
-import { drivingRoute, guidanceLanes, guidanceLine, laneSpot, offRoadStretches } from './guidance.js';
+import {
+  drivingRoute,
+  finish,
+  guidanceLanes,
+  guidanceLine,
+  guidanceSteps,
+  laneSpot,
+  offRoadStretches,
+} from './guidance.js';
+import { linesNear, NearbyLines } from './nearbyLines.js';
 import { Mirrors } from './mirrors.js';
 import { Player } from './player.js';
 import { INTERIOR_LAYER } from './interior.js';
@@ -523,6 +532,12 @@ let networkStep = 0;
 let fleetLines = [];
 /** route of each direction of the fleet in its line file, to take its buses over (#218) @type {number[]} */
 let fleetRoutes = [];
+/**
+ * the bus lines run around the pedestrian, asleep once far away (#205); null for the drivers, whose lines
+ * all run
+ * @type {NearbyLines<import('../common/types.js').LineData, import('./fleet.js').FleetDirection & {route?: number}> | null}
+ */
+let nearbyLines = null;
 /** cars and bikes around the bus (#49) @type {Traffic} */
 let traffic;
 /** @type {TrafficLook} */
@@ -944,45 +959,44 @@ async function load() {
     networkRoutes = daySchedule(networkData, serviceDay, S.fleet);
     networkStep = networkData.step;
   }
-  // the other services of the day on every route of the players' lines (a player's route shares its track
-  // and lane)
-  const { directions: fleetDirections, own } = playerLineFleet(serviceDay, (owner, i) => {
-    const route = owner.routes[i];
-    const g = guidanceLine(
-      route,
+  /**
+   * The route the fleet buses drive along a line route, with its lights and limits, for the vehicle of a
+   * player; in steps, for the lines started while the game runs.
+   * @param {import('../common/types.js').Route} route @param {number} step @param {Player} owner
+   */
+  const routeSteps = function* (route, step, owner) {
+    const routeTrack = new Track(route, step);
+    const g = yield* guidanceSteps(
+      routeTrack,
       roadLanes,
-      laneOffsets(route, kerbs, laneParamsOf(owner)),
+      laneOffsets(routeTrack, kerbs, laneParamsOf(owner)),
       guideParamsOf(owner),
     );
+    yield;
     return {
-      track: new Track(drivingRoute(owner.line.routes[i], g), owner.line.step),
+      track: new Track(drivingRoute(route, g), step),
       lines: stopLinesOf(g),
       limits: limitsOf(g),
       ground: g.ground,
     };
-  });
-  if (networkData)
+  };
+  // the other services of the day on every route of the players' lines (a player's route shares its track
+  // and lane)
+  const { directions: fleetDirections, own } = playerLineFleet(serviceDay, (owner, i) =>
+    finish(routeSteps(owner.line.routes[i], owner.line.step, owner)),
+  );
+  if (networkData) {
+    const busLines = networkData.lines.filter((/** @type {{mode?: string}} */ l) => l.mode !== 'tram');
+    // around a driver, every line through the loaded tiles; around a pedestrian, those near its stop
+    const start = first.track.stops[walkStartStop(first)];
+    const ids = walker
+      ? linesNear(busLines, start.x, start.y, S.walk.lines.loadRadius).map((line) => line.id)
+      : linesThrough(networkData, tileLoaded(tileIndex, tiles));
     await addOtherLines(
-      networkData,
-      tileIndex,
-      tiles,
+      ids.filter((id) => busLines.some((/** @type {{id: string}} */ l) => l.id === id)),
       serviceDay,
       fleetDirections,
-      (route, step) => {
-        const routeTrack = new Track(route, step);
-        const g = guidanceLine(
-          routeTrack,
-          roadLanes,
-          laneOffsets(routeTrack, kerbs, laneParamsOf(first)),
-          guideParamsOf(first),
-        );
-        return {
-          track: new Track(drivingRoute(route, g), step),
-          lines: stopLinesOf(g),
-          limits: limitsOf(g),
-          ground: g.ground,
-        };
-      },
+      (route, step) => finish(routeSteps(route, step, first)),
       get,
       // the trams take the last part of the stage; a task break draws the bar
       async (done, count) => {
@@ -990,12 +1004,26 @@ async function load() {
         await new Promise((r) => setTimeout(r, 0));
       },
     );
+    if (walker)
+      nearbyLines = linesAround(busLines, fleetDirections, serviceDay, get, (route, step) =>
+        routeSteps(route, step, first),
+      );
+  }
   fleet = new Fleet(fleetDirections, S.fleet, { ...S.bus, motion: busMotion }, own, {
     light: (group, phase) => signals.light(group, phase),
     atLine: S.signals.atLine,
   });
   tramDirections =
-    networkData && tracks ? await tramRoutes(networkData, tracks, tileIndex, tiles, serviceDay, get) : [];
+    networkData && tracks
+      ? await tramRoutes(
+          networkData,
+          tracks,
+          // a pedestrian may ride to any tram line: they are few, all of them run
+          walker ? () => true : tileLoaded(tileIndex, tiles),
+          serviceDay,
+          get,
+        )
+      : [];
   // the trams stop at their own signals (#139), the front of the tram at its platforms
   trams = new Fleet(
     tramDirections,
@@ -1022,7 +1050,7 @@ async function load() {
     },
   );
   if (walker) {
-    stopBoardsOf(fleetDirections);
+    stopBoardsOf();
     rideFleets = [
       { kind: 'bus', directions: fleetDirections, doors: [0], halfWidth: S.bus.bodyWidth / 2, fleet },
       {
@@ -2483,11 +2511,10 @@ function behindWalker(walk, feet, C) {
 /**
  * The stops of the buses and trams of the fleets, where the pedestrian reads their next departures (#205):
  * every simulated direction, the bus ones with the line of each.
- * @param {import('./fleet.js').FleetDirection[]} busDirections
  */
-function stopBoardsOf(busDirections) {
+function stopBoardsOf() {
   departureDirections = [
-    ...busDirections.map((d, k) => ({ ...d, line: fleetLines[k], length: S.bus.bodyLength })),
+    ...fleet.directions.map((d, k) => ({ ...d, line: fleetLines[k], length: S.bus.bodyLength })),
     ...tramDirections.map((d) => ({ ...d, tram: true, length: TRAM_SHAPE.tram.length })),
   ];
   stopBoards = stopGroups(departureDirections, S.departures);
@@ -3067,6 +3094,7 @@ function render(dt) {
   world.landmarks?.update(clock.t);
   for (const one of drivers) one.crowd.update(dt, one.service.onBoard);
   streamTiles(viewers());
+  followNearbyLines();
   world.tiles.update(viewers(), S.tiles.buildBudget);
   signalLook.update();
   tramSignalLook?.update(tramLight);
@@ -3105,7 +3133,7 @@ function render(dt) {
       };
     }),
   ];
-  const skip = new Set([...fleetLines, ...tramDirections.map((d) => d.line)]);
+  const skip = new Set([...(nearbyLines?.awake ?? fleetLines), ...tramDirections.map((d) => d.line)]);
   const scheduled = networkBuses(networkRoutes, networkStep, clock.t, S.fleet, skip).map((o) => ({
     ...o,
     take: {
@@ -3230,18 +3258,14 @@ function renderView(dt, rect) {
 /**
  * The buses of the other lines through the loaded tiles drive in the world too (#130): their line files are
  * loaded and each route with departures that day becomes a direction of the fleet.
- * @param {import('./lineNetwork.js').NetworkData} network @param {{x0: number, y0: number, size: number}} tileIndex
- * @param {Map<string, unknown>} tiles loaded tiles @param {string} serviceDay "YYYYMMDD"
+ * @param {readonly string[]} through ids of the lines @param {string} serviceDay "YYYYMMDD"
  * @param {import('./fleet.js').FleetDirection[]} directions completed in place
  * @param {(route: import('../common/types.js').Route, step: number) => {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array, ground: Uint8Array}} drivable
  * @param {(file: string) => Promise<import('../common/types.js').LineData>} get
  * @param {(done: number, count: number) => Promise<void>} lineDone after each line: the loading goes on (#201)
  */
-async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, drivable, get, lineDone) {
-  const trams = new Set(network.lines.filter((l) => l.mode === 'tram').map((l) => l.id));
-  const ids = linesThrough(network, tileLoaded(tileIndex, tiles)).filter(
-    (id) => !players.some((one) => one.line.id === id) && !trams.has(id),
-  );
+async function addOtherLines(through, serviceDay, directions, drivable, get, lineDone) {
+  const ids = through.filter((id) => !players.some((one) => one.line.id === id));
   const others = await Promise.all(ids.map((id) => get(`lines/${encodeURIComponent(id)}.json`)));
   for (const [k, other] of others.entries()) {
     lineLooks.set(other.id, { color: other.color, text: other.text_color });
@@ -3254,6 +3278,56 @@ async function addOtherLines(network, tileIndex, tiles, serviceDay, directions, 
     });
     await lineDone(k + 1, others.length);
   }
+}
+
+/**
+ * The bus lines around the pedestrian (#205): those of the fleet so far, and those that will come near it,
+ * read and built while the game runs.
+ * @param {import('./lineNetwork.js').NetworkData['lines']} busLines
+ * @param {import('./fleet.js').FleetDirection[]} directions of the fleet, with their lines in `fleetLines`
+ * @param {string} serviceDay "YYYYMMDD" @param {(file: string) => Promise<import('../common/types.js').LineData>} get
+ * @param {(route: import('../common/types.js').Route, step: number) => Generator<void, {track: Track, lines: import('./signals.js').RouteStopLine[], limits: Float64Array, ground: Uint8Array}>} routeSteps
+ */
+function linesAround(busLines, directions, serviceDay, get, routeSteps) {
+  /** @type {NonNullable<typeof nearbyLines>} */
+  const around = new NearbyLines(busLines, S.walk.lines, {
+    clock: () => performance.now(),
+    fetch: (id) => get(`lines/${encodeURIComponent(id)}.json`),
+    *build(_, data) {
+      /** @type {(import('./fleet.js').FleetDirection & {route?: number})[]} */
+      const built = [];
+      for (const [route, shape] of data.routes.entries()) {
+        const departures = departuresOf(data, [route], serviceDay).map((d) => toSec(d.time));
+        if (!departures.length) continue;
+        const direction = { ...(yield* routeSteps(shape, data.step)), departures, lane: () => 0, route };
+        yield;
+        fleet.prepare(direction);
+        built.push(direction);
+        yield;
+      }
+      lineLooks.set(data.id, { color: data.color, text: data.text_color });
+      return built;
+    },
+    start(id, built) {
+      for (const direction of built) {
+        fleet.add(direction);
+        fleetLines.push(id);
+        fleetRoutes.push(direction.route ?? 0);
+      }
+    },
+  });
+  for (const id of new Set(fleetLines))
+    around.add(
+      id,
+      directions.filter((_, k) => fleetLines[k] === id),
+    );
+  return around;
+}
+
+/** Once per frame: the bus lines near the pedestrian run, the far ones sleep; the boards follow (#205). */
+function followNearbyLines() {
+  if (!walker || !nearbyLines) return;
+  if (nearbyLines.update(walker.drive.center, rideVehicle()?.line ?? null)) stopBoardsOf();
 }
 
 /**
@@ -3272,13 +3346,13 @@ function tileLoaded(tileIndex, tiles) {
  * The routes of the tram lines through the loaded tiles (#140), on their rail tracks, with their stops at
  * the platforms and their tram signals.
  * @param {import('./lineNetwork.js').NetworkData} network @param {import('./tram.js').TracksData} tracks
- * @param {{x0: number, y0: number, size: number}} tileIndex @param {Map<string, unknown>} tiles
+ * @param {(x: number, y: number) => boolean} inside whether a point is on the part of the world they run in
  * @param {string} serviceDay @param {(path: string) => Promise<any>} get
  * @returns {Promise<TramDirection[]>}
  */
-async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
+async function tramRoutes(network, tracks, inside, serviceDay, get) {
   const ids = new Set(network.lines.filter((l) => l.mode === 'tram').map((l) => l.id));
-  const through = linesThrough(network, tileLoaded(tileIndex, tiles)).filter((id) => ids.has(id));
+  const through = linesThrough(network, inside).filter((id) => ids.has(id));
   /** @type {import('../common/types.js').LineData[]} */
   const datas = await Promise.all(
     through.map(
