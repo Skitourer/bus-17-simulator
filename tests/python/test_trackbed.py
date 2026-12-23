@@ -332,6 +332,25 @@ def test_a_street_under_a_raised_track_rises_to_it_and_eases_down() -> None:
     assert raised_roads([street], profiles[:1], beds, track, {})[0].z.tolist() == [202.0, 203.5, 205.0]
 
 
+def test_a_slip_road_beside_a_raised_street_climbs_straight_to_its_junction() -> None:
+    # Isere: raised at the bridge end only, the slip road fell back to the bank, 1 m below the street
+    beds = track_edges([record(1, 2, 0, [(0, 0), (100, 0)])])
+    track = [Profile(np.array([0.0, 100.0]), np.array([204.0, 204.0]))]
+    street = RoadEdge(20, 21, 7.0, frozenset(), [(10, -10), (10, 10)], 'secondary')
+    slip = RoadEdge(20, 22, 7.0, frozenset(), [(10, -10), (20, -10)], 'secondary')
+    deck = RoadEdge(19, 20, 7.0, frozenset({'bridge'}), [(10, -110), (10, -10)], 'secondary')
+    onward = RoadEdge(23, 22, 7.0, frozenset(), [(30, -10), (20, -10)], 'secondary')
+    profiles = [
+        Profile(np.array([0.0, 10.0, 20.0]), np.array([201.0, 203.0, 205.0])),
+        Profile(np.array([0.0, 10.0]), np.array([201.0, 202.0])),
+        Profile(np.array([0.0, 10.0]), np.array([204.2, 202.0])),
+        Profile(np.array([0.0, 100.0]), np.array([201.0, 201.0])),
+    ]
+    out = raised_roads([street, slip, onward, deck], profiles, beds, track, {1: 20.0})
+    assert out[1].z.tolist() == pytest.approx([203.2, 203.7])
+    assert out[2].z.tolist() == pytest.approx([204.2, 203.7])
+
+
 def test_both_tracks_stay_level_beyond_a_raised_deck_end() -> None:
     # the second track is cut into two edges: the rise of the deck end, spread over the whole edge of the
     # first one, was taken back from it 0.3 to 0.4 m too low (the tracks north of the Isere)

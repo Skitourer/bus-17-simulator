@@ -594,6 +594,40 @@ def raised_roads(
             rise_a, rise_b = max(0.0, za - float(p.z[0])), max(0.0, zb - float(p.z[-1]))
             z = p.z + rise_a * (1 - t) + rise_b * t
         out[k] = Profile(p.s, z)
+    return straight_climbs(roads, out, floors, by_node)
+
+
+def straight_climbs(
+    roads: Sequence[RoadEdge],
+    profiles: Sequence[Profile],
+    raised: Iterable[int],
+    by_node: dict[int, list[int]],
+) -> list[Profile]:
+    """Profiles whose streets climb straight from a raised junction to the next one, when it is higher and at
+    most 2 TIE_LENGTH away: the slip road beside a raised street, leaving the same bridge end, went on from
+    the bank below, 1 m under it where the two carriageways overlap."""
+    out = list(profiles)
+    for node in (n for n in raised if len(by_node[n]) > 2):
+        for first in by_node[node]:
+            chain, at, length = [first], node, 0.0
+            while True:
+                e = roads[chain[-1]]
+                at = e.b if e.a == at else e.a
+                length += float(profiles[chain[-1]].s[-1])
+                onward = [k for k in by_node[at] if k != chain[-1]]
+                if len(onward) != 1 or length > 2 * TIE_LENGTH or onward[0] in chain:
+                    break
+                chain.append(onward[0])
+            start = out[first].z[0 if roads[first].a == node else -1]
+            end = out[chain[-1]].z[-1 if roads[chain[-1]].b == at else 0]
+            if length > 2 * TIE_LENGTH or end <= start:
+                continue
+            at, done = node, 0.0
+            for k in chain:
+                p, forward = out[k], roads[k].a == at
+                along = done + (p.s if forward else p.s[-1] - p.s)
+                out[k] = Profile(p.s, np.maximum(p.z, start + (end - start) * along / length))
+                at, done = (roads[k].b if forward else roads[k].a), done + float(p.s[-1])
     return out
 
 

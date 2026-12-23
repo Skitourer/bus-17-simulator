@@ -30,7 +30,8 @@ le tablier, et le bus sur le tablier était bloqué par les voitures en dessous 
   croise à niveau juste après : le bout du tablier monte jusqu'à ce que la voie, à 8 % au plus,
   atteigne la route du quai (`raised_deck_ends`), et les rues qui croisent la voie entre les deux
   montent à sa hauteur ; cette montée s'efface le long du pont routier d'où elles viennent
-  (`raised_roads`, les deux dans `tools/trackbed.py`).
+  (`raised_roads`, les deux dans `tools/trackbed.py`). Les bretelles qui partent du même bout de
+  pont montent tout droit jusqu'à leur carrefour suivant.
 - Dans le jeu, les voies de circulation sur un pont roulent sur le tablier (`Ground.deckAt`),
   celles d'un passage inférieur sur son plancher (`Ground.tunnelAt`), les autres sur le sol ; les voitures ignorent les obstacles à plus de `traffic.levelGap` (3 m)
   au-dessus ou en dessous d'elles, et le bus ne heurte ni ne pousse les voitures d'un autre
