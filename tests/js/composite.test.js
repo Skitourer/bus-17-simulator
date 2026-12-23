@@ -67,10 +67,55 @@ describe('what stands on the ground', () => {
   });
 });
 
+/** a fictitious block with a sloping top and leaning walls, its drawn strips */
+const strips = {
+  ...composite,
+  cover: rect(30, 0, 40, 10),
+  prisms: [
+    { ring: rect(0, 0, 20, 10), foot: null, top: 8, skin: 'concrete', tops: [8, 6, 6, 8] },
+    { ring: rect(0, 0, 20, 10), foot: 8, top: 9, skin: 'slate', cap: rect(1, 1, 19, 9) },
+  ],
+  panes: ['fins', 'doors', 'stairs'].map((skin) => ({ line: [[5, 0], [8, 0]], foot: 1, top: 4, skin })), // prettier-ignore
+};
+
+describe('a covered ring', () => {
+  it('leaves out the buildings of the data in it, and does not block', () => {
+    expect(insideComposite([strips], 35, 5)).toBe(true);
+    expect(insideComposite([strips], 45, 5)).toBe(false);
+    expect(compositeFootprint(strips)).toHaveLength(1);
+  });
+});
+
 describe('buildComposites', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('draws leaning walls, sloping tops and strips, one mesh for each', () => {
+    const context = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    const ground = /** @type {any} */ ({ h: () => 100 });
+    const [group] = buildComposites(ground, [strips], SETTINGS.composites).children;
+    expect(group.children).toHaveLength(9);
+    /** the corners of the mesh of a colour, as x, y (up), z @param {string} colour @returns {number[][]} */
+    const corners = (colour) => {
+      const mesh = /** @type {any} */ (
+        group.children.find(
+          (m) =>
+            !(/** @type {any} */ (m).material.map) &&
+            `#${/** @type {any} */ (m).material.color.getHexString()}` === colour,
+        )
+      );
+      const { array } = mesh.geometry.attributes.position;
+      return Array.from({ length: array.length / 3 }, (_, k) => [...array.slice(k * 3, k * 3 + 3)]);
+    };
+    const slope = corners(SETTINGS.composites.concreteColor);
+    expect(slope).toContainEqual([0, 108, -0]);
+    expect(slope).toContainEqual([20, 106, -0]);
+    const skirt = corners(SETTINGS.composites.slateColor);
+    expect(skirt).toContainEqual([1, 109, -1]);
+    expect(skirt).not.toContainEqual([0, 109, -0]);
   });
 
   it('draws a building with one mesh per skin and gives every point its drawing', () => {

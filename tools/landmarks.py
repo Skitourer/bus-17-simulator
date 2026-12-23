@@ -736,22 +736,27 @@ Spot = Point | int  # a place in the frame of a composite, or an OSM node of its
 
 @dataclass(frozen=True)
 class Prism:
-    """A volume of a composite building: walls of one skin on a ring, flat on top."""
+    """A volume of a composite building: walls of one skin on a ring, flat on top. Its walls may lean in by
+    `taper` from its foot to its top (m, negative: out), and its top may slope, at `tops` over each corner."""
 
     ring: tuple[Spot, ...]
     top: float
-    skin: str  # 'panel', 'glass' or 'metal'
+    skin: str  # 'panel', 'glass', 'metal', 'concrete' or 'slate'
     foot: float | None = None  # None: it stands on the ground
+    taper: float = 0.0
+    tops: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
 class Pane:
-    """A window on a wall, from its left to its right end seen from outside."""
+    """A window on a wall, from its left to its right end seen from outside, or a strip of a drawing:
+    windows between coloured fins, tall doors, or a stair climbing along the wall."""
 
     left: Spot
     right: Spot
     foot: float
     top: float
+    skin: str = 'glass'  # 'glass', 'fins', 'doors' or 'stairs'
 
 
 @dataclass(frozen=True)
@@ -767,15 +772,19 @@ class Vault:
 @dataclass(frozen=True)
 class Composite:
     """A modern building drawn by hand as volumes set in its own frame: u along a facade, v into the building
-    (m); heights above the ground in front of the origin."""
+    (m); heights above the ground in front of the origin. Without an outline (`osm` None), it is set in the
+    frame of the world, its heights above the ground at `level`. The buildings of the data whose centre lies
+    in a volume or in `cover` are left out: the centre of a bent building may lie beside it."""
 
     name: str
-    osm: tuple[str, int]
+    osm: tuple[str, int] | None
     origin: int  # OSM nodes: the frame starts here,
     along: int  # its u axis points there
     prisms: tuple[Prism, ...]
     panes: tuple[Pane, ...] = ()
     vaults: tuple[Vault, ...] = ()
+    level: Point = (0.0, 0.0)
+    cover: tuple[Spot, ...] = ()
 
 
 def slab(u0: float, u1: float, v0: float, v1: float) -> tuple[Point, Point, Point, Point]:
@@ -861,12 +870,161 @@ MUSEE_DE_GRENOBLE = Composite(
     ),
     vaults=(Vault(((-3.0, 39.5), (93.0, 39.5), (93.0, 52.5), (-3.0, 52.5)), 13.9, 18.6, 19.4),),
 )
-COMPOSITES = (MUSEE_DE_GRENOBLE,)
+# A modern building of grey concrete with coloured fins between its windows: a street front, a long wing with
+# tall doors, a hall under a curved roof, a low glazed pavilion and a tower with balconies. Every edge and
+# height is read on the IGN LiDAR HD (Licence Ouverte 2.0), above the ground at 217.4 m; the windows, the
+# doors and the colours are placed on photos, within about 1 m. The north side of the long wing is estimated.
+FINS_WING = ((-6749.0, -3866.3), (-6644.2, -3867.4))  # the south front of the long wing, from west to east
+FINS_DOORS = 18
+FINS_DOOR = 5.2  # m, from one pillar to the next
 
 
-def composite_record(composite: Composite, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
+def fins_wing(along: float, out: float = 0.0) -> Point:
+    """A point `along` the south front of the long wing, `out` of it (m)."""
+    (x0, y0), (x1, y1) = FINS_WING
+    length = math.dist(*FINS_WING)
+    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    return x0 + ux * along + uy * out, y0 + uy * along - ux * out
+
+
+def fins_pillar(number: int) -> Prism:
+    """One of the pillars between the doors."""
+    middle = 4.4 + number * FINS_DOOR
+    ring = tuple(
+        fins_wing(middle + side, out) for side, out in ((-0.4, 0.8), (0.4, 0.8), (0.4, 0.0), (-0.4, 0.0))
+    )
+    return Prism(ring, 4.4, 'concrete')
+
+
+FINS_PAVILION = (
+    (-6757.9, -3890.8),
+    (-6751.3, -3890.8),
+    (-6749.3, -3888.8),
+    (-6749.3, -3884.3),
+    (-6759.9, -3884.3),
+    (-6759.9, -3888.8),
+)
+FINS_LEVEL = 3.2  # m, from one landing of the tower to the next
+FINS_BUILDING = Composite(
+    'Modern building',
+    None,
+    0,
+    0,
+    prisms=(
+        # the street front, its first floor standing out over the ground floor and over a covered way
+        Prism(slab(-6757.8, -6749.0, -3881.0, -3843.7), 4.2, 'concrete'),
+        Prism(slab(-6757.8, -6749.0, -3838.1, -3835.0), 4.2, 'concrete'),
+        Prism(slab(-6759.2, -6749.0, -3881.2, -3834.6), 9.4, 'concrete', 4.2),
+        Prism(slab(-6759.0, -6749.3, -3855.5, -3836.2), 11.8, 'concrete', 9.4),
+        Prism(slab(-6751.9, -6734.0, -3860.6, -3850.9), 11.8, 'concrete', 8.9),
+        Prism(slab(-6750.4, -6744.4, -3853.0, -3846.2), 12.3, 'concrete'),
+        Prism(slab(-6744.4, -6738.2, -3851.0, -3845.6), 9.6, 'concrete'),
+        # the mast on the roof
+        Prism(slab(-6743.9, -6743.5, -3854.1, -3853.7), 26.0, 'metal', 11.8),
+        # the long wing and its pillars
+        Prism((*FINS_WING, (-6643.7, -3852.0), (-6749.0, -3850.8)), 8.9, 'concrete'),
+        *(fins_pillar(number) for number in range(FINS_DOORS + 1)),
+        # the hall and the block between it and the wing
+        Prism(slab(-6663.2, -6641.0, -3854.2, -3814.2), 12.2, 'concrete'),
+        Prism(slab(-6658.5, -6649.2, -3859.5, -3854.2), 12.2, 'concrete', 8.9),
+        # the terrace and the glazed pavilion under its slate skirt
+        Prism(slab(-6758.4, -6751.0, -3884.3, -3881.2), 5.3, 'concrete'),
+        Prism(slab(-6757.5, -6751.7, -3889.3, -3884.3), 1.0, 'panel'),
+        Prism(
+            (
+                (-6757.2, -3889.4),
+                (-6752.0, -3889.4),
+                (-6750.9, -3888.2),
+                (-6750.9, -3884.4),
+                (-6758.3, -3884.4),
+                (-6758.3, -3888.2),
+            ),
+            2.0,
+            'slate',
+            1.0,
+            taper=-0.8,
+        ),
+        Prism(
+            (
+                (-6757.5, -3890.1),
+                (-6751.6, -3890.1),
+                (-6750.0, -3888.5),
+                (-6750.0, -3884.3),
+                (-6759.2, -3884.3),
+                (-6759.2, -3888.5),
+            ),
+            3.5,
+            'glass',
+            2.0,
+        ),
+        Prism(FINS_PAVILION, 4.8, 'slate', 3.4, taper=0.9),
+        # the tower, its roof falling to the east, its landings, the low annex behind it
+        Prism(slab(-6661.2, -6655.3, -3887.0, -3881.8), 32.8, 'concrete', tops=(32.8, 28.7, 28.7, 32.8)),
+        *(
+            Prism(slab(-6665.1, -6658.2, -3888.6, -3880.2), k * FINS_LEVEL, 'concrete', k * FINS_LEVEL - 0.25)
+            for k in range(1, 6)
+        ),
+        *(
+            Prism(slab(-6663.4, -6661.2, -3887.0, -3881.8), k * FINS_LEVEL, 'concrete', k * FINS_LEVEL - 0.25)
+            for k in range(6, 10)
+        ),
+        Prism(slab(-6655.3, -6652.2, -3887.0, -3880.2), 3.1, 'concrete'),
+    ),
+    panes=(
+        # the street front: ground floor, first floor, second floor
+        Pane((-6757.8, -3845.0), (-6757.8, -3874.0), 3.0, 3.9, 'fins'),
+        Pane((-6759.2, -3835.6), (-6759.2, -3881.2), 5.7, 7.6, 'fins'),
+        Pane((-6759.0, -3837.0), (-6759.0, -3855.5), 9.7, 11.0, 'fins'),
+        # round the corner and on the back of the street front
+        Pane((-6759.2, -3881.2), (-6749.8, -3881.2), 5.7, 7.6, 'fins'),
+        Pane((-6749.0, -3880.6), (-6749.0, -3867.3), 5.7, 7.6, 'fins'),
+        # the long wing
+        Pane(fins_wing(1.0), fins_wing(103.8), 5.8, 7.5, 'fins'),
+        Pane((-6664.5, -3851.77), (-6733.5, -3850.98), 5.8, 7.5, 'fins'),
+        Pane(fins_wing(4.4), fins_wing(4.4 + FINS_DOORS * FINS_DOOR), 0.0, 4.2, 'doors'),
+        Pane((-6661.2, -3882.4), (-6661.2, -3886.4), 0.0, 9 * FINS_LEVEL, 'stairs'),
+    ),
+    vaults=(
+        Vault(
+            ((-6663.4, -3854.4), (-6663.4, -3814.0), (-6640.8, -3814.0), (-6640.8, -3854.4)), 12.2, 12.2, 13.7
+        ),
+    ),
+    level=(-6700.0, -3875.0),
+    cover=slab(-6749.0, -6644.0, -3866.0, -3845.0),
+)
+COMPOSITES = (MUSEE_DE_GRENOBLE, FINS_BUILDING)
+
+
+def leaning(ring: Sequence[Sequence[float]], taper: float) -> list[list[float]]:
+    """The top of walls leaning in by `taper`, corner for corner, on a convex counterclockwise ring."""
+    out: list[list[float]] = []
+    for k, (x, y) in enumerate(ring):
+        (px, py), (nx, ny) = ring[k - 1], ring[(k + 1) % len(ring)]
+        before, after = math.dist((px, py), (x, y)), math.dist((x, y), (nx, ny))
+        ax, ay = (x - px) / before, (y - py) / before
+        bx, by = (nx - x) / after, (ny - y) / after
+        # where the two walls, each moved to its left, meet
+        reach = taper / (1 + ax * bx + ay * by)
+        out.append([round(x - (ay + by) * reach, 1), round(y + (ax + bx) * reach, 1)])
+    return out
+
+
+def composite_record(
+    composite: Composite, element: dict[str, Any] | None, to_xy: Projection
+) -> dict[str, Any]:
     """The composite document: {name, level: [x, y] (where its heights start), prisms: [{ring, foot, top,
-    skin}], panes: [{line, foot, top}], vaults: [{ring, foot, eave, ridge}]}."""
+    skin, cap?, tops?}], panes: [{line, foot, top, skin}], vaults: [{ring, foot, eave, ridge}],
+    cover?: ring}."""
+    if composite.osm is None:
+
+        def at(spot: Spot) -> list[float]:
+            if isinstance(spot, int):
+                raise ValueError(f'{composite.name}: a node without an outline')
+            return [round(spot[0], 1), round(spot[1], 1)]
+
+        return composite_parts(composite, list(composite.level), at)
+    if element is None:
+        raise ValueError(f'{composite.name}: no outline')
     origin = node_point(element, composite.origin, to_xy)
     end = node_point(element, composite.along, to_xy)
     length = math.dist(origin, end)
@@ -879,7 +1037,7 @@ def composite_record(composite: Composite, element: dict[str, Any], to_xy: Proje
 
     side = inwards()
 
-    def at(spot: Spot) -> list[float]:
+    def placed(spot: Spot) -> list[float]:
         if isinstance(spot, int):
             x, y = node_point(element, spot, to_xy)
         else:
@@ -887,14 +1045,33 @@ def composite_record(composite: Composite, element: dict[str, Any], to_xy: Proje
             x, y = origin[0] + ux * u - side * uy * v, origin[1] + uy * u + side * ux * v
         return [round(x, 1), round(y, 1)]
 
+    return composite_parts(composite, placed((0.0, -1.0)), placed)
+
+
+def composite_parts(
+    composite: Composite, level: list[float], at: Callable[[Spot], list[float]]
+) -> dict[str, Any]:
+    """The parts of a composite document, each spot placed in the world by `at`."""
+
+    def prism(p: Prism) -> dict[str, Any]:
+        ring = [at(q) for q in p.ring]
+        record: dict[str, Any] = {'ring': ring, 'foot': p.foot, 'top': round(p.top, 1), 'skin': p.skin}
+        if p.taper:
+            record['cap'] = leaning(ring, p.taper)
+        if p.tops:
+            record['tops'] = p.tops
+        return record
+
+    cover = {'cover': [at(q) for q in composite.cover]} if composite.cover else {}
     return {
         'name': composite.name,
-        'level': at((0.0, -1.0)),
-        'prisms': [
-            {'ring': [at(q) for q in p.ring], 'foot': p.foot, 'top': round(p.top, 1), 'skin': p.skin}
-            for p in composite.prisms
+        **cover,
+        'level': level,
+        'prisms': [prism(p) for p in composite.prisms],
+        'panes': [
+            {'line': [at(p.left), at(p.right)], 'foot': p.foot, 'top': round(p.top, 1), 'skin': p.skin}
+            for p in composite.panes
         ],
-        'panes': [{'line': [at(p.left), at(p.right)], 'foot': p.foot, 'top': p.top} for p in composite.panes],
         'vaults': [
             {'ring': [at(q) for q in v.ring], 'foot': v.foot, 'eave': v.eave, 'ridge': v.ridge}
             for v in composite.vaults
@@ -905,10 +1082,15 @@ def composite_record(composite: Composite, element: dict[str, Any], to_xy: Proje
 def composites(
     elements: Sequence[dict[str, Any]], to_xy: Projection, keep_out: BaseGeometry | None = None
 ) -> list[dict[str, Any]]:
-    """The composite buildings whose outline is among the elements; with `keep_out` (carriageway, tram
-    tracks), one is refused if a volume standing on the ground does not keep ROAD_CLEARANCE from it."""
+    """The composite buildings whose outline is among the elements, or that need none; with `keep_out`
+    (carriageway, tram tracks), one is refused if a volume standing on the ground does not keep
+    ROAD_CLEARANCE from it."""
     by_key = {(e['type'], e['id']): e for e in elements}
-    out = [composite_record(c, by_key[c.osm], to_xy) for c in COMPOSITES if c.osm in by_key]
+    out = [
+        composite_record(c, by_key.get(c.osm) if c.osm else None, to_xy)
+        for c in COMPOSITES
+        if c.osm is None or c.osm in by_key
+    ]
     if keep_out is not None:
         for record in out:
             standing = [Polygon(p['ring']) for p in record['prisms'] if p['foot'] is None]
