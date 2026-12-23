@@ -15,6 +15,7 @@ export default defineConfig({
       include: [
         'src/common/service.js',
         'src/common/lines.js',
+        'src/common/linePicker.js',
         'src/common/astro.js',
         'src/common/keys.js',
         'src/common/lever.js',
@@ -59,6 +60,7 @@ export default defineConfig({
         'src/hd2d/budget.js',
         'src/hd2d/split.js',
         'src/hd2d/fleet.js',
+        'src/hd2d/fleetMotion.js',
         'src/hd2d/ride.js',
         'src/hd2d/lineNetwork.js',
         'src/hd2d/tiling.js',

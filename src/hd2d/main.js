@@ -53,6 +53,7 @@ import { StopService, drawService, serviceSeed } from './stops.js';
 import { Crowd } from './crowd.js';
 import { StressTest } from './stress.js';
 import { Fleet, projectOnTrack } from './fleet.js';
+import { motionOf } from './fleetMotion.js';
 import { daySchedule, linesThrough, mapColours, networkBuses } from './lineNetwork.js';
 import { OtherBuses } from './otherBuses.js';
 import { RoadNetwork, Traffic, nearestTo } from './traffic.js';
@@ -426,6 +427,9 @@ let clouds = { sun: 1, sky: 1 };
 let precipitation = null;
 /** the traffic light rule of the buses: the decelerations of the traffic (#85) */
 const lightRule = { braking: S.traffic.braking, maxBraking: S.traffic.maxBraking, atLine: S.signals.atLine };
+// the other buses and trams speed up and slow down as when a player drives them
+const busMotion = motionOf(S.drive, S.traffic.braking);
+const tramMotion = motionOf(S.tramDrive, S.tramDrive.brakingStart);
 // the game starts at the first departure of the players, the service taken a little before it to reach the
 // first stop: the others wait for theirs (#51)
 const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0], S.gameplay.serviceLeadTime);
@@ -975,9 +979,9 @@ async function load() {
         await new Promise((r) => setTimeout(r, 0));
       },
     );
-  fleet = new Fleet(fleetDirections, S.fleet, S.bus, own, {
+  fleet = new Fleet(fleetDirections, S.fleet, { ...S.bus, motion: busMotion }, own, {
     light: (group, phase) => signals.light(group, phase),
-    ...lightRule,
+    atLine: S.signals.atLine,
   });
   tramDirections =
     networkData && tracks ? await tramRoutes(networkData, tracks, tileIndex, tiles, serviceDay, get) : [];
@@ -986,7 +990,12 @@ async function load() {
     tramDirections,
     // on one track, the player's tram blocks them whichever way it heads; the other track does not (#236)
     { ...S.fleet, laneTolerance: S.tramDrive.trackTolerance, headingTolerance: Infinity },
-    { bodyLength: TRAM_SHAPE.tram.length, bodyWidth: TRAM_SHAPE.bodyWidth, frontDoorSetback: 0 },
+    {
+      bodyLength: TRAM_SHAPE.tram.length,
+      bodyWidth: TRAM_SHAPE.bodyWidth,
+      frontDoorSetback: 0,
+      motion: tramMotion,
+    },
     players
       .filter((one) => one.isTram)
       .map((one) => ({
@@ -995,7 +1004,7 @@ async function load() {
       })),
     {
       light: (group) => (signals.tramLight(group) === 'go' ? 'green' : 'red'),
-      ...lightRule,
+      atLine: S.signals.atLine,
       // the block signals (#237): the trams of the fleet are routes 0.. of the block sections
       blockGap: (dir, key, front) => blocks?.gap(dir, key, front) ?? null,
       appear: (dir, key, front) => blocks?.appear(dir, key, front, TRAM_SHAPE.tram.length) ?? true,
@@ -3285,6 +3294,7 @@ async function tramRoutes(network, tracks, tileIndex, tiles, serviceDay, get) {
         track: rail,
         departures,
         lane: () => 0,
+        limits: bare.limits,
         lines: tramLines.map((l) => ({ s: l.s, group: l.group, phase: /** @type {0} */ (0) })),
         tramLines,
         line: data.id,

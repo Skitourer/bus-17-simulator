@@ -38,6 +38,7 @@ import { clearsTracks, crossingZones, holdBeforeTracks, mergeZones } from './tra
  * @property {number} desired speed it wants (m/s) @property {number} length @property {number} width
  * @property {number} variant look (colour) @property {number} x @property {number} y @property {number} h
  * @property {number} reserved junction node it may cross, -1 when none
+ * @property {number} [after] lane taken after the next one, once chosen, -1 when none
  * @property {number} previous lane driven before this one, -1 when none
  * @property {boolean} [gone] reached the end of a road that leaves the map, or removed to unstick the bus
  * @property {number} [stuck] time stopped against the player's bus or waiting for it (s)
@@ -351,37 +352,88 @@ export class Traffic {
   }
 
   /**
-   * Stretches of tram tracks on the path ahead of a vehicle, flat [start, end, ...] from its front: on its
-   * lane, then on the next one, joined where they meet across the junction.
-   * @param {Vehicle} v
+   * Stretches of tram tracks under a vehicle or ahead of it on its lane, flat [start, end, ...] from its front;
+   * its rear may still be on those of the lane it comes from.
+   * @param {Vehicle} v @returns {number[]}
    */
-  zonesAhead(v) {
-    const lane = this.network.lanes[v.lane];
+  zonesOfLane(v) {
     const front = v.s + v.length / 2;
-    /** @type {number[]} */
-    const out = [];
-    const own = this.trackZones[v.lane] ?? [];
-    for (let k = 0; k < own.length; k += 2)
-      if (own[k + 1] > front) out.push(own[k] - front, own[k + 1] - front);
-    const next = v.next >= 0 ? (this.trackZones[v.next] ?? []) : [];
-    for (let k = 0; k < next.length; k += 2)
-      out.push(next[k] + lane.length - front, next[k + 1] + lane.length - front);
-    return out.length ? mergeZones(out, this.p.carLength + this.p.minGap) : out;
+    const before = v.previous >= 0 ? this.network.lanes[v.previous].length : 0;
+    return [...this.zonesFrom(v.previous, -before - front), ...this.zonesFrom(v.lane, -front)].filter(
+      (_, k, all) => all[k | 1] > -v.length,
+    );
   }
 
   /**
-   * Whether a vehicle stopping at the light `toLine` m ahead would wait on the tram tracks of its lane that
-   * it is already on, or too close to stop before.
+   * Stretches of tram tracks of a lane that starts `offset` m from the front of a vehicle; none for lane -1.
+   * @param {number} id @param {number} offset @returns {number[]}
+   */
+  zonesFrom(id, offset) {
+    return (this.trackZones[id] ?? []).map((z) => z + offset);
+  }
+
+  /**
+   * Stretches of tram tracks under a vehicle and on the path ahead of it, up to the end of the lane after the
+   * next one, flat [start, end, ...] from its front, joined where it cannot wait between them: once on the
+   * first ones it goes on over the others.
+   * @param {Vehicle} v
+   */
+  zonesAhead(v) {
+    const zones = this.zonesOfLane(v);
+    if (v.next >= 0) {
+      const lanes = this.network.lanes;
+      const toNext = lanes[v.lane].length - v.s - v.length / 2;
+      zones.push(...this.zonesFrom(v.next, toNext));
+      zones.push(...this.zonesFrom(this.laneAfterNext(v), toNext + lanes[v.next].length));
+    }
+    return this.mergeStretches(zones);
+  }
+
+  /** Stretches joined where a car has no room to wait between them. @param {number[]} zones */
+  mergeStretches(zones) {
+    return mergeZones(zones, this.p.carLength + this.p.minGap);
+  }
+
+  /**
+   * Lane a vehicle takes after its next one, chosen once it comes near its next lane; -1 before that or when
+   * there is none.
+   * @param {Vehicle} v
+   */
+  laneAfterNext(v) {
+    if (v.next < 0 || this.network.lanes[v.lane].length - v.s > this.p.lookahead) return -1;
+    v.after ??= this.network.nextLane(v.next, this.random, v.bike);
+    return v.after;
+  }
+
+  /**
+   * The last vehicle of the queue on the lane after the next one: on the short roads around the tracks it
+   * leaves no room beyond them, and is only seen by `ahead` once the vehicle stands on them.
+   * @param {Vehicle} v @param {Map<number, Vehicle[]>} byLane @returns {{gap: number, speed: number}}
+   */
+  queueAfterNext(v, byLane) {
+    const after = this.laneAfterNext(v);
+    const lanes = this.network.lanes;
+    const other = byLane.get(after)?.find((w) => w !== v && !this.passes(v, w, lanes[after]));
+    if (!other) return { gap: Infinity, speed: 0 };
+    const toLane = lanes[v.lane].length - v.s + lanes[v.next].length;
+    return { gap: toLane + other.s - (other.length + v.length) / 2, speed: other.v };
+  }
+
+  /**
+   * Whether a vehicle passes another one of lane `on`: cars pass bikes where the half road is wide enough.
+   * @param {Vehicle} v @param {Vehicle} other @param {Lane} on
+   */
+  passes(v, other, on) {
+    return !v.bike && other.bike && (on.twoWay ? on.width / 2 : on.width) >= this.p.passWidth;
+  }
+
+  /**
+   * Whether a vehicle stopping at the light `toLine` m ahead would wait on tram tracks that it is already on,
+   * or too close to stop before.
    * @param {Vehicle} v @param {number} toLine
    */
   clearsTracks(v, toLine) {
-    const own = this.trackZones[v.lane] ?? [];
-    const front = v.s + v.length / 2;
-    /** @type {number[]} */
-    const zones = [];
-    for (let k = 0; k < own.length; k += 2)
-      if (own[k + 1] > front - v.length) zones.push(own[k] - front, own[k + 1] - front);
-    return clearsTracks(zones, toLine, v.length, v.v, this.p);
+    return clearsTracks(this.mergeStretches(this.zonesOfLane(v)), toLine, v.length, v.v, this.p);
   }
 
   /**
@@ -399,13 +451,15 @@ export class Traffic {
 
   /**
    * Distance before the end of a lane where a vehicle asks for its turn at the junction: further back when
-   * tram tracks lie just before the junction, so that it gets its turn before it drives on to them.
+   * tram tracks lie just before the junction, so that it gets its turn before it drives on to them, or still
+   * brakes gently before them at its speed.
    * @param {Vehicle} v @param {Lane} lane
    */
   junctionReach(v, lane) {
     const start = this.tracksBeforeJunction(v.lane, v.length);
     if (start < 0) return this.p.junctionApproach;
-    return Math.max(this.p.junctionApproach, lane.length - start + v.length / 2 + this.p.junctionApproach);
+    const approach = Math.max(this.p.junctionApproach, (v.v * v.v) / (2 * this.p.braking));
+    return Math.max(this.p.junctionApproach, lane.length - start + v.length / 2 + approach);
   }
 
   /**
@@ -493,11 +547,9 @@ export class Traffic {
     if (!this.trackZones.length) return ahead;
     const zones = this.zonesAhead(v);
     // a red light at the end of the next lane is seen from here when tracks lie before it
-    const red = this.redAfterNext(v);
+    const stops = [ahead, { gap: this.redAfterNext(v), speed: 0 }, this.queueAfterNext(v, byLane)];
     const hold = Math.min(
-      red < ahead.gap
-        ? holdBeforeTracks(zones, red, 0, v.length, v.v, this.p)
-        : holdBeforeTracks(zones, ahead.gap, ahead.speed, v.length, v.v, this.p),
+      ...stops.map((stop) => holdBeforeTracks(zones, stop.gap, stop.speed, v.length, v.v, this.p)),
       this.holdForJunction(v, zones),
     );
     if (hold >= ahead.gap) return ahead;
@@ -524,12 +576,8 @@ export class Traffic {
         bus = why;
       }
     };
-    // cars pass bikes where the half road is wide enough
-    /** @param {Vehicle} other @param {Lane} on */
-    const ignored = (other, on) =>
-      !v.bike && other.bike && (on.twoWay ? on.width / 2 : on.width) >= this.p.passWidth;
     for (const other of byLane.get(v.lane) ?? [])
-      if (other !== v && other.s > v.s && !ignored(other, lane)) {
+      if (other !== v && other.s > v.s && !this.passes(v, other, lane)) {
         keep(other.s - v.s - (other.length + v.length) / 2, other.v);
         break;
       }
@@ -539,7 +587,7 @@ export class Traffic {
     if (v.next >= 0 && toEnd < this.p.lookahead) {
       const nextLane = this.network.lanes[v.next];
       for (const other of byLane.get(v.next) ?? [])
-        if (!ignored(other, nextLane)) {
+        if (!this.passes(v, other, nextLane)) {
           keep(toEnd + other.s - (other.length + v.length) / 2, other.v);
           break;
         }
@@ -683,7 +731,8 @@ export class Traffic {
       v.previous = v.lane;
       v.lane = v.next;
       lane = this.network.lanes[v.lane];
-      v.next = this.network.nextLane(v.lane, this.random, v.bike);
+      v.next = v.after ?? this.network.nextLane(v.lane, this.random, v.bike);
+      v.after = undefined;
       v.desired = this.desired(v.bike, lane);
       v.turned = this.indicators ? this.network.turn(v.previous, v.lane, this.indicators) : null;
     }
@@ -749,6 +798,7 @@ export class Traffic {
     v.backing = (v.backing ?? 0) - step;
     v.s -= step;
     if (v.s < 0 && v.previous >= 0) {
+      v.after = v.next;
       v.next = v.lane;
       v.lane = v.previous;
       v.previous = -1;
@@ -917,9 +967,19 @@ export class Traffic {
         previous: -1,
       };
       v.v = v.desired / 2;
+      if (this.onTracks(v)) continue;
       this.place(v);
       this.vehicles.push(v);
     }
+  }
+
+  /**
+   * Whether a vehicle about to appear would stand on tram tracks, or too close to brake gently before them.
+   * @param {Vehicle} v
+   */
+  onTracks(v) {
+    const brakingDistance = (v.v * v.v) / (2 * this.p.braking);
+    return this.zonesAhead(v).some((start, k) => k % 2 === 0 && start < brakingDistance);
   }
 
   /**
