@@ -1,6 +1,6 @@
 # ADR 0021: Touch input beside the keyboard and the gamepad
 
-_[Français](0021-touch-input.fr.md)_ · Status: accepted · Date: 2026-12-20 · Amended: 2026-12-21 (the tram lever springs back; the walking layout)
+_[Français](0021-touch-input.fr.md)_ · Status: accepted · Date: 2026-12-20 · Amended: 2026-12-21 (the tram lever springs back; the walking layout), 2026-12-23 (the button of a stuck bus)
 
 ## Context
 
@@ -26,6 +26,10 @@ phone (#281). The keyboard gives on/off controls (`src/common/keys.js`), the gam
 - Buttons run the same game actions as their keys (`runAction`): doors, horn or gong (held), view,
   pause, map; a fullscreen button where the browser has page fullscreen, which also locks landscape
   where it can. A phone held upright shows a hint to turn it.
+- The button that puts a bus back on its route (R on a keyboard) shows only when it is of use (owner's
+  choice, 2026-12-23): the driver has pushed for a few seconds without moving, doors closed, or the bus has
+  been off any road for a few seconds (`src/hd2d/stuck.js`, `stuck` in `game.json`). A tram cannot leave its
+  track and has no such button.
 - One layout (`touchLayout`) places every control and the minimap, around the header and the speed
   panel measured on the page, so that nothing covers anything else; the HUD is scaled down on short
   screens (`--hud-scale`).

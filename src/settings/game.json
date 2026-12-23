@@ -3422,6 +3422,13 @@
       "max": 80,
       "doc": "Height of the pylon of the cable car above the ground."
     },
+    "pylonFoot": {
+      "value": 1.8,
+      "unit": "m",
+      "min": 0.8,
+      "max": 5,
+      "doc": "Half diagonal of the square foot of the cable car pylon; what is drawn there stops vehicles and pedestrians."
+    },
     "cabinsPerTrain": {
       "value": 5,
       "unit": "count",
@@ -10092,6 +10099,36 @@
       "doc": "Right stick at full travel turns the view like a mouse drag of this many pixels per second (see camera.orbit)."
     }
   },
+  "stuck": {
+    "pushDelay": {
+      "value": 4,
+      "unit": "s",
+      "min": 1,
+      "max": 60,
+      "doc": "On a phone, the button that puts a stuck bus back on its route shows after this long with a pedal pressed and the doors closed, without leaving the place (#281). A bus that waits with no pedal pressed is not stuck."
+    },
+    "radius": {
+      "value": 2,
+      "unit": "m",
+      "min": 0.5,
+      "max": 20,
+      "doc": "A bus that has not moved this far still counts as in the same place: a stuck bus rocks back and forth against what holds it."
+    },
+    "offRoadDelay": {
+      "value": 3,
+      "unit": "s",
+      "min": 0.5,
+      "max": 60,
+      "doc": "The same button shows after this long off any road, and hides as soon as the bus is on a road again."
+    },
+    "routeReach": {
+      "value": 6,
+      "unit": "m",
+      "min": 1,
+      "max": 50,
+      "doc": "This close to its route, a bus is never off the road: bus stations and forecourts have no road drawn."
+    }
+  },
   "touch": {
     "steerWidth": {
       "value": 0.45,
@@ -10244,11 +10281,18 @@
   },
   "news": {
     "itemPeriod": {
-      "value": 4,
+      "value": 6,
       "unit": "s",
       "min": 1,
       "max": 30,
-      "doc": "Time each news item of the current version stays on the loading screen before the next one; long enough to read one short sentence."
+      "doc": "Shortest time a news item of the current version stays on the loading screen before the next one; long enough to read one short sentence. A long line stays longer (readingSpeed)."
+    },
+    "readingSpeed": {
+      "value": 17,
+      "unit": "char/s",
+      "min": 5,
+      "max": 60,
+      "doc": "Reading speed that sets how long a long news item stays on the loading screen: its number of characters / readingSpeed, never below itemPeriod. 17 is the usual limit for subtitles; lower leaves more time."
     },
     "fade": {
       "value": 0.6,

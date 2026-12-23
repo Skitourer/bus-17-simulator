@@ -25,13 +25,15 @@ import { mountainColour } from './season.js';
 import { snowOnTrees, weathered } from './surfaces.js';
 import { coarseHeight, verticesNearTile } from './coarse.js';
 import { buildLandmarks, skips } from './landmarks.js';
+import { inOpening, landmarkWalls } from './landmarkWalls.js';
 
 /** @typedef {ReturnType<typeof import('./season.js').seasonLook>} SeasonLook */
 
 /** @typedef {import('./ground.js').Ground} Ground */
 /** @typedef {import('./ground.js').TileData} TileData */
 
-/** @typedef {{ring: number[][], x0: number, y0: number, x1: number, y1: number, tile?: string}} Footprint */
+/** @typedef {{ring: number[][], x0: number, y0: number, x1: number, y1: number, tile?: string, openings?: import('./landmarkWalls.js').Opening[]}} Footprint
+ * outline of a building; `openings` are the ways left open through a landmark (#324) */
 
 /** @param {THREE.Texture} t */
 const NEAREST = (t) => {
@@ -1457,10 +1459,15 @@ function footprintsOf(data) {
   return data.b.map((b) => {
     const ring = [];
     for (let i = 5; i < b.length; i += 2) ring.push([b[i] / 10, b[i + 1] / 10]);
-    const xs = ring.map((p) => p[0]),
-      ys = ring.map((p) => p[1]);
-    return { ring, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+    return footprintOf(ring);
   });
+}
+
+/** An outline with its bounding box, for the collisions. @param {number[][]} ring @returns {Footprint} */
+export function footprintOf(ring) {
+  const xs = ring.map((p) => p[0]),
+    ys = ring.map((p) => p[1]);
+  return { ring, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }
 
 /** distance from a point to the outline of a ring */
@@ -1566,6 +1573,7 @@ export class FootprintIndex {
     if (!list) return false;
     for (const f of list) {
       if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1) continue;
+      if (f.openings && inOpening(f.openings, x, y, 0)) continue;
       if (inside(f.ring, x, y) && edgeDist(f.ring, x, y) > 1) return true;
     }
     return false;
@@ -1583,6 +1591,7 @@ export class FootprintIndex {
       for (let cy = Math.floor((y - margin) / C); cy <= Math.floor((y + margin) / C); cy++)
         for (const f of this.cells.get(cx * 100000 + cy) || []) {
           if (x < f.x0 - margin || x > f.x1 + margin || y < f.y0 - margin || y > f.y1 + margin) continue;
+          if (f.openings && inOpening(f.openings, x, y, margin)) continue;
           if (inside(f.ring, x, y) || edgeDist(f.ring, x, y) < margin) return true;
         }
     return false;
@@ -1910,7 +1919,7 @@ function tileObjects(ground, tiles, landmarks = null) {
 // ------------------------------------------------------------------ assembly
 /**
  * @param {THREE.Scene} scene @param {Ground} hf
- * @param {{map: import('../common/types.js').MapData | null, tiles: Map<string, TileData>, stops: import('./kerb.js').StopPlace[], guides: import('./guidance.js').GuidanceLine[], line: import('../common/types.js').LineData, streets: import('./lamps.js').BuiltUpStreets, landmarks: import('./landmarks.js').LandmarksData | null}} data
+ * @param {{map: import('../common/types.js').MapData | null, tiles: Map<string, TileData>, stops: import('./kerb.js').StopPlace[], guides: import('./guidance.js').GuidanceLine[], line: import('../common/types.js').LineData, streets: import('./lamps.js').BuiltUpStreets, landmarks: import('./landmarks.js').LandmarksData | null, roads: import('../common/types.js').RoadsData}} data
  * @param {import('../world/track.js').Track[]} tracks the route of each player, with its guidance line in `data.guides` (#51)
  * @param {import('../settings/settings.js').Settings} settings
  * @param {SeasonLook} season landscape of the date of the game (#70)
@@ -2002,6 +2011,10 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
   for (const route of routes) scene.add(route);
   // collisions need every building from the start, drawn or not: their outlines are light
   const footprints = footprintsOf(tileObjects(hf, data.tiles, data.landmarks).buildings);
+  // the landmarks are drawn whole from the start and stand for buildings left out of the tiles (#324)
+  if (data.landmarks)
+    for (const { ring, openings } of landmarkWalls(data.landmarks, data.roads, settings.landmarks))
+      footprints.push({ ...footprintOf(ring), openings });
   const index = new FootprintIndex(footprints, tracks);
   /** @type {Map<string, THREE.Group>} bridges and water of the tiles loaded on the way */
   const extras = new Map();

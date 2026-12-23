@@ -119,7 +119,7 @@ export function buildMonuments(ground, blocks, p) {
     const style = b.style === 'shelter' ? 'stone' : b.style;
     const w = (walls[style] ??= { P: [], U: [] });
     // a shelter is a roof on four posts; every other block has walls all around
-    if (b.style === 'shelter') posts(w, ring, base, top);
+    if (b.style === 'shelter') for (const post of postRings(ring)) wallsOf(w, post, base, top, 4);
     else wallsOf(w, ring, base, top, p.textureMetres);
     const roofColour = b.style === 'brick' ? 'tile' : b.style === 'stone' ? 'slate' : 'flatRoof';
     const faces = b.roof === 'gabled' && b.rise > 0 ? gabledRoof(ring, b.rise, GABLE) : null;
@@ -190,31 +190,27 @@ function wallsOf(w, ring, base, top, metres) {
 }
 
 /**
- * Four square posts at the corners of the smallest rectangle around a ring.
- * @param {{P: number[], U: number[]}} w @param {number[][]} ring @param {number} base @param {number} top
+ * Outlines of the four square posts of a shelter, at the corners of the smallest rectangle around its ring.
+ * @param {number[][]} ring @returns {number[][][]}
  */
-function posts(w, ring, base, top) {
+export function postRings(ring) {
   const box = orientedBox(ring);
   const vx = -box.uy,
     vy = box.ux,
     s = 0.25;
+  const out = [];
   for (const a of [-1, 1])
     for (const c of [-1, 1]) {
       const x = box.cx + box.ux * (a * (box.length / 2 - s)) + vx * (c * (box.width / 2 - s));
       const y = box.cy + box.uy * (a * (box.length / 2 - s)) + vy * (c * (box.width / 2 - s));
-      wallsOf(
-        w,
-        [
-          [x - s, y - s],
-          [x + s, y - s],
-          [x + s, y + s],
-          [x - s, y + s],
-        ],
-        base,
-        top,
-        4,
-      );
+      out.push([
+        [x - s, y - s],
+        [x + s, y - s],
+        [x + s, y + s],
+        [x - s, y + s],
+      ]);
     }
+  return out;
 }
 
 /**

@@ -1399,6 +1399,14 @@ body.compact .offroute {
     color: #fff;
   }
 }
+/* only there while the bus is stuck or off the road: it must catch the eye */
+#touch [data-action='replace']:not(.pressed) {
+  background: #b85c00;
+}
+/* its longer word fits in the button */
+#touch [data-action='replace'] {
+  font-size: 10px;
+}
 /* the stop request of a passenger (#205), lit red like the lamp of the panel once asked */
 #touch button.lit {
   background: #c0262e;
