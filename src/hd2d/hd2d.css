@@ -1223,6 +1223,12 @@ body.compact .cab .dash .lamp {
   padding: 4px;
   font-size: 10px;
 }
+/* mirrors with no frame, which took much of their small image (asked by the owner) */
+body.compact .cab .mirror {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
 /* the button that brings the view back leaves the top right corner to the exterior mirror (#281) */
 body.touch .seat .camReset {
   left: calc(var(--touch-reset-x) / var(--hud-scale, 1));
