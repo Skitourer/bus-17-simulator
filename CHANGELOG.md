@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.8.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* **gamepad:** walk with the left stick, orbit the camera with the right ([#367](https://github.com/Skitourer/bus-17-simulator/issues/367)) ([07326a7](https://github.com/Skitourer/bus-17-simulator/commit/07326a7bd685bb0fe13cadd7a504387f40aa9d4f))
+* **keys:** the stop request key can be remapped ([#359](https://github.com/Skitourer/bus-17-simulator/issues/359)) ([d7526e3](https://github.com/Skitourer/bus-17-simulator/commit/d7526e33cf499d125150abc440eb8ae82a446384))
+* **landmarks:** Hôtel de Lesdiguières ([#347](https://github.com/Skitourer/bus-17-simulator/issues/347)) ([5002247](https://github.com/Skitourer/bus-17-simulator/commit/5002247d45854d10410e3c1cea5afcebcdeda382))
+* **landmarks:** Hôtel de préfecture de l'Isère ([#353](https://github.com/Skitourer/bus-17-simulator/issues/353)) ([257fec7](https://github.com/Skitourer/bus-17-simulator/commit/257fec71aa7a0e442a6884b318d25f030f99a186)), refs [#298](https://github.com/Skitourer/bus-17-simulator/issues/298)
+* **landmarks:** Monastère de Sainte-Marie-d'en-Haut ([#379](https://github.com/Skitourer/bus-17-simulator/issues/379)) ([c6cee02](https://github.com/Skitourer/bus-17-simulator/commit/c6cee0277d69e50671fb358221a735efa582be70))
+* **landmarks:** Musée de l'Ancien Évêché ([#357](https://github.com/Skitourer/bus-17-simulator/issues/357)) ([c7c3a40](https://github.com/Skitourer/bus-17-simulator/commit/c7c3a401a4754214cdbaacfcff14e87483230faa)), refs [#298](https://github.com/Skitourer/bus-17-simulator/issues/298)
+* **landmarks:** Musée-bibliothèque ([#363](https://github.com/Skitourer/bus-17-simulator/issues/363)) ([53c197d](https://github.com/Skitourer/bus-17-simulator/commit/53c197d6a7a6c746f0eb0de4157cf37ae504ee82))
+* **lights:** switch the headlights on and off ([#362](https://github.com/Skitourer/bus-17-simulator/issues/362)) ([420c8be](https://github.com/Skitourer/bus-17-simulator/commit/420c8bef578e2ab91f7e3b396b0a4923f293425a))
+* **menu:** pick the line in a tidy chooser instead of a wall of lines ([#372](https://github.com/Skitourer/bus-17-simulator/issues/372)) ([805e103](https://github.com/Skitourer/bus-17-simulator/commit/805e103e7491f068d9ad08c7cab675572d4c30b2))
+* **trams:** every tram greets when crossing ([#356](https://github.com/Skitourer/bus-17-simulator/issues/356)) ([c6c8175](https://github.com/Skitourer/bus-17-simulator/commit/c6c817530d0df2ee0c9f4b5137f9926955ac31dd))
+* **walk:** board any bus or tram, of any line ([#376](https://github.com/Skitourer/bus-17-simulator/issues/376)) ([00d45e0](https://github.com/Skitourer/bus-17-simulator/commit/00d45e0ff64ec11ae1562fe4cc544a2105954e1c))
+* **walk:** choose the start stop ([#355](https://github.com/Skitourer/bus-17-simulator/issues/355)) ([8f4cb66](https://github.com/Skitourer/bus-17-simulator/commit/8f4cb66d12de4078a0d7006a143ce1e3ed8dfacb))
+* **walk:** every bus and tram stop shows in the city and on the map ([#377](https://github.com/Skitourer/bus-17-simulator/issues/377)) ([68e1215](https://github.com/Skitourer/bus-17-simulator/commit/68e12154f3f56a2ecdded3a1aac317166b3bf89e))
+* **walk:** eye-level view ([#364](https://github.com/Skitourer/bus-17-simulator/issues/364)) ([ecf0de7](https://github.com/Skitourer/bus-17-simulator/commit/ecf0de70f6d0405f2110b25ad0378078fa0e961c))
+* **walk:** next departures at the stop ([#346](https://github.com/Skitourer/bus-17-simulator/issues/346)) ([6c5212d](https://github.com/Skitourer/bus-17-simulator/commit/6c5212d85c2eefe6a0f634f09ab12f8b729fabc1))
+* **walk:** ride buses and trams as a passenger ([#350](https://github.com/Skitourer/bus-17-simulator/issues/350)) ([77533ae](https://github.com/Skitourer/bus-17-simulator/commit/77533aea6478b84032c33c095103e2238d6712d5))
+* **walk:** walk around inside the bus or tram, with other passengers ([#378](https://github.com/Skitourer/bus-17-simulator/issues/378)) ([43c2714](https://github.com/Skitourer/bus-17-simulator/commit/43c27149111e83b079f5b9570d1f732c80e08cd9))
+
+
+### Bug Fixes
+
+* **autopilot:** the test pilot stops at the end of its route instead of circling ([#360](https://github.com/Skitourer/bus-17-simulator/issues/360)) ([e0935d8](https://github.com/Skitourer/bus-17-simulator/commit/e0935d8a2e88f76d4701d2ad004a8b3fa30c82cd))
+* **fleet:** buses and trams accelerate as when driving ([#373](https://github.com/Skitourer/bus-17-simulator/issues/373)) ([2b6d2d8](https://github.com/Skitourer/bus-17-simulator/commit/2b6d2d8a993399198cee2105de57ae25ce91ffa2))
+* **fleet:** buses never wait on the tram tracks ([#365](https://github.com/Skitourer/bus-17-simulator/issues/365)) ([76135ee](https://github.com/Skitourer/bus-17-simulator/commit/76135ee01444ee8cd0dd7d3391b18645a6ccd5f0))
+* **gamepad:** the back button no longer pauses the game ([#352](https://github.com/Skitourer/bus-17-simulator/issues/352)) ([f02853a](https://github.com/Skitourer/bus-17-simulator/commit/f02853aa8db253515af1c4e47dd233c552491309))
+* **landmarks:** Hôtel de Lesdiguières, each wing at its own height ([#351](https://github.com/Skitourer/bus-17-simulator/issues/351)) ([6f7075b](https://github.com/Skitourer/bus-17-simulator/commit/6f7075be2b662c2e78b25d177217839e8182c9b1))
+* **patrol:** the patrol tour plays no sound ([#366](https://github.com/Skitourer/bus-17-simulator/issues/366)) ([8d3afa2](https://github.com/Skitourer/bus-17-simulator/commit/8d3afa242a7930ad754beb7f6940223b4223a516))
+* **phone:** messages show under the next stop, not in the middle of the screen ([#374](https://github.com/Skitourer/bus-17-simulator/issues/374)) ([65b4c8d](https://github.com/Skitourer/bus-17-simulator/commit/65b4c8d8cb6fead5c767faf5ff5b2f1fcd76c9d5))
+* **ride:** the ridden vehicle sounds as when driving ([#375](https://github.com/Skitourer/bus-17-simulator/issues/375)) ([6aa36f3](https://github.com/Skitourer/bus-17-simulator/commit/6aa36f3e7d398f6d07e975bc17fe11279ecc0389))
+* **traffic:** cars never wait on the tram tracks ([#361](https://github.com/Skitourer/bus-17-simulator/issues/361)) ([969fab2](https://github.com/Skitourer/bus-17-simulator/commit/969fab26e2867eb48f4ae9f9c169deeb37528655))
+* **traffic:** cars no longer stop on the tram tracks at junctions ([#371](https://github.com/Skitourer/bus-17-simulator/issues/371)) ([48af058](https://github.com/Skitourer/bus-17-simulator/commit/48af0585e59b999a603df3a4d83e09377a340edb))
+* **trams:** no replace key on a tram ([#344](https://github.com/Skitourer/bus-17-simulator/issues/344)) ([a26ac1c](https://github.com/Skitourer/bus-17-simulator/commit/a26ac1cbe13af398a14d2204574a0f6dcc67bd56))
+* **trams:** no turn signals on a tram ([#349](https://github.com/Skitourer/bus-17-simulator/issues/349)) ([6b800e7](https://github.com/Skitourer/bus-17-simulator/commit/6b800e7c3b7e86fe41456522150f573f8cf24df6))
+* **trams:** the tram backs up again ([#354](https://github.com/Skitourer/bus-17-simulator/issues/354)) ([505cea0](https://github.com/Skitourer/bus-17-simulator/commit/505cea085e8c92c2df8028dedd69302b7b9fcdea))
+* **walk:** no stop request on board a tram ([#370](https://github.com/Skitourer/bus-17-simulator/issues/370)) ([86f3d8d](https://github.com/Skitourer/bus-17-simulator/commit/86f3d8d21bea0553930fff2ffe1bd0d1eb042a67))
+* **walk:** the walker starts on the platform at Grand'place ([#358](https://github.com/Skitourer/bus-17-simulator/issues/358)) ([bf97953](https://github.com/Skitourer/bus-17-simulator/commit/bf979530fb09482e6f4c8f71e35bfb7779251b6a)), refs [#348](https://github.com/Skitourer/bus-17-simulator/issues/348)
+
+
+### Documentation
+
+* **news:** what is new in 0.8.0 ([#380](https://github.com/Skitourer/bus-17-simulator/issues/380)) ([5310ac1](https://github.com/Skitourer/bus-17-simulator/commit/5310ac1d8f8ae1dce3c120469d9c9d19bf82c82b))
+
+
+### Miscellaneous Chores
+
+* **deps-dev:** Bump ruff from 0.17.7 to 0.17.8 in the python group ([#369](https://github.com/Skitourer/bus-17-simulator/issues/369)) ([5931d81](https://github.com/Skitourer/bus-17-simulator/commit/5931d8152a53ec4497a07005de7c0c698ebda356))
+* **deps-dev:** Bump the npm group with 2 updates ([#368](https://github.com/Skitourer/bus-17-simulator/issues/368)) ([2dee60d](https://github.com/Skitourer/bus-17-simulator/commit/2dee60db4cf9d0f31498e9fc897f38d78fd2f8ab))
+
 ## [0.7.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.6.0...v0.7.0) (2026-12-21)
 
 
