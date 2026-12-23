@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import { tramway, worldPoints } from './tramway.js';
+import { shelterProbes } from './kerb.js';
 import { platformShelters } from './platformShelters.js';
 import { gabledRoof, hippedRoof, isGable } from './roofs.js';
 import { buildingLevels, plinthColour, wallColour } from './facades.js';
@@ -1753,15 +1754,7 @@ function streetLamps(ground, places, lights) {
  * @param {Footprint[]} footprints @param {import('./kerb.js').StopPlace} place
  */
 function shelterBlocked(footprints, place) {
-  const ax = Math.cos(place.h),
-    ay = Math.sin(place.h),
-    rx = Math.sin(place.h),
-    ry = -Math.cos(place.h);
-  // middle and back corners of the shelter (2.4 m on each side along the route, 0.9 m behind its middle)
-  const probes = [0, -2.4, 2.4].map((along) => [
-    place.shelterX + ax * along + (along ? rx * 0.9 : 0),
-    place.shelterY + ay * along + (along ? ry * 0.9 : 0),
-  ]);
+  const probes = shelterProbes(place);
   return footprints.some(
     (f) =>
       place.shelterX > f.x0 - 4 &&

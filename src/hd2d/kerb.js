@@ -84,6 +84,46 @@ export function kerbSegments(tiles, index) {
 }
 
 /**
+ * The kerbs of the tiles loaded so far, for the stops around the pedestrian (#205): each tile is indexed when
+ * first asked, and forgotten with it.
+ */
+export class TileKerbs {
+  /**
+   * @param {ReadonlyMap<string, {kerbs: number[][]}>} tiles keyed "i_j", changing while the game runs
+   * @param {{x0: number, y0: number, size: number}} index @param {number} cell cell size (m)
+   */
+  constructor(tiles, index, cell) {
+    this.tiles = tiles;
+    this.index = index;
+    this.cell = cell;
+    /** @type {WeakMap<object, SegmentGrid>} */
+    this.grids = new WeakMap();
+  }
+
+  /** The segments near (x, y), see SegmentGrid. @param {number} x @param {number} y @param {number} radius */
+  near(x, y, radius) {
+    const { x0, y0, size } = this.index;
+    /** @type {number[][]} */
+    const out = [];
+    for (let i = Math.floor((x - radius - x0) / size); i <= Math.floor((x + radius - x0) / size); i++)
+      for (let j = Math.floor((y - radius - y0) / size); j <= Math.floor((y + radius - y0) / size); j++) {
+        const key = i + '_' + j;
+        const tile = this.tiles.get(key);
+        if (!tile) continue;
+        let grid = this.grids.get(tile);
+        if (!grid) {
+          grid = new SegmentGrid(kerbSegments(new Map([[key, tile]]), this.index), this.cell);
+          this.grids.set(tile, grid);
+        }
+        out.push(...grid.near(x, y, radius));
+      }
+    return out;
+  }
+}
+
+/** @typedef {{near: (x: number, y: number, radius: number) => number[][]}} Kerbs a SegmentGrid or TileKerbs */
+
+/**
  * @typedef {object} StopPlace
  * @property {number} x @property {number} y kerb point the front door must reach (m)
  * @property {number} shelterX @property {number} shelterY middle of the shelter, on the sidewalk (m)
@@ -96,29 +136,53 @@ export function kerbSegments(tiles, index) {
  * stations), the stop keeps its GTFS distance from the route, but never less than the right side of a
  * bus driving in its lane.
  * @param {import('../world/track.js').Track} track
- * @param {SegmentGrid} kerbs kerb segments (world frame)
+ * @param {Kerbs} kerbs kerb segments (world frame)
  * @param {{kerbSearch: number, shelterSetback: number, laneOffset: number, bodyWidth: number}} params
  * @returns {StopPlace[]}
  */
 export function placeStops(track, kerbs, params) {
+  return track.stops.map((stop) => placeStop(track, stop, kerbs, params));
+}
+
+/**
+ * Place one stop of a route at the kerb on its right, see `placeStops`.
+ * @param {{pos: (s: number) => {x: number, y: number, h: number}}} track @param {{s: number, x: number, y: number}} stop
+ * @param {Kerbs} kerbs
+ * @param {{kerbSearch: number, shelterSetback: number, laneOffset: number, bodyWidth: number}} params
+ * @returns {StopPlace}
+ */
+export function placeStop(track, stop, kerbs, params) {
   const busSide = params.laneOffset + params.bodyWidth / 2;
-  return track.stops.map((st) => {
-    const c = track.pos(st.s);
-    const rx = Math.sin(c.h),
-      ry = -Math.cos(c.h); // right of the direction of travel
-    const hit = rayHit(c.x, c.y, rx, ry, kerbs.near(c.x, c.y, params.kerbSearch), 0.5, params.kerbSearch);
-    const gtfsSide = (st.x - c.x) * rx + (st.y - c.y) * ry;
-    const d = hit ?? Math.max(gtfsSide, busSide);
-    const shelter = d + params.shelterSetback;
-    return {
-      x: c.x + rx * d,
-      y: c.y + ry * d,
-      shelterX: c.x + rx * shelter,
-      shelterY: c.y + ry * shelter,
-      h: c.h,
-      kerb: hit !== null,
-    };
-  });
+  const c = track.pos(stop.s);
+  const rx = Math.sin(c.h),
+    ry = -Math.cos(c.h); // right of the direction of travel
+  const hit = rayHit(c.x, c.y, rx, ry, kerbs.near(c.x, c.y, params.kerbSearch), 0.5, params.kerbSearch);
+  const gtfsSide = (stop.x - c.x) * rx + (stop.y - c.y) * ry;
+  const d = hit ?? Math.max(gtfsSide, busSide);
+  const shelter = d + params.shelterSetback;
+  return {
+    x: c.x + rx * d,
+    y: c.y + ry * d,
+    shelterX: c.x + rx * shelter,
+    shelterY: c.y + ry * shelter,
+    h: c.h,
+    kerb: hit !== null,
+  };
+}
+
+/**
+ * The middle and the back corners of the shelter of a stop (2.4 m on each side along the route, 0.9 m behind
+ * its middle): in a building, there is no room for it.
+ * @param {StopPlace} place @returns {[number, number][]}
+ */
+export function shelterProbes(place) {
+  const ax = Math.cos(place.h),
+    ay = Math.sin(place.h);
+  // right of the direction of travel: (ay, -ax)
+  return [0, -2.4, 2.4].map((along) => [
+    place.shelterX + ax * along + (along ? ay * 0.9 : 0),
+    place.shelterY + ay * along - (along ? ax * 0.9 : 0),
+  ]);
 }
 
 /**

@@ -16,6 +16,7 @@
  * @property {number[]} departures departure times on the service clock (s since the midnight of the service
  *   date, past 86400 after midnight)
  * @property {boolean} [tram]
+ * @property {readonly {x: number, y: number, h: number}[]} [waits] where people wait at each stop of a tram
  * @property {number} [length] body length of its vehicles (m): a vehicle stopped at a stop covers its route
  *   this far back from the stopping point (0 when left out)
  */
