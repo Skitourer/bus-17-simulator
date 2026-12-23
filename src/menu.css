@@ -104,25 +104,221 @@ button {
   align-items: center;
   gap: 8px;
 }
-/* the lines by family: a name, then compact chips of line numbers (#132) */
-.family {
+/* the chosen line: its number, then its termini at both ends of a stretch of route */
+.line-card {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  padding: 16px;
+  border-radius: 14px;
+  border-left: 6px solid var(--line-color);
+  background: var(--dark);
 }
-.family-name {
-  flex: 0 0 9em;
+.line-text {
+  flex: 1 1 0;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.line-family {
   color: var(--muted);
+  font-size: 14px;
   font-weight: 600;
 }
-.family .chip {
-  padding: 6px 8px;
-  min-height: 40px;
+.line-termini {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 19px;
+  font-weight: 700;
 }
-.termini {
-  margin: 4px 0 0;
-  color: var(--muted);
+.line-termini li {
+  position: relative;
+  padding: 3px 0 3px 26px;
+}
+.line-termini li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(3px + 0.6em - 7px);
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 4px solid var(--line-color);
+  background: var(--txt);
+}
+.line-termini li:first-child::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: calc(3px + 0.6em + 7px);
+  bottom: calc(4px - 0.6em);
+  width: 4px;
+  background: var(--line-color);
+}
+.line-best {
+  color: var(--yellow);
+  font-size: 14px;
+}
+.driven {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.driven .chip {
+  padding: 6px 10px;
+}
+/* line picker: a box in the middle of the screen, the whole screen on a phone */
+.picker {
+  width: min(900px, calc(100vw - 32px));
+  max-width: none;
+  height: min(680px, calc(100dvh - 32px));
+  max-height: none;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--txt);
+  overflow: hidden;
+}
+.picker::backdrop {
+  background: #0b0d10cc;
+}
+body:has(.picker[open]) {
+  overflow: hidden;
+}
+.picker-body {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+.picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.picker-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.picker-head input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--dark);
+  color: var(--txt);
+  font: inherit;
+  /* under 16 px, iOS zooms the page when the field takes the focus */
+  font-size: 16px;
+}
+.picker .close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.line-tiles {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  align-content: start;
+  gap: 8px;
+  /* room for the focus outline, which the scroll area would cut */
+  margin: -5px;
+  padding: 5px;
+}
+.line-tiles:empty {
+  display: none;
+}
+.picker .empty {
+  margin: 0;
+}
+/* the empty message stays in the page, for the screen readers, but takes no room */
+.picker .empty:empty {
+  margin: -14px 0 0;
+  padding: 0;
+}
+.line-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--dark);
+  color: var(--txt);
+  text-align: left;
+  cursor: pointer;
+}
+.line-tile:hover {
+  border-color: var(--line-color);
+}
+.line-tile.on {
+  border-color: var(--green);
+  background: #33a45733;
+}
+.line-tile .badge.line {
+  width: 56px;
+  height: 40px;
+  padding: 0;
+  font-size: 20px;
+}
+.line-tile .badge.long {
+  font-size: 17px;
+}
+.tile-termini {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.line-tile small {
+  color: var(--yellow);
+}
+@media (max-width: 640px), (max-height: 480px) {
+  .picker {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .picker-body {
+    gap: 12px;
+    padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+  }
+}
+/* upright phone: the title and the close button, then the search on its own row */
+@media (max-width: 640px) {
+  .picker-head h2 {
+    flex: 1;
+  }
+  .picker-head input {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .picker .chip {
+    padding: 8px 12px;
+  }
+  .line-card .menu-button {
+    flex-basis: 100%;
+  }
 }
 .chip:hover:not(:disabled) {
   border-color: var(--green);
@@ -140,7 +336,9 @@ button {
 .dep:focus-visible,
 .go:focus-visible,
 .menu-button:focus-visible,
-.key:focus-visible {
+.key:focus-visible,
+.line-tile:focus-visible,
+.picker-head input:focus-visible {
   outline: 3px solid var(--yellow);
   outline-offset: 2px;
 }
@@ -212,23 +410,62 @@ button {
   text-align: center;
 }
 .badge.big {
-  width: 120px;
-  height: 120px;
-  border-radius: 26px;
-  font-size: 56px;
+  width: 88px;
+  height: 88px;
+  border-radius: 20px;
+  font-size: 40px;
 }
 /* four-character numbers (NAVD) in the fixed-width badges */
 .badge.long {
   font-size: 22px;
 }
 .badge.big.long {
-  font-size: 32px;
+  font-size: 28px;
 }
-.title-badges {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  flex-wrap: wrap;
+/* title screen: the vehicle of the chosen line, in its colour, in front of the mountains */
+.title-scene {
+  width: min(560px, 100%);
+  max-height: 34vh;
+  --line-color: var(--green);
+  --line-text: #fff;
+}
+.title-scene .far {
+  fill: #2c3540;
+}
+.title-scene .near {
+  fill: #37424e;
+}
+.title-scene .snow {
+  fill: #c9d6e2;
+}
+.title-scene .road {
+  stroke: #59646f;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.title-scene .body {
+  fill: var(--line-color);
+}
+.title-scene .glass {
+  fill: #16202a;
+}
+.title-scene .wheel,
+.title-scene .joint {
+  fill: #0e1216;
+}
+.title-scene .tyre {
+  fill: #59646f;
+}
+.title-scene .wire {
+  fill: none;
+  stroke: #8794a1;
+  stroke-width: 1.5;
+}
+.title-scene text {
+  fill: var(--line-text);
+  font-size: 20px;
+  font-weight: 800;
+  text-anchor: middle;
 }
 /* line number inside a chip of the line choice */
 .badge.line:not(.big) {

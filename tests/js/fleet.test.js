@@ -1,6 +1,7 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import { DrawnHeights, Fleet, projectOnTrack, scheduledPosition } from '../../src/hd2d/fleet.js';
+import { motionOf } from '../../src/hd2d/fleetMotion.js';
 import { SETTINGS, straightTrack } from './fixtures.js';
 
 const params = { ...SETTINGS.fleet, dwellTime: 20, maxDwellShare: 0.4, catchUpSpeed: 14, gap: 4 };
@@ -9,7 +10,8 @@ const stops = [
   { s: 500, t: 100 },
   { s: 800, t: 130 },
 ];
-const bus = { bodyLength: 12, bodyWidth: 2.55, frontDoorSetback: 0.9 };
+const motion = motionOf(SETTINGS.drive, SETTINGS.traffic.braking);
+const bus = { bodyLength: 12, bodyWidth: 2.55, frontDoorSetback: 0.9, motion };
 
 describe('scheduledPosition', () => {
   it('is not running before the departure nor after the last dwell', () => {
@@ -19,12 +21,12 @@ describe('scheduledPosition', () => {
   });
 
   it('dwells at the stops, then drives with a smooth start and stop', () => {
-    expect(scheduledPosition(stops, 10, params)).toEqual({ s: 0, dwelling: true });
+    expect(scheduledPosition(stops, 10, params)).toEqual({ s: 0, v: 0, dwelling: true, stop: 0 });
     // leaves at 20 s, arrives at 100 s: halfway in time is halfway in distance (symmetric easing)
     expect(scheduledPosition(stops, 60, params)?.s).toBeCloseTo(250);
     const early = /** @type {{s: number}} */ (scheduledPosition(stops, 30, params));
     expect(early.s).toBeLessThan(((30 - 20) / 80) * 500); // slower than constant speed after leaving
-    expect(scheduledPosition(stops, 150, params)).toEqual({ s: 800, dwelling: true });
+    expect(scheduledPosition(stops, 150, params)).toEqual({ s: 800, v: 0, dwelling: true, stop: 2 });
   });
 
   it('shortens the dwell when the next stop is close in time', () => {
@@ -184,8 +186,6 @@ describe('Fleet', () => {
     const light = /** @type {() => 'green'} */ () => 'green';
     const blocked = new Fleet([{ track, departures: [0], lane: () => 0 }], params, bus, [], {
       light,
-      braking: 2,
-      maxBraking: 7,
       atLine: 2,
       blockGap: (_dir, _key, front) => Math.max(0, 300 - front),
     });
@@ -194,8 +194,6 @@ describe('Fleet', () => {
     expect(blocked.buses[0].s).toBeLessThanOrEqual(300);
     const refused = new Fleet([{ track, departures: [0], lane: () => 0 }], params, bus, [], {
       light,
-      braking: 2,
-      maxBraking: 7,
       atLine: 2,
       appear: () => false,
     });
@@ -224,7 +222,7 @@ describe('Fleet', () => {
   it('waits at the stop line of a red light, then goes on when it turns green', () => {
     /** @type {import('../../src/hd2d/signals.js').Light} */
     let light = 'red';
-    const fleet = fleetOf([0], undefined, { light: () => light, braking: 1.5, maxBraking: 4, atLine: 0.5 });
+    const fleet = fleetOf([0], undefined, { light: () => light, atLine: 0.5 });
     for (let t = 30; t < 200; t += 0.1) fleet.update(t, 0.1, [far]);
     const waiting = fleet.buses[0];
     expect(waiting.s + bus.frontDoorSetback).toBeCloseTo(600, 0);
@@ -254,8 +252,6 @@ function crossingFleet(x, departures = [0], served = []) {
   const state = { light: /** @type {import('../../src/hd2d/signals.js').Light} */ ('red') };
   const fleet = fleetOf(departures, undefined, {
     light: () => state.light,
-    braking: 1.5,
-    maxBraking: 4,
     atLine: 0.5,
   });
   const track = fleet.directions[0].track;
@@ -333,6 +329,127 @@ describe('Fleet at the tram crossings', () => {
   });
 });
 
+describe('Fleet speeds up and slows down as when driven', () => {
+  const trams = motionOf(SETTINGS.tramDrive, SETTINGS.tramDrive.brakingStart);
+  const tram = { bodyLength: 43, bodyWidth: 2.4, frontDoorSetback: 0, motion: trams };
+
+  /**
+   * Service leaving at 0 s on a straight route with these stops: its speed changes (m/s²) from `from` to `to`.
+   * @param {{s: number, t: number}[]} served @param {number} from @param {number} to
+   * @param {{shape?: typeof bus, dt?: number, light?: (t: number) => 'green' | 'red', limits?: (s: number) => number,
+   * before?: (fleet: Fleet, t: number) => void}} [options]
+   */
+  function drive(served, from, to, options = {}) {
+    const { shape = tram, dt = 0.05, light = () => 'green', limits, before } = options;
+    const track = straightTrack(3000);
+    track.stops = served.map((stop) => ({ name: '', commune: 'V', off: 0, x: stop.s, y: 0, ...stop }));
+    let t = from;
+    const fleet = new Fleet(
+      [
+        {
+          track,
+          departures: [0],
+          lane: () => 0,
+          lines: [{ s: 600, group: 0, phase: 0 }],
+          ...(limits && { limits: Float64Array.from({ length: track.n }, (_, i) => limits(i * track.step)) }),
+        },
+      ],
+      params,
+      shape,
+      [],
+      { light: () => light(t), atLine: 0.5 },
+    );
+    fleet.update(t, dt, [far]);
+    let v = fleet.buses[0].v;
+    const log = [];
+    for (t += dt; t < to && fleet.buses.length; t += dt) {
+      before?.(fleet, t);
+      fleet.update(t, dt, [far]);
+      const b = fleet.buses[0];
+      if (!b) break;
+      log.push({ t, s: b.s, v: b.v, a: (b.v - v) / dt, dwelling: b.dwelling, stop: b.stop });
+      v = b.v;
+    }
+    const speeding = Math.max(...log.map((l) => l.a)),
+      braking = -Math.min(...log.map((l) => l.a));
+    return { log, speeding, braking };
+  }
+
+  it('a tram held for a rider ramps up, catches up with its timetable and stops in comfort', () => {
+    const served = [
+      { s: 0, t: 0 },
+      { s: 500, t: 80 },
+      { s: 1000, t: 180 },
+      { s: 1500, t: 280 },
+      { s: 2000, t: 380 },
+    ];
+    const { log, speeding, braking } = drive(served, 5, 390, { before: (fleet) => fleet.hold('0:0', 45) });
+    expect(speeding).toBeLessThanOrEqual(trams.acceleration + 1e-6);
+    expect(braking).toBeLessThanOrEqual(trams.braking + 1e-6);
+    // on time again at the last stop
+    expect(/** @type {{t: number}} */ (log.find((l) => l.s >= 1999)).t).toBeLessThan(383);
+  });
+
+  it('late, it still serves every stop, for a short dwell, up to its terminus', () => {
+    const served = [
+      { s: 0, t: 0 },
+      { s: 500, t: 50 },
+      { s: 1000, t: 100 },
+      { s: 1500, t: 150 },
+    ];
+    const { log } = drive(served, 5, 400, { before: (fleet) => fleet.hold('0:0', 80) });
+    for (const [k, stop] of served.entries()) {
+      const there = log.filter((l) => l.dwelling && l.stop === k && Math.abs(l.s - stop.s) < 1);
+      expect(there.length * 0.05).toBeGreaterThanOrEqual(params.lateDwellTime - 0.1);
+    }
+  });
+
+  it('appears at a speed that still stops at a red light just ahead', () => {
+    const served = [
+      { s: 0, t: 0 },
+      { s: 1200, t: 100 },
+    ];
+    // the timetable has it at about 575 m after 58.6 s, 25 m before the line at 600 m
+    const { log, braking } = drive(served, 58.6, 90, { light: () => 'red' });
+    expect(log[0].v).toBeGreaterThan(1);
+    expect(braking).toBeLessThanOrEqual(trams.braking + 1e-6);
+    expect(log[log.length - 1].s).toBeLessThanOrEqual(600 + 1e-6);
+  });
+
+  it('is taken out of service when something keeps it far beyond its timetable', () => {
+    const { log } = drive([stops[0], stops[2]], 20, 3000, { dt: 0.5, light: () => 'red' });
+    expect(log[log.length - 1].t).toBeCloseTo(130 + params.maxLateness, -1);
+  });
+
+  it('brakes evenly for a red light and for a lower speed limit ahead', () => {
+    const served = [
+      { s: 0, t: 0 },
+      { s: 2500, t: 200 },
+    ];
+    const red = drive(served, 5, 100, { light: () => 'red' });
+    expect(red.braking).toBeLessThanOrEqual(trams.braking + 1e-6);
+    expect(red.log[red.log.length - 1].s).toBeCloseTo(600, 1);
+    const slow = drive(served, 5, 190, { limits: (s) => (s > 1200 ? 5 : 14) });
+    expect(slow.braking).toBeLessThanOrEqual(trams.braking + 1e-6);
+    for (const l of slow.log) if (l.s > 1202) expect(l.v).toBeLessThanOrEqual(5.2);
+  });
+
+  it('goes through a light that turns red as it reaches the line at speed, instead of stopping dead', () => {
+    const served = [
+      { s: 0, t: 0 },
+      { s: 2500, t: 200 },
+    ];
+    const free = drive(served, 5, 190, { shape: bus });
+    const reached = /** @type {{t: number}} */ (free.log.find((l) => l.s + bus.frontDoorSetback > 599.6)).t;
+    const { log, braking } = drive(served, 5, 190, {
+      shape: bus,
+      light: (t) => (t >= reached ? 'red' : 'green'),
+    });
+    expect(braking).toBeLessThanOrEqual(motion.braking + 1e-6);
+    expect(log[log.length - 1].s).toBeGreaterThan(700);
+  });
+});
+
 describe('Fleet.hold (#205)', () => {
   it('keeps a service at its stop until the given time, then it catches up with its timetable', () => {
     const fleet = fleetOf([0]);
@@ -365,65 +482,6 @@ describe('Fleet.hold (#205)', () => {
     released.hold('0:0', 10.1);
     for (let t = 10.2; t < 25; t += 0.1) released.update(t, 0.1, [far]);
     expect(released.buses[0].s).toBeGreaterThan(0);
-  });
-});
-
-describe('Fleet.lateDwell: a late service serves its stops (#205)', () => {
-  /** The service leaving at 0 s, calling at the three stops above. @param {number} lateDwell */
-  function threeStops(lateDwell) {
-    const fleet = fleetOf([0]);
-    fleet.directions[0].track.stops = stops.map((stop, k) => ({
-      ...{ name: 'ABC'[k], commune: 'V', off: 0, x: stop.s, y: 0 },
-      ...stop,
-    }));
-    fleet.lateDwell = lateDwell;
-    return fleet;
-  }
-
-  /**
-   * Run a service held at its first stop until `released`: how long it stands at each stop, until it is gone.
-   * @param {number} lateDwell @param {number} released
-   */
-  function standing(lateDwell, released) {
-    const fleet = threeStops(lateDwell);
-    const stood = stops.map(() => 0);
-    let end = 0;
-    for (let t = 0; t < 1000; t += 0.1) {
-      if (t > 1 && t < released) fleet.hold('0:0', released);
-      fleet.update(t, 0.1, [far]);
-      const bus = fleet.buses[0];
-      if (!bus) break;
-      end = bus.s;
-      stops.forEach((stop, k) => {
-        if (bus.dwelling && bus.s === stop.s) stood[k] += 0.1;
-      });
-    }
-    return { stood, end };
-  }
-
-  it('drives through the stops it is late for without it, as the timetable has left them', () => {
-    expect(standing(0, 140).stood[1]).toBe(0);
-  });
-
-  it('stands lateDwell at every stop, then goes on to its last one, however late', () => {
-    const { stood, end } = standing(8, 140);
-    for (const time of stood.slice(1)) expect(time).toBeCloseTo(8, 0);
-    expect(end).toBe(stops[stops.length - 1].s);
-  });
-
-  it('changes nothing for a service on time', () => {
-    const [plain, late] = [0, 8].map((dwell) => {
-      const fleet = threeStops(dwell);
-      /** @type {number[]} */
-      const seen = [];
-      for (let t = 0; t < 200; t += 0.1) {
-        fleet.update(t, 0.1, [far]);
-        for (const service of fleet.buses) seen.push(service.s);
-      }
-      return seen;
-    });
-    expect(late.length).toBe(plain.length);
-    late.forEach((s, k) => expect(Math.abs(s - plain[k])).toBeLessThan(1e-3));
   });
 });
 

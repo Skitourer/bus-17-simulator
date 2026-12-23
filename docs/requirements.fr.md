@@ -218,6 +218,9 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
 - Près d'un poteau de bus ou le long d'un quai de tram (`walk.stopReach`), un tableau « Prochains
   passages » liste les prochains départs de toutes les lignes de l'arrêt par heure (`departures.shown`,
   dans `departures.horizon`) : ligne, terminus, heure, « dans N min » ou « à l'approche ».
+- Les autres bus et trams accélèrent et freinent comme le véhicule conduit par un joueur (`drive`,
+  `tramDrive`) et respectent les limites de vitesse ; en retard, ils desservent quand même tous les arrêts,
+  pendant `fleet.lateDwellTime`.
 - Voyager comme passager : un bus ou un tram à l'arrêt attend jusqu'à `ride.holdTime` le piéton à l'une
   de ses portes ; « Monter » (Espace, A de la manette, le gros bouton sur téléphone) le fait monter. À bord,
   la caméra reste derrière le véhicule, le pupitre montre son prochain arrêt, la distance, l'heure et
@@ -225,7 +228,7 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
   d'arrêt (B, X de la manette, modifiables dans les réglages ; le bouton « Arrêt demandé » sur téléphone ; une fois par arrêt) fait sonner
   la cloche et allume le voyant ; le passager descend au prochain arrêt. Un tram n'a pas de
   demande d'arrêt (ni bouton, ni touche, ni cloche, ni voyant) : « Descendre » fait descendre à n'importe quel
-  quai. Trams et bus desservent tous leurs arrêts, même en retard (`ride.lateDwell`). Au terminus, tout le
+  quai. Trams et bus desservent tous leurs arrêts, même en retard (`fleet.lateDwellTime`). Au terminus, tout le
   monde descend. Le passager est déposé à côté des portes, jamais sur une voie de tram.
 - À venir : la vue assise à bord.
 
@@ -279,6 +282,7 @@ vendor/three.module.min.js   Three.js r170 (local, fonctionne hors ligne)
 src/
   menu.js, menu.css    page d'accueil
   common/service.js    services GTFS (libellés, service du jour), horloge de service, paramètres d'URL
+  common/linePicker.js choix de la ligne : lignes par famille, recherche, flèches du clavier
   world/track.js       tracé réel : points tous les 2 m, cap, courbure, altitude ; pos(s, décalage)  [partagé]
   ui/minimap.js        carte OSM vectorielle zoomable / déplaçable, tracé, arrêts, bus             [partagé]
   outrun_main.js       prototype 1 : boucle, desserte

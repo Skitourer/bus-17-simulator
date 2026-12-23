@@ -17,7 +17,7 @@ held in landscape.
 
 ## Features
 
-- Pick a line, a direction, a day and a departure of the real timetable, then serve the stops on time.
+- Pick a line in a chooser (tabs by family, search by number, terminus or commune), a direction, a day and a departure of the real timetable, then serve the stops on time.
 - On a phone, one player drives by touch: a steering slider and pedals for a bus, a lever that springs
   back to neutral for a tram, buttons for the doors, horn, view and map, and a lighter preset for a smooth
   frame rate (#281, #286, #287, #299).

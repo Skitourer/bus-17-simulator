@@ -9,7 +9,30 @@
   </head>
   <body>
     <main class="card title-screen" id="screen-title">
-      <div class="title-badges" id="titleBadges"></div>
+      <svg class="title-scene" id="titleScene" viewBox="0 0 400 170" aria-hidden="true">
+        <path class="far" d="M0 128 48 70l22 20 44-62 34 40 24-22 40 44 38-52 46 58 28-26 76 58v22H0z" />
+        <path class="snow" d="m114 28 17 20-9 6-7-8-8 9-8-6zM250 38l18 23-10 4-8-9-8 8-8-4z" />
+        <path class="near" d="M0 150v-26l62-26 58 24 66-32 70 34 64-22 80 26v22z" />
+        <path class="road" d="M8 156h384" />
+        <g id="titleBus">
+          <rect class="body" x="130" y="92" width="140" height="56" rx="9" />
+          <path class="glass" d="M138 99h84v19h-84zM229 99h14v42h-14zM250 99h20v24h-20z" />
+          <path class="wheel" d="M149 148a11 11 0 0 1 22 0zM207 148a11 11 0 0 1 22 0z" />
+          <circle class="tyre" cx="160" cy="148" r="8" />
+          <circle class="tyre" cx="218" cy="148" r="8" />
+        </g>
+        <g id="titleTram" hidden>
+          <path class="wire" d="M8 72h384M200 90l-10-9 10-9" />
+          <path class="body" d="M96 148q-8 0-8-8v-40q0-8 8-8h216q16 8 20 34 1 22-12 22z" />
+          <path
+            class="glass"
+            d="M95 99h72v19H95zM174 99h16v42h-16zM204 99h72v19h-72zM284 99h23q11 8 14 24h-37z"
+          />
+          <path class="joint" d="M194 92h6v56h-6z" />
+          <path class="tyre" d="M112 148h40v6h-40zM246 148h40v6h-40z" />
+        </g>
+        <text id="titleNumber" x="189" y="139"></text>
+      </svg>
       <h1 class="game-name" data-i18n="menu.title"></h1>
       <p class="tagline" data-i18n="menu.subtitle"></p>
       <nav class="menu-buttons">
@@ -42,7 +65,25 @@
       </section>
       <section class="group">
         <h2 data-i18n="menu.line"></h2>
-        <div class="chips" id="lineChips"><span class="empty" data-i18n="menu.loading"></span></div>
+        <span class="empty" id="lineStatus" data-i18n="menu.loading"></span>
+        <div class="line-card" id="lineCard" hidden>
+          <div class="badge line big" id="lineNumber"></div>
+          <div class="line-text">
+            <span class="line-family" id="lineFamily"></span>
+            <ul class="line-termini" id="lineTermini"></ul>
+            <span class="line-best" id="lineBest"></span>
+          </div>
+          <button
+            class="menu-button"
+            id="changeLine"
+            aria-haspopup="dialog"
+            data-i18n="menu.changeLine"
+          ></button>
+        </div>
+        <div class="driven" id="drivenLines" hidden>
+          <span class="line-family" data-i18n="menu.drivenLines"></span>
+          <div class="chips" id="drivenChips"></div>
+        </div>
       </section>
       <section class="group">
         <h2 data-i18n="menu.direction"></h2>
@@ -117,6 +158,19 @@
       </section>
       <button class="menu-button back" data-screen="title" data-i18n="menu.back"></button>
     </main>
+
+    <dialog class="picker" id="linePicker" aria-labelledby="pickerTitle">
+      <div class="picker-body">
+        <header class="picker-head">
+          <h2 id="pickerTitle"></h2>
+          <input type="search" id="lineSearch" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+          <button class="menu-button close" id="closePicker">✕</button>
+        </header>
+        <div class="chips" id="familyTabs" role="tablist"></div>
+        <div class="line-tiles" id="lineTiles" role="tabpanel" aria-labelledby="pickerTitle"></div>
+        <p class="empty" id="noLine" role="status"></p>
+      </div>
+    </dialog>
 
     <main class="card" id="screen-settings" hidden>
       <header class="title">
