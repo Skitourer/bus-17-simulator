@@ -1,6 +1,7 @@
 // @ts-check
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  buildMansions,
   cartouche,
   conventRows,
   insideMansion,
@@ -9,6 +10,39 @@ import {
   storeyRows,
 } from '../../src/hd2d/mansion.js';
 import { SETTINGS } from './fixtures.js';
+
+describe('buildMansions', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('draws a mansion without any optional part and logs no error', () => {
+    // a canvas whose drawing calls do nothing
+    const context = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const ground = /** @type {any} */ ({ h: () => 0 });
+    const plain = {
+      name: 'Hôtel fictif',
+      facade: /** @type {const} */ ('render'),
+      outline: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+      ],
+      walls: [],
+      tops: [],
+      roofs: [],
+      closing: [],
+      dormers: [],
+      front: null,
+      towers: [],
+    };
+    expect(buildMansions(ground, [plain], SETTINGS.mansions).children).toHaveLength(1);
+    expect(error).not.toHaveBeenCalled();
+  });
+});
 
 describe('cartouche', () => {
   it('rises from both feet over its scrolls to its crown, the same on both sides', () => {
