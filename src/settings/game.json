@@ -6969,6 +6969,344 @@
         "doc": "Height of the pediment of a dormer.",
         "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
       }
+    },
+    "villa": {
+      "wallColor": {
+        "value": "#ece9e3",
+        "unit": "colour",
+        "doc": "White render of the walls and the chimneys.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG"
+      },
+      "stoneColor": {
+        "value": "#d8d2c4",
+        "unit": "colour",
+        "doc": "Stone of the porch, the balustrades, the frames and the cornice.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG"
+      },
+      "shadeColor": {
+        "value": "#aaa69c",
+        "unit": "colour",
+        "doc": "Shade under the mouldings, lintels of the windows.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG"
+      },
+      "shutterColor": {
+        "value": "#a9afb6",
+        "unit": "colour",
+        "doc": "Grey-blue shutters.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG"
+      },
+      "shutterShade": {
+        "value": "#868d95",
+        "unit": "colour",
+        "doc": "Shade of the boards of the shutters.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG"
+      },
+      "casementColor": {
+        "value": "#e8e9ea",
+        "unit": "colour",
+        "doc": "White casements of the windows.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG"
+      },
+      "blindColor": {
+        "value": "#c9bd9c",
+        "unit": "colour",
+        "doc": "Canvas blinds of the windows.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG"
+      },
+      "roofColor": {
+        "value": "#b96f5c",
+        "unit": "colour",
+        "doc": "Canal tiles of the roofs.",
+        "source": "IGN aerial view"
+      },
+      "ironColor": {
+        "value": "#3f7f7c",
+        "unit": "colour",
+        "doc": "Green iron of the rails and the posts of the terrace.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "canopyColor": {
+        "value": "#a9a9ac",
+        "unit": "colour",
+        "doc": "Metal of the canopy of the terrace.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "trellisColor": {
+        "value": "#5c6d68",
+        "unit": "colour",
+        "doc": "Trellis on the wall of the gallery.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "foundation": {
+        "value": 0.5,
+        "unit": "m",
+        "min": 0,
+        "max": 3,
+        "doc": "Depth of the pillars of the porch under the garden.",
+        "source": "As the walls of the mansions (src/hd2d/mansion.js)"
+      },
+      "plinthHeight": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0,
+        "max": 2,
+        "doc": "Height of the plinth of the walls.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG"
+      },
+      "corniceHeight": {
+        "value": 0.7,
+        "unit": "m",
+        "min": 0.1,
+        "max": 2,
+        "doc": "Height of the cornice under the eaves.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "stringTop": {
+        "value": 5.4,
+        "unit": "m",
+        "min": 3,
+        "max": 8,
+        "doc": "Height of the balcony, of the string course and of the sills of the upper floor, over the garden.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "slabHeight": {
+        "value": 0.75,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Thickness of the slab of the balcony and of the stone edge of the terrace.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "windowWidth": {
+        "value": 1.5,
+        "unit": "m",
+        "min": 0.6,
+        "max": 3,
+        "doc": "Width of the windows and of the glazed doors.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "shutterWidth": {
+        "value": 0.8,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Width of a shutter.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "frame": {
+        "value": 0.2,
+        "unit": "m",
+        "min": 0.1,
+        "max": 1,
+        "doc": "Width of the stone frames and height of the lintels.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "lowerSill": {
+        "value": 1.1,
+        "unit": "m",
+        "min": 0.2,
+        "max": 3,
+        "doc": "Height of the sills of the ground floor.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "lowerHeight": {
+        "value": 2.7,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "Height of the windows of the ground floor.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "doorSill": {
+        "value": 0.15,
+        "unit": "m",
+        "min": 0,
+        "max": 1,
+        "doc": "Height of the sill of the glazed doors.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "doorHeight": {
+        "value": 3.6,
+        "unit": "m",
+        "min": 2,
+        "max": 5,
+        "doc": "Height of the glazed doors with their transom.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "upperHeight": {
+        "value": 2.6,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "Height of the windows of the upper floor.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "ovalHeight": {
+        "value": 9.05,
+        "unit": "m",
+        "min": 6,
+        "max": 12,
+        "doc": "Height of the middle of the oval windows of the attic.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "ovalWidth": {
+        "value": 0.7,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Width of the oval windows of the attic.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "pane": {
+        "value": 0.45,
+        "unit": "m",
+        "min": 0.2,
+        "max": 2,
+        "doc": "Height of a pane of the casements.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "blind": {
+        "value": 0.4,
+        "unit": "fraction",
+        "min": 0,
+        "max": 1,
+        "doc": "Share of the height of a window hidden by its blind.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG"
+      },
+      "annexLowerSill": {
+        "value": 1.6,
+        "unit": "m",
+        "min": 0.3,
+        "max": 4,
+        "doc": "Height of the sills of the ground floor of the annexes.",
+        "source": "Estimated from the annex on the road on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "annexLowerHeight": {
+        "value": 1.9,
+        "unit": "m",
+        "min": 0.5,
+        "max": 4,
+        "doc": "Height of the windows of the ground floor of the annexes.",
+        "source": "Estimated from the annex on the road on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "annexUpperSill": {
+        "value": 5.6,
+        "unit": "m",
+        "min": 3,
+        "max": 9,
+        "doc": "Height of the sills of the upper floor of the annexes.",
+        "source": "Estimated from the annex on the road on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "annexUpperHeight": {
+        "value": 2.0,
+        "unit": "m",
+        "min": 0.5,
+        "max": 4,
+        "doc": "Height of the windows of the upper floor of the annexes.",
+        "source": "Estimated from the annex on the road on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "annexWidth": {
+        "value": 1.2,
+        "unit": "m",
+        "min": 0.4,
+        "max": 3,
+        "doc": "Width of the windows of the annexes.",
+        "source": "Estimated from the annex on the road on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "railHeight": {
+        "value": 1.0,
+        "unit": "m",
+        "min": 0.5,
+        "max": 2,
+        "doc": "Height of the balustrades of the balcony and of the terrace.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "balusterWidth": {
+        "value": 0.18,
+        "unit": "m",
+        "min": 0.05,
+        "max": 0.5,
+        "doc": "Width of a baluster of the balcony.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "balusterSpacing": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0.1,
+        "max": 2,
+        "doc": "Spacing of the balusters of the balcony.",
+        "source": "Measured on Wikimedia Commons, File:Musée_Hébert_-_La_Tronche.JPG, scaled by the bays of the front (tools/landmarks.py)"
+      },
+      "postWidth": {
+        "value": 0.45,
+        "unit": "m",
+        "min": 0.1,
+        "max": 1,
+        "doc": "Width of the stone posts of the terrace.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "ironWidth": {
+        "value": 0.1,
+        "unit": "m",
+        "min": 0.02,
+        "max": 0.4,
+        "doc": "Thickness of the iron rails and posts of the terrace.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "canopyHeight": {
+        "value": 2.5,
+        "unit": "m",
+        "min": 1.8,
+        "max": 5,
+        "doc": "Height of the canopy over the terrace.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert.JPG"
+      },
+      "canopyThickness": {
+        "value": 0.2,
+        "unit": "m",
+        "min": 0.05,
+        "max": 1,
+        "doc": "Thickness of the canopy.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "canopyFront": {
+        "value": 1.6,
+        "unit": "m",
+        "min": 0,
+        "max": 6,
+        "doc": "Distance of the posts of the canopy from the edge of the terrace.",
+        "source": "IGN aerial view"
+      },
+      "canopyDepth": {
+        "value": 3.0,
+        "unit": "m",
+        "min": 0.5,
+        "max": 7,
+        "doc": "Depth of the canopy behind its posts.",
+        "source": "IGN aerial view"
+      },
+      "trellis": {
+        "value": 0.5,
+        "unit": "m",
+        "min": 0.2,
+        "max": 2,
+        "doc": "Mesh of the trellis on the wall of the gallery.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Musée_Hébert,_La_Tronche_abc1.JPG (Patafisik, CC BY-SA 3.0)"
+      },
+      "pavingColor": {
+        "value": "#c3bcae",
+        "unit": "colour",
+        "doc": "Paving of the terrace.",
+        "source": "IGN aerial view"
+      },
+      "terraceDepth": {
+        "value": 7.3,
+        "unit": "m",
+        "min": 1,
+        "max": 20,
+        "doc": "Depth of the terrace, up to the back of the gallery.",
+        "source": "OSM way 150134291"
+      }
     }
   },
   "audio": {

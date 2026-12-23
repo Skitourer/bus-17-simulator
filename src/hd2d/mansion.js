@@ -4,7 +4,7 @@
  * Lesdiguières (1602), the Hôtel de préfecture de l'Isère (1866), the former bishop's palace, the Musée de
  * l'Ancien Évêché, the Musée-bibliothèque (1870), the Monastère de Sainte-Marie-d'en-Haut (1619), on its
  * terraces up the hillside, and the Muséum d'histoire naturelle (1855), its facades drawn by
- * tuscan.js, and the Palais du Parlement du Dauphiné, by parliament.js. Walls on the whole outline and round its courts, each part
+ * tuscan.js, the Palais du Parlement du Dauphiné, by parliament.js, and the Musée Hébert, by villa.js. Walls on the whole outline and round its courts, each part
  * up to the eaves of its wing with a bay of windows on one to three storeys over a plinth: render with
  * shutters, or ashlar between pilasters under the bands of the storeys (the museum's on one or two storeys over
  * a tall plinth); or on one to four storeys over a banded ground floor, render with framed windows; the slopes of the hipped roofs of its wings, of slate (of canal tiles over rusticated walls), cut
@@ -20,6 +20,7 @@ import { archedOpening, ashlar, canvasOf, clockOn, lambert, runningLengths, text
 import { insideRings } from './ground.js';
 import { apseDrawing } from './parliament.js';
 import { buildSections } from './sections.js';
+import { porchMeshes } from './villa.js';
 
 /** @typedef {import('./ground.js').Ground} Ground */
 /** @typedef {import('../settings/settings.js').Settings['mansions']} MansionSettings */
@@ -27,7 +28,7 @@ import { buildSections } from './sections.js';
 /**
  * @typedef {object} MansionData
  * @property {string} name @property {'render' | 'ashlar' | 'rusticated' | 'museum' | 'convent' | 'tuscan' |
- *   'parliament'} facade the drawing
+ *   'parliament' | 'villa'} facade the drawing
  *   of the walls and the cover of the roofs
  * @property {number[][]} outline [x, y] (m)
  * @property {{eave: number, storeys: number, along: number, line: number[][], floor?: number,
@@ -57,6 +58,7 @@ import { buildSections } from './sections.js';
  * @property {{centre: number[], sides: number, turn: number, radius: number, wall: number, top: number}[]} [apses]
  *   towers of `sides` faces standing out of the facade, the angle of their first corner (rad), the top of their
  *   walls and of their slate roof (m)
+ * @property {import('./villa.js').Porch[]} [porches] balconies on pillars in front of the facade
  */
 
 /**
@@ -169,7 +171,19 @@ function mansion(ground, m, p) {
   for (const w of walls.values())
     group.add(textured(w, wallDrawing(m.facade, w.eave - base, w.floor - base, w.storeys, p), true));
   if (sections.length)
-    group.add(...buildSections(sections, m.outline, m.attics ?? [], m.chimneys ?? [], base, v, p));
+    group.add(
+      ...buildSections(
+        sections,
+        m.outline,
+        m.attics ?? [],
+        m.chimneys ?? [],
+        look.chimney ?? look.plain,
+        base,
+        v,
+        p,
+      ),
+    );
+  group.add(...porchMeshes(m.porches ?? [], v, p));
   for (const a of m.apses ?? []) group.add(apse(a, base, v, slate, p));
   group.add(textured(dormerFronts, dormerDrawing(windows)));
   if (m.front) group.add(...frontispiece(m.front, base, v, stone, p));
@@ -187,6 +201,7 @@ function mansion(ground, m, p) {
  * The length of a bay of the walls of a drawing, the colour of its plain walls (the walls closing the
  * roofs, the cheeks of the dormers) and of its roofs.
  * @param {MansionData['facade']} facade @param {MansionSettings} p
+ * @returns {{bay: number, plain: string, roof: string, chimney?: string}}
  */
 function facadeLook(facade, p) {
   if (facade === 'ashlar') return { bay: p.ashlar.bayLength, plain: p.ashlar.wallColor, roof: p.slateColor };
@@ -196,7 +211,13 @@ function facadeLook(facade, p) {
   if (facade === 'convent')
     return { bay: p.convent.bayLength, plain: p.convent.renderColor, roof: p.convent.roofColor };
   if (facade === 'parliament')
-    return { bay: p.bayLength, plain: p.parliament.whiteColor, roof: p.slateColor };
+    return {
+      bay: p.bayLength,
+      plain: p.parliament.whiteColor,
+      roof: p.slateColor,
+      chimney: p.parliament.brickColor,
+    };
+  if (facade === 'villa') return { bay: p.bayLength, plain: p.villa.wallColor, roof: p.villa.roofColor };
   if (facade === 'tuscan') return { bay: p.bayLength, plain: p.tuscan.ashlarColor, roof: p.slateColor };
   return { bay: p.bayLength, plain: p.renderColor, roof: p.slateColor };
 }

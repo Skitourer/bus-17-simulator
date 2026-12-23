@@ -1,20 +1,24 @@
 // @ts-check
 /**
  * Facades of a mansion composed of sections (#298): the walls of each kind of section, a bay of its drawing
- * repeated along it, the galleries behind their columns, the attics over the cornice and the chimneys.
+ * repeated along it, the galleries behind their columns, the attics over the cornice, the terraces and the
+ * chimneys.
  */
 import { lambert, runningLengths, textured } from './drawing.js';
 import { parliamentDrawing } from './parliament.js';
 import { gallery, tuscanDrawing } from './tuscan.js';
+import { isVilla, terraces, villaDrawing } from './villa.js';
 
 /** @typedef {import('../settings/settings.js').Settings['mansions']} MansionSettings */
-/** @typedef {import('./tuscan.js').TuscanSection | import('./parliament.js').ParliamentSection} Section */
+/** @typedef {import('./tuscan.js').TuscanSection | import('./parliament.js').ParliamentSection |
+ *   import('./villa.js').VillaSection} Section */
 /** @typedef {(x: number, y: number, z: number) => number[]} Place */
 
 /**
  * @typedef {object} SectionWall
  * @property {Section} section what is drawn on it @property {number} bays its bays, one window on each storey
- * @property {number} eave (m) @property {number[][]} line its [x, y] corners, in the order of the outline (m)
+ * @property {number} eave (m) @property {number} [floor] the ground it stands on over the lowest one (m, default 0)
+ * @property {number[][]} line its [x, y] corners, in the order of the outline (m)
  */
 
 /** @param {number[]} P @param {number[][]} q */
@@ -25,23 +29,24 @@ const quad = (P, q) => P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[
  * galleries and the attics, the brick of the chimneys.
  * @param {SectionWall[]} walls @param {number[][]} outline @param {{ring: number[][], foot: number,
  *   top: number}[]} attics low walls over the cornice, four corners each
- * @param {{ring: number[][], foot: number, top: number}[]} chimneys @param {number} base foot of the walls
+ * @param {{ring: number[][], foot: number, top: number}[]} chimneys @param {string} chimneyColor
+ * @param {number} base foot of the walls
  * @param {Place} v @param {MansionSettings} p
  */
-export function buildSections(walls, outline, attics, chimneys, base, v, p) {
+export function buildSections(walls, outline, attics, chimneys, chimneyColor, base, v, p) {
   const t = p.tuscan;
-  /** @type {Map<string, {eave: number, section: Section | 'gallery', P: number[], U: number[]}>} */
+  /** @type {Map<string, {eave: number, floor: number, section: Section | 'gallery', P: number[], U: number[]}>} */
   const meshes = new Map();
-  const meshOf = (/** @type {Section | 'gallery'} */ section, /** @type {number} */ eave) => {
-    const key = `${section}/${eave}`;
-    const found = meshes.get(key) ?? { eave, section, P: [], U: [] };
+  const meshOf = (/** @type {Section | 'gallery'} */ section, /** @type {number} */ eave, floor = 0) => {
+    const key = `${section}/${eave}/${floor}`;
+    const found = meshes.get(key) ?? { eave, floor, section, P: [], U: [] };
     meshes.set(key, found);
     return found;
   };
   /** @type {number[]} */ const stone = [];
   for (const wall of walls) {
     const { line, eave, section, bays } = wall;
-    const mesh = meshOf(section, eave);
+    const mesh = meshOf(section, eave, wall.floor);
     // runningLengths closes the ring: the length of the open line is the one before
     const lengths = runningLengths(line);
     const length = lengths[line.length - 1];
@@ -59,12 +64,20 @@ export function buildSections(walls, outline, attics, chimneys, base, v, p) {
   }
   for (const a of attics) box(stone, a.ring, a.foot, a.top, v);
   const out = [...meshes.values()].map((m) =>
-    textured(m, drawingOf(m.section, bayOf(walls, m.section), m.eave - base, -base, p), true),
+    textured(m, drawingOf(m.section, bayOf(walls, m.section), m.eave - base, m.floor - base, p), true),
   );
   if (stone.length) out.push(lambert(stone, t.ashlarColor, true));
+  out.push(
+    ...terraces(
+      walls.filter((w) => w.section === 'terrace'),
+      outline,
+      v,
+      p,
+    ),
+  );
   /** @type {number[]} */ const brick = [];
   for (const c of chimneys) box(brick, c.ring, c.foot, c.top, v);
-  if (brick.length) out.push(lambert(brick, p.parliament.brickColor, true));
+  if (brick.length) out.push(lambert(brick, chimneyColor, true));
   return out;
 }
 
@@ -82,6 +95,7 @@ function drawingOf(section, width, height, foot, p) {
     case 'gallery':
       return tuscanDrawing(section, width, height, foot, p);
     default:
+      if (isVilla(section)) return villaDrawing(section, width, height, foot, p);
       return parliamentDrawing(section, width, height, foot, p);
   }
 }

@@ -28,6 +28,7 @@ from landmarks import (
     Frontispiece,
     Lantern,
     Mansion,
+    Porch,
     RoundTower,
     Section,
     Wing,
@@ -815,3 +816,40 @@ def test_an_aisled_church_keeps_its_apse_apart_from_the_annexes_and_leans_their_
             low = u if u < 8 else 16 - u
             assert z == pytest.approx(4.0 + 4.0 * min(1.0, low / 5.0), abs=0.15)
     assert 'aisles' not in church_record(replace(fictitious, aisles=()), element, flat)
+
+
+def test_composed_facades_rise_to_the_eaves_of_their_wing_and_carry_a_porch() -> None:
+    # a rectangle 30 m by 10 m: a house 10 m long, then a low wing on a terrace 1 m up
+    corners = ((0, 0), (10, 0), (30, 0), (30, 10), (10, 10), (0, 10), (0, 0))
+    element = {
+        'type': 'way',
+        'id': 9,
+        'nodes': [1, 2, 3, 4, 5, 6, 1],
+        'geometry': [{'lat': y / 1000, 'lon': x / 1000} for x, y in corners],
+    }
+    low = (Section('terrace', 20.0, 5, wing=1),)
+    villa = Mansion(
+        'Villa fictive',
+        ('way', 9),
+        9.0,
+        (Wing((1, 2), 10.0, 11.0, storeys=2), Wing((2, 3), 10.0, 5.0, eave=5.0, storeys=2, floor=1.0)),
+        facade='villa',
+        sections=(
+            ((1, 2), (Section('houseDoor', 10.0, 2),)),
+            ((2, 3), low),
+            ((3, 4), low),
+            ((4, 5), low),
+            ((5, 6), (Section('house', 10.0, 2),)),
+            ((6, 1), (Section('house', 10.0, 2),)),
+        ),
+        porches=(Porch((1, 2), 5.0, 6.0, 2.0, 3, 0.5),),
+    )
+    found = mansion_record(villa, element, flat, [])
+    assert [(w['eave'], w.get('floor')) for w in found['walls']] == [
+        *((9.0, None), (5.0, 1.0), (5.0, 1.0), (5.0, 1.0), (9.0, None), (9.0, None))
+    ]
+    (porch,) = found['porches']
+    assert porch['ring'] == [[2.0, -2.0], [8.0, -2.0], [8.0, 0.0], [2.0, 0.0]]
+    assert [p[0] for p in porch['pillars']] == [[2.0, -2.0], [4.75, -2.0], [7.5, -2.0]]
+    # the wall of the house over the terrace
+    assert any({p[0] for p in q} == {10.0} and {p[2] for p in q} == {5.0, 9.0} for q in found['closing'])

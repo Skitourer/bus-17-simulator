@@ -87,6 +87,7 @@ function outlines(data, p) {
       ...(m.front ? [m.front.ring] : []),
       ...m.towers.map((t) => polygon(t.centre, t.radius, ROUND_SIDES)),
       ...(m.apses ?? []).map((a) => polygon(a.centre, a.radius, a.sides, a.turn)),
+      ...(m.porches ?? []).flatMap((o) => o.pillars),
     ]),
   ];
 }

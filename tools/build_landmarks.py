@@ -45,7 +45,7 @@ Output (local frame of the lines, metres):
                    church, the top of their walls up their lean-to roofs, its nave and apse rising over them;
                    the BD TOPO buildings inside are left out)
     "mansions": [ { "name", "facade": "render" | "ashlar" | "rusticated" | "museum" | "convent" |
-                    "tuscan" | "parliament",
+                    "tuscan" | "parliament" | "villa",
                     "outline": [[x, y], ...],
                     "walls": [ { "eave", "storeys", "along", "line": [[x, y], ...], "floor"?,
                                  "section"?, "bays"? } ],
@@ -59,7 +59,8 @@ Output (local frame of the lines, metres):
                     "lanterns"?: [ { "centre": [x, y], "sides", "radius", "foot", "wall", "top" } ],
                     "attics"?: [ { "ring": [[x, y] x 4], "foot", "top" } ],
                     "apses"?: [ { "centre": [x, y], "sides", "turn", "radius", "wall", "top" } ],
-                    "chimneys"?: [ { "ring": [[x, y] x 4], "foot", "top" } ] } ]
+                    "chimneys"?: [ { "ring": [[x, y] x 4], "foot", "top" } ],
+                    "porches"?: [ { "ring": [[x, y] x 4], "pillars": [[[x, y] x 4], ...], "floor" } ] } ]
                   (mansions drawn by hand, #298, from a way or a multipolygon of one outer way: the outline
                    and its courts in parts, the walls of each up to the eaves of its wing with 1 to 3 rows of
                    windows, 4 on rusticated walls, 1 or 2 on the museum's, 1 to 5 on the convent's (`along`:
@@ -71,8 +72,8 @@ Output (local frame of the lines, metres):
                    eaves under it; the frontispiece (its front from corner 0 to 1) and the foot of its clock;
                    round towers; bell-cotes on the ridges (only on a mansion that has some); towers of
                    a few sides standing out of the facade from the ground (`turn`: the angle of the first
-                   corner, rad) and chimneys across the ridges (likewise); the BD TOPO buildings inside the
-                   outline and the towers are left out)
+                   corner, rad) and chimneys across the ridges, balconies on pillars (likewise);
+                   the BD TOPO buildings inside the outline and the towers are left out)
 """
 
 import os
