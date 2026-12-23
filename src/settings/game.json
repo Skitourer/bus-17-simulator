@@ -4216,6 +4216,133 @@
       "source": "Measured on Wikimedia Commons, File:Halle_Sainte-Claire-Grenoble.jpg (Oudetb, public domain)"
     }
   },
+  "shells": {
+    "roofColor": {
+      "value": "#71717c",
+      "unit": "colour",
+      "doc": "Grey covering of the vaults.",
+      "source": "IGN aerial images (Licence Ouverte 2.0)"
+    },
+    "edgeColor": {
+      "value": "#e2d6c6",
+      "unit": "colour",
+      "doc": "Light concrete of the edges of the roof, of the posts and of the blocks under the supports.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "undersideColor": {
+      "value": "#2a221f",
+      "unit": "colour",
+      "doc": "Underside of the roof and beam over the ground floor, in the shade.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "glazingColor": {
+      "value": "#3a444c",
+      "unit": "colour",
+      "doc": "Glazing of the ground floor and between the low vaults and the middle (opaque: there is no inside).",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "boardColor": {
+      "value": "#b07a52",
+      "unit": "colour",
+      "doc": "Wooden boards of the facades.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "boardDarkColor": {
+      "value": "#8a5a40",
+      "unit": "colour",
+      "doc": "Darker boards.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "boardLightColor": {
+      "value": "#c8956a",
+      "unit": "colour",
+      "doc": "Lighter boards.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "finColor": {
+      "value": "#dccdc0",
+      "unit": "colour",
+      "doc": "Fins of the facades and mullions of the ground floor.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "texel": {
+      "value": 0.125,
+      "unit": "m",
+      "min": 0.05,
+      "max": 0.5,
+      "doc": "Size of a pixel of the drawings of the facades (8 per metre, the HD-2D resolution of the facades)."
+    },
+    "vaultSteps": {
+      "value": 16,
+      "unit": "count",
+      "min": 4,
+      "max": 64,
+      "doc": "Flat pieces along the curve of a vault, from its ridge to a support."
+    },
+    "finSpacing": {
+      "value": 2.4,
+      "unit": "m",
+      "min": 0.5,
+      "max": 10,
+      "doc": "Distance between two fins (rounded to a whole number along a facade).",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0), counted on the west facade"
+    },
+    "finWidth": {
+      "value": 0.375,
+      "unit": "m",
+      "min": 0.05,
+      "max": 1,
+      "doc": "Width of a fin.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "repeatedFins": {
+      "value": 4,
+      "unit": "count",
+      "min": 1,
+      "max": 12,
+      "doc": "Fins after which the drawing of the boards repeats."
+    },
+    "boardWidth": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0.1,
+      "max": 1,
+      "doc": "Width of a board.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "boardLength": {
+      "value": 5,
+      "unit": "m",
+      "min": 1,
+      "max": 30,
+      "doc": "Length of a board, one above the other.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0), four rows on the west facade"
+    },
+    "postWidth": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.1,
+      "max": 2,
+      "doc": "Width of the concrete posts of the ground floor.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "beamHeight": {
+      "value": 0.5,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Height of the dark beam over the ground floor.",
+      "source": "Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0)"
+    },
+    "foundation": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0,
+      "max": 5,
+      "doc": "Depth of the facades and of the blocks under the lowest ground at the supports.",
+      "source": "The ground falls by less than 1 m around the hall (IGN LiDAR HD)"
+    }
+  },
   "churches": {
     "stoneColor": {
       "value": "#b8ae9b",
