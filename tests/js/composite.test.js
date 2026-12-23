@@ -132,4 +132,36 @@ describe('buildComposites', () => {
     }
     expect(error).not.toHaveBeenCalled();
   });
+
+  it('draws stone, tinted glass, fluted concrete, panels on the roof and the letters of a name', () => {
+    /** @type {string[]} */ const read = [];
+    const context = new Proxy(
+      {},
+      {
+        get: (_, key) => (key === 'fillText' ? (/** @type {string} */ text) => read.push(text) : () => {}),
+        set: () => true,
+      },
+    );
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    const ground = /** @type {any} */ ({ h: () => 100 });
+    /** a fictitious station */
+    const station = {
+      ...composite,
+      prisms: [
+        { ring: rect(0, 0, 20, 10), foot: null, top: 8, skin: 'stone' },
+        { ring: rect(0, -4, 20, 0), foot: 3, top: 4, skin: 'white' },
+        { ring: rect(2, 2, 18, 8), foot: 8, top: 9, skin: 'solar' },
+      ],
+      panes: [
+        ...['tinted', 'flutes'].map((skin) => ({ line: [[5, 0], [8, 0]], foot: 4, top: 8, skin })), // prettier-ignore
+        { line: [[5, -4], [8, -4]], foot: 4, top: 5, skin: 'letters', text: 'NORTH' }, // prettier-ignore
+        { line: [[8, 10], [5, 10]], foot: 4, top: 5, skin: 'dark_letters', text: 'SOUTH' }, // prettier-ignore
+      ],
+    };
+    const [group] = buildComposites(ground, [station], SETTINGS.composites).children;
+    expect(group.children).toHaveLength(4 + 5 + 2);
+    expect(read).toEqual(['NORTH', 'SOUTH']);
+    const cutOut = group.children.filter((m) => /** @type {any} */ (m).material.alphaTest > 0);
+    expect(cutOut).toHaveLength(2);
+  });
 });

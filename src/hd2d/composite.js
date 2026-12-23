@@ -3,7 +3,8 @@
  * Modern buildings drawn by hand as plain volumes (#298), from the `composites` of
  * data/grenoble/landmarks.json, such as the Musée de Grenoble (1994). White panels with their joints, glass
  * between mullions, metal roofs, windows laid on the walls, and curved roofs on glazed sides; grey concrete,
- * strips of windows between coloured fins, tall doors and stairs climbing along a wall.
+ * strips of windows between coloured fins, tall doors and stairs climbing along a wall; courses of stone,
+ * tinted glass between light mullions, fluted concrete, solar panels and the letters of a name.
  */
 import * as THREE from 'three';
 import { canvasOf, lambert, runningLengths, textured } from './drawing.js';
@@ -16,7 +17,7 @@ import { insideRings } from './ground.js';
 /**
  * @typedef {object} Prism
  * @property {number[][]} ring [x, y] @property {number | null} foot null: on the ground @property {number} top
- * @property {string} skin 'panel' | 'glass' | 'metal' | 'concrete' | 'slate'
+ * @property {string} skin 'panel' | 'glass' | 'stone' | 'metal' | 'white' | 'concrete' | 'slate' | 'solar'
  * @property {number[][]} [cap] its top ring when its walls lean, corner for corner
  * @property {number[]} [tops] the height of its top over each corner when it slopes
  */
@@ -25,8 +26,9 @@ import { insideRings } from './ground.js';
  * @property {string} name @property {number[]} level [x, y] of the ground its heights start from
  * @property {number[][]} [cover] ring where the buildings of the data are left out too
  * @property {Prism[]} prisms
- * @property {{line: number[][], foot: number, top: number, skin?: string}[]} panes windows, from left to right
- * from outside: 'glass' (default), 'fins', 'doors' or 'stairs'
+ * @property {{line: number[][], foot: number, top: number, skin?: string, text?: string}[]} panes windows,
+ * from left to right from outside: 'glass' (default), 'fins', 'doors', 'stairs', 'tinted', 'flutes',
+ * or 'letters' (white) and 'dark_letters', which read `text`
  * @property {{ring: number[][], foot: number, eave: number, ridge: number}[]} vaults curved roofs on glazed
  * sides, the ridge halfway between corners 0-1 and 2-3
  */
@@ -93,15 +95,22 @@ function composite(ground, c, p) {
   const v = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => [x, level + z, -y];
   /** @type {Drawn} */ const panels = { P: [], U: [] };
   /** @type {Drawn} */ const glass = { P: [], U: [] };
+  /** @type {Drawn} */ const stone = { P: [], U: [] };
   /** @type {Record<string, Drawn>} */ const strips = {
     fins: { P: [], U: [] },
     doors: { P: [], U: [] },
     stairs: { P: [], U: [] },
+    tinted: { P: [], U: [] },
+    flutes: { P: [], U: [] },
   };
+  /** @type {THREE.Mesh[]} the names, each with its own drawing */ const names = [];
   /** @type {number[]} */ const metal = [];
   /** @type {number[]} */ const concrete = [];
   /** @type {number[]} */ const slate = [];
-  /** @type {Record<string, number[]>} skins of one colour */ const plain = { metal, concrete, slate };
+  /** @type {number[]} */ const white = [];
+  /** @type {number[]} */ const solar = [];
+  /** @type {Record<string, number[]>} skins of one colour */
+  const plain = { metal, concrete, slate, white, solar };
   /** @type {number[]} */ const flat = [];
 
   /**
@@ -117,6 +126,14 @@ function composite(ground, c, p) {
   };
   const panelTile = [p.panelLength * 2, p.panelTile];
   const glassTile = [p.mullionSpacing, p.transomSpacing];
+  const stoneTile = [p.stoneTile, p.stoneTile];
+  /** @type {Record<string, number>} width of the strips drawn once over their height (m) */
+  const stripTiles = {
+    fins: p.finSpacing * finColours(p).length,
+    doors: p.doorSpacing,
+    tinted: p.tintedSpacing,
+    flutes: p.fluteWidth,
+  };
 
   for (const { ring, foot, top, skin, cap = ring, tops } of c.prisms) {
     const topAt = (/** @type {number} */ k) => tops?.[k % ring.length] ?? top;
@@ -127,6 +144,7 @@ function composite(ground, c, p) {
       const b = ring[(k + 1) % ring.length];
       if (skin === 'panel') wall(panels, [a, b], lengths[k], low, top, panelTile);
       else if (skin === 'glass') wall(glass, [a, b], lengths[k], low, top, glassTile);
+      else if (skin === 'stone') wall(stone, [a, b], lengths[k], low, top, stoneTile);
       else {
         const [d, e] = [cap[k], cap[(k + 1) % ring.length]];
         quad(plain[skin], [
@@ -149,7 +167,7 @@ function composite(ground, c, p) {
         for (const i of t) plain[skin].push(...v(ring[i][0], ring[i][1], foot));
   }
 
-  for (const { line, foot, top, skin = 'glass' } of c.panes) {
+  for (const { line, foot, top, skin = 'glass', text = '' } of c.panes) {
     const front = paneLine(line, p.paneOffset);
     if (skin === 'glass') wall(glass, front, 0, foot, top, glassTile);
     // a stair climbs from level to level across its whole wall, the other strips are as high as their drawing
@@ -157,12 +175,16 @@ function composite(ground, c, p) {
       const width = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]);
       wall(strips.stairs, front, 0, foot, top, [width, p.stairLevel]);
     } else {
-      const { P, U } = strips[skin];
-      const tile = skin === 'fins' ? p.finSpacing * finColours(p).length : p.doorSpacing;
-      const u = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]) / tile;
+      const { P, U } = strips[skin] ?? { P: [], U: [] };
+      const width = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]);
+      const u = text ? 1 : width / stripTiles[skin];
       const [[x0, y0], [x1, y1]] = front;
       quad(P, [v(x0, y0, foot), v(x1, y1, foot), v(x1, y1, top), v(x0, y0, top)]);
       U.push(0, 0, u, 0, u, 1, 0, 0, u, 1, 0, 1);
+      if (text) {
+        const colour = skin === 'dark_letters' ? p.slateColor : p.whiteColor;
+        names.push(letters({ P, U }, letterDrawing(text, width, top - foot, colour, p)));
+      }
     }
   }
 
@@ -210,6 +232,12 @@ function composite(ground, c, p) {
   );
   if (concrete.length) group.add(lambert(concrete, p.concreteColor, true));
   if (slate.length) group.add(lambert(slate, p.slateColor, true));
+  if (white.length) group.add(lambert(white, p.whiteColor, true));
+  if (solar.length) group.add(lambert(solar, p.solarColor, true));
+  if (stone.P.length) group.add(tiled(stone, stoneDrawing(p)));
+  if (strips.tinted.P.length) group.add(tiled(strips.tinted, tintedDrawing(p)));
+  if (strips.flutes.P.length) group.add(tiled(strips.flutes, fluteDrawing(p)));
+  if (names.length) group.add(...names);
   if (strips.fins.P.length) group.add(tiled(strips.fins, finDrawing(p)));
   if (strips.doors.P.length) group.add(tiled(strips.doors, doorDrawing(p)));
   if (strips.stairs.P.length) group.add(tiled(strips.stairs, stairDrawing(p)));
@@ -228,6 +256,70 @@ function tiled(skin, canvas) {
   const { map } = /** @type {THREE.MeshLambertMaterial} */ (mesh.material);
   if (map) map.wrapT = THREE.RepeatWrapping;
   return mesh;
+}
+
+/** The letters of a name, nothing drawn between them. @param {Drawn} skin @param {HTMLCanvasElement} canvas */
+function letters(skin, canvas) {
+  const mesh = textured(skin, canvas);
+  const material = /** @type {THREE.MeshLambertMaterial} */ (mesh.material);
+  material.alphaTest = 0.5;
+  if (material.map) material.map.minFilter = THREE.LinearMipmapLinearFilter;
+  return mesh;
+}
+
+/**
+ * A name in one line of capitals, as wide and as high as its place.
+ * @param {string} text @param {number} width @param {number} height @param {string} colour
+ * @param {CompositeSettings} p
+ */
+function letterDrawing(text, width, height, colour, p) {
+  const { c, g } = canvasOf(width, height, p.letterTexel);
+  // upright, in pixels: the letters of a canvas run down from their line
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = colour;
+  g.font = `bold ${Math.round(c.height * 1.3)}px sans-serif`;
+  g.textBaseline = 'alphabetic';
+  g.fillText(text, 0, c.height - 1, c.width);
+  return c;
+}
+
+/** Courses of pale stone of uneven heights, their joints open. @param {CompositeSettings} p */
+function stoneDrawing(p) {
+  const size = p.stoneTile;
+  const { c, g } = canvasOf(size, size, p.texel);
+  g.fillStyle = p.stoneColor;
+  g.fillRect(0, 0, size, size);
+  g.fillStyle = p.stoneJointColor;
+  for (let y = 0, row = 0; y < size; row++) {
+    g.fillRect(0, y, size, p.texel);
+    y += row % 3 === 1 ? p.stoneCourse / 2 : p.stoneCourse;
+  }
+  return c;
+}
+
+/** One pane of tinted glass over the whole wall, a transom near its top. @param {CompositeSettings} p */
+function tintedDrawing(p) {
+  const { c, g } = canvasOf(p.tintedSpacing, p.tintedHeight, p.texel);
+  g.fillStyle = p.tintedColor;
+  g.fillRect(0, 0, p.tintedSpacing, p.tintedHeight);
+  g.fillStyle = p.mullionColor;
+  for (const y of [p.tintedHeight - p.tintedTransom, p.tintedHeight - 2 * p.tintedTransom - p.texel])
+    g.fillRect(0, y, p.tintedSpacing, p.texel);
+  g.fillStyle = p.metalColor;
+  g.fillRect(0, 0, 2 * p.texel, p.tintedHeight);
+  return c;
+}
+
+/** One flute of the concrete, its hollow in the shade. @param {CompositeSettings} p */
+function fluteDrawing(p) {
+  const { c, g } = canvasOf(p.fluteWidth, 1, p.texel);
+  g.fillStyle = p.concreteColor;
+  g.fillRect(0, 0, p.fluteWidth, 1);
+  g.fillStyle = p.stoneJointColor;
+  g.fillRect(0, 0, p.texel, 1);
+  g.fillStyle = p.jointColor;
+  g.fillRect(p.fluteWidth / 2, 0, p.fluteWidth / 4, 1);
+  return c;
 }
 
 /**
