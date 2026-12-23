@@ -196,6 +196,7 @@ describe('landmarkWalls (#324)', () => {
           dormers: [],
           front: { ring: rect(210, -1, 220, 0), eave: 10, clock: { at: [215, 0], out: [0, -1] } },
           towers: [{ centre: [200, 0], radius: 3, base: 5, wall: 10, top: 15 }],
+          apses: [{ centre: [220, 21], sides: 8, turn: Math.PI / 8, radius: 3, wall: 10, top: 15 }],
         },
       ],
     });
@@ -209,11 +210,13 @@ describe('landmarkWalls (#324)', () => {
       [215, 10],
       [215, -0.5],
       [198, -1],
+      [220, 23],
     ])
       expect(index.hitWithin(x, y, WALKER), `${x}, ${y}`).toBe(true);
     // between the plinths of the portal and beside the tower, the ground stays free
     expect(index.hitWithin(114, -1.5, WALKER)).toBe(false);
     expect(index.hitWithin(198, 5, WALKER)).toBe(false);
+    expect(index.hitWithin(225, 23, WALKER)).toBe(false);
   });
 
   it('has nothing to block without landmarks', () => {

@@ -896,7 +896,8 @@ class Wing:
     eaves of the mansion) to `ridge`, over walls of `storeys` rows of windows (1 to 3, 4 on rusticated walls:
     FACADE_STOREYS), and `dormers` stand evenly along the span on its facade slope, where the facade is a
     wall of the outline (m). On a hillside its storeys start from its `floor`, the terrace it stands on over
-    the lowest ground of the outline (m): its walls go on down to that ground as a plinth."""
+    the lowest ground of the outline (m): its walls go on down to that ground as a plinth. A wing
+    behind another starts `inset` from the facade line (m)."""
 
     face: tuple[int, int]
     depth: float
@@ -907,6 +908,7 @@ class Wing:
     eave: float | None = None
     storeys: int = 3
     floor: float = 0.0
+    inset: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -948,7 +950,7 @@ class Lantern:
 
 @dataclass(frozen=True)
 class Section:
-    """A stretch of a composed facade: its `kind` (tuscan.js: "pavilion", "wing", "portico" or "arcade"), its
+    """A stretch of a composed facade: its `kind` (a drawing of tuscan.js or parliament.js), its
     `length` (m, stretched with its neighbours to the length of the face), its `bays` of one window on each
     storey, and the height of its `attic`, a low wall over the cornice (0: none)."""
 
@@ -959,13 +961,40 @@ class Section:
 
 
 @dataclass(frozen=True)
+class Apse:
+    """A tower of `sides` faces standing out of the facade from the OSM node `face[0]` to `face[1]`, one face
+    along it: its centre `along` the face and `inset` into the outline, its `radius` to the corners, its walls
+    up to `wall` and its roof up to `top` (m)."""
+
+    face: tuple[int, int]
+    along: float
+    inset: float
+    sides: int
+    radius: float
+    wall: float
+    top: float
+
+
+@dataclass(frozen=True)
+class Chimney:
+    """A stack of brick on the ridge of the wing `wing` (its index in the mansion), `along` its face from the
+    first node (m): `width` along the ridge, `depth` across it, up to `rise` over it (m)."""
+
+    wing: int
+    along: float
+    width: float
+    depth: float
+    rise: float
+
+
+@dataclass(frozen=True)
 class Mansion:
     """A mansion drawn by hand: walls on the whole OSM outline, each part up to the eaves of its wing (`eave`
     by default), its wings under hipped roofs that stay inside the outline (out to the eaves, never over a
     neighbouring building), round towers, a frontispiece (m), and the `facade` its walls are drawn with. Its
     OSM outline is a way, or a multipolygon of one outer way whose inner ways are courts. With `sections` its
     walls are composed facades instead: the sections along each face, from one OSM node to another, the faces
-    following each other round the outline in its order."""
+    following each other round the outline in its order; the walls of its courts are drawn as `court`."""
 
     name: str
     osm: tuple[str, int]
@@ -976,6 +1005,9 @@ class Mansion:
     facade: str = 'render'  # the drawing of its walls and roofs: a key of FACADE_STOREYS
     lanterns: tuple[Lantern, ...] = ()
     sections: tuple[tuple[tuple[int, int], tuple[Section, ...]], ...] = ()
+    court: str = ''
+    apses: tuple[Apse, ...] = ()
+    chimneys: tuple[Chimney, ...] = ()
 
 
 # The Hôtel de Lesdiguières, begun in 1602 by Pierre La Cuisse for François de Bonne, duc de Lesdiguières,
@@ -1166,6 +1198,69 @@ MUSEUM_D_HISTOIRE_NATURELLE = Mansion(
         ((411722058, 315583552), (Section('pavilion', 12.9, 3),)),
     ),
 )
+# The Palais du Parlement du Dauphiné on the place Saint-André, the court of justice until 2002: its part of
+# Louis XII, from about 1500, in white stone of the Échaillon, with the apse of its chapel standing out of
+# the facade; its Renaissance part, from 1539 and 1562, in blue-grey limestone of the Fontanil; its
+# extension of 1897 by Daumas and Riondel, on the quay and at both ends of the facade, white too (Wikipédia
+# FR, Palais du parlement du Dauphiné; Mérimée PA00117198). OSM relation 105588, one outer way and two
+# courts. Along the square from the west: a pavilion of the extension (node 366889896 to 2435592253), the
+# white part, the apse, the grey part (to 366889976) and a pavilion again (to 366889984). The bays, the four
+# dormers of each part and the chimneys are placed on the IGN aerial view, 2.9 m a bay, shifted by the 4.3 m
+# its roofs lean. The eaves stand at 12.5 m, between the 11.6 m and 12.9 m measured on Wikimedia Commons,
+# File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0) from those bays and its 21
+# mm lens; the one BD TOPO block says 16.5 m, too high for this facade. Its highest roof, 232 m, is 20 m
+# over the ground: the ridges. The quay front, seen from the Bastille on
+# File:Palais_de_justice_bastille.JPG, steps out at both ends under the same roof with dormers; it, the
+# sides and the courts are drawn with the windows of the extension, their number estimated from the 4 m bays
+# of the pavilions. The turret and the glazed roofs of the courts are not drawn.
+PARLEMENT_SQUARE = (2435592253, 366889976)
+PARLEMENT_WEST_PART = (2435592253, 366889950)
+PARLEMENT_EAST_PART = (366889955, 366889976)
+PALAIS_DU_PARLEMENT = Mansion(
+    'Palais du Parlement du Dauphiné',
+    ('relation', 105588),
+    12.5,
+    (
+        Wing(PARLEMENT_WEST_PART, 12.0, 20.0, (1.4, 24.2), (3.0, 5.5), dormers=4, storeys=2),
+        Wing(PARLEMENT_EAST_PART, 11.4, 20.0, (-4.0, 19.7), (5.0, 2.0), dormers=4, storeys=2, inset=0.6),
+        # the west, quay and east ranges, and the wing between the courts
+        Wing((366889869, 366889896), 15.0, 20.0, dormers=3, storeys=2),
+        Wing((366890046, 366890049), 13.0, 20.0, (-22.0, 48.0), dormers=7, storeys=2),
+        Wing((366889997, 366890024), 14.0, 20.0, dormers=5, storeys=2),
+        Wing(PARLEMENT_WEST_PART, 32.0, 19.5, (22.5, 36.0), storeys=2, inset=10.0),
+    ),
+    facade='parliament',
+    sections=(
+        ((366889896, 2435592253), (Section('extension', 8.0, 2),)),
+        (
+            PARLEMENT_SQUARE,
+            (
+                Section('whitePlain', 3.1, 1),
+                Section('white', 17.4, 6),
+                Section('whiteDoor', 3.6, 1),
+                Section('whitePlain', 7.0, 1),
+                Section('grey', 2.9, 1),
+                Section('greyDoor', 4.4, 1),
+                Section('grey', 11.6, 4),
+                Section('greyPlain', 4.0, 1),
+            ),
+        ),
+        ((366889976, 366889984), (Section('extension', 8.0, 2),)),
+        ((366889984, 366889989), (Section('extensionPlain', 1.5, 1),)),
+        ((366889989, 366889997), (Section('extension', 5.4, 1),)),
+        ((366889997, 366890024), (Section('extension', 56.0, 14),)),
+        ((366890024, 366889869), (Section('extension', 84.0, 21),)),
+        ((366889869, 366889896), (Section('extension', 36.0, 9),)),
+    ),
+    court='extension',
+    apses=(Apse(PARLEMENT_WEST_PART, 27.6, 1.5, 8, 3.5, 13.4, 19.6),),
+    chimneys=(
+        Chimney(0, 8.7, 1.1, 3.5, 1.5),
+        Chimney(0, 23.9, 1.1, 3.5, 1.5),
+        Chimney(1, 4.2, 1.1, 3.5, 1.5),
+        Chimney(1, 8.2, 1.1, 3.5, 1.5),
+    ),
+)
 MANSIONS = (
     HOTEL_DE_LESDIGUIERES,
     PREFECTURE_DE_L_ISERE,
@@ -1173,9 +1268,10 @@ MANSIONS = (
     MUSEE_BIBLIOTHEQUE,
     SAINTE_MARIE_D_EN_HAUT,
     MUSEUM_D_HISTOIRE_NATURELLE,
+    PALAIS_DU_PARLEMENT,
 )
 # the rows of windows each drawing of the walls has (mansion.js: storeyRows, rusticatedRows, museumRows and
-# conventRows; tuscan.js for the composed facades)
+# conventRows; tuscan.js and parliament.js for the composed facades)
 FACADE_STOREYS = {
     'render': (1, 2, 3),
     'ashlar': (1, 2, 3),
@@ -1183,7 +1279,9 @@ FACADE_STOREYS = {
     'museum': (1, 2),
     'convent': (1, 2, 3, 4, 5),
     'tuscan': (3,),
+    'parliament': (2,),
 }
+COURT_BAY = 4.0  # m, the length of a bay of the walls of a court of composed facades
 MANSION_OVERHANG = 0.4  # m, the eaves out of the walls (churches.eaveOverhang of game.json)
 # m, a dormer stands on the facade where the outline runs this close to it: the walls of the cadastre bend
 # by up to 0.7 m off the straight facade of a wing (Hôtel de Lesdiguières, node 713845659)
@@ -1302,9 +1400,15 @@ def neighbours_of(outline: Polygon, bd: Sequence[Footprint]) -> BaseGeometry:
 Storeys = tuple[float, int, float]  # the eaves of a part of the walls (m), its rows of windows, its floor (m)
 
 
+def wing_frame(wing: Wing, element: dict[str, Any], to_xy: Projection) -> tuple[Point, Point, Point, float]:
+    """The frame of the facade of a wing (`face_frame`), set back by its `inset`."""
+    a, d, n, length = face_frame(element, wing.face, to_xy)
+    return (a[0] + n[0] * wing.inset, a[1] + n[1] * wing.inset), d, n, length
+
+
 def wing_area(wing: Wing, element: dict[str, Any], to_xy: Projection) -> Polygon:
     """The rectangle of a wing in plan: its span along the facade, its depth into the outline."""
-    a, d, n, length = face_frame(element, wing.face, to_xy)
+    a, d, n, length = wing_frame(wing, element, to_xy)
     s0, s1 = wing.span if wing.span is not None else (0.0, length)
     corners = [(s0, 0.0), (s1, 0.0), (s1, wing.depth), (s0, wing.depth)]
     return Polygon([(a[0] + d[0] * s + n[0] * w, a[1] + d[1] * s + n[1] * w) for s, w in corners])
@@ -1439,7 +1543,7 @@ def section_walls(
             walls.append(
                 {
                     'eave': mansion.eave,
-                    'storeys': 3,
+                    'storeys': mansion.wings[0].storeys,
                     'along': 0.0,
                     'line': line,
                     'section': section.kind,
@@ -1454,7 +1558,51 @@ def section_walls(
                     {'ring': ring, 'foot': mansion.eave, 'top': round(mansion.eave + section.attic, 1)}
                 )
             start = end
+    for court in outline_of(element, to_xy).interiors if mansion.court else ():
+        corners = [[round(x, 1), round(y, 1)] for x, y in coords_of(court)]
+        for p, q in pairwise(corners):
+            walls.append(
+                {
+                    'eave': mansion.eave,
+                    'storeys': mansion.wings[0].storeys,
+                    'along': 0.0,
+                    'line': [p, q],
+                    'section': mansion.court,
+                    'bays': max(1, round(math.dist(p, q) / COURT_BAY)),
+                }
+            )
     return walls, attics
+
+
+def apse_tower(apse: Apse, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
+    """An apse: {centre: [x, y], sides, turn: the angle of its first corner (rad), radius, wall, top}."""
+    a, d, n, _ = face_frame(element, apse.face, to_xy)
+    centre = [round(a[k] + d[k] * apse.along + n[k] * apse.inset, 1) for k in (0, 1)]
+    # the middle of a face looks out of the facade
+    turn = math.atan2(-n[1], -n[0]) + math.pi / apse.sides
+    return {
+        'centre': centre,
+        'sides': apse.sides,
+        'turn': round(turn, 3),
+        'radius': apse.radius,
+        'wall': apse.wall,
+        'top': apse.top,
+    }
+
+
+def chimney_of(
+    chimney: Chimney, mansion: Mansion, element: dict[str, Any], pitch: float, to_xy: Projection
+) -> dict[str, Any]:
+    """A chimney across a ridge: {ring: four corners, foot: under the slopes at its ends, top}."""
+    wing = mansion.wings[chimney.wing]
+    a, d, n, _ = wing_frame(wing, element, to_xy)
+    half, reach, middle = chimney.width / 2, chimney.depth / 2, wing.depth / 2
+    ring = [
+        [round(a[k] + d[k] * (chimney.along + s) + n[k] * (middle + w), 1) for k in (0, 1)]
+        for s, w in ((-half, -reach), (half, -reach), (half, reach), (-half, reach))
+    ]
+    foot = round(wing.ridge - pitch * reach, 2)
+    return {'ring': ring, 'foot': foot, 'top': wing.ridge + chimney.rise}
 
 
 def coords_of(shape: BaseGeometry) -> list[tuple[float, float]]:
@@ -1488,7 +1636,7 @@ def roof_of(
 ) -> tuple[list[list[list[float]]], list[list[list[float]]], float]:
     """The slopes of one wing out to its eaves, cut by `clip` ([[x, y, z], ...] each, planar); the walls
     closing them where a cut leaves them above the eaves (four corners up from the eaves); and their pitch."""
-    a, d, n, length = face_frame(element, wing.face, to_xy)
+    a, d, n, length = wing_frame(wing, element, to_xy)
     s0, s1 = wing.span if wing.span is not None else (0.0, length)
     s0, s1 = s0 - wing.reach[0], s1 + wing.reach[1]
     pitch = (wing.ridge - eave) / (min(s1 - s0, wing.depth) / 2)
@@ -1564,7 +1712,7 @@ def dormers_of(
     and the frontispiece), nor where the slope behind it is cut, turns into a hip or lies under the roof of
     another wing (`roofs`: the eaves, and the heights of the roof of the wing and of the others over a
     point)."""
-    a, d, n, length = face_frame(element, wing.face, to_xy)
+    a, d, n, length = wing_frame(wing, element, to_xy)
     s0, s1 = wing.span if wing.span is not None else (0.0, length)
     outline, front = walls
     eave, heights = roofs
@@ -1719,6 +1867,12 @@ def mansion_record(
     # only composed facades have sections and attics, along the wing that covers them
     if mansion.sections:
         record['walls'], record['attics'] = section_walls(mansion, element, roofs[0][2], to_xy)
+    if mansion.apses:
+        record['apses'] = [apse_tower(a, element, to_xy) for a in mansion.apses]
+    if mansion.chimneys:
+        record['chimneys'] = [
+            chimney_of(c, mansion, element, roofs[c.wing][2], to_xy) for c in mansion.chimneys
+        ]
     return record
 
 

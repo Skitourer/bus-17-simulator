@@ -3,7 +3,8 @@
  * Mansions drawn by hand (#298), from the `mansions` of data/grenoble/landmarks.json: the Hôtel de
  * Lesdiguières (1602), the Hôtel de préfecture de l'Isère (1866), the former bishop's palace, the Musée de
  * l'Ancien Évêché, the Musée-bibliothèque (1870), the Monastère de Sainte-Marie-d'en-Haut (1619), on its
- * terraces up the hillside, and the Muséum d'histoire naturelle (1855), its facades drawn by tuscan.js. Walls on the whole outline and round its courts, each part
+ * terraces up the hillside, and the Muséum d'histoire naturelle (1855), its facades drawn by
+ * tuscan.js, and the Palais du Parlement du Dauphiné, by parliament.js. Walls on the whole outline and round its courts, each part
  * up to the eaves of its wing with a bay of windows on one to three storeys over a plinth: render with
  * shutters, or ashlar between pilasters under the bands of the storeys (the museum's on one or two storeys over
  * a tall plinth); or on one to four storeys over a banded ground floor, render with framed windows; the slopes of the hipped roofs of its wings, of slate (of canal tiles over rusticated walls), cut
@@ -17,18 +18,20 @@
 import * as THREE from 'three';
 import { archedOpening, ashlar, canvasOf, clockOn, lambert, runningLengths, textured } from './drawing.js';
 import { insideRings } from './ground.js';
-import { buildSections } from './tuscan.js';
+import { apseDrawing } from './parliament.js';
+import { buildSections } from './sections.js';
 
 /** @typedef {import('./ground.js').Ground} Ground */
 /** @typedef {import('../settings/settings.js').Settings['mansions']} MansionSettings */
 
 /**
  * @typedef {object} MansionData
- * @property {string} name @property {'render' | 'ashlar' | 'rusticated' | 'museum' | 'convent' | 'tuscan'} facade the drawing
+ * @property {string} name @property {'render' | 'ashlar' | 'rusticated' | 'museum' | 'convent' | 'tuscan' |
+ *   'parliament'} facade the drawing
  *   of the walls and the cover of the roofs
  * @property {number[][]} outline [x, y] (m)
  * @property {{eave: number, storeys: number, along: number, line: number[][], floor?: number,
- *   section?: import('./tuscan.js').Section, bays?: number}[]} walls the
+ *   section?: import('./sections.js').Section, bays?: number}[]} walls the
  *   outline in parts from its first corner, each up to the eaves of its wing (m) with its rows of windows; the
  *   length of the outline before it, so that the bays run on from part to part; the terrace its storeys start
  *   from on a hillside (m, default 0: the lowest ground); on facades composed of sections, the kind of the
@@ -50,6 +53,10 @@ import { buildSections } from './tuscan.js';
  *   of the spire (m)
  * @property {{ring: number[][], foot: number, top: number}[]} [attics] low walls over the cornice, four corners
  *   each, from the eaves (m)
+ * @property {{ring: number[][], foot: number, top: number}[]} [chimneys] stacks of brick, four corners each (m)
+ * @property {{centre: number[], sides: number, turn: number, radius: number, wall: number, top: number}[]} [apses]
+ *   towers of `sides` faces standing out of the facade, the angle of their first corner (rad), the top of their
+ *   walls and of their slate roof (m)
  */
 
 /**
@@ -111,7 +118,7 @@ function mansion(ground, m, p) {
   const bay = look.bay;
   /** @type {Map<string, {eave: number, storeys: number, floor: number, P: number[], U: number[]}>} */
   const walls = new Map();
-  /** @type {import('./tuscan.js').SectionWall[]} */ const sections = [];
+  /** @type {import('./sections.js').SectionWall[]} */ const sections = [];
   for (const wall of m.walls) {
     const { section, bays } = wall;
     if (section && bays) {
@@ -155,13 +162,16 @@ function mansion(ground, m, p) {
     );
 
   /** @type {{P: number[], U: number[]}} */ const dormerFronts = { P: [], U: [] };
-  for (const d of m.dormers) dormer(d, v, dormerFronts, slate, render, p);
+  const windows = dormerLook(m.facade, p);
+  for (const d of m.dormers) dormer(d, v, dormerFronts, slate, render, windows);
 
   const group = new THREE.Group();
   for (const w of walls.values())
     group.add(textured(w, wallDrawing(m.facade, w.eave - base, w.floor - base, w.storeys, p), true));
-  if (sections.length) group.add(...buildSections(sections, m.outline, m.attics ?? [], base, v, p));
-  group.add(textured(dormerFronts, dormerDrawing(p)));
+  if (sections.length)
+    group.add(...buildSections(sections, m.outline, m.attics ?? [], m.chimneys ?? [], base, v, p));
+  for (const a of m.apses ?? []) group.add(apse(a, base, v, slate, p));
+  group.add(textured(dormerFronts, dormerDrawing(windows)));
   if (m.front) group.add(...frontispiece(m.front, base, v, stone, p));
   for (const t of m.towers) group.add(tower(t, base, v, slate, p));
   // the spires of the bell-cotes stay slate over roofs of tiles
@@ -185,8 +195,20 @@ function facadeLook(facade, p) {
     return { bay: p.rusticated.bayLength, plain: p.rusticated.wallColor, roof: p.rusticated.roofColor };
   if (facade === 'convent')
     return { bay: p.convent.bayLength, plain: p.convent.renderColor, roof: p.convent.roofColor };
+  if (facade === 'parliament')
+    return { bay: p.bayLength, plain: p.parliament.whiteColor, roof: p.slateColor };
   if (facade === 'tuscan') return { bay: p.bayLength, plain: p.tuscan.ashlarColor, roof: p.slateColor };
   return { bay: p.bayLength, plain: p.renderColor, roof: p.slateColor };
+}
+
+/**
+ * The settings of the dormers of a drawing: the mansions' own, or those of the Parlement.
+ * @param {MansionData['facade']} facade @param {MansionSettings} p @returns {MansionSettings}
+ */
+function dormerLook(facade, p) {
+  if (facade !== 'parliament') return p;
+  const { dormerWidth, dormerHeight, dormerGable, whiteLight, whiteShade } = p.parliament;
+  return { ...p, dormerWidth, dormerHeight, dormerGable, stoneColor: whiteLight, slatColor: whiteShade };
 }
 
 /**
@@ -320,9 +342,20 @@ function lantern(l, v, spires, p) {
 }
 
 /**
+ * An apse standing out of the facade: its walls, drawn once a side, and its slate roof (added to `slate`).
+ * @param {NonNullable<MansionData['apses']>[number]} a @param {number} base
+ * @param {(x: number, y: number, z: number) => number[]} v @param {number[]} slate @param {MansionSettings} p
+ */
+function apse(a, base, v, slate, p) {
+  const walls = roundWalls(a, a.sides, base, p.towerOverhang, v, slate, p);
+  const side = 2 * a.radius * Math.sin(Math.PI / a.sides);
+  return textured(walls, apseDrawing(side, a.wall - base, -base, p), true);
+}
+
+/**
  * The walls of `n` faces round a centre from `foot` to `t.wall`, u counting the faces; their roof of `n`
  * slopes, out `overhang` past them, up to `t.top`, and the finial over it (added to `slate`).
- * @param {{centre: number[], radius: number, wall: number, top: number}} t @param {number} n @param {number} foot
+ * @param {{centre: number[], radius: number, wall: number, top: number, turn?: number}} t @param {number} n @param {number} foot
  * @param {number} overhang @param {(x: number, y: number, z: number) => number[]} v @param {number[]} slate
  * @param {MansionSettings} p
  */
@@ -330,7 +363,7 @@ function roundWalls(t, n, foot, overhang, v, slate, p) {
   const [cx, cy] = t.centre;
   /** @type {{P: number[], U: number[]}} */ const walls = { P: [], U: [] };
   const around = (/** @type {number} */ k, /** @type {number} */ r) => {
-    const a = (k / n) * 2 * Math.PI;
+    const a = (t.turn ?? 0) + (k / n) * 2 * Math.PI;
     return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
   };
   const o = overhang,
