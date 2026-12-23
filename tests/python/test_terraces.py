@@ -1,5 +1,7 @@
 """Unit tests of the terraces held up by retaining walls (fictitious roads only)."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from shapely import LineString, MultiPoint, MultiPolygon, Point, Polygon
@@ -162,3 +164,10 @@ def test_a_track_above_a_road_beside_it_is_held_by_a_wall() -> None:
     assert profile.z.tolist() == pytest.approx([104.0] * len(profile.s))
     assert track_terraces(high, [road], [Profile(s, np.full(21, 104.0))], Polygon(), -5) == []
     assert track_terraces([], [road], [Profile(s, np.full(21, 100.0))], Polygon(), -5) == []
+
+
+def test_a_walled_street_is_a_terrace_on_its_whole_length_without_a_sidewalk() -> None:
+    edges, profiles = two_roads(4.0, 2.0)
+    walled = replace(edges[1], walled=True)
+    assert terrace_runs([edges[0], walled], profiles, Polygon(), MultiPoint()) == [Terrace(1, 0.0, 200.0)]
+    assert walled.width / 2 < footprint_half_width(walled) < footprint_half_width(edges[1])

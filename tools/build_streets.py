@@ -68,6 +68,7 @@ from typing import Any
 import numpy as np
 from buildings import RECORD_HEAD
 from geo import Point
+from levels import surveyed, with_walls
 from lines import TILE, corridor, tiles_in, world_routes
 from overpasses import (
     covered_ground,
@@ -160,6 +161,7 @@ from water import shore_lines, tile_water_level, water_area, water_cut
 
 DATA = os.path.join(ROOT, 'data', 'grenoble')
 OUT = os.path.join(DATA, 'tiles')
+SURVEY = os.path.join(ROOT, 'tools', 'surveyed_levels.json')
 STEP = 5  # m between ground heights (#92: closer than the hairpins and stacked roads of the hillsides)
 TREE_SEED = 5
 # m/m: the cross slope reported by the build check; French roads have a 2.5 % cross fall, up to 7 % of
@@ -555,7 +557,14 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     roads_count = len(edges)
     edges = edges + tram_bridges.edges
     print(f'{roads_count} troncons et {len(tram_bridges.edges)} ponts de tram : profils en long...')
+    survey = read_json(SURVEY)
     profiles = road_profiles(edges, terrain)
+    edges = with_walls(edges, survey['walled'])
+    for level, spots in (('ground', survey['ground'] + survey['walled']), ('bridge', survey['bridges'])):
+        at_level = [k for k, e in enumerate(edges[:roads_count]) if e.level == level]
+        measured = surveyed([edges[k] for k in at_level], [profiles[k] for k in at_level], spots)
+        for k, p in zip(at_level, measured, strict=True):
+            profiles[k] = p
     print('chaussee (union des troncons)...')
     surface = carriageway(edges[:roads_count])
     axes = union_all([LineString(e.coords) for e in beds])
@@ -620,6 +629,8 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     bed_profiles = track_profiles(
         beds, terrain, heights, near_tracks, deck_heights, beside, untied, end_decks(road_decks, ground_nodes)
     )
+    # last: a track in a trench is not tied to the streets beside it
+    bed_profiles = surveyed(beds, bed_profiles, survey['tracks'])
     zebras = crossings(edges, radii, mapped, signalised)
     print(f'  {len(mapped)} passages pietons OSM, {len(zebras)} bandes de passage')
     junctions = union_all([ShapelyPoint(ends[k]).buffer(r + JUNCTION_MARGIN) for k, r in radii.items()])

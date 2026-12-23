@@ -32,6 +32,14 @@ le tablier, et le bus sur le tablier était bloqué par les voitures en dessous 
   montent à sa hauteur ; cette montée s'efface le long du pont routier d'où elles viennent
   (`raised_roads`, les deux dans `tools/trackbed.py`). Les bretelles qui partent du même bout de
   pont montent tout droit jusqu'à leur carrefour suivant.
+- Hauteurs mesurées (2026-12-23) : près de la gare, le cours Berriat, l'avenue de Vizille, les trams A
+  et B et les trains se croisent sur trois niveaux en 100 m, et calculer la hauteur libre un pont à la
+  fois mettait la rue Pierre-Sémard à la hauteur du tram en dessous. Là, `tools/surveyed_levels.json`
+  donne les hauteurs le long des axes, lues dans le LiDAR HD de l'IGN, et les profils passent par elles
+  (`tools/levels.py`), quels que soient les 5,55 m : la vraie tranchée a environ 3 m de profondeur. Les
+  rampes et la rue au-dessus de la tranchée sont tenues par des murs sur toute leur longueur et n'ont
+  pas de trottoir (ADR 0011). Quelques points s'écartent du relevé de 0,3 m au plus, là où des voies
+  dessinées plus larges que les vraies se recouvrent.
 - Dans le jeu, les voies de circulation sur un pont roulent sur le tablier (`Ground.deckAt`),
   celles d'un passage inférieur sur son plancher (`Ground.tunnelAt`), les autres sur le sol ; les voitures ignorent les obstacles à plus de `traffic.levelGap` (3 m)
   au-dessus ou en dessous d'elles, et le bus ne heurte ni ne pousse les voitures d'un autre
