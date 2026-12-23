@@ -6304,6 +6304,286 @@
         "doc": "Height of the stone plinth of the back wall of the gallery.",
         "source": "Estimated by eye on Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC BY-SA 3.0)"
       }
+    },
+    "parliament": {
+      "whiteColor": {
+        "value": "#d8d1c5",
+        "unit": "colour",
+        "doc": "White stone of the Échaillon, of the part of Louis XII and of the extension.",
+        "source": "Colour picked on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), #ada69f, lightened to the sun"
+      },
+      "whiteShade": {
+        "value": "#a4a09b",
+        "unit": "colour",
+        "doc": "Shade of the mouldings of the white stone.",
+        "source": "Colour picked on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), #a4a09b"
+      },
+      "whiteLight": {
+        "value": "#e6e0d5",
+        "unit": "colour",
+        "doc": "Frames, columns and bands of the white stone.",
+        "source": "Derived from the white stone (whiteColor), lightened so that they stand out"
+      },
+      "greyColor": {
+        "value": "#989da1",
+        "unit": "colour",
+        "doc": "Blue-grey limestone of the Fontanil, of the Renaissance part.",
+        "source": "Colour picked in the sun on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), #989da1"
+      },
+      "greyShade": {
+        "value": "#6e7882",
+        "unit": "colour",
+        "doc": "Shade of the mouldings of the grey stone.",
+        "source": "Colour picked on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), #6e7882"
+      },
+      "greyLight": {
+        "value": "#b0b5b9",
+        "unit": "colour",
+        "doc": "Frames, columns and bands of the grey stone.",
+        "source": "Derived from the grey stone (greyColor), lightened so that they stand out"
+      },
+      "casementColor": {
+        "value": "#6a1f24",
+        "unit": "colour",
+        "doc": "Red wooden casements of the windows.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+      },
+      "doorColor": {
+        "value": "#683b21",
+        "unit": "colour",
+        "doc": "Wood of the doors.",
+        "source": "Colour picked on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), #683b21"
+      },
+      "brickColor": {
+        "value": "#8a5748",
+        "unit": "colour",
+        "doc": "Brick of the chimneys.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+      },
+      "course": {
+        "value": 0.5,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Height of a course of the banded ground floor of the extension.",
+        "source": "Measured on Wikimedia Commons, File:Parlement_du_Dauphiné_-_Grenoble.JPG (Milky, CC BY-SA 3.0), the west pavilion scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "stringTop": {
+        "value": 5.8,
+        "unit": "m",
+        "min": 3,
+        "max": 8,
+        "doc": "Height of the top of the string course under the main windows.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "stringHeight": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0.1,
+        "max": 1,
+        "doc": "Height of the string course under the main windows.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "corniceHeight": {
+        "value": 0.75,
+        "unit": "m",
+        "min": 0.2,
+        "max": 2,
+        "doc": "Height of the cornice under the eaves.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "columnWidth": {
+        "value": 0.5,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Width of the engaged columns between two bays.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "frame": {
+        "value": 0.15,
+        "unit": "m",
+        "min": 0,
+        "max": 0.5,
+        "doc": "Width of the stone frame of the windows.",
+        "source": "Estimated by eye on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0)"
+      },
+      "lowerSill": {
+        "value": 1.3,
+        "unit": "m",
+        "min": 0.3,
+        "max": 3,
+        "doc": "Height of the sills of the ground-floor windows.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "lowerWidth": {
+        "value": 1.0,
+        "unit": "m",
+        "min": 0.4,
+        "max": 2,
+        "doc": "Width of the ground-floor windows of the old parts.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "lowerHeight": {
+        "value": 1.9,
+        "unit": "m",
+        "min": 0.6,
+        "max": 3,
+        "doc": "Height of the ground-floor windows of the old parts.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "roundel": {
+        "value": 0.3,
+        "unit": "m",
+        "min": 0.1,
+        "max": 0.8,
+        "doc": "Radius of the roundel in each blind arch over the ground floor.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "mainSill": {
+        "value": 6.0,
+        "unit": "m",
+        "min": 4,
+        "max": 8,
+        "doc": "Height of the sills of the mullioned windows of the main floor.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "mainHeight": {
+        "value": 4.0,
+        "unit": "m",
+        "min": 1.5,
+        "max": 5,
+        "doc": "Height of the mullioned windows of the main floor.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "windowWidth": {
+        "value": 1.7,
+        "unit": "m",
+        "min": 0.8,
+        "max": 2.5,
+        "doc": "Width of the mullioned windows of the main floor.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "doorWidth": {
+        "value": 1.7,
+        "unit": "m",
+        "min": 0.8,
+        "max": 3,
+        "doc": "Width of a door of the old parts.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "doorHeight": {
+        "value": 3.3,
+        "unit": "m",
+        "min": 2,
+        "max": 5,
+        "doc": "Height of a door of the old parts, to the crown of its arch.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "armsRadius": {
+        "value": 0.9,
+        "unit": "m",
+        "min": 0.2,
+        "max": 1.5,
+        "doc": "Radius of the carved coat of arms over a door.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "extensionWidth": {
+        "value": 1.35,
+        "unit": "m",
+        "min": 0.6,
+        "max": 2.5,
+        "doc": "Width of the windows of the extension.",
+        "source": "Measured on Wikimedia Commons, File:Parlement_du_Dauphiné_-_Grenoble.JPG (Milky, CC BY-SA 3.0), the west pavilion scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "extensionLowerHeight": {
+        "value": 2.4,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "Height of the ground-floor windows of the extension.",
+        "source": "Measured on Wikimedia Commons, File:Parlement_du_Dauphiné_-_Grenoble.JPG (Milky, CC BY-SA 3.0), the west pavilion scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "extensionSill": {
+        "value": 5.95,
+        "unit": "m",
+        "min": 4,
+        "max": 8,
+        "doc": "Height of the sills of the main windows of the extension.",
+        "source": "Measured on Wikimedia Commons, File:Parlement_du_Dauphiné_-_Grenoble.JPG (Milky, CC BY-SA 3.0), the west pavilion scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "extensionHeight": {
+        "value": 3.8,
+        "unit": "m",
+        "min": 1.5,
+        "max": 5,
+        "doc": "Height of the main windows of the extension, under their pediment.",
+        "source": "Measured on Wikimedia Commons, File:Parlement_du_Dauphiné_-_Grenoble.JPG (Milky, CC BY-SA 3.0), the west pavilion scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "apseSill": {
+        "value": 5.3,
+        "unit": "m",
+        "min": 3,
+        "max": 8,
+        "doc": "Height of the sills of the pointed windows of the chapel.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "apseWindowWidth": {
+        "value": 0.8,
+        "unit": "m",
+        "min": 0.4,
+        "max": 1.5,
+        "doc": "Width of the windows of the chapel.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "apseWindowHeight": {
+        "value": 2.2,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "Height of the pointed windows of the chapel.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "apseUpperHeight": {
+        "value": 1.5,
+        "unit": "m",
+        "min": 0.5,
+        "max": 3,
+        "doc": "Height of the small windows under the eaves of the chapel.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "corbelHeight": {
+        "value": 1.6,
+        "unit": "m",
+        "min": 0.3,
+        "max": 3,
+        "doc": "Height of the corbel that carries the chapel, drawn in the shade.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "dormerWidth": {
+        "value": 2.0,
+        "unit": "m",
+        "min": 1,
+        "max": 3.5,
+        "doc": "Width of a dormer.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "dormerHeight": {
+        "value": 2.9,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "Height of the front of a dormer under its pediment.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      },
+      "dormerGable": {
+        "value": 0.8,
+        "unit": "m",
+        "min": 0.2,
+        "max": 2,
+        "doc": "Height of the pediment of a dormer.",
+        "source": "Measured on Wikimedia Commons, File:Palais_du_parlement_du_Dauphiné_-_2012.jpg (Matthieu Riegler, CC BY 3.0), scaled by its 12.5 m eaves (tools/landmarks.py)"
+      }
     }
   },
   "audio": {

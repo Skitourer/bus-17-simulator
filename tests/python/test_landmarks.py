@@ -21,6 +21,8 @@ from landmarks import (
     STADIUMS,
     TOWER_WAY,
     WALL_REACH,
+    Apse,
+    Chimney,
     Footprint,
     Frontispiece,
     Lantern,
@@ -720,3 +722,63 @@ def test_the_museum_d_histoire_naturelle_has_its_galleries_on_the_garden() -> No
     # its two long faces have the same bays, and fill the 71.6 m of the outline
     assert [s.bays for s in garden] == [s.bays for s in street] == [3, 5, 3, 5, 3]
     assert sum(s.length for s in garden) == pytest.approx(71.6, abs=0.2)
+
+
+def test_a_mansion_carries_the_walls_of_its_courts_its_apse_and_its_chimneys() -> None:
+    # a square of 40 m round a court of 12 m by 4 m
+    def ring(*corners: tuple[float, float]) -> list[dict[str, float]]:
+        return [{'lat': y / 1000, 'lon': x / 1000} for x, y in corners]
+
+    element = {
+        'type': 'way',
+        'id': 9,
+        'nodes': [1, 2, 3, 4, 1],
+        'geometry': ring((0, 0), (40, 0), (40, 40), (0, 40), (0, 0)),
+        'courts': [ring((14, 18), (26, 18), (26, 22), (14, 22), (14, 18))],
+    }
+    side = (Section('extension', 40.0, 10),)
+    palace = Mansion(
+        'Palais fictif',
+        ('way', 9),
+        10.0,
+        (Wing((1, 2), 12.0, 16.0, storeys=2), Wing((1, 2), 20.0, 15.0, (10.0, 20.0), storeys=2, inset=8.0)),
+        facade='parliament',
+        sections=tuple((face, side) for face in ((1, 2), (2, 3), (3, 4), (4, 1))),
+        court='extension',
+        apses=(Apse((1, 2), 10.0, 1.0, 8, 3.0, 11.0, 17.0),),
+        chimneys=(Chimney(0, 20.0, 1.0, 3.0, 1.5),),
+    )
+    found = mansion_record(palace, element, flat, [])
+    courts = found['walls'][4:]
+    assert sorted(w['bays'] for w in courts) == [1, 1, 3, 3]
+    assert {(w['section'], w['storeys']) for w in found['walls']} == {('extension', 2)}
+    # the apse shows a flat side to the south: its corners stand half a side off that direction
+    (apse,) = found['apses']
+    assert apse['centre'] == [10.0, 1.0]
+    assert apse['turn'] == pytest.approx(-math.pi / 2 + math.pi / 8, abs=0.001)
+    # the chimney stands across the ridge, its foot under the slopes: 1 m down for each metre off the ridge
+    (chimney,) = found['chimneys']
+    assert chimney == {
+        'ring': [[19.5, 4.5], [20.5, 4.5], [20.5, 7.5], [19.5, 7.5]],
+        'foot': 14.5,
+        'top': 17.5,
+    }
+
+
+def test_the_palais_du_parlement_joins_its_white_and_its_grey_facades_on_the_square() -> None:
+    palace = next(m for m in MANSIONS if m.facade == 'parliament')
+    assert palace.osm == ('relation', 105588)
+    square = palace.sections[1][1]
+    assert [s.kind for s in square] == [
+        'whitePlain',
+        'white',
+        'whiteDoor',
+        'whitePlain',
+        'grey',
+        'greyDoor',
+        'grey',
+        'greyPlain',
+    ]
+    # the length of the outline between the two pavilions of the extension
+    assert sum(s.length for s in square) == pytest.approx(54.0, abs=0.5)
+    assert {w.storeys for w in palace.wings} == {2}
