@@ -1054,6 +1054,7 @@
   "demand.sunday.h23": "Affluence à 23:00 le dimanche et les jours fériés, linéaire entre deux heures : elle module les personnes à bord au départ, celles qui attendent et celles qui descendent (1 = le niveau ordinaire de journée du groupe passengers).",
   "ride.doorReach": "Un piéton à moins de cette distance d'une porte d'un bus ou d'un tram à l'arrêt peut y monter (#205).",
   "ride.holdTime": "Durée la plus longue pendant laquelle un bus ou un tram à l'arrêt attend un piéton à sa porte, depuis son arrivée ; il rattrape ensuite son horaire (#205).",
+  "ride.lateDwell": "Mode piéton (#205) : arrêt le plus court d'un bus ou d'un tram à chaque arrêt. Un véhicule en retard dessert ses arrêts pendant cette durée, jusqu'à son terminus, au lieu de traverser ceux que son horaire a déjà quittés, pour que le passager puisse descendre partout ; 0 laisse l'horaire seul décider.",
   "ride.boardTime": "Temps pour monter par la porte ; le véhicule l'attend même au-delà de holdTime (#205).",
   "ride.alightTime": "Temps pour descendre ; le piéton ne peut pas remonter avant la fin (#205).",
   "ride.alightOffset": "Distance du flanc de la caisse à l'endroit où le piéton est posé ; chaque tour d'essais s'écarte d'un pas de plus de toutes les portes, puis l'autre côté est essayé, jusqu'à une place libre (#205).",

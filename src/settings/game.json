@@ -7683,6 +7683,14 @@
       "doc": "Longest time a bus or a tram at a stop waits for a pedestrian at its door, from when the pedestrian reached it; then it catches up with its timetable (#205).",
       "source": "Owner's decision, 2026-12-21"
     },
+    "lateDwell": {
+      "value": 10,
+      "unit": "s",
+      "min": 0,
+      "max": 60,
+      "doc": "Pedestrian mode (#205): shortest stand of a bus or a tram at every stop. A late vehicle serves its stops this long, down to its terminus, instead of driving through those its timetable has already left, so that the passenger can get off anywhere; 0 lets the timetable alone decide.",
+      "source": "Owner's decision, 2026-12-23: a tram stops at every stop"
+    },
     "boardTime": {
       "value": 2,
       "unit": "s",

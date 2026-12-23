@@ -141,6 +141,14 @@ export class Fleet {
      * @type {Map<string, number>}
      */
     this.holds = new Map();
+    /**
+     * Shortest stand at every stop (s): a late service then serves its stops down to the last one, instead
+     * of driving through those its timetable has already left, so that a passenger can get off (#205).
+     * 0: the timetable alone decides.
+     */
+    this.lateDwell = 0;
+    /** Until when each service that came to a stop stands there (s), with `lateDwell` @type {Map<string, number>} */
+    this.standing = new Map();
   }
 
   /**
@@ -221,7 +229,9 @@ export class Fleet {
       const wanted = [];
       for (const dep of direction.departures) {
         if (this.own.some((own) => own.dir === dir && own.dep === dep)) continue;
-        const target = scheduledPosition(direction.track.stops, now - dep, this.p);
+        const target =
+          scheduledPosition(direction.track.stops, now - dep, this.p) ??
+          this.overdue(direction, dir + ':' + dep, now);
         if (target) wanted.push({ key: dir + ':' + dep, dep, target });
       }
       // leading bus first, so that each bus knows where the one ahead of it stands
@@ -283,6 +293,8 @@ export class Fleet {
           // only what is ahead blocks: a bus already alongside or past keeps going
           if (wasFront <= back && s + setback > back - this.p.gap) s = back - this.p.gap - setback;
         if (previous) s = Math.max(previous.s, s);
+        const stands = previous ? this.serveStop(direction, key, previous.s, s, now) : null;
+        if (stands !== null) s = stands;
         const centre = s + setback - this.bus.bodyLength / 2;
         const pos = direction.track.pos(centre, direction.lane(centre));
         // a bus never appears on top of a player's vehicle: it waits at the depot until there is room
@@ -292,7 +304,7 @@ export class Fleet {
             (this.bus.bodyLength + player.length) / 2 + this.p.gap,
         );
         if (!previous && (onPlayer || this.signals?.appear?.(dir, key, s + setback) === false)) continue;
-        const dwelling = held || (target.dwelling && Math.abs(target.s - s) < 1);
+        const dwelling = held || stands !== null || (target.dwelling && Math.abs(target.s - s) < 1);
         const v = previous && dt > 0 ? (s - previous.s) / dt : 0;
         const braking = v < this.p.brakeSpeed || (previous !== undefined && v < previous.v - 1e-6);
         next.set(key, { dir, dep, s, v, dwelling, braking, x: pos.x, y: pos.y, z: pos.z, h: pos.h });
@@ -301,6 +313,36 @@ export class Fleet {
     });
     this.running = next;
     for (const [key, until] of this.holds) if (now >= until || !next.has(key)) this.holds.delete(key);
+    for (const key of this.standing.keys()) if (!next.has(key)) this.standing.delete(key);
+  }
+
+  /**
+   * Where a service stands at a stop with `lateDwell`: at the stop it comes to on its way from `from` to `to`,
+   * and there until its dwell is over. Null when it drives on.
+   * @param {FleetDirection} direction @param {string} key @param {number} from @param {number} to m
+   * @param {number} now game time (s) @returns {number | null}
+   */
+  serveStop(direction, key, from, to, now) {
+    if (!this.lateDwell) return null;
+    if (now < (this.standing.get(key) ?? -Infinity)) return from;
+    // 1e-6: a service following its timetable stops at a stop up to rounding
+    const stop = direction.track.stops.find((one) => one.s > from + 1e-6);
+    if (!stop || to < stop.s - 1e-6) return null;
+    this.standing.set(key, now + this.lateDwell);
+    return stop.s;
+  }
+
+  /**
+   * With `lateDwell`, a service whose timetable is over goes on to its last stop and stands there.
+   * @param {FleetDirection} direction @param {string} key @param {number} now game time (s)
+   * @returns {{s: number, dwelling: boolean} | null}
+   */
+  overdue(direction, key, now) {
+    const running = this.lateDwell ? this.running.get(key) : undefined;
+    const last = direction.track.stops[direction.track.stops.length - 1];
+    if (!running || !last) return null;
+    const arrived = running.s >= last.s - 1e-6;
+    return arrived && now >= (this.standing.get(key) ?? -Infinity) ? null : { s: last.s, dwelling: true };
   }
 
   /**

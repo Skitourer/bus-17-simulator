@@ -368,6 +368,65 @@ describe('Fleet.hold (#205)', () => {
   });
 });
 
+describe('Fleet.lateDwell: a late service serves its stops (#205)', () => {
+  /** The service leaving at 0 s, calling at the three stops above. @param {number} lateDwell */
+  function threeStops(lateDwell) {
+    const fleet = fleetOf([0]);
+    fleet.directions[0].track.stops = stops.map((stop, k) => ({
+      ...{ name: 'ABC'[k], commune: 'V', off: 0, x: stop.s, y: 0 },
+      ...stop,
+    }));
+    fleet.lateDwell = lateDwell;
+    return fleet;
+  }
+
+  /**
+   * Run a service held at its first stop until `released`: how long it stands at each stop, until it is gone.
+   * @param {number} lateDwell @param {number} released
+   */
+  function standing(lateDwell, released) {
+    const fleet = threeStops(lateDwell);
+    const stood = stops.map(() => 0);
+    let end = 0;
+    for (let t = 0; t < 1000; t += 0.1) {
+      if (t > 1 && t < released) fleet.hold('0:0', released);
+      fleet.update(t, 0.1, [far]);
+      const bus = fleet.buses[0];
+      if (!bus) break;
+      end = bus.s;
+      stops.forEach((stop, k) => {
+        if (bus.dwelling && bus.s === stop.s) stood[k] += 0.1;
+      });
+    }
+    return { stood, end };
+  }
+
+  it('drives through the stops it is late for without it, as the timetable has left them', () => {
+    expect(standing(0, 140).stood[1]).toBe(0);
+  });
+
+  it('stands lateDwell at every stop, then goes on to its last one, however late', () => {
+    const { stood, end } = standing(8, 140);
+    for (const time of stood.slice(1)) expect(time).toBeCloseTo(8, 0);
+    expect(end).toBe(stops[stops.length - 1].s);
+  });
+
+  it('changes nothing for a service on time', () => {
+    const [plain, late] = [0, 8].map((dwell) => {
+      const fleet = threeStops(dwell);
+      /** @type {number[]} */
+      const seen = [];
+      for (let t = 0; t < 200; t += 0.1) {
+        fleet.update(t, 0.1, [far]);
+        for (const service of fleet.buses) seen.push(service.s);
+      }
+      return seen;
+    });
+    expect(late.length).toBe(plain.length);
+    late.forEach((s, k) => expect(Math.abs(s - plain[k])).toBeLessThan(1e-3));
+  });
+});
+
 describe('DrawnHeights', () => {
   // a bridge 8 m above the ground between x = 40 and x = 60; the route altitude is on its deck there
   const deckCatch = 1.5;
