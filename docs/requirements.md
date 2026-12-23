@@ -300,7 +300,7 @@ src/
   hd2d/heightfield.js  IGN relief (fine 40 m grid + wide 300 m grid)
   hd2d/world.js        ground = OSM map painted in pixel art, streets as ribbons, extruded OSM buildings, OSM trees as sprites, shelters
   hd2d/bus3d.js        solid 12 m bus, pixel-art textures
-  hd2d/drive.js        free driving (bicycle model), slope, collisions with the buildings
+  hd2d/drive.js        free driving (bicycle model), slope, collisions with the buildings and the landmarks
   hd2d/post.js         low-resolution rendering (300 lines) + focus blur, grading, vignette
 tools/
   build_line.py        M réso GTFS + IGN altitudes → data/grenoble/17.json (route, stops + timetables, skylines)

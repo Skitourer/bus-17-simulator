@@ -3422,6 +3422,13 @@
       "max": 80,
       "doc": "Height of the pylon of the cable car above the ground."
     },
+    "pylonFoot": {
+      "value": 1.8,
+      "unit": "m",
+      "min": 0.8,
+      "max": 5,
+      "doc": "Half diagonal of the square foot of the cable car pylon; what is drawn there stops vehicles and pedestrians."
+    },
     "cabinsPerTrain": {
       "value": 5,
       "unit": "count",

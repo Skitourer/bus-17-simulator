@@ -307,7 +307,7 @@ src/
   hd2d/heightfield.js  relief IGN (grille fine 40 m + grille large 300 m)
   hd2d/world.js        sol = carte OSM peinte en pixel art, rues en rubans, bâti OSM extrudé, arbres OSM en sprites, abris
   hd2d/bus3d.js        bus 12 m en volume, textures pixel art
-  hd2d/drive.js        conduite libre (modèle bicyclette), pente, collisions avec le bâti
+  hd2d/drive.js        conduite libre (modèle bicyclette), pente, collisions avec le bâti et les monuments
   hd2d/post.js         rendu basse résolution (300 lignes) + flou de mise au point, étalonnage, vignettage
 tools/
   build_line.py        GTFS M réso + altitudes IGN → data/grenoble/17.json (tracé, arrêts + horaires, lignes de crête)

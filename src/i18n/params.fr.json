@@ -485,6 +485,7 @@
   "landmarks.lowerStationHeight": "Hauteur du câble au-dessus du sol à la station basse (quai Stéphane Jay).",
   "landmarks.upperStationHeight": "Hauteur du câble au-dessus du sol à la station haute (Bastille).",
   "landmarks.pylonHeight": "Hauteur du pylône du téléphérique au-dessus du sol.",
+  "landmarks.pylonFoot": "Demi-diagonale du pied carré du pylône du téléphérique ; ce qui est dessiné là arrête les véhicules et les piétons.",
   "landmarks.cabinsPerTrain": "Cabines de chaque train (« TPHP 5x6 » : trains de cinq cabines de six personnes).",
   "landmarks.cabinRadius": "Rayon des cabines sphériques, les « bulles ».",
   "landmarks.cabinSpacing": "Distance entre deux cabines d'un train le long du câble.",

@@ -215,7 +215,7 @@ function cableCar(ground, data, p) {
     const base = ground.h(x, y) - 1;
     const height = z - base;
     const mast = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.8, 1.8, height, 4).translate(0, height / 2, 0),
+      new THREE.CylinderGeometry(0.8, p.pylonFoot, height, 4).translate(0, height / 2, 0),
       steel,
     );
     mast.position.set(x, base, -y);

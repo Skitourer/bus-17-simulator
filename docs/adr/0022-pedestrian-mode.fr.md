@@ -73,7 +73,10 @@ derniers commentaires de #205.
   par l'arrêt ou s'y termine n'est pas proposé). Le jeu reçoit l'arrêt par son nom (`?stop=`, son premier
   passage sur un trajet en boucle) et l'horloge du jeu (`?time=`, `gameplay.serviceLeadTime` avant le
   passage du service) ; le départ reste celui du service, la flotte et l'horaire ne changent donc pas.
-- Les monuments restent traversables à pied jusqu'à #324.
+- Les monuments dessinés à la main arrêtent les véhicules et le piéton comme les bâtiments (#324,
+  2026-12-23) : leurs contours rejoignent le même index (`src/hd2d/landmarkWalls.js`, pur), avec des
+  ouvertures là où l'on passe : le passage d'une porte, entre les poteaux d'un abri, et la chaussée de toute
+  route qui traverse un contour.
 - À bord (amendé le 2026-12-23) : le piéton est un second `Walk`, dans le repère du véhicule, dont les caisses
   sont déroulées en un seul plan droit (`ridePlan.js`) ; la pose des caisses le place dans le monde, avec un
   fondu autour des soufflets. Ses obstacles sont les boîtes mêmes qui sont dessinées (`busRoom.js`,
