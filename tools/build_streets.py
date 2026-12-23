@@ -146,7 +146,6 @@ from trackbed import (
     deck_profiles,
     end_decks,
     poles_off_decks,
-    raised_deck_ends,
     report_tilts,
     track_edges,
     track_ground,
@@ -527,7 +526,7 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     # the tram bridges join the road bridges (#155): the roads below get their headroom the same way
     tram_bridges = bridge_edges(tracks['edges'])
     beds = track_edges(tracks['edges'])
-    natural_beds, tram_nodes = track_nodes(beds, terrain)
+    _, tram_nodes = track_nodes(beds, terrain)
     # a tunnel under a ground-level track is not open (#219)
     track_lines = [LineString(e.coords) for e in beds]
     tunnels = [k for k, e in enumerate(edges) if e.level == 'tunnel']
@@ -539,15 +538,6 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     edges = edges + tram_bridges.edges
     print(f'{roads_count} troncons et {len(tram_bridges.edges)} ponts de tram : profils en long...')
     profiles = road_profiles(edges, terrain)
-    print('chaussee (union des troncons)...')
-    surface = carriageway(edges[:roads_count])
-    axes = union_all([LineString(e.coords) for e in beds])
-    near_tracks = clip(surface, axes.buffer(SIDEWALK + 1)).buffer(SIDEWALK)
-    ground_heights = RoadHeights(edges[:roads_count], profiles[:roads_count])
-    tram_nodes, untied = raised_deck_ends(
-        beds, natural_beds, tram_nodes, tram_bridges, ground_heights, near_tracks
-    )
-    print(f'  {len(untied)} bouts de tablier de tram releves au niveau des routes traversees')
     profiles[roads_count:] = deck_profiles(tram_bridges, profiles[roads_count:], tram_nodes)
     found = bridge_crossings(edges, profiles)
     profiles = separate_levels(edges, profiles)
@@ -564,6 +554,8 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
         [edges[k] for k in tunnels], mouths, [edges[c.bridge] for c in under], SIDEWALK
     )
     print(f'  {len(found)} croisements sous un pont, {sum(c.missing > 0 for c in found)} sans hauteur libre')
+    print('chaussee (union des troncons)...')
+    surface = carriageway(edges)
     print('trottoirs et marquage...')
     sidewalks = sidewalk_zone(edges, surface)
     radii = junction_radii(edges)
@@ -590,11 +582,15 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     bed_area = bed_zone(beds)
     # the rails lie at the height of the bed: a sidewalk over the bed hid them (#148)
     sidewalks = sidewalks.difference(bed_area)
+    near_tracks = clip(surface, union_all([LineString(e.coords) for e in beds]).buffer(SIDEWALK + 1)).buffer(
+        SIDEWALK
+    )
+    axes = union_all([LineString(e.coords) for e in beds])
     beside = clip(surface, axes.buffer(BESIDE_GAP + 1)).buffer(BESIDE_GAP)
     road_decks = [(e, p) for e, p in bridges if 'tram' not in e.flags]
     ground_nodes = {n for e in edges if e.level == 'ground' for n in (e.a, e.b)}
     bed_profiles = track_profiles(
-        beds, terrain, heights, near_tracks, deck_heights, beside, untied, end_decks(road_decks, ground_nodes)
+        beds, terrain, heights, near_tracks, deck_heights, beside, end_decks(road_decks, ground_nodes)
     )
     zebras = crossings(edges, radii, mapped, signalised)
     print(f'  {len(mapped)} passages pietons OSM, {len(zebras)} bandes de passage')
