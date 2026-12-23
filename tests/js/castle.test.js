@@ -194,6 +194,35 @@ describe('a keep', () => {
   });
 });
 
+describe('a striped building', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('has its clock, its belfry, its frieze and the arcade of its gallery', () => {
+    const context = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    const p = SETTINGS.castles;
+    /** @param {number[][]} clocks */
+    const meshes = (clocks) => {
+      const block = { ...castle.blocks[0], sides: [{ ...blind, clocks }, blind, blind, blind] };
+      const gallery = { ring: rect(0, -4, 20, 0), tops: [3, 3, 5, 5], rails: [], sides: [], gallery: true }; // prettier-ignore
+      const school = { ...castle, look: /** @type {const} */ ('striped'), blocks: [block], domes: [], towers: [], terraces: [gallery], belfries: [{ centre: [5, 5], radius: 1, foot: 15, wall: 18, top: 19 }] }; // prettier-ignore
+      return buildCastles(/** @type {any} */ ({ h: () => 0 }), [school], p).children[0].children;
+    };
+    const positions = (/** @type {any} */ mesh) => [...mesh.geometry.attributes.position.array];
+    const coloured = (/** @type {any[]} */ all, /** @type {string} */ colour) =>
+      positions(all.find((m) => m.material.color.getHexString() === colour.slice(1)));
+    const low = meshes([[10, 8, 1]]);
+    const face = coloured(low, p.glassColor);
+    expect(Math.max(...face.filter((_, i) => i % 3 === 1))).toBeCloseTo(9, 1);
+    const posts = coloured(low, p.stripedWoodColor).filter((_, i) => i % 3 === 1);
+    expect([Math.min(...posts), Math.max(...posts)]).toEqual([15, 18]);
+    // a clock as high as the frieze takes the frieze of its wall away
+    const count = (/** @type {any[]} */ all) =>
+      all.map(positions).reduce((sum, list) => sum + list.length, 0);
+    expect(count(low) - count(meshes([[10, 11.5, 1]]))).toBe(2 * 3 * 3);
+  });
+});
+
 describe('the bay pitch', () => {
   it('is the width of a bay drawn by the game', () => {
     const [building] = landmarks.castles.filter((c) => c.look === 'bays');
@@ -211,6 +240,7 @@ describe('lookSettings', () => {
     expect([cream.renderColor, ochre.renderColor]).toEqual([p.creamColor, p.ochreColor]);
     const metal = lookSettings('bays', p);
     expect(lookSettings('keep', p).renderColor).toBe(p.keepColor);
+    expect(lookSettings('striped', p).eaveOverhang).toBe(p.broadOverhang);
     expect([metal.slateColor, metal.columnWidth]).toEqual([p.metalRoofColor, p.bayColumnWidth]);
     expect([cream.columnWidth, ochre.columnWidth]).toEqual([p.broadColumnWidth, p.columnWidth]);
   });

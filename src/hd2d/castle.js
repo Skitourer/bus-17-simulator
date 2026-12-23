@@ -19,6 +19,7 @@ import { insideRings } from './ground.js';
  * @typedef {object} Side places along a wall from its first corner (m)
  * @property {number[]} windows @property {number[][]} dormers [middle, width] @property {number[]} arches
  * @property {number[][]} [openings] single windows [middle, sill, width, height, panes across, panes up]
+ * @property {number[][]} [clocks] clock faces [middle, height, radius]
  */
 /**
  * @typedef {object} CastleBlock
@@ -33,16 +34,18 @@ import { insideRings } from './ground.js';
  * @typedef {object} CastleData
  * @property {string} name @property {number[]} level [x, y] of the ground its heights start from
  * @property {number[][]} storeys from the lowest: string course, sill, head and width of the windows (m)
- * @property {string[]} [shapes] shape of the windows of each storey: 'plain' (default), 'shutters', 'arch'
- *   or 'bay'
- * @property {'cream' | 'ochre' | 'bays' | 'keep'} [look] colours of a plainer building, instead of those of a castle
+ * @property {string[]} [shapes] shape of the windows of each storey: 'plain' (default), 'shutters', 'arch',
+ *   'bay' or 'brick'
+ * @property {'cream' | 'ochre' | 'bays' | 'keep' | 'striped'} [look] colours of a plainer building, instead of those of a castle
  * @property {number[][]} [cover] ring where the buildings of the data are left out too
  * @property {CastleBlock[]} blocks
  * @property {{block: number, top: number, lantern_radius: number, lantern_wall: number,
  *   lantern_top: number}[]} domes
  * @property {{centre: number[], radius: number, wall: number, top: number, batter: number}[]} towers
- * @property {{ring: number[][], tops: number[], rails: number[], sides: [number, Side][]}[]} terraces
+ * @property {{ring: number[][], tops: number[], rails: number[], sides: [number, Side][],
+ *   gallery?: boolean}[]} terraces a gallery is roofed, its first side an arcade
  * @property {{ring: number[][], foot: number, top: number}[]} chimneys
+ * @property {{centre: number[], radius: number, foot: number, wall: number, top: number}[]} [belfries]
  */
 
 /**
@@ -172,6 +175,17 @@ export function lookSettings(look, p) {
       woodColor: p.bayPanelColor,
       columnWidth: p.bayColumnWidth,
     };
+  if (look === 'striped')
+    return {
+      ...p,
+      slateColor: p.stripedTileColor,
+      renderColor: p.stripedColor,
+      stoneColor: p.stripedStoneColor,
+      jointColor: p.stripedStoneColor,
+      woodColor: p.stripedWoodColor,
+      doorColor: p.stripedWoodColor,
+      eaveOverhang: p.broadOverhang,
+    };
   if (look === 'keep')
     return {
       ...p,
@@ -210,6 +224,8 @@ function castle(ground, c, settings) {
     quoins = drawn(),
     arches = drawn(),
     rails = drawn(),
+    galleries = drawn(),
+    friezes = drawn(),
     dormers = drawn(),
     broadDormers = drawn();
   /** @type {number[]} */ const slate = [];
@@ -219,6 +235,7 @@ function castle(ground, c, settings) {
   /** @type {number[]} */ const flat = [];
   /** @type {number[]} */ const glass = [];
   /** @type {number[]} */ const shade = [];
+  /** @type {number[]} */ const wood = [];
   // the chimneys of a building under tiles are of brick, that of a keep is rendered as its walls
   const stacks = c.look === 'keep' ? render : c.look ? brick : stone;
   const height = Math.max(
@@ -276,6 +293,14 @@ function castle(ground, c, settings) {
       wall(line, foot, [eave, eave], sides[k], shift, columns);
       const f = wallFrame(line);
       for (const opening of sides[k].openings ?? []) singleWindow(f, opening);
+      for (const clock of sides[k].clocks ?? []) clockFace(f, clock);
+      const friezeFoot = eave - p.friezeHeight;
+      // the frieze stops on either side of a clock as high as itself
+      if (c.look === 'striped' && !sides[k].clocks?.some(([, z, r]) => z + r > friezeFoot)) {
+        const ends = [f.at(0, p.relief / 2), f.at(f.length, p.relief / 2)];
+        const toV = (/** @type {number} */ z) => (z - friezeFoot) / p.friezeHeight;
+        piece(friezes, ends, [0, f.length / p.friezeLength], [friezeFoot, friezeFoot], [eave, eave], toV);
+      }
       if (block.corbels) machicolations(f, block.corbels, eave);
       // the quoins, out of the wall at both ends; painted walls have none
       for (const [from, to] of c.look === 'cream' || c.look === 'bays'
@@ -330,6 +355,23 @@ function castle(ground, c, settings) {
         const [s, z] = [left + i * (w + p.mullionWidth), sill + j * (h + p.mullionWidth)];
         patch(glass, f, [s, s + w], [z, z + h], p.relief);
       }
+  }
+
+  /** A clock at noon less ten in its ring of stone. @param {ReturnType<typeof wallFrame>} f @param {number[]} clock */
+  function clockFace(f, [middle, z, radius]) {
+    const n = p.towerSegments;
+    const disc = (/** @type {number[]} */ P, /** @type {number} */ r, /** @type {number} */ out) => {
+      const rim = (/** @type {number} */ k) => {
+        const a = (k / n) * 2 * Math.PI;
+        return v(f.at(middle + Math.cos(a) * r, out), z + Math.sin(a) * r);
+      };
+      for (let k = 0; k < n; k++) P.push(...v(f.at(middle, out), z), ...rim(k), ...rim(k + 1));
+    };
+    disc(stone, radius + p.openingFrame, p.relief);
+    disc(glass, radius, p.relief * 1.5);
+    const w = p.mullionWidth / 2;
+    patch(stone, f, [middle - w, middle + w], [z, z + radius * 0.8], p.relief * 2);
+    patch(stone, f, [middle - radius * 0.5, middle], [z - w, z + w], p.relief * 2);
   }
 
   /**
@@ -408,13 +450,19 @@ function castle(ground, c, settings) {
       ]);
   }
 
-  for (const { ring, tops, rails: railed, sides } of c.terraces) {
+  for (const { ring, tops, rails: railed, sides, gallery } of c.terraces) {
     const foot = lowest(ring);
     const own = new Map(sides);
     ring.forEach((_, k) => {
       const line = edge(ring, k),
         ends = [tops[k], tops[(k + 1) % tops.length]];
-      wall(line, foot, ends, own.get(k), 0, upperColumns);
+      if (gallery && k === 0) {
+        const { length } = wallFrame(line);
+        const toV = (/** @type {number} */ z) => z / ends[0];
+        piece(galleries, line, [0, Math.round(length / p.galleryBay)], [foot, foot], ends, toV);
+        return;
+      }
+      wall(line, foot, ends, own.get(k), 0, c.look === 'striped' ? columns : upperColumns);
       if (!railed.includes(k)) return;
       const f = wallFrame(line);
       const crest = ends.map((z) => z + p.railHeight);
@@ -435,7 +483,7 @@ function castle(ground, c, settings) {
     });
     const plan = ring.map(([x, y]) => new THREE.Vector2(x, y));
     for (const t of THREE.ShapeUtils.triangulateShape(plan, []))
-      for (const i of t) stone.push(...v(ring[i], tops[i]));
+      for (const i of t) (gallery ? slate : stone).push(...v(ring[i], tops[i]));
   }
 
   for (const t of c.towers) roundTower(t);
@@ -532,6 +580,25 @@ function castle(ground, c, settings) {
     spike(cx, cy, d.lantern_top);
   }
 
+  for (const { centre, radius, foot, wall: head, top } of c.belfries ?? []) {
+    const [cx, cy] = centre;
+    const at = (/** @type {number} */ k, /** @type {number} */ r) => {
+      const a = (k / p.belfrySides) * 2 * Math.PI;
+      return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+    };
+    for (let k = 0; k < p.belfrySides; k++) {
+      const [a, b] = [at(k - p.lanternPost, radius), at(k + p.lanternPost, radius)];
+      quad(wood, [v(a, foot), v(b, foot), v(b, head), v(a, head)]);
+      // the parapet at the foot of the posts, then the cap
+      const [q0, q1] = [at(k, radius), at(k + 1, radius)];
+      const sill = foot + (head - foot) / 3;
+      quad(wood, [v(q0, foot), v(q1, foot), v(q1, sill), v(q0, sill)]);
+      const [e0, e1] = [at(k, radius * p.belfryCap), at(k + 1, radius * p.belfryCap)];
+      slate.push(...v(e0, head), ...v(e1, head), ...v(centre, top));
+    }
+    spike(cx, cy, top);
+  }
+
   for (const { ring, foot, top } of c.chimneys) {
     ring.forEach((_, k) => {
       const [a, b] = edge(ring, k);
@@ -554,6 +621,12 @@ function castle(ground, c, settings) {
   group.add(quoinMesh);
   if (brick.length) group.add(lambert(brick, p.brickColor, true));
   if (glass.length) group.add(lambert(glass, p.glassColor));
+  if (wood.length) group.add(lambert(wood, p.woodColor, true));
+  if (galleries.P.length) {
+    const eaves = c.terraces.find((t) => t.gallery)?.tops[0] ?? 0;
+    group.add(textured(galleries, galleryDrawing(eaves, p), true));
+  }
+  if (friezes.P.length) group.add(textured(friezes, friezeDrawing(p), true));
   if (shade.length) group.add(lambert(shade, p.shadeColor, true));
   if (flat.length) group.add(lambert(flat, p.flatRoofColor, true));
   if (render.length) group.add(lambert(render, p.renderColor, true));
@@ -628,7 +701,24 @@ function glazedBay(g, x, sill, head, width, p) {
   g.fillRect(x - width / 2, sill + panel + p.texel, width, head - sill - panel - p.texel);
 }
 
-const WINDOWS = { plain: window, shutters: shutteredWindow, arch: archedWindow, bay: glazedBay };
+/**
+ * A window over a panel of brick.
+ * @param {CanvasRenderingContext2D} g @param {number} x middle @param {number} sill @param {number} head
+ * @param {number} width @param {CastleSettings} p
+ */
+function brickWindow(g, x, sill, head, width, p) {
+  window(g, x, sill, head, width, p);
+  g.fillStyle = p.brickColor;
+  g.fillRect(x - width / 2, sill - p.frame - p.texel, width, p.frame);
+}
+
+const WINDOWS = {
+  plain: window,
+  shutters: shutteredWindow,
+  arch: archedWindow,
+  bay: glazedBay,
+  brick: brickWindow,
+};
 
 /**
  * A length of wall: render between the string courses, with a window on each storey or none.
@@ -636,10 +726,14 @@ const WINDOWS = { plain: window, shutters: shutteredWindow, arch: archedWindow, 
  * @param {CastleSettings} p @param {number} [first] the lowest storey with windows: the openings of the cellars
  * would show cut by the terraces
  */
-function wallDrawing(width, height, { storeys, shapes }, windows, p, first = 0) {
+function wallDrawing(width, height, { storeys, shapes, look }, windows, p, first = 0) {
   const { c, g } = canvasOf(width, height, p.texel);
   g.fillStyle = p.renderColor;
   g.fillRect(0, 0, width, height);
+  if (look === 'striped') {
+    g.fillStyle = p.stoneColor;
+    for (let z = 0; z < height; z += p.stripeSpacing) g.fillRect(0, z, width, p.stripeHeight);
+  }
   for (const [k, [course, sill, head, opening]] of storeys.entries()) {
     g.fillStyle = p.stoneColor;
     g.fillRect(0, course, width, p.bandHeight);
@@ -667,7 +761,54 @@ function archDrawing(p) {
   const { c, g } = canvasOf(p.archColumn, p.archDrawnHeight, p.texel);
   g.fillStyle = p.renderColor;
   g.fillRect(0, 0, p.archColumn, p.archDrawnHeight);
-  archedOpening(g, p.archColumn / 2, 0, p.archWidth, p.archHeight, p.glassColor, p.frame, p.stoneColor);
+  archedOpening(g, p.archColumn / 2, 0, p.archWidth, p.archHeight, p.doorColor, p.frame, p.stoneColor);
+  return c;
+}
+
+/** One bay of a gallery: an arch, then an open floor between two columns. @param {number} height @param {CastleSettings} p */
+function galleryDrawing(height, p) {
+  const { c, g } = canvasOf(p.galleryBay, height, p.texel);
+  g.fillStyle = p.stoneColor;
+  g.fillRect(0, 0, p.galleryBay, height);
+  const open = p.galleryBay - p.galleryColumn;
+  archedOpening(
+    g,
+    p.galleryBay / 2,
+    0,
+    open,
+    p.galleryFloor - p.galleryColumn,
+    p.shadeColor,
+    0,
+    p.stoneColor,
+  );
+  g.fillStyle = p.shadeColor;
+  g.fillRect(p.galleryColumn / 2, p.galleryFloor, open, height - p.galleryFloor - p.galleryColumn / 2);
+  g.fillStyle = p.glassColor;
+  g.fillRect(p.galleryColumn / 2, p.galleryFloor + p.railHeight, open, p.texel);
+  return c;
+}
+
+/** One length of the frieze under the eaves: two diamonds, then a wooden bracket. @param {CastleSettings} p */
+function friezeDrawing(p) {
+  const { c, g } = canvasOf(p.friezeLength, p.friezeHeight, p.texel / 2);
+  g.fillStyle = p.renderColor;
+  g.fillRect(0, 0, p.friezeLength, p.friezeHeight);
+  g.fillStyle = p.stoneColor;
+  g.fillRect(0, 0, p.friezeLength, p.texel);
+  g.fillStyle = p.woodColor;
+  g.fillRect(0, 0, p.friezeLength / 6, p.friezeHeight);
+  g.fillRect(0, p.friezeHeight - p.texel, p.friezeLength, p.texel);
+  g.fillStyle = p.glassColor;
+  const half = p.friezeHeight / 3;
+  for (const share of [0.4, 0.8]) {
+    const [x, z] = [share * p.friezeLength, p.friezeHeight / 2];
+    g.beginPath();
+    g.moveTo(x, z - half);
+    g.lineTo(x + half * 0.6, z);
+    g.lineTo(x, z + half);
+    g.lineTo(x - half * 0.6, z);
+    g.fill();
+  }
   return c;
 }
 

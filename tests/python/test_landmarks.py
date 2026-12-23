@@ -30,6 +30,7 @@ from landmarks import (
     WALL_REACH,
     Aisle,
     Apse,
+    Belfry,
     Castle,
     CastleBlock,
     Chimney,
@@ -41,6 +42,7 @@ from landmarks import (
     RoundTower,
     Section,
     Side,
+    Terrace,
     Wing,
     as_way,
     bays,
@@ -444,6 +446,18 @@ def test_a_plainer_building_carries_its_look_and_its_windows() -> None:
     assert block['corbels'] == (0.8, 3.0, 4.0, 1.0)
     assert block['sides'][0]['openings'] == side.openings and 'openings' not in block['sides'][1]
     assert 'corbels' not in found['blocks'][0]
+    clock = CastleBlock(square_ring, 5.0, 8.0, sides=(Side(clocks=((5.0, 4.0, 0.5),)), side, side, side))
+    school = castle_record(
+        replace(
+            building,
+            blocks=(clock,),
+            terraces=(Terrace(square_ring, (3.0,) * 4, gallery=True), Terrace(square_ring, (3.0,) * 4)),
+            belfries=(Belfry((1.0, 1.0), 1.0, 8.0, 10.0, 11.0),),
+        )
+    )
+    assert school['blocks'][0]['sides'][0]['clocks'] == ((5.0, 4.0, 0.5),)
+    assert school['terraces'][0]['gallery'] and 'gallery' not in school['terraces'][1]
+    assert school['belfries'][0]['wall'] == 10.0 and 'belfries' not in found
     bare = castle_record(replace(building, shapes=(), look='', cover=()))
     assert not {'shapes', 'look', 'cover'} & set(bare)
 
