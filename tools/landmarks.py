@@ -15,6 +15,7 @@ from geo import Point, Projection, join_rings
 from shapely import LineString, MultiPolygon, Polygon, unary_union
 from shapely import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
+from shapely.ops import substring
 
 # OSM ways and node of the landmarks (stable identifiers, checked on 2026-11-28)
 CABLE_CAR_WAY = 342018458  # aerialway=cable_car "Bastille", lower station first
@@ -946,11 +947,25 @@ class Lantern:
 
 
 @dataclass(frozen=True)
+class Section:
+    """A stretch of a composed facade: its `kind` (tuscan.js: "pavilion", "wing", "portico" or "arcade"), its
+    `length` (m, stretched with its neighbours to the length of the face), its `bays` of one window on each
+    storey, and the height of its `attic`, a low wall over the cornice (0: none)."""
+
+    kind: str
+    length: float
+    bays: int
+    attic: float = 0.0
+
+
+@dataclass(frozen=True)
 class Mansion:
     """A mansion drawn by hand: walls on the whole OSM outline, each part up to the eaves of its wing (`eave`
     by default), its wings under hipped roofs that stay inside the outline (out to the eaves, never over a
     neighbouring building), round towers, a frontispiece (m), and the `facade` its walls are drawn with. Its
-    OSM outline is a way, or a multipolygon of one outer way whose inner ways are courts."""
+    OSM outline is a way, or a multipolygon of one outer way whose inner ways are courts. With `sections` its
+    walls are composed facades instead: the sections along each face, from one OSM node to another, the faces
+    following each other round the outline in its order."""
 
     name: str
     osm: tuple[str, int]
@@ -960,6 +975,7 @@ class Mansion:
     frontispiece: Frontispiece | None = None
     facade: str = 'render'  # the drawing of its walls and roofs: a key of FACADE_STOREYS
     lanterns: tuple[Lantern, ...] = ()
+    sections: tuple[tuple[tuple[int, int], tuple[Section, ...]], ...] = ()
 
 
 # The Hôtel de Lesdiguières, begun in 1602 by Pierre La Cuisse for François de Bonne, duc de Lesdiguières,
@@ -1114,21 +1130,59 @@ SAINTE_MARIE_D_EN_HAUT = Mansion(
     facade='convent',
     lanterns=(Lantern(0, 34.0, 6, 1.3, 3.0, 7.0),),
 )
+# The Muséum d'histoire naturelle on the rue Dolomieu, along the Jardin des Plantes, built from 1849 to 1855
+# by the municipal architect Paul Benoît Barillon in the Tuscan order, a colonnade of stone of the Échaillon
+# on its garden front (Wikipédia FR, Muséum d'histoire naturelle de Grenoble; Mérimée PA00117196). OSM way
+# 35095625: 71.6 m along the garden (from node 315583552 to node 315583457) and 12.9 m deep. One BD TOPO
+# block covers it, its gutters at 225.6 m, 13.6 m over the ground, its roof up to 228.7 m: hipped, of slate,
+# on the IGN aerial view. On Wikimedia Commons, File:Museum_d'histoire_naturelle_--_Grenoble.JPG (Milky, CC
+# BY-SA 3.0), the garden front: a pavilion of three bays at each end and an avant-corps of three arches,
+# white, five bays of render between them over a gallery of ten columns; on
+# File:Museum_d'histoire_naturelle_-_Grenoble.JPG (Milky), the avant-corps on the street seen from the
+# front, scaled by the 13.6 m of its cornice: 11.7 m wide, its windows 3.4 m apart, the wings beside it on a
+# banded ground floor. The pavilions take the 11.3 m left at each end by five bays of 3.7 m; the short
+# sides, on no view, are drawn as the pavilions. The attic over each avant-corps is 1.2 m high, estimated on
+# the garden view.
+MUSEUM_PAVILION = Section('pavilion', 11.3, 3)
+MUSEUM_AVANT_CORPS = Section('arcade', 11.7, 3, attic=1.2)
+MUSEUM_GARDEN_WING = Section('portico', 18.6, 5)
+MUSEUM_STREET_WING = Section('wing', 18.6, 5)
+MUSEUM_D_HISTOIRE_NATURELLE = Mansion(
+    "Muséum d'histoire naturelle",
+    ('way', 35095625),
+    13.6,
+    (Wing((315583552, 315583457), 12.9, 16.7),),
+    facade='tuscan',
+    sections=(
+        (
+            (315583552, 315583457),
+            (MUSEUM_PAVILION, MUSEUM_GARDEN_WING, MUSEUM_AVANT_CORPS, MUSEUM_GARDEN_WING, MUSEUM_PAVILION),
+        ),
+        ((315583457, 411722057), (Section('pavilion', 12.9, 3),)),
+        (
+            (411722057, 411722058),
+            (MUSEUM_PAVILION, MUSEUM_STREET_WING, MUSEUM_AVANT_CORPS, MUSEUM_STREET_WING, MUSEUM_PAVILION),
+        ),
+        ((411722058, 315583552), (Section('pavilion', 12.9, 3),)),
+    ),
+)
 MANSIONS = (
     HOTEL_DE_LESDIGUIERES,
     PREFECTURE_DE_L_ISERE,
     ANCIEN_EVECHE,
     MUSEE_BIBLIOTHEQUE,
     SAINTE_MARIE_D_EN_HAUT,
+    MUSEUM_D_HISTOIRE_NATURELLE,
 )
 # the rows of windows each drawing of the walls has (mansion.js: storeyRows, rusticatedRows, museumRows and
-# conventRows)
+# conventRows; tuscan.js for the composed facades)
 FACADE_STOREYS = {
     'render': (1, 2, 3),
     'ashlar': (1, 2, 3),
     'rusticated': (1, 2, 3, 4),
     'museum': (1, 2),
     'convent': (1, 2, 3, 4, 5),
+    'tuscan': (3,),
 }
 MANSION_OVERHANG = 0.4  # m, the eaves out of the walls (churches.eaveOverhang of game.json)
 # m, a dormer stands on the facade where the outline runs this close to it: the walls of the cadastre bend
@@ -1358,6 +1412,49 @@ def walls_of(ring: Sequence[Point], parts: dict[Storeys, BaseGeometry]) -> list[
         if corner != out[-1]['line'][-1]:
             out[-1]['line'].append(corner)
     return out
+
+
+def section_walls(
+    mansion: Mansion, element: dict[str, Any], pitch: float, to_xy: Projection
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The walls of composed facades, one for each section: {eave, storeys, along: 0, line: [[x, y], ...],
+    section, bays}; and their attics, {ring: four corners, foot, top}, back to where the slope behind them
+    (`pitch`) reaches their top."""
+    walls: list[dict[str, Any]] = []
+    attics: list[dict[str, Any]] = []
+    nodes: list[int] = element['nodes'][:-1]
+    points = geometry(element, to_xy)[: len(nodes)]
+    ends = [face for face, _ in mansion.sections]
+    if any(a[1] != b[0] for a, b in pairwise([*ends, ends[0]])):
+        raise ValueError(f'{mansion.name}: the faces of its sections do not go round the outline')
+    for (first, last), sections in mansion.sections:
+        i, j = nodes.index(first), nodes.index(last)
+        path = LineString([points[(i + k) % len(nodes)] for k in range((j - i) % len(nodes) + 1)])
+        _, _, inward, _ = face_frame(element, (first, last), to_xy)
+        stretch = path.length / sum(s.length for s in sections)
+        start = 0.0
+        for section in sections:
+            end = start + section.length * stretch
+            line = [[round(x, 1), round(y, 1)] for x, y in coords_of(substring(path, start, end))]
+            walls.append(
+                {
+                    'eave': mansion.eave,
+                    'storeys': 3,
+                    'along': 0.0,
+                    'line': line,
+                    'section': section.kind,
+                    'bays': section.bays,
+                }
+            )
+            if section.attic:
+                back = [inward[k] * section.attic / pitch for k in (0, 1)]
+                ring = [line[0], line[-1]]
+                ring += [[round(x + back[0], 1), round(y + back[1], 1)] for x, y in reversed(ring)]
+                attics.append(
+                    {'ring': ring, 'foot': mansion.eave, 'top': round(mansion.eave + section.attic, 1)}
+                )
+            start = end
+    return walls, attics
 
 
 def coords_of(shape: BaseGeometry) -> list[tuple[float, float]]:
@@ -1619,6 +1716,9 @@ def mansion_record(
         record['lanterns'] = [
             lantern_of(c, mansion, element, roofs[c.wing][2], to_xy) for c in mansion.lanterns
         ]
+    # only composed facades have sections and attics, along the wing that covers them
+    if mansion.sections:
+        record['walls'], record['attics'] = section_walls(mansion, element, roofs[0][2], to_xy)
     return record
 
 
