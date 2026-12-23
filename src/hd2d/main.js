@@ -181,6 +181,7 @@ import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { showLoadingNews } from './loadingNews.js';
 import { makeTram, tramHeadlampGeometry } from './tram3d.js';
 import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
+import { cameraUnderBridge, coversNear, railwayDecks } from './underBridge.js';
 import {
   cabinBoxes,
   cloudySky,
@@ -451,6 +452,8 @@ function releaseKeys() {
 let hf;
 /** @type {ReturnType<typeof buildWorld>} */
 let world;
+/** decks of the railway bridges, for the exterior camera @type {import('./ground.js').Deck[]} */
+let railDecks = [];
 /** @type {Minimap} */
 let minimap;
 /** weather of the game (#78), its light under the clouds and its falling rain or snow (null when dry) */
@@ -1128,6 +1131,15 @@ async function load() {
     one.firstStop = drawn;
     if (!one.isTram) drawn += one.places.length;
   }
+  if (railways)
+    railDecks = railwayDecks(
+      railways.tiles,
+      (key) => {
+        const [i, j] = key.split('_').map(Number);
+        return [tileIndex.x0 + i * tileIndex.size, tileIndex.y0 + j * tileIndex.size];
+      },
+      S.railway,
+    );
   world = buildWorld(
     scene,
     hf,
@@ -3664,9 +3676,33 @@ function followCamera(dt, m, sh) {
           S.tunnels,
           S.camera.groundClearance,
         );
+  if (floor === null && view.pitch < S.camera.underBridge.maxPitch) passUnderBridge(dt, place);
   player.hud.camReset.hidden = player.orbit.state === 'auto';
   camera.position.set(place.x, place.z, -place.y);
   camera.lookAt(tx, tz, -ty);
+}
+
+/**
+ * Move the place of the exterior camera under the railway bridge that would hide the vehicle, and back to its
+ * usual place after it, both eased.
+ * @param {number} dt @param {{x: number, y: number, z: number}} place changed in place
+ */
+function passUnderBridge(dt, place) {
+  const p = S.camera.underBridge;
+  const { x, y } = player.drive.center;
+  const vehicle = { x, y, z: player.busZ, h: player.drive.h, half: player.length / 2 };
+  const reach = Math.hypot(place.x - x, place.y - y) + vehicle.half + p.lookAhead;
+  const cover = coversNear(railDecks, vehicle, reach, S.railway);
+  const inBuilding = (/** @type {number} */ bx, /** @type {number} */ by) => world.index.hitWithin(bx, by, 0);
+  const under = cover && cameraUnderBridge(vehicle, place, cover, inBuilding, p);
+  const shift = player.bridgeShift;
+  const ease = 1 - Math.exp(-dt / p.time);
+  for (const axis of /** @type {const} */ (['x', 'y', 'z'])) {
+    shift[axis] += ((under ? under[axis] - place[axis] : 0) - shift[axis]) * ease;
+    place[axis] += shift[axis];
+  }
+  // a change of view while the camera is away must not send it under the ground
+  place.z = Math.max(place.z, hf.h(place.x, place.y) + p.sightHeight);
 }
 
 /** Debug free flight: arrows / ZQSD move, Space / X rise and sink, Shift goes faster. @param {number} dt */

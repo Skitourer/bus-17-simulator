@@ -89,6 +89,7 @@ export default defineConfig({
         'src/hd2d/demand.js',
         'src/hd2d/views.js',
         'src/hd2d/tunnel.js',
+        'src/hd2d/underBridge.js',
         'src/hd2d/markings.js',
         'src/hd2d/walk.js',
         'src/hd2d/walkView.js',

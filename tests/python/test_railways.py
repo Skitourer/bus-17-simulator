@@ -15,6 +15,7 @@ from railways import (
     Network,
     cleared,
     conflicts,
+    highest_road,
     kinds,
     links,
     lowered,
@@ -180,3 +181,12 @@ def test_the_end_of_a_road_bridge_over_the_railway_is_no_level_crossing() -> Non
     net = straight(0)
     kind = kinds(net, nowhere(net), between(net, 100, 110), nowhere(net), between(net, 104, 106))
     assert set(kind) == {BALLAST}
+
+
+def test_a_bridge_clears_the_highest_side_of_a_road_on_a_hillside() -> None:
+    # three rows across the deck: the road climbs to the left, and is missing under the last sample
+    height = np.array([[10.0, 12.0, 9.0], [10.0, 11.0, 9.0], [10.0, 10.0, 9.0]])
+    on_road = np.array([[False, True, False], [True, True, False], [True, True, False]])
+    top = highest_road(height, on_road)
+    assert top[:2].tolist() == [10.0, 12.0]
+    assert np.isnan(top[2])

@@ -13,7 +13,7 @@ Output (local frame of the lines):
 
 import os
 from collections import defaultdict
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 from geo import Projection, make_proj
@@ -31,6 +31,7 @@ from railways import (
     Network,
     cleared,
     conflicts,
+    highest_road,
     kinds,
     lowered,
     pieces,
@@ -54,6 +55,7 @@ ROAD_MARGIN = 1.0  # m of road on each side of a crossing without ballast
 # m from a tram axis to the axis of a train track above it: half a tram bed and half a deck
 TRAM_REACH = 3.7
 BED_HALF = 1.7  # m: half the width of the ballast (railway.bedWidth in game.json)
+DECK_HALF = 2.2  # m: half the width of a bridge deck (BED_HALF and railway.deckMargin in game.json)
 PIECE_STEPS = 24  # a piece of at most 60 m, drawn with the tile of its middle
 SIMPLIFY_ACROSS, SIMPLIFY_UP = 0.05, 0.02  # m
 
@@ -69,6 +71,7 @@ class Ground:
         self.grids: dict[str, FloatArray] = {}
         self.roads: list[Polygon] = []
         self.decks: list[tuple[float, LineString]] = []  # half width, axis with its heights
+        self.terraces: list[tuple[float, LineString]] = []  # the same for the roads held up by a wall (#108)
 
     def key(self, x: float, y: float) -> str:
         """The tile holding a point."""
@@ -85,12 +88,16 @@ class Ground:
             tile = read_json(os.path.join(TILES, f't_{key}.json'))
             ox, oy = self.origin(key)
             self.grids[key] = np.array(tile['ground'], dtype=np.float64).reshape(n, n) / 10
-            for width, *flat in tile['bridges']:
-                axis = [
-                    (ox + flat[k] / 10, oy + flat[k + 1] / 10, flat[k + 2] / 10)
-                    for k in range(0, len(flat), 3)
-                ]
-                self.decks.append((width / 20, LineString(axis)))
+            for records, strips in (
+                (tile['bridges'], self.decks),
+                (tile.get('terraces', []), self.terraces),
+            ):
+                for width, *flat in records:
+                    axis = [
+                        (ox + flat[k] / 10, oy + flat[k + 1] / 10, flat[k + 2] / 10)
+                        for k in range(0, len(flat), 3)
+                    ]
+                    strips.append((width / 20, LineString(axis)))
             for rings in tile['road']:
                 shell, *holes = [
                     [(ox + ring[k] / 10, oy + ring[k + 1] / 10) for k in range(0, len(ring), 2)]
@@ -99,7 +106,7 @@ class Ground:
                 self.roads.append(Polygon(shell, holes))
 
     def heights(self, xs: FloatArray, ys: FloatArray) -> FloatArray:
-        """Ground heights on the triangles drawn by the game (src/hd2d/ground.js), NaN outside the tiles."""
+        """Ground heights as in the game (src/hd2d/ground.js), terraces included, NaN outside the tiles."""
         out = np.full(len(xs), np.nan)
         for k, (x, y) in enumerate(zip(xs.tolist(), ys.tolist(), strict=True)):
             key = self.key(x, y)
@@ -112,7 +119,8 @@ class Ground:
             tx, ty = fx - i, fy - j
             a, b, c, d = grid[j, i], grid[j, i + 1], grid[j + 1, i], grid[j + 1, i + 1]
             out[k] = a + (b - a) * tx + (d - b) * ty if tx >= ty else a + (c - a) * ty + (d - c) * tx
-        return out
+        held = _strip_heights(self.terraces, 'round', xs, ys)
+        return np.where(np.isnan(held) | np.isnan(out), out, held)
 
     def on_road(self, xs: FloatArray, ys: FloatArray, margin: float) -> BoolArray:
         """Whether points lie on a carriageway of the tiles, or within `margin` m of one."""
@@ -123,13 +131,22 @@ class Ground:
 
     def deck_above(self, xs: FloatArray, ys: FloatArray) -> FloatArray:
         """Height of the lowest road or tram deck over points, NaN without one."""
-        out = np.full(len(xs), np.nan)
-        areas = [axis.buffer(half, cap_style='flat') for half, axis in self.decks]
-        found, deck = STRtree(areas).query(points(xs, ys), predicate='within')
-        lines: GeometryArray = np.array([axis for _, axis in self.decks], dtype=np.object_)[deck]
-        spots: list[ShapelyPoint] = interpolate(lines, locate(lines, points(xs[found], ys[found]))).tolist()
-        np.fmin.at(out, found, [spot.z for spot in spots])
-        return out
+        return _strip_heights(self.decks, 'flat', xs, ys)
+
+
+def _strip_heights(
+    strips: list[tuple[float, LineString]], ends: Literal['flat', 'round'], xs: FloatArray, ys: FloatArray
+) -> FloatArray:
+    """Height of the lowest strip (half width, axis with its heights) over points, NaN without one."""
+    out = np.full(len(xs), np.nan)
+    pts = points(xs, ys)
+    found, strip = STRtree([axis.buffer(half, cap_style=ends) for half, axis in strips]).query(
+        pts, predicate='within'
+    )
+    lines: GeometryArray = np.array([axis for _, axis in strips], dtype=np.object_)[strip]
+    spots: list[ShapelyPoint] = interpolate(lines, locate(lines, pts[found])).tolist()
+    np.fmin.at(out, found, [spot.z for spot in spots])
+    return out
 
 
 def on_trams(net: Network) -> BoolArray:
@@ -161,15 +178,28 @@ def bdtopo_heights(net: Network, bbox: tuple[float, float, float, float], to_xy:
     return out
 
 
-def across_heights(ground: Ground, net: Network, half: float) -> FloatArray:
-    """The highest ground across the bed at every sample."""
+def beside(net: Network, aside: float) -> tuple[FloatArray, FloatArray]:
+    """The points `aside` m to the left of every sample, across its track."""
     dx, dy = np.zeros(len(net.x)), np.zeros(len(net.x))
     for c in net.chains:
         dx[c], dy[c] = np.gradient(net.x[c]), np.gradient(net.y[c])
     norm = np.maximum(np.hypot(dx, dy), 1e-9)
-    nx, ny = -dy / norm * half, dx / norm * half
-    sides = [ground.heights(net.x + s * nx, net.y + s * ny) for s in (-1.0, 0.0, 1.0)]
+    return net.x - dy / norm * aside, net.y + dx / norm * aside
+
+
+def across_heights(ground: Ground, net: Network, half: float) -> FloatArray:
+    """The highest ground across the bed at every sample."""
+    sides = [ground.heights(*beside(net, aside)) for aside in (-half, 0.0, half)]
     return np.fmax(np.fmax(sides[0], sides[1]), sides[2])
+
+
+def road_under_deck(ground: Ground, net: Network) -> FloatArray:
+    """The highest carriageway under the width of a bridge deck at every sample, NaN without one."""
+    lanes = [beside(net, share * DECK_HALF) for share in (-1.0, -0.5, 0.0, 0.5, 1.0)]
+    return highest_road(
+        np.array([ground.heights(xs, ys) for xs, ys in lanes]),
+        np.array([ground.on_road(xs, ys, ROAD_MARGIN) for xs, ys in lanes]),
+    )
 
 
 def tile_records(net: Network, kind: IntArray, z: FloatArray, ground: Ground) -> dict[str, list[list[int]]]:
@@ -228,7 +258,8 @@ def main() -> None:
     known_below = np.where(inside, below, outside)
     highest = np.where(inside, np.fmax(across_heights(ground, net, BED_HALF), known_below), outside)
     z = track_heights(net, kind, highest, known_below, mapped)
-    needed = np.where(on_road, known_below + BRIDGE_RISE, np.nan)
+    # under the whole deck: the road may climb across it on a hillside
+    needed = road_under_deck(ground, net) + BRIDGE_RISE
     needed[on_tram] = known_below[on_tram] + TRAM_RISE
     lacking = conflicts(z, kind, needed, np.full_like(deck, np.nan))
     print(f'{np.sum(lacking) * SAMPLE_STEP:.0f} m de ponts releves pour laisser passer les bus et les trams')

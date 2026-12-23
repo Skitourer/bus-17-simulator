@@ -1128,6 +1128,64 @@
       "max": 0.01,
       "doc": "Zoom speed: the distance is multiplied by exp(zoomPerWheelUnit × wheel delta)."
     },
+    "underBridge": {
+      "distance": {
+        "value": 20,
+        "unit": "m",
+        "min": 5,
+        "max": 60,
+        "doc": "Under a railway bridge the exterior camera comes this close behind the vehicle, to see it from under the deck."
+      },
+      "sightHeight": {
+        "value": 2,
+        "unit": "m",
+        "min": 0.5,
+        "max": 4,
+        "doc": "Under a railway bridge: height above the road of what the camera must see of the vehicle."
+      },
+      "roofHeight": {
+        "value": 3,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "The camera goes under a railway bridge as soon as it would hide the roof of the vehicle, this high above the road."
+      },
+      "lookAhead": {
+        "value": 12,
+        "unit": "m",
+        "min": 0,
+        "max": 50,
+        "doc": "The camera starts to come down when a railway bridge would hide a point this far in front of the vehicle."
+      },
+      "margin": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0,
+        "max": 2,
+        "doc": "The camera sees the vehicle this far under the deck of a railway bridge."
+      },
+      "maxPitch": {
+        "value": 0.7,
+        "unit": "rad",
+        "min": 0.06,
+        "max": 1.57,
+        "doc": "A camera looking down more steeply than this (the sky view) stays above the railway bridges."
+      },
+      "time": {
+        "value": 0.4,
+        "unit": "s",
+        "min": 0.05,
+        "max": 5,
+        "doc": "Time constant of the camera going under a railway bridge and back to its place."
+      },
+      "step": {
+        "value": 1,
+        "unit": "m",
+        "min": 0.25,
+        "max": 5,
+        "doc": "Distance between two probes for a railway bridge between the camera and the vehicle."
+      }
+    },
     "orbit": {
       "yawPerPixel": {
         "value": 0.006,
