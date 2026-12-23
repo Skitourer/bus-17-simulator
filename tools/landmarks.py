@@ -617,6 +617,121 @@ def halls(
 
 
 @dataclass(frozen=True)
+class ShellArm:
+    """One of the four vaults of a shell roof, from its tip to the centre between two supports."""
+
+    tip: int  # OSM node of its corner
+    ridge: float  # top of its level ridge above the ground
+    inner: float = 0  # a vault lower than the middle stops at this distance from the centre, 0: it runs to it
+
+
+@dataclass(frozen=True)
+class ShellRoof:
+    """A hall under four crossing concrete vaults on four supports, drawn by hand (m)."""
+
+    name: str
+    osm: tuple[str, int]
+    supports: tuple[int, int, int, int]  # OSM nodes, in ring order
+    arms: tuple[ShellArm, ShellArm, ShellArm, ShellArm]  # arm k between supports k and k + 1
+    foot: float  # top of the shell over its supports, above the ground
+    thickness: float
+    wall_foot: float  # distance from the edges of the roof to the foot of the facades
+    wall_top: float  # the same under the roof, where the facades lean out
+    skirt: float  # glazed ground floor under the cladding
+    pier: tuple[float, float]  # block under each support: width, and length along the line to the centre
+
+
+# The Palais des Sports, Robert Demartini and Pierre Junillion with the engineer Nicolas Esquillan, 1967, the
+# ice stadium of the 1968 Olympics (Wikipédia FR, Palais des sports de Grenoble): cylindrical shells crossing
+# at right angles over supports 95 and 65 m apart, each of two skins of 61 mm, 1.3 m apart (The Structural
+# Engineer 47-5, 1969, "The Olympic Ice Stadium at Grenoble"). Read on the surface and ground models of the
+# IGN LiDAR HD (Licence Ouverte 2.0): ground at 214.7 m; level ridges, 241.8 m on the north-east and
+# south-west arms and in the middle, 236.6 m on the two others, which stop 16 m from the centre under the
+# middle one; every section across a ridge falls as the square of the distance down to 220.0 m on the
+# supports, within 0.7 m. The facades from Wikimedia Commons, File:Patinoire artistique des Jeux olympiques de
+# Grenoble, 2022-03-27.jpg (Alex Sirac, CC BY-SA 4.0), the west arm: cladding leaning out over a glazed ground
+# floor, set back by about 10 m at the foot and 5.5 m at the top (camera solved on the LiDAR roof, within
+# 2 m); no photo of the three others was found, they are drawn alike.
+# The size of the piers is estimated on the LiDAR (hedges hide them on the photo).
+PALAIS_DES_SPORTS = ShellRoof(
+    'Palais des Sports',
+    ('way', 22981584),
+    (9806497145, 9806497140, 9806497137, 9806497148),
+    (
+        ShellArm(247743197, 21.9, 16.0),
+        ShellArm(247743199, 27.1),
+        ShellArm(247743201, 21.9, 16.0),
+        ShellArm(247743195, 27.1),
+    ),
+    foot=5.3,
+    thickness=1.4,
+    wall_foot=10.0,
+    wall_top=5.5,
+    skirt=2.8,
+    pier=(4.0, 5.0),
+)
+SHELLS = (PALAIS_DES_SPORTS,)
+
+
+def shell_rim(name: str, nodes: Sequence[int], start: int, tip: int, end: int) -> list[int]:
+    """The nodes of a closed outline from one support to the next one through the tip between them."""
+    ring = list(nodes[:-1])
+    for turn in (ring, ring[::-1]):
+        k = turn.index(start)
+        run = turn[k:] + turn[:k]
+        run = run[: run.index(end) + 1]
+        if tip in run:
+            return run
+    raise ValueError(f'{name}: node {tip} is not between {start} and {end}')
+
+
+def shell_record(shell: ShellRoof, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
+    """The shell roof document: {name, centre, foot, ridge, thickness, walls: [foot, top], skirt,
+    pier: [width, length], arms: [{tip, rim, ridge, inner}]}, the centre where the lines between the opposite
+    supports cross."""
+
+    def at(node: int) -> list[float]:
+        x, y = node_point(element, node, to_xy)
+        return [round(x, 1), round(y, 1)]
+
+    supports = [node_point(element, node, to_xy) for node in shell.supports]
+    crossing = LineString([supports[0], supports[2]]).intersection(LineString([supports[1], supports[3]]))
+    if crossing.is_empty:
+        raise ValueError(f'{shell.name}: the lines between the supports do not cross')
+    arms: list[dict[str, Any]] = []
+    for k, arm in enumerate(shell.arms):
+        rim = shell_rim(shell.name, element['nodes'], shell.supports[k], arm.tip, shell.supports[(k + 1) % 4])
+        arms.append(
+            {'tip': rim.index(arm.tip), 'rim': [at(n) for n in rim], 'ridge': arm.ridge, 'inner': arm.inner}
+        )
+    return {
+        'name': shell.name,
+        'centre': [round(crossing.centroid.x, 1), round(crossing.centroid.y, 1)],
+        'foot': shell.foot,
+        'ridge': max(arm.ridge for arm in shell.arms),
+        'thickness': shell.thickness,
+        'walls': [shell.wall_foot, shell.wall_top],
+        'skirt': shell.skirt,
+        'pier': list(shell.pier),
+        'arms': arms,
+    }
+
+
+def shells(
+    elements: Sequence[dict[str, Any]], to_xy: Projection, keep_out: BaseGeometry | None = None
+) -> list[dict[str, Any]]:
+    """The shell roofs drawn by hand whose outline is among the elements; with `keep_out` (carriageway, tram
+    tracks), a roof is refused if its supports do not keep ROAD_CLEARANCE from it."""
+    by_key = {(e['type'], e['id']): e for e in elements}
+    out = [shell_record(s, by_key[s.osm], to_xy) for s in SHELLS if s.osm in by_key]
+    if keep_out is not None:
+        for record in out:
+            if Polygon([arm['rim'][0] for arm in record['arms']]).distance(keep_out) < ROAD_CLEARANCE:
+                raise ValueError(f'{record["name"]}: closer than {ROAD_CLEARANCE} m to a road or a track')
+    return out
+
+
+@dataclass(frozen=True)
 class Portal:
     """A portal standing out of the facade wall: its pairs of columns on the plinths of the OSM outline, `u`
     ranges in the frame of the church, `depth` out of the wall (m); the entablature spans `entablature_u`."""

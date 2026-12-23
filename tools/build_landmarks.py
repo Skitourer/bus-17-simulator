@@ -30,6 +30,15 @@ Output (local frame of the lines, metres):
                   (covered markets drawn by hand, #298: the gables from corner 0 to 1 and 2 to 3, a brick
                    plinth, glazed sides to the eaves, a louvred lantern along the ridge, low annexes; the BD
                    TOPO buildings inside the body are left out)
+    "shells": [ { "name", "centre": [x, y], "foot", "ridge", "thickness", "walls": [foot, top], "skirt",
+                  "pier": [width, length],
+                  "arms": [ { "tip", "rim": [[x, y], ...], "ridge", "inner" } x 4 ] } ]
+                  (halls under four crossing vaults drawn by hand, #298: each arm has a level ridge from the
+                   point `tip` of its `rim` to the centre and falls as the square of the distance to it, down
+                   to `foot` on the supports, the first and last points of the rim; an arm lower than the
+                   middle stops at `inner` from the centre; facades set back from the rim by `walls`, on a
+                   ground floor of `skirt`; a block of `pier` under each support;
+                   the BD TOPO buildings under the roof are left out)
     "churches": [ { "name", "style": "basilica" | "chapel" | "classical" | "aisled",
                     "roof": "gabled" | "hipped",
                     "outline": [[x, y], ...], "eave", "ridge", "nave": [[x, y] x 4],
@@ -88,6 +97,7 @@ from landmarks import (
     HALLS,
     MANSIONS,
     PARTS,
+    SHELLS,
     SITES,
     STADIUMS,
     TOWER_WAY,
@@ -98,6 +108,7 @@ from landmarks import (
     landmarks,
     mansions,
     monuments,
+    shells,
     stadiums,
 )
 from lines import ORIGIN
@@ -120,6 +131,7 @@ ELEMENTS = sorted(
     | {g.osm for g in GATES}
     | {g.passage for g in GATES if g.passage}
     | {h.osm for h in HALLS}
+    | {s.osm for s in SHELLS}
     | {c.osm for c in CHURCHES}
     | {m.osm for m in MANSIONS}
     | {('way', CABLE_CAR_WAY), ('way', TOWER_WAY), ('node', FORT_NODE)}
@@ -166,13 +178,15 @@ def main() -> None:
     doc['gates'] = gates(found, to_xy, roads)
     keep_out = unary_union([roads, *tram_zone(read_json(TRACKS))])
     doc['halls'] = halls(found, to_xy, keep_out)
+    doc['shells'] = shells(found, to_xy, keep_out)
     doc['churches'] = churches(found, to_xy, keep_out)
     doc['mansions'] = mansions(found, to_xy, bd, keep_out)
     print(
         f'{len(doc["walls"])} murs, {len(doc["cable_car"]["pylons"])} pylones, '
         f'{len(doc["monuments"])} blocs, {len(doc["stadiums"])} stades, '
         f'{len(doc["gates"])} portes, {len(doc["halls"])} halles, '
-        f'{len(doc["churches"])} eglises, {len(doc["mansions"])} hotels particuliers'
+        f'{len(doc["shells"])} voutes, {len(doc["churches"])} eglises, '
+        f'{len(doc["mansions"])} hotels particuliers'
     )
     attribution = '(c) OpenStreetMap contributors, ODbL; IGN BD TOPO, Licence Ouverte 2.0'
     write_json(OUT, {'attribution': attribution, **doc})

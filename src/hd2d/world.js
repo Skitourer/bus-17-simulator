@@ -2028,6 +2028,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
         settings.stadium,
         settings.gates,
         settings.halls,
+        settings.shells,
         settings.churches,
         settings.mansions,
       )

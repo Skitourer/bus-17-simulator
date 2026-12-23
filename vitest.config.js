@@ -93,6 +93,7 @@ export default defineConfig({
         'src/hd2d/walkView.js',
         'src/hd2d/walkRules.js',
         'src/hd2d/landmarkWalls.js',
+        'src/hd2d/shellGeometry.js',
         'src/common/gamepad.js',
         'src/common/touch.js',
         'src/hd2d/tilt.js',

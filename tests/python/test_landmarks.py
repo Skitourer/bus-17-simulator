@@ -16,6 +16,7 @@ from landmarks import (
     MANSIONS,
     PARTS,
     ROAD_CLEARANCE,
+    SHELLS,
     SITES,
     STADIUM_SECTIONS,
     STADIUMS,
@@ -51,6 +52,8 @@ from landmarks import (
     ray_exit,
     roof_top,
     sections,
+    shell_rim,
+    shells,
     stadiums,
 )
 from shapely import LineString, Polygon
@@ -269,6 +272,32 @@ def test_halls_start_on_a_gable_and_keep_clear_of_roads_and_tracks() -> None:
         halls([way(hall.osm[1], rect)], flat, track)
     far = LineString([(-20.0, 30.0), (50.0, 30.0)]).buffer(1.0)
     assert len(halls([way(hall.osm[1], rect)], flat, far)) == 1
+
+
+def test_a_shell_rim_runs_through_its_tip_whatever_the_turn_of_the_outline() -> None:
+    nodes = [1, 2, 3, 4, 5, 6, 1]
+    assert shell_rim('Shell', nodes, 1, 2, 4) == [1, 2, 3, 4]
+    assert shell_rim('Shell', nodes, 1, 5, 4) == [1, 6, 5, 4]
+    with pytest.raises(ValueError, match='not between'):
+        shell_rim('Shell', nodes, 1, 9, 4)
+
+
+def test_a_shell_roof_has_its_arms_between_its_supports_and_keeps_off_the_roads() -> None:
+    shell = SHELLS[0]
+    # a fictitious square, a tip at each corner, a support in the middle of each side
+    points = [(-50, 0), (-50, 50), (0, 50), (50, 50), (50, 0), (50, -50), (0, -50), (-50, -50), (-50, 0)]
+    around = [n for k in range(4) for n in (shell.supports[k], shell.arms[k].tip)]
+    outline = way(shell.osm[1], [(x / 1000, y / 1000) for x, y in points])
+    outline['nodes'] = [*around, around[0]]
+    (found,) = shells([outline], flat)
+    assert found['centre'] == [0, 0] and found['ridge'] == max(a.ridge for a in shell.arms)
+    first = found['arms'][0]
+    assert first['tip'] == 1 and first['rim'] == [[-50, 0], [-50, 50], [0, 50]]
+    assert [a['ridge'] for a in found['arms']] == [a.ridge for a in shell.arms]
+    street = LineString([(-60.0, -51.0), (60.0, -51.0)]).buffer(1.0)
+    with pytest.raises(ValueError, match='track'):
+        shells([outline], flat, street)
+    assert len(shells([outline], flat, LineString([(-90.0, -90.0), (90.0, -90.0)]))) == 1
 
 
 def test_a_church_frame_runs_from_the_apse_to_the_facade() -> None:

@@ -9,6 +9,7 @@
  */
 import { gatePassage } from './gate.js';
 import { postRings } from './monuments.js';
+import { shellFootprint } from './shellGeometry.js';
 
 /** @typedef {import('./landmarks.js').LandmarksData} LandmarksData */
 
@@ -76,6 +77,7 @@ function outlines(data, p) {
       ...(s.annexes ?? []).map((a) => a.ring),
     ]),
     ...(data.halls ?? []).flatMap((h) => [h.ring, ...h.annexes.map((a) => a.ring)]),
+    ...(data.shells ?? []).flatMap(shellFootprint),
     ...(data.churches ?? []).flatMap((c) => [
       c.outline,
       ...(c.tower ? [c.tower.ring] : []),
