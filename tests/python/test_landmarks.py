@@ -47,6 +47,7 @@ from landmarks import (
     churches,
     clear_of_road,
     composites,
+    fins_octagon,
     flight,
     four_corners,
     gates,
@@ -995,3 +996,14 @@ def test_composed_facades_rise_to_the_eaves_of_their_wing_and_carry_a_porch() ->
     assert [p[0] for p in porch['pillars']] == [[2.0, -2.0], [4.75, -2.0], [7.5, -2.0]]
     # the wall of the house over the terrace
     assert any({p[0] for p in q} == {10.0} and {p[2] for p in q} == {5.0, 9.0} for q in found['closing'])
+
+
+def test_the_glazed_pavilion_keeps_eight_sides_at_every_level():
+    eaves = Polygon(fins_octagon(0.0))
+    for inset in (0.6, 1.9, 2.2):
+        ring = fins_octagon(inset)
+        assert len(set(ring)) == 8
+        assert Polygon(ring).is_valid
+        # every side moves in by the same width, so the levels stay parallel
+        assert Polygon(ring).exterior.distance(eaves.exterior) == pytest.approx(inset, abs=0.01)
+        assert Polygon(ring).symmetric_difference(eaves.buffer(-inset, join_style='mitre')).area < 0.01
