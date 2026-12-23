@@ -108,6 +108,7 @@ function wrapAngle(a) {
  * @typedef {object} FleetBus
  * @property {number} dir direction index @property {number} dep departure (s since midnight)
  * @property {number} s front door position along its route (m) @property {number} v speed (m/s)
+ * @property {number} acceleration in the last step (m/s²)
  * @property {boolean} dwelling
  * @property {number} stop index of the stop it stands at, else of the next one it serves
  * @property {number} stood how long it has stood at that stop (s)
@@ -298,12 +299,25 @@ export class Fleet {
         if (!previous && (onPlayer || this.signals?.appear?.(dir, key, s + setback) === false)) continue;
         let v = previous ? previous.v : this.appearSpeed(direction, dir, key, target, blockers, dt);
         if (previous && dt > 0) v = (s - previous.s) / dt;
+        const acceleration = previous && dt > 0 ? (v - previous.v) / dt : 0;
         // the doors open once it stands
         const dwelling = held || (target.dwelling && Math.abs(target.s - s) < 1 && v < this.p.doorSpeed);
         const braking = v < this.p.brakeSpeed || (previous !== undefined && v < previous.v - 1e-6);
         const stood = dwelling ? (previous?.stop === target.stop ? previous.stood + dt : 0) : 0;
         const place = { x: pos.x, y: pos.y, z: pos.z, h: pos.h };
-        next.set(key, { dir, dep, s, v, dwelling, stop: target.stop, stood, yielding, braking, ...place });
+        next.set(key, {
+          acceleration,
+          dir,
+          dep,
+          s,
+          v,
+          dwelling,
+          stop: target.stop,
+          stood,
+          yielding,
+          braking,
+          ...place,
+        });
         blockers.push({ back: s + setback - this.bus.bodyLength, v });
       }
     });

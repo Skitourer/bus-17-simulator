@@ -223,6 +223,7 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
   pendant `fleet.lateDwellTime`.
 - On peut monter dans n'importe quel bus ou tram, de n'importe quelle ligne, partout sur la carte : les
   lignes de bus roulent autour du piéton (`walk.lines`) et le suivent, toutes les lignes de tram roulent.
+- À bord, le passager entend le moteur et les portes comme quand on conduit ce bus ou ce tram.
 - Voyager comme passager : un bus ou un tram à l'arrêt attend jusqu'à `ride.holdTime` le piéton à l'une
   de ses portes ; « Monter » (Espace, A de la manette, le gros bouton sur téléphone) le fait monter. À bord,
   la caméra reste derrière le véhicule, le pupitre montre son prochain arrêt, la distance, l'heure et

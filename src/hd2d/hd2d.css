@@ -1361,12 +1361,24 @@ body.compact #debug {
 body.compact #debug > :not(#debugInfo) {
   display: none;
 }
-body.compact .toasts {
-  top: 30%;
+/* the messages in the left column, under the panel of the next stop (placeMessages in main.js): in the middle
+   of the screen they hid the road ahead (asked by the owner) */
+body.compact .toasts,
+body.compact .offroute {
+  left: calc(var(--messages-x, 10px) / var(--hud-scale, 1));
   right: auto;
-  left: 50%;
-  align-items: center;
-  transform: translateX(-50%);
+  transform: none;
+}
+body.compact .toasts {
+  top: calc(var(--messages-y, 76px) / var(--hud-scale, 1));
+  max-width: 420px;
+  align-items: flex-start;
+}
+body.compact .toast {
+  text-align: left;
+}
+body.compact .offroute {
+  top: calc(var(--off-route-y, 76px) / var(--hud-scale, 1));
 }
 
 /* a phone held upright: the game is played in landscape */
