@@ -1121,6 +1121,7 @@ async function load() {
       line: first.line,
       streets,
       landmarks,
+      roads,
     },
     // a pedestrian has no route: no guidance strip, and no building is left out of its collisions (#205)
     drivers.map((one) => one.track),

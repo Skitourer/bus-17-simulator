@@ -49,7 +49,7 @@ describe('game.json', () => {
     // not tunable: layout of the facade texture, calendar and astronomical constants (#55), golden ratio,
     // render layer ids, codes of the data files, pixel size of the wall patterns, size of the standard gamepad
     // layout, the half-travel that counts as a press and the mark of an unbound button, the four views of a
-    // split screen (#51), gravity
+    // split screen (#51), gravity, sides of the polygon standing for a round tower in the collisions
     const allowed = [
       'GRAVITY',
       'CABIN_BOXES',
@@ -68,6 +68,7 @@ describe('game.json', () => {
       'INTERIOR_LAYER',
       'GABLED_ROOF',
       'PATTERN',
+      'ROUND_SIDES',
     ];
     const found = SOURCES.flatMap(({ text }) => [...text.matchAll(constant)].map((m) => m[1]));
     expect(found.filter((name) => !allowed.includes(name))).toEqual([]);
