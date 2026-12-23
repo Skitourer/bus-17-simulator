@@ -10,10 +10,13 @@
  * paired columns standing out of it, its inscribed panel, arms, urns, clock and cornice on consoles; the
  * style "classical" draws render walls with two tiers of windows, and a facade of two storeys: an order of
  * pilasters across the whole front with its steps, door, inscription and niches, then the upper storey with
- * its clock and pediment between two scrolls, standing over the hipped roof.
+ * its clock and pediment between two scrolls, standing over the hipped roof. The style "aisled" is drawn in
+ * aisledChurch.js.
  */
 import * as THREE from 'three';
 import { archedOpening, ashlar, canvasOf, clockOn, lambert, runningLengths, textured } from './drawing.js';
+import { aisledChurch } from './aisledChurch.js';
+import { crossOn, frameOf, prism, quoins, stepsMesh } from './churchParts.js';
 import { insideRings } from './ground.js';
 
 /** @typedef {import('./ground.js').Ground} Ground */
@@ -22,7 +25,7 @@ import { insideRings } from './ground.js';
 /**
  * @typedef {object} ChurchData
  * @property {string} name @property {number[][]} outline [x, y] (m) @property {number} eave top of the walls (m)
- * @property {'basilica' | 'chapel' | 'classical'} [style] drawings of the walls and the facade (default basilica)
+ * @property {'basilica' | 'chapel' | 'classical' | 'aisled'} [style] drawings of the walls and the facade (default basilica)
  * @property {'gabled' | 'hipped'} [roof] of the nave (default gabled)
  * @property {number} ridge of the nave (m)
  * @property {number[][]} nave four corners, the facade from corner 0 to 1
@@ -31,6 +34,7 @@ import { insideRings } from './ground.js';
  * @property {{ring: number[][], shaft: number, belfry: number, spire: number, roof?: 'pyramid' | 'dome'} | null} [tower]
  * @property {{ring: number[][], plinths: number[][][], columns: number[][]} | null} [portal] standing out of
  *   the facade: the entablature over `ring` (its front from corner 0 to 1), two columns on each plinth
+ * @property {{ring: number[][]}[]} [aisles] the low parts of an aisled church, the top of their walls [x, y, z]
  * @property {number[][] | null} [steps] four corners in front of the facade, their front from corner 0 to 1
  */
 
@@ -50,25 +54,8 @@ export function insideChurch(churches, x, y) {
  */
 export function buildChurches(ground, churches, p) {
   const group = new THREE.Group();
-  for (const c of churches) group.add(church(ground, c, p));
+  for (const c of churches) group.add((c.style === 'aisled' ? aisledChurch : church)(ground, c, p));
   return group;
-}
-
-/**
- * A rectangle of four corners as a frame: corner 0, the unit vector to corner 1 (`a`, length `wa`) and to
- * corner 3 (`b`, length `wb`).
- * @param {number[][]} r
- */
-function frameOf(r) {
-  const wa = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]),
-    wb = Math.hypot(r[3][0] - r[0][0], r[3][1] - r[0][1]);
-  return {
-    o: r[0],
-    a: [(r[1][0] - r[0][0]) / wa, (r[1][1] - r[0][1]) / wa],
-    b: [(r[3][0] - r[0][0]) / wb, (r[3][1] - r[0][1]) / wb],
-    wa,
-    wb,
-  };
 }
 
 /**
@@ -178,8 +165,8 @@ function church(ground, c, p) {
       facade.P.push(...on(nave, q.x, d, q.y));
       facade.U.push(q.x / nave.wa, (q.y - base) / (top - base));
     }
-  if (classical) crossOn(stone, on(nave, nave.wa / 2, d, top), p, nave);
-  else if (!chapel) crossOn(stone, on(nave, nave.wa / 2, 0, c.ridge), p, nave);
+  if (classical) crossOn(stone, on(nave, nave.wa / 2, d, top), p.crossHeight, nave);
+  else if (!chapel) crossOn(stone, on(nave, nave.wa / 2, 0, c.ridge), p.crossHeight, nave);
 
   const group = new THREE.Group();
   if (chapel) {
@@ -201,7 +188,14 @@ function church(ground, c, p) {
       lambert(roof, p.classicalRoofColor, true),
       lambert(upperStoreyMesh(nave, on, d, c.eave, p), p.classicalRenderColor, true),
     );
-    if (c.steps) group.add(lambert(stepsMesh(c.steps, v, base, p), p.classicalAshlarColor, true));
+    if (c.steps)
+      group.add(
+        lambert(
+          stepsMesh(c.steps, v, base, p.classicalSteps, p.classicalStepsHeight),
+          p.classicalAshlarColor,
+          true,
+        ),
+      );
   } else
     group.add(
       textured(walls, bayDrawing(c.eave - base, -base, p), true),
@@ -276,7 +270,7 @@ function tower(t, classical, on, stone, base, p) {
     const eaves = ring(1, t.belfry);
     for (let k = 0; k < 4; k++) spire.push(...eaves[k], ...eaves[(k + 1) % 4], ...tip);
   }
-  crossOn(stone, tip, p, f);
+  crossOn(stone, tip, p.crossHeight, f);
   return classical
     ? [
         textured(shaft, classicalShaftDrawing(f.wa, t.shaft - base, p)),
@@ -291,31 +285,6 @@ function tower(t, classical, on, stone, base, p) {
         textured(belfry, belfryDrawing(f.wa, t.belfry - t.shaft, p.belfryColor, p.belfryOpenings, p)),
         lambert(spire, p.spireColor, true),
       ];
-}
-
-/**
- * Upright prism over a ring, from z0 to z1: its sides and its top.
- * @param {number[]} P @param {number[][]} ring @param {number} z0 @param {number} z1
- * @param {(x: number, y: number, z: number) => number[]} v
- */
-export function prism(P, ring, z0, z1, v) {
-  for (const [k, [x0, y0]] of ring.entries()) {
-    const [x1, y1] = ring[(k + 1) % ring.length];
-    P.push(
-      ...v(x0, y0, z0),
-      ...v(x1, y1, z0),
-      ...v(x1, y1, z1),
-      ...v(x0, y0, z0),
-      ...v(x1, y1, z1),
-      ...v(x0, y0, z1),
-    );
-  }
-  for (let k = 1; k + 1 < ring.length; k++)
-    P.push(
-      ...v(ring[0][0], ring[0][1], z1),
-      ...v(ring[k][0], ring[k][1], z1),
-      ...v(ring[k + 1][0], ring[k + 1][1], z1),
-    );
 }
 
 /**
@@ -338,44 +307,6 @@ function portalMesh(portal, v, base, p) {
   }
   prism(P, portal.ring, p.chapelColumnTop, p.chapelEntablatureTop, v);
   return P;
-}
-
-/**
- * A cross standing on `c` (Three.js frame), in the plane of the side a of a frame.
- * @param {number[]} P @param {number[]} c @param {ChurchSettings} p @param {ReturnType<typeof frameOf>} f
- */
-function crossOn(P, c, p, f) {
-  const h = p.crossHeight,
-    w = h / 10;
-  /** @param {number} s0 @param {number} s1 @param {number} z0 @param {number} z1 */
-  const bar = (s0, s1, z0, z1) => {
-    const x0 = c[0] + f.a[0] * s0,
-      z_0 = c[2] - f.a[1] * s0,
-      x1 = c[0] + f.a[0] * s1,
-      z_1 = c[2] - f.a[1] * s1;
-    P.push(
-      x0,
-      c[1] + z0,
-      z_0,
-      x1,
-      c[1] + z0,
-      z_1,
-      x1,
-      c[1] + z1,
-      z_1,
-      x0,
-      c[1] + z0,
-      z_0,
-      x1,
-      c[1] + z1,
-      z_1,
-      x0,
-      c[1] + z1,
-      z_0,
-    );
-  };
-  bar(-w, w, 0, h);
-  bar(-h / 3, h / 3, h * 0.6, h * 0.6 + 2 * w);
 }
 
 /**
@@ -532,20 +463,6 @@ function shaftDrawing(width, height, foot, p) {
   g.arc(width / 2, clock, p.clockRadius, 0, 2 * Math.PI);
   g.fill();
   return c;
-}
-
-/**
- * Quoins up both edges x0 (to its right) and x1 (to its left) from y0 to y1, long and short in turn, in the
- * current fill.
- * @param {CanvasRenderingContext2D} g @param {number} x0 @param {number} x1 @param {number} y0 @param {number} y1
- * @param {number} course height of a quoin @param {ChurchSettings} p
- */
-function quoins(g, x0, x1, y0, y1, course, p) {
-  for (let y = y0, k = 0; y < y1; y += course, k++) {
-    const w = k % 2 ? p.quoin : p.quoin * 2;
-    g.fillRect(x0, y, w, course - p.texel);
-    g.fillRect(x1 - w, y, w, course - p.texel);
-  }
 }
 
 /**
@@ -723,34 +640,6 @@ function upperStoreyMesh(nave, on, d, eave, p) {
   const shape = top.map(([s, z]) => new THREE.Vector2(s, z));
   for (const t of THREE.ShapeUtils.triangulateShape(shape, []))
     for (const i of t) P.push(...on(nave, top[i][0], back, top[i][1]));
-  return P;
-}
-
-/**
- * The steps in front of a classical facade: `classicalSteps` blocks, each one run shallower and one rise
- * higher than the one under it.
- * @param {number[][]} steps four corners, their front from corner 0 to 1
- * @param {(x: number, y: number, z: number) => number[]} v @param {number} base @param {ChurchSettings} p
- */
-function stepsMesh(steps, v, base, p) {
-  /** @type {number[]} */ const P = [];
-  const f = frameOf(steps);
-  const n = p.classicalSteps,
-    run = f.wb / n;
-  const at = (/** @type {number} */ s, /** @type {number} */ w) => [
-    f.o[0] + f.a[0] * s + f.b[0] * w,
-    f.o[1] + f.a[1] * s + f.b[1] * w,
-  ];
-  for (let k = 0; k < n; k++) {
-    const w = k * run;
-    prism(
-      P,
-      [at(0, w), at(f.wa, w), at(f.wa, f.wb), at(0, f.wb)],
-      base,
-      (p.classicalStepsHeight * (k + 1)) / n,
-      v,
-    );
-  }
   return P;
 }
 

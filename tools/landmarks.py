@@ -627,6 +627,18 @@ class Portal:
 
 
 @dataclass(frozen=True)
+class Aisle:
+    """A low part of a church along its nave, on the outline over `t`, from its low wall at u `low_u` to the
+    wall it leans on at `high_u`: its lean-to roof rises from `eave` to `top` between them (m)."""
+
+    t: tuple[float, float]
+    low_u: float
+    high_u: float
+    eave: float
+    top: float
+
+
+@dataclass(frozen=True)
 class Church:
     """A church drawn by hand, its parts placed in the frame of its outline: `t` along the long axis from the
     apse to the facade, `u` across to the right, from the left edge seen from the apse (m). The walls rise
@@ -636,7 +648,8 @@ class Church:
     apse roof rises to `apse_top`: at the start of the transept, or up a hipped nave to the height it reaches
     there. `style` names the drawings of the walls and the facade: "basilica" (rubble stone, a rose window),
     "chapel" (render over an ashlar base, a portal with columns and a clock) or "classical" (an order of
-    pilasters across the whole front, an upper storey with a clock and a pediment between two scrolls).
+    pilasters across the whole front, an upper storey with a clock and a pediment between two scrolls) or
+    "aisled" (aisledChurch.js: the nave and its apse rise to the eaves over the low `aisles`).
     With `front_t`, the walls stop at that t: the OSM outline ends on pilasters drawn on the facade; `steps`
     (width, depth) stand in front of the facade on its axis."""
 
@@ -660,6 +673,7 @@ class Church:
     tower_roof: str = 'pyramid'  # or "dome"
     front_t: float | None = None
     steps: tuple[float, float] | None = None
+    aisles: tuple[Aisle, ...] = ()
 
 
 # The Basilique Saint-Joseph, consecrated in 1924 (Wikipédia FR, Basilique Saint-Joseph de Grenoble): 55 m
@@ -737,7 +751,41 @@ SAINT_LOUIS = Church(
     front_t=40.1,
     steps=(8.0, 3.0),
 )
-CHURCHES = (BASILIQUE_SAINT_JOSEPH, SAINTE_MARIE_D_EN_BAS, SAINT_LOUIS)
+# The Église Saint-Ferjus of La Tronche, of 1845 (Wikimedia Commons,
+# File:Eglise_Saint_Ferjus_-_La_Tronche.JPG, Milky 2011, CC0). In the frame of its OSM outline (way
+# 150136786): the front of the nave 0.8 m out of those of the aisles, the round apse at the other end (t 3
+# to 7.9), a chapel and the sacristies along both aisles. The heights are measured on that photo, its camera
+# (26 mm lens) solved by least squares on the corners of the OSM outline, 21 m from the facade: the eaves of
+# the nave 13 m, its pediment 15.9 m, the foot of the belfry 15.6 m, the eaves of the tower 20.4 m, within
+# about 0.4 m. The one BD TOPO block says 10.4 m, between the aisles and the nave. The tower stands beside
+# the start of the apse, seen on the IGN aerial view with the lean-to roofs of the aisles and of the
+# annexes; their heights, and those of the side windows, are estimated. The plan-relief of Grenoble of 1848
+# shows the same volumes (File:Eglise_St_Ferjus_sur_plan-relief_de_Grenoble_(1848).JPG).
+SAINT_FERJUS = Church(
+    'Église Saint-Ferjus',
+    ('way', 150136786),
+    157.0,
+    13.0,
+    15.8,
+    (7.9, 34.7),
+    (9.6, 18.5),
+    apse_top=15.8,
+    tower_t=(7.7, 12.4),
+    tower_u=(18.1, 22.7),
+    shaft=15.6,
+    belfry=20.4,
+    spire=22.2,
+    style='aisled',
+    steps=(6.3, 1.6),
+    aisles=(
+        Aisle((19.7, 33.9), 5.6, 9.6, 6.0, 8.0),
+        Aisle((2.9, 19.7), 0.0, 9.6, 3.6, 8.0),
+        Aisle((19.6, 33.9), 22.0, 18.5, 6.0, 8.0),
+        Aisle((12.4, 19.6), 22.3, 18.5, 6.0, 8.0),
+        Aisle((0.0, 19.6), 27.7, 22.3, 3.3, 5.5),
+    ),
+)
+CHURCHES = (BASILIQUE_SAINT_JOSEPH, SAINTE_MARIE_D_EN_BAS, SAINT_LOUIS, SAINT_FERJUS)
 
 
 def church_frame(outline: Polygon, heading: float) -> tuple[Point, Point, Point]:
@@ -783,6 +831,10 @@ def apse_of(
     that height."""
     start = church.transept_t[0] if church.transept_t is not None else church.nave_t[0]
     before = Polygon([at(-1, -1), at(start, -1), at(start, width + 1), at(-1, width + 1)])
+    if church.aisles:
+        # between the annexes that stand beside it
+        u0, u1 = church.nave_u
+        before = Polygon([at(-1, u0), at(start, u0), at(start, u1), at(-1, u1)])
     piece = outline.intersection(before)
     # a wall running along the cut leaves slivers beside the apse
     pieces = list(piece.geoms) if isinstance(piece, MultiPolygon) else [piece]
@@ -796,11 +848,28 @@ def apse_of(
     return {'ring': ring, 'apex': at(apex_t, middle), 'top': church.apse_top}
 
 
+def aisle_ring(
+    aisle: Aisle, outline: Polygon, frame: tuple[Point, Point, Point], name: str
+) -> list[list[float]]:
+    """The top of the walls of a low part of a church, [x, y, z] each, up its lean-to roof."""
+    (ox, oy), along, across = frame
+    corners = [(t, u) for t in aisle.t for u in (aisle.low_u, aisle.high_u)]
+    a, b, c, d = [(ox + along[0] * t + across[0] * u, oy + along[1] * t + across[1] * u) for t, u in corners]
+    ring = ring_of(outline.intersection(Polygon([a, b, d, c])).simplify(0.2), f'{name}: an aisle')
+
+    def height(x: float, y: float) -> float:
+        u = (x - ox) * across[0] + (y - oy) * across[1]
+        share = (u - aisle.low_u) / (aisle.high_u - aisle.low_u)
+        return round(aisle.eave + (aisle.top - aisle.eave) * min(1.0, max(0.0, share)), 2)
+
+    return [[x, y, height(x, y)] for x, y in ring]
+
+
 def church_record(church: Church, element: dict[str, Any], to_xy: Projection) -> dict[str, Any]:
     """The church document: {name, style, roof, outline, eave, ridge, nave (four corners, the facade from
     corner 0 to 1), transept (its gables from corner 0 to 1 and 2 to 3), apse: {ring, apex, top}, tower:
     {ring, shaft, belfry, spire, roof}, portal: {ring, plinths, columns}, steps (four corners, the front
-    from corner 0 to 1)}; a part the church lacks is None."""
+    from corner 0 to 1), aisles: [{ring}] of an aisled church}; another part the church lacks is None."""
     outline = Polygon(geometry(element, to_xy))
     origin, along, across = church_frame(outline, church.facade_heading)
 
@@ -852,6 +921,9 @@ def church_record(church: Church, element: dict[str, Any], to_xy: Projection) ->
     if wall is not None:
         behind = Polygon([at(-1, -1), at(wall, -1), at(wall, width + 1), at(-1, width + 1)])
         record['outline'] = ring_of(outline.intersection(behind).simplify(0.05), f'{church.name}: the walls')
+    if church.aisles:
+        frame = (origin, along, across)
+        record['aisles'] = [{'ring': aisle_ring(a, outline, frame, church.name)} for a in church.aisles]
     if church.steps is not None:
         steps_width, depth = church.steps
         front = church.nave_t[1]
