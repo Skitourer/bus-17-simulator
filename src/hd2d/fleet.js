@@ -108,6 +108,7 @@ function wrapAngle(a) {
  * @typedef {object} FleetBus
  * @property {number} dir direction index @property {number} dep departure (s since midnight)
  * @property {number} s front door position along its route (m) @property {number} v speed (m/s)
+ * @property {number} acceleration in the last step (m/s²)
  * @property {boolean} dwelling
  * @property {number} stop index of the stop it stands at, else of the next one it serves
  * @property {number} stood how long it has stood at that stop (s)
@@ -143,9 +144,6 @@ export class Fleet {
    */
   constructor(directions, params, bus, own, signals = null) {
     this.directions = directions;
-    for (const direction of directions)
-      if (direction.limits)
-        direction.envelope = brakingEnvelope(direction.limits, direction.track.step, bus.motion.braking);
     this.signals = signals;
     this.p = params;
     this.bus = bus;
@@ -165,6 +163,32 @@ export class Fleet {
      * @type {Map<string, number>}
      */
     this.holds = new Map();
+    /** finds the tram crossings of a route, set by crossTracks @type {((direction: FleetDirection) => number[]) | null} */
+    this.crossingZones = null;
+    for (const direction of directions) this.prepare(direction);
+  }
+
+  /**
+   * Prepare a direction: where it slows down for its speed limits, and where it crosses the tram tracks once
+   * they are known.
+   * @param {FleetDirection} direction
+   */
+  prepare(direction) {
+    if (direction.limits)
+      direction.envelope = brakingEnvelope(direction.limits, direction.track.step, this.bus.motion.braking);
+    if (this.crossingZones) direction.trackZones = this.crossingZones(direction);
+  }
+
+  /**
+   * Add a direction while the game runs, prepared before: its services appear where the timetable puts them.
+   * The directions keep their index, which is in the keys of the services.
+   * @param {FleetDirection} direction
+   */
+  add(direction) {
+    this.directions.push(direction);
+    // the players are looked for again along every route
+    this.hints = [];
+    this.farFrom = [];
   }
 
   /**
@@ -189,8 +213,8 @@ export class Fleet {
     const ground = trackEdges
       .filter((e) => e[3] === 0)
       .map((e) => Float64Array.from(e.slice(4), (v) => v / 10));
-    for (const direction of this.directions)
-      direction.trackZones = routeCrossingZones(direction.track, ground, (i) => direction.ground?.[i] !== 0, {
+    this.crossingZones = (direction) =>
+      routeCrossingZones(direction.track, ground, (i) => direction.ground?.[i] !== 0, {
         // a bus body this close to the axis of a track overlaps a tram on it
         reach: tramWidth / 2 + this.bus.bodyWidth / 2 + crossings.trackMargin,
         sample: crossings.trackSample,
@@ -198,6 +222,7 @@ export class Fleet {
         // a bus cannot wait between two tracks closer than its length
         merge: this.bus.bodyLength + this.p.gap,
       });
+    for (const direction of this.directions) direction.trackZones = this.crossingZones(direction);
   }
 
   /** @returns {FleetBus[]} */
@@ -274,12 +299,25 @@ export class Fleet {
         if (!previous && (onPlayer || this.signals?.appear?.(dir, key, s + setback) === false)) continue;
         let v = previous ? previous.v : this.appearSpeed(direction, dir, key, target, blockers, dt);
         if (previous && dt > 0) v = (s - previous.s) / dt;
+        const acceleration = previous && dt > 0 ? (v - previous.v) / dt : 0;
         // the doors open once it stands
         const dwelling = held || (target.dwelling && Math.abs(target.s - s) < 1 && v < this.p.doorSpeed);
         const braking = v < this.p.brakeSpeed || (previous !== undefined && v < previous.v - 1e-6);
         const stood = dwelling ? (previous?.stop === target.stop ? previous.stood + dt : 0) : 0;
         const place = { x: pos.x, y: pos.y, z: pos.z, h: pos.h };
-        next.set(key, { dir, dep, s, v, dwelling, stop: target.stop, stood, yielding, braking, ...place });
+        next.set(key, {
+          acceleration,
+          dir,
+          dep,
+          s,
+          v,
+          dwelling,
+          stop: target.stop,
+          stood,
+          yielding,
+          braking,
+          ...place,
+        });
         blockers.push({ back: s + setback - this.bus.bodyLength, v });
       }
     });

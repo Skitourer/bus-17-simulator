@@ -1,6 +1,6 @@
 # ADR 0022 : Le piéton, un genre de joueur qui marche librement et voyage dans la flotte
 
-_[English](0022-pedestrian-mode.md)_ · Statut : acceptée · Date : 2026-12-21 · Amendée : 2026-12-21 (la pull request de la marche : collisions, souris, départ ; l'arrêt de départ)
+_[English](0022-pedestrian-mode.md)_ · Statut : acceptée · Date : 2026-12-21 · Amendée : 2026-12-21 (la pull request de la marche : collisions, souris, départ ; l'arrêt de départ), 2026-12-23 (toutes les lignes)
 
 ## Contexte
 
@@ -31,6 +31,13 @@ derniers commentaires de #205.
 - Le voyage suit une clé de service « sens:départ », relue dans la flotte à chaque image ; le véhicule
   n'est jamais promu joueur, et le piéton n'est jamais donné à la flotte comme joueur (les bus feraient la
   queue derrière lui).
+- On peut monter dans n'importe quel bus ou tram, de n'importe quelle ligne, partout (propriétaire, amendé
+  le 2026-12-23). Toutes les lignes de tram roulent dès le départ (cinq lignes). Les lignes de bus ne
+  roulent comme de vraies flottes qu'autour du piéton (`src/hd2d/nearbyLines.js`, pur) : une ligne à moins
+  de `walk.lines.loadRadius` est chargée et calée sur les rues quelques millisecondes par image, puis roule
+  d'après son horaire ; au-delà de `walk.lines.dropRadius` elle dort (aucun départ à simuler) jusqu'à ce
+  qu'elle soit de nouveau proche, sauf la ligne empruntée. Les sens d'une flotte ne sont jamais
+  qu'ajoutés : les clés « sens:départ » ne changent donc jamais de signification.
 - Valeurs dans `game.json` (`walk`), chacune ajoutée par la pull request qui s'en sert la première.
 
 ## Conséquences
@@ -69,6 +76,11 @@ derniers commentaires de #205.
   traversée n'importe où, alors que le propriétaire veut les deux (#205).
 - Promouvoir le bus emprunté en joueur (le reprendre comme avec `takeOver.js`) : la flotte cesserait de
   le conduire selon son horaire, et le voyageur devrait le conduire.
+- Faire rouler tout le réseau autour du piéton : 29 Mo de fichiers de lignes et environ 200 tracés à caler
+  sur les rues avant le départ, et plusieurs fois plus de bus à déplacer à chaque pas, pour des véhicules
+  que personne ne voit.
+- Garder les lignes qui traversent les tuiles chargées autour de la ligne choisie, comme pour les
+  conducteurs : un piéton qui s'en éloigne arrive dans des rues dont les bus ne sont que sur la carte.
 - Un moteur physique pour les collisions : une dépendance pour un disque face à quelques tests de points.
 - Tourner au clavier (gauche et droite font tourner le piéton) : le propriétaire veut la visée à la souris
   avec des pas de côté.

@@ -1,6 +1,6 @@
 # ADR 0022: The pedestrian, a kind of player that walks freely and rides the fleet
 
-_[Français](0022-pedestrian-mode.fr.md)_ · Status: accepted · Date: 2026-12-21 · Amended: 2026-12-21 (the walking pull request: collisions, the mouse, the start; the start stop)
+_[Français](0022-pedestrian-mode.fr.md)_ · Status: accepted · Date: 2026-12-21 · Amended: 2026-12-21 (the walking pull request: collisions, the mouse, the start; the start stop), 2026-12-23 (any line)
 
 ## Context
 
@@ -27,6 +27,12 @@ of the timetable, ask for the stop and get off. The game only knows players that
 - Riding follows a service key "direction:departure", read again from the fleet every frame; the
   vehicle is never promoted to a player, and the walker is never given to the fleet as a player (buses
   would queue behind it).
+- Any bus or tram of any line can be boarded, anywhere (owner, amended 2026-12-23). Every tram line runs
+  from the start (five lines). The bus lines run as real fleets only around the pedestrian
+  (`src/hd2d/nearbyLines.js`, pure): a line within `walk.lines.loadRadius` is fetched and matched to the
+  streets a few milliseconds per frame, then runs from its timetable; beyond `walk.lines.dropRadius` it
+  sleeps (no departure to simulate) until it is near again, except the line ridden. The directions of a
+  fleet are only ever added, so the "direction:departure" keys never change meaning.
 - Values in `game.json` (`walk`), each added by the pull request that first uses it.
 
 ## Consequences
@@ -62,5 +68,10 @@ of the timetable, ask for the stop and get off. The game only knows players that
   crossing anywhere, while the owner wants both (#205).
 - Promoting the ridden bus to a player (taking it over as with `takeOver.js`): the fleet would stop
   driving it to its timetable, and the passenger would have to steer.
+- Running the whole network around the pedestrian: 29 MB of line files and the matching of some 200 routes
+  to the streets before the start, and several times more buses to move at every step, for vehicles nobody
+  can see.
+- Keeping the lines through the tiles loaded around the chosen line, as for the drivers: a pedestrian who
+  rides away from them reaches streets whose buses are only on the map.
 - A physics engine for the collisions: a dependency for a disc against a few point tests.
 - Keyboard turning (left and right turn the walker): the owner wants mouse look with strafing.

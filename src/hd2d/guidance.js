@@ -249,14 +249,19 @@ function transitionCost(a, b, lanes, outgoing, step, jumpCost) {
   return jumpCost;
 }
 
+/** @typedef {{index: SegmentIndex, outgoing: Map<number, number[]>}} LaneLookup lanes leaving each node */
+
+/** @type {WeakMap<GuidanceLane[], LaneLookup>} */
+const lookups = new WeakMap();
+
 /**
- * Lane matched to every point of the route (Viterbi over the candidates and an "off the roads" state), or
- * -1 where none is in reach.
- * @param {Track} track @param {GuidanceLane[]} lanes @param {GuidanceSettings} params
- * @returns {{lane: Int32Array, along: Float64Array}}
+ * The search structures of a set of lanes, made once: every route of a game is matched on the same road
+ * graph, and indexing the whole city took most of the time of a match.
+ * @param {GuidanceLane[]} lanes @returns {LaneLookup}
  */
-export function matchRoute(track, lanes, params) {
-  const index = new SegmentIndex(lanes);
+function lookupOf(lanes) {
+  let lookup = lookups.get(lanes);
+  if (lookup) return lookup;
   /** @type {Map<number, number[]>} */
   const outgoing = new Map();
   lanes.forEach((lane, id) => {
@@ -264,6 +269,37 @@ export function matchRoute(track, lanes, params) {
     if (list) list.push(id);
     else outgoing.set(lane.from, [id]);
   });
+  lookup = { index: new SegmentIndex(lanes), outgoing };
+  lookups.set(lanes, lookup);
+  return lookup;
+}
+
+/**
+ * The result of a computation made in steps, all its steps run at once.
+ * @template T @param {Iterator<void, T>} steps @returns {T}
+ */
+export function finish(steps) {
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/**
+ * Lane matched to every point of the route (Viterbi over the candidates and an "off the roads" state), or
+ * -1 where none is in reach.
+ * @param {Track} track @param {GuidanceLane[]} lanes @param {GuidanceSettings} params
+ */
+export function matchRoute(track, lanes, params) {
+  return finish(matchSteps(track, lanes, params));
+}
+
+/**
+ * `matchRoute` in steps of a hundred points, to spread it over the frames of a running game.
+ * @param {Track} track @param {GuidanceLane[]} lanes @param {GuidanceSettings} params
+ * @returns {Generator<void, {lane: Int32Array, along: Float64Array}>}
+ */
+function* matchSteps(track, lanes, params) {
+  const { index, outgoing } = lookupOf(lanes);
   // off the roads costs as much as a lane at the edge of the reach, so the nearest lane in reach wins
   const offCost = (params.snapReach / params.snapSpread) ** 2;
   const off = { lane: -1, along: 0, cost: offCost };
@@ -273,6 +309,7 @@ export function matchRoute(track, lanes, params) {
   const back = [];
   let total = new Float64Array(0);
   for (let i = 0; i < track.n; i++) {
+    if (i % 100 === 99) yield;
     const list = [...candidates(index, lanes, track.x[i], track.y[i], track.h[i], params), off];
     const next = new Float64Array(list.length);
     const from = new Int32Array(list.length);
@@ -322,7 +359,18 @@ export function matchRoute(track, lanes, params) {
  * @param {GuidanceSettings & {bodyWidth: number, kerbMargin: number}} params @returns {GuidanceLine}
  */
 export function guidanceLine(track, lanes, fallback, params) {
-  const { lane, along } = matchRoute(track, lanes, params);
+  return finish(guidanceSteps(track, lanes, fallback, params));
+}
+
+/**
+ * `guidanceLine` in short steps, for the lines that come near the pedestrian while the game runs (#205).
+ * @param {Track} track @param {GuidanceLane[]} lanes @param {Float64Array} fallback
+ * @param {GuidanceSettings & {bodyWidth: number, kerbMargin: number}} params
+ * @returns {Generator<void, GuidanceLine>}
+ */
+export function* guidanceSteps(track, lanes, fallback, params) {
+  const { lane, along } = yield* matchSteps(track, lanes, params);
+  yield;
   const rawX = new Float64Array(track.n),
     rawY = new Float64Array(track.n);
   const onRoad = new Uint8Array(track.n);
