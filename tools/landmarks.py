@@ -1205,12 +1205,14 @@ def composites(
 class Side:
     """A wall of a castle: the middles of its columns of windows, those of its dormers with their width, and
     those of its arched doors, all along it from its first corner seen from outside (m). `openings` are single
-    windows out of the columns: middle, sill, width, height, panes across, panes up."""
+    windows out of the columns: middle, sill, width, height, panes across, panes up; `clocks` its clock faces:
+    middle, height, radius."""
 
     windows: tuple[float, ...] = ()
     dormers: tuple[tuple[float, float], ...] = ()
     arches: tuple[float, ...] = ()
     openings: tuple[tuple[float, float, float, float, int, int], ...] = ()
+    clocks: tuple[tuple[float, float, float], ...] = ()
 
 
 BLIND = Side()
@@ -1259,12 +1261,14 @@ class CastleTower:
 @dataclass(frozen=True)
 class Terrace:
     """A solid with a flat or sloping top (a terrace, a flight of steps): its corners counterclockwise, the
-    height of its top at each, its sides and those that carry a balustrade."""
+    height of its top at each, its sides and those that carry a balustrade. A `gallery` is a covered walk: its
+    top is a roof and its first side an arcade under an open floor."""
 
     ring: tuple[Point, ...]
     tops: tuple[float, ...]
     rails: tuple[int, ...] = ()
     sides: tuple[tuple[int, Side], ...] = ()
+    gallery: bool = False
 
 
 @dataclass(frozen=True)
@@ -1280,13 +1284,25 @@ class Stack:
 
 
 @dataclass(frozen=True)
+class Belfry:
+    """A small open belfry on a roof: its middle, the radius of its posts, their foot and their head, and the
+    tip of its cap (m)."""
+
+    centre: Point
+    radius: float
+    foot: float
+    wall: float
+    top: float
+
+
+@dataclass(frozen=True)
 class Castle:
     """A castle drawn by hand as blocks, towers and terraces placed in the frame of the world (m); heights
     above the ground at `level`. `storeys` gives the drawing of its walls: the string course under each
     storey, the sill and the head of its windows, and their width; `shapes` the shape of these windows
-    ('plain', 'shutters', 'arch' or 'bay'). A plainer building of the same shapes takes a `look` ('cream',
-    'ochre', 'bays' or 'keep'), and may have no outline (`osm` None). The buildings of the data whose centre
-    lies in `cover` are left out too."""
+    ('plain', 'shutters', 'arch', 'bay' or 'brick'). A plainer building of the same shapes takes a `look`
+    ('cream', 'ochre', 'bays', 'keep' or 'striped'), and may have no outline (`osm` None). The buildings of
+    the data whose centre lies in `cover` are left out too."""
 
     name: str
     osm: tuple[str, int] | None
@@ -1297,6 +1313,7 @@ class Castle:
     towers: tuple[CastleTower, ...] = ()
     terraces: tuple[Terrace, ...] = ()
     chimneys: tuple[Stack, ...] = ()
+    belfries: tuple[Belfry, ...] = ()
     shapes: tuple[str, ...] = ()
     look: str = ''
     cover: tuple[Point, ...] = ()
@@ -1742,19 +1759,213 @@ TOUR_DE_L_ISLE = Castle(
     chimneys=(Stack((-3878.4, -2031.6), (1.4, 0.9), 43.9, 18.0, 21.9),),
     look='keep',
 )
+# The Lycée Champollion (1887): two storeys along the street in the north, three in the entrance building
+# and in the south wings, under tiled roofs. Its outline is that of OpenStreetMap; its eaves, ridges,
+# galleries, belfries and chimneys are read on the IGN LiDAR HD (Licence Ouverte 2.0), above 213 m; its
+# storeys, its frieze and its clocks are measured on photos of the entrance, of the clock tower and of the
+# court (Wikimedia Commons). The number of windows of the other walls is estimated from the same spacing.
+STREET = (0.9965, 0.0833)  # along the street in the north, to the east
+STREET_IN = (0.0833, -0.9965)  # away from it
+WINDOW_PITCH = 3.6  # m
+
+
+def spread(length: float, pitch: float = WINDOW_PITCH) -> Side:
+    """Columns of windows spread evenly along a wall."""
+    count = max(1, round(length / pitch))
+    return Side(tuple(round((k + 0.5) * length / count, 2) for k in range(count)))
+
+
+def school_wing(
+    start: Point,
+    end: Point,
+    depth: float,
+    heights: tuple[float, float],
+    hips: tuple[float, float] = (0.0, 0.0),
+    shift: float = 0.0,
+    before: float = 0.0,
+) -> CastleBlock:
+    """A wing whose first wall runs from `start` to `end`, the building on its left; it starts `before`
+    metres earlier, in the wing it joins."""
+    length = math.dist(start, end)
+    along = ((end[0] - start[0]) / length, (end[1] - start[1]) / length)
+    corner = (start[0] - along[0] * before, start[1] - along[1] * before)
+    length += before
+    front, side = spread(length), spread(depth)
+    return CastleBlock(
+        oblong(corner, along, length, depth),
+        *heights,
+        hips,
+        (front, side if hips[0] else BLIND, front, side if hips[1] else BLIND),
+        shift,
+    )
+
+
+def walk(start: Point, end: Point, depth: float, low: float, high: float) -> Terrace:
+    """A gallery whose arcade runs from `start` to `end`, the building on its left."""
+    length = math.dist(start, end)
+    along = ((end[0] - start[0]) / length, (end[1] - start[1]) / length)
+    return Terrace(oblong(start, along, length, depth), (low, low, high, high), gallery=True)
+
+
+def flat_walk(start: Point, end: Point) -> Terrace:
+    """A covered walk under a flat roof, 3 m deep, whose outer wall runs from `start` to `end`."""
+    length = math.dist(start, end)
+    along = ((end[0] - start[0]) / length, (end[1] - start[1]) / length)
+    return Terrace(oblong(start, along, length, 3.0), (13.8,) * 4, sides=((0, spread(length)),))
+
+
+def street_point(east: float, inward: float) -> Point:
+    """A point from the north-west corner of the entrance building, along the street and away from it (m)."""
+    return (
+        -4389.6 + STREET[0] * east + STREET_IN[0] * inward,
+        -2851.0 + STREET[1] * east + STREET_IN[1] * inward,
+    )
+
+
+def pavilion(east: float) -> CastleBlock:
+    """One of the two pavilions on either side of the entrance."""
+    side = Side((3.0, 8.0))
+    return CastleBlock(
+        oblong(street_point(east, 0.0), STREET_IN, 10.8, 8.2),
+        16.9,
+        19.5,
+        (4.1, 4.1),
+        (side, Side((2.4, 5.8)), side, Side((2.4, 5.8))),
+    )
+
+
+def entrance_part(east: float, length: float, heights: tuple[float, float], front: Side) -> CastleBlock:
+    """A part of the entrance building, from `east` to the west; the middle one rises to carry the clock."""
+    ring = oblong(street_point(east, 2.2), (-STREET[0], -STREET[1]), length, 8.6)
+    return CastleBlock(ring, *heights, sides=(front, BLIND, spread(length), BLIND))
+
+
+SOUTH = (14.7, 16.9)  # m, eaves and ridge of the south wings
+NORTH = (11.4, 13.5)  # and of the north ones, beside their gallery
+LOW = (9.4, 11.5)  # and of those around the small court, in the east
+LYCEE_CHAMPOLLION = Castle(
+    'Lycée Champollion',
+    None,
+    (-4350.0, -2935.0),
+    ((0.7, 1.1, 4.3, 1.25), (5.5, 5.9, 9.0, 1.25), (10.3, 10.9, 12.9, 1.1), (14.0, 14.4, 16.0, 1.0)),
+    blocks=(
+        # along the street: the west wing, the entrance between its pavilions, the east wings
+        school_wing((-4389.4, -2853.7), (-4462.4, -2859.8), 8.3, NORTH, (4.1, 0.0)),
+        pavilion(0.0),
+        pavilion(33.7),
+        entrance_part(33.7, 11.3, (14.1, 16.0), spread(11.3)),
+        entrance_part(22.4, 2.9, (15.3, 16.2), Side((1.45,), arches=(1.45,), clocks=((1.45, 14.3, 0.75),))),
+        entrance_part(19.5, 11.3, (14.1, 16.0), spread(11.3)),
+        school_wing((-4284.3, -2844.6), (-4347.5, -2850.2), 8.3, NORTH),
+        school_wing((-4255.7, -2839.7), (-4284.5, -2842.0), 8.4, LOW, shift=-0.9),
+        # the tower on the corner, with its clock over its door, then the wing along the avenue
+        CastleBlock(
+            oblong((-4249.3, -2844.4), (-0.806, 0.592), 7.9, 6.4),
+            14.2,
+            15.6,
+            (3.2, 3.2),
+            (
+                Side(
+                    arches=(3.95,),
+                    openings=(
+                        (1.3, 11.3, 0.4, 1.9, 1, 1),
+                        (6.6, 11.3, 0.4, 1.9, 1, 1),
+                        (3.95, 6.2, 1.6, 2.2, 2, 1),
+                    ),
+                    clocks=((3.95, 12.2, 0.95),),
+                ),
+                Side(openings=((1.3, 11.3, 0.4, 1.9, 1, 1), (5.1, 11.3, 0.4, 1.9, 1, 1))),
+                BLIND,
+                Side(openings=((1.3, 11.3, 0.4, 1.9, 1, 1), (5.1, 11.3, 0.4, 1.9, 1, 1))),
+            ),
+        ),
+        school_wing((-4195.8, -2912.8), (-4249.3, -2844.4), 8.5, LOW, (0.0, 4.2), -0.9),
+        # the wings between the courts of the north
+        school_wing((-4464.6, -2863.5), (-4429.2, -2938.6), 8.3, NORTH, (0.0, 4.1)),
+        school_wing((-4403.3, -2866.3), (-4377.7, -2917.8), 8.2, NORTH, before=6.0),
+        school_wing((-4343.7, -2861.1), (-4329.3, -2889.0), 8.0, NORTH, before=6.0),
+        school_wing((-4283.4, -2855.9), (-4278.1, -2866.5), 8.4, LOW, shift=-0.9, before=8.0),
+        # the two small pavilions on the west side of the first of them
+        school_wing((-4399.8, -2881.0), (-4395.9, -2888.8), 5.0, (11.4, 12.9), (3.0, 3.0)),
+        school_wing((-4390.1, -2900.0), (-4386.4, -2907.1), 5.0, (11.4, 12.9), (3.0, 3.0)),
+        # the south wings, from the west
+        school_wing((-4427.3, -2942.5), (-4395.1, -3009.8), 8.4, SOUTH, (4.2, 4.2), 0.6, 6.0),
+        school_wing((-4415.6, -2947.0), (-4373.9, -2925.6), 8.8, SOUTH, shift=0.6, before=4.0),
+        school_wing((-4373.9, -2925.6), (-4343.8, -2983.8), 8.6, SOUTH, (4.2, 4.2), 0.6, 13.0),
+        school_wing((-4366.2, -2921.3), (-4323.9, -2899.6), 8.0, (10.6, 13.1), shift=-0.6),
+        school_wing((-4357.1, -2916.6), (-4330.4, -2902.7), 11.0, (14.5, 16.7), (5.5, 5.5), 0.4),
+        school_wing((-4323.9, -2899.6), (-4293.8, -2957.9), 8.4, SOUTH, (4.2, 4.2), 0.6, 13.0),
+        school_wing((-4316.3, -2895.5), (-4273.9, -2874.2), 8.5, SOUTH, shift=0.6, before=4.0),
+        school_wing((-4273.9, -2874.2), (-4243.9, -2932.2), 7.9, SOUTH, (4.0, 4.0), 0.6, 13.0),
+    ),
+    terraces=(
+        # the covered walks along the courts of the north
+        walk(street_point(-60.0, 15.4), street_point(105.0, 15.4), 4.3, 9.1, 11.3),
+        walk((-4416.6, -2937.4), (-4448.5, -2870.2), 4.0, 9.1, 11.3),
+        walk((-4366.5, -2912.6), (-4391.4, -2865.3), 4.2, 9.1, 11.3),
+        walk((-4317.5, -2887.0), (-4331.5, -2860.2), 4.0, 9.1, 11.3),
+        # and those of the south-west court, as high as the wings
+        flat_walk((-4385.0, -3004.6), (-4414.2, -2943.0)),
+        flat_walk((-4414.2, -2949.7), (-4374.4, -2929.2)),
+        flat_walk((-4374.7, -2930.0), (-4346.5, -2985.2)),
+    ),
+    chimneys=tuple(
+        Stack(at, (1.0, 0.7), heading, foot, top)
+        for heading, foot, top, places in (
+            (5.0, 15.0, 20.4, (street_point(0.6, 3.2), street_point(7.6, 3.2))),
+            (5.0, 15.0, 20.4, (street_point(34.3, 3.2), street_point(41.3, 3.2))),
+            (5.0, 13.0, 18.0, (street_point(15.3, 4.7), street_point(26.3, 4.7))),
+            (5.0, 9.0, 13.6, ((-4276.0, -2843.6), (-4272.0, -2843.4), (-4265.5, -2842.8))),
+            (
+                27.0,
+                14.0,
+                18.6,
+                (
+                    (-4421.0, -2949.0),
+                    (-4399.3, -2993.8),
+                    (-4364.6, -2932.0),
+                    (-4352.0, -2957.0),
+                    (-4357.0, -2907.0),
+                    (-4343.0, -2899.0),
+                    (-4354.5, -2912.0),
+                    (-4336.0, -2902.0),
+                    (-4315.0, -2911.0),
+                    (-4304.0, -2932.5),
+                    (-4292.5, -2949.0),
+                    (-4313.0, -2891.0),
+                    (-4294.0, -2881.0),
+                    (-4279.0, -2873.0),
+                    (-4265.0, -2881.5),
+                    (-4258.5, -2897.5),
+                    (-4249.0, -2916.0),
+                ),
+            ),
+        )
+        for at in places
+    ),
+    belfries=(
+        Belfry(street_point(20.95, 6.4), 1.1, 15.5, 18.0, 19.4),
+        Belfry((-4254.9, -2843.9), 1.5, 14.6, 17.8, 19.4),
+    ),
+    shapes=('plain', 'brick', 'brick', 'brick'),
+    look='striped',
+    # the centre of the outline lies in a court
+    cover=((-4330.0, -2925.0), (-4292.0, -2925.0), (-4292.0, -2898.0), (-4330.0, -2898.0)),
+)
 CASTLES = (
     CHATEAU_DE_VIZILLE,
     UPPER_TILED_BUILDING,
     LOWER_TILED_BUILDING,
     METAL_ROOFED_BUILDINGS,
     TOUR_DE_L_ISLE,
+    LYCEE_CHAMPOLLION,
 )
 
 
 def castle_record(castle: Castle) -> dict[str, Any]:
     """The castle document: {name, level: [x, y] (where its heights start), storeys, blocks: [{ring, eave,
     ridge, hips, sides, shift, flat?, corbels?}], domes, towers, terraces: [{ring, tops, rails, sides}],
-    chimneys: [{ring, foot, top}], shapes?, look?, cover?}."""
+    chimneys: [{ring, foot, top}], belfries?, shapes?, look?, cover?}."""
 
     def place(point: Point) -> list[float]:
         return [round(point[0], 1), round(point[1], 1)]
@@ -1765,8 +1976,13 @@ def castle_record(castle: Castle) -> dict[str, Any]:
         return [place(p) for p in points]
 
     def side(s: Side) -> dict[str, Any]:
-        openings = {'openings': s.openings} if s.openings else {}
-        return {'windows': s.windows, 'dormers': s.dormers, 'arches': s.arches, **openings}
+        more = {'openings': s.openings, 'clocks': s.clocks}
+        return {
+            'windows': s.windows,
+            'dormers': s.dormers,
+            'arches': s.arches,
+            **{key: places for key, places in more.items() if places},
+        }
 
     def stack_ring(stack: Stack) -> list[list[float]]:
         a = math.radians(stack.heading)
@@ -1802,10 +2018,12 @@ def castle_record(castle: Castle) -> dict[str, Any]:
                 'tops': [round(z, 1) for z in t.tops],
                 'rails': t.rails,
                 'sides': [[k, side(s)] for k, s in t.sides],
+                **({'gallery': True} if t.gallery else {}),
             }
             for t in castle.terraces
         ],
         'chimneys': [{'ring': stack_ring(c), 'foot': c.foot, 'top': c.top} for c in castle.chimneys],
+        **({'belfries': [asdict(b) for b in castle.belfries]} if castle.belfries else {}),
         **({'shapes': castle.shapes} if castle.shapes else {}),
         **({'look': castle.look} if castle.look else {}),
         **({'cover': ring(castle.cover)} if castle.cover else {}),

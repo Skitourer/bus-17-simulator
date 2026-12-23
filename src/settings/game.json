@@ -5088,6 +5088,116 @@
       "max": 1,
       "doc": "Width of a corbel under machicolations.",
       "source": "Photos of the Tour de l'Isle (Wikimedia Commons)"
+    },
+    "doorColor": {
+      "value": "#33363c",
+      "unit": "colour",
+      "doc": "Leaves of the arched doors.",
+      "source": "Photos of the Château de Vizille (Wikimedia Commons)"
+    },
+    "stripedColor": {
+      "value": "#d6c39a",
+      "unit": "colour",
+      "doc": "Render between the stripes of stone of a striped building.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "stripedStoneColor": {
+      "value": "#e3dac4",
+      "unit": "colour",
+      "doc": "Stripes, frames and courses of a striped building.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "stripedWoodColor": {
+      "value": "#6e2a24",
+      "unit": "colour",
+      "doc": "Red-brown wood of the windows, doors, brackets and belfries of a striped building.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "stripedTileColor": {
+      "value": "#a2523c",
+      "unit": "colour",
+      "doc": "Tiles of a striped building.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "stripeSpacing": {
+      "value": 1.25,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Distance between two stripes of stone.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "stripeHeight": {
+      "value": 0.375,
+      "unit": "m",
+      "min": 0,
+      "max": 1,
+      "doc": "Height of a stripe of stone.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "broadOverhang": {
+      "value": 0.8,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Overhang of the broad eaves of a striped building.",
+      "source": "IGN LiDAR HD"
+    },
+    "friezeHeight": {
+      "value": 1,
+      "unit": "m",
+      "min": 0.25,
+      "max": 3,
+      "doc": "Height of the frieze of diamonds under the eaves.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "friezeLength": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 5,
+      "doc": "Distance between two brackets of the frieze.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "galleryBay": {
+      "value": 3.7,
+      "unit": "m",
+      "min": 1.5,
+      "max": 8,
+      "doc": "Distance between two columns of a gallery.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "galleryColumn": {
+      "value": 0.6,
+      "unit": "m",
+      "min": 0.2,
+      "max": 1.5,
+      "doc": "Width of a column of a gallery.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "galleryFloor": {
+      "value": 5.3,
+      "unit": "m",
+      "min": 2,
+      "max": 8,
+      "doc": "Height of the open floor of a gallery, over its arches.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "belfrySides": {
+      "value": 8,
+      "unit": "count",
+      "min": 3,
+      "max": 16,
+      "doc": "Posts of a small belfry.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "belfryCap": {
+      "value": 1.5,
+      "unit": "ratio",
+      "min": 1,
+      "max": 3,
+      "doc": "Width of the cap of a small belfry, relative to its posts.",
+      "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
     }
   },
   "churches": {

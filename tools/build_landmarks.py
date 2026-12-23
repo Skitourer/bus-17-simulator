@@ -57,22 +57,26 @@ Output (local frame of the lines, metres):
                    "blocks": [ { "ring": [[x, y] x 4], "eave", "ridge" | null, "hips": [m, m], "shift",
                                  "flat"?, "corbels"?: [out, foot, head, spacing],
                                  "sides": [ { "windows", "dormers": [[at, width], ...], "arches",
-                                              "openings"?: [[at, sill, width, height, across, up], ...] } x 4
+                                              "openings"?: [[at, sill, width, height, across, up], ...],
+                                              "clocks"?: [[at, height, radius], ...] } x 4
                                             ] } ],
                    "domes": [ { "block", "top", "lantern_radius", "lantern_wall", "lantern_top" } ],
                    "towers": [ { "centre": [x, y], "radius", "wall", "top", "batter" } ],
                    "terraces": [ { "ring": [[x, y], ...], "tops": [m, ...], "rails": [side, ...],
-                                   "sides": [[side, { "windows", "dormers", "arches" }], ...] } ],
+                                   "sides": [[side, { "windows", "dormers", "arches" }], ...],
+                                   "gallery"?: true } ],
                    "chimneys": [ { "ring": [[x, y] x 4], "foot", "top" } ],
-                   "shapes"?: [ "plain" | "shutters" | "arch" | "bay", ... ],
-                   "look"?: "cream" | "ochre" | "bays" | "keep",
+                   "belfries"?: [ { "centre": [x, y], "radius", "foot", "wall", "top" } ],
+                   "shapes"?: [ "plain" | "shutters" | "arch" | "bay" | "brick", ... ],
+                   "look"?: "cream" | "ochre" | "bays" | "keep" | "striped",
                    "cover"?: [[x, y], ...] } ]
                   (castles drawn by hand, #298: blocks under hipped roofs, the ridge along sides 0 and 2, or
                    under a dome when `ridge` is null; round towers, their foot spreading by `batter`;
                    terraces and flights of steps, the height of their top at each corner, a balustrade on
-                   their `rails`; windows, dormers and arched doors at metres along a side from its first
-                   corner; heights above the ground at `level`; plainer buildings have a `look`
-                   and the `shapes` of the windows of each storey; the BD TOPO buildings inside, or in
+                   their `rails`, a `gallery` roofed, its first side an arcade; windows, dormers and arched
+                   doors at metres along a side from its first corner; heights above the ground at `level`;
+                   plainer buildings have a `look` and the `shapes` of the windows of each storey; the BD
+                   TOPO buildings inside, or in
                    `cover`, are left out)
     "churches": [ { "name", "style": "basilica" | "chapel" | "classical" | "aisled",
                     "roof": "gabled" | "hipped",
