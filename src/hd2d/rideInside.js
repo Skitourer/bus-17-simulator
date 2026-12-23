@@ -173,8 +173,10 @@ export class RideInside {
   /**
    * @param {Settings} S @param {THREE.Scene} scene @param {import('./tram3d.js').TramBus} tram
    * @param {Surface} surface drawn surface nearest to an altitude
+   * @param {import('./tram3d.js').WireHeight} wireAt
    */
-  constructor(S, scene, tram, surface) {
+  constructor(S, scene, tram, surface, wireAt) {
+    this.wireAt = wireAt;
     this.S = S;
     this.scene = scene;
     this.tram = tram;
@@ -250,7 +252,7 @@ export class RideInside {
     if (!model) {
       const room = new Room(plan, this.S, line);
       // a bus is seen through from inside; the ends of a tram's modules are not, so it gets open ones
-      const outside = kind === 'tram' ? makeOtherTram(this.tram, this.S, line, true) : null;
+      const outside = kind === 'tram' ? makeOtherTram(this.tram, this.S, line, true, this.wireAt) : null;
       this.scene.add(room.group);
       if (outside) {
         outside.group.visible = false;

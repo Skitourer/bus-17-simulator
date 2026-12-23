@@ -11967,6 +11967,27 @@
       "doc": "Height of the contact wire above the rails.",
       "source": "Usual height of tram contact wires in France, 5.5 to 6.5 m"
     },
+    "wireGrade": {
+      "value": 0.04,
+      "unit": "m/m",
+      "min": 0.01,
+      "max": 0.2,
+      "doc": "How fast the contact wire comes down to pass under a road bridge, and goes up again after it."
+    },
+    "wireBridgeRise": {
+      "value": 3,
+      "unit": "m",
+      "min": 1,
+      "max": 4,
+      "doc": "A bridge deck this much higher than a tram track passes over it; a lower one is the deck the track runs on or joins."
+    },
+    "wireDeckGap": {
+      "value": 0.2,
+      "unit": "m",
+      "min": 0.05,
+      "max": 1,
+      "doc": "Gap between the contact wire and the underside of a road bridge over the track."
+    },
     "shelterLength": {
       "value": 4.8,
       "unit": "m",

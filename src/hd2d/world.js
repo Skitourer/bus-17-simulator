@@ -8,6 +8,7 @@
  * Frame conversion: local (x east, y north, z altitude) -> Three (X = x, Y = z, Z = -y).
  */
 import * as THREE from 'three';
+import { ContactWire } from './contactWire.js';
 import { tramway, worldPoints } from './tramway.js';
 import { railway } from './railway.js';
 import { nearLines } from './railwayGeometry.js';
@@ -18,6 +19,7 @@ import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
 import { quayWalls, waterSurface } from './water.js';
 import {
+  DECK_DEPTH,
   TRACK_TERRACE_WIDTH,
   deckFromRecord,
   parapetOnOtherDeck,
@@ -645,7 +647,7 @@ function bridges(ground, decks, street) {
             -(deck.y[i] + dy * t + ny * w * side),
           ];
           // parapet (0.9 m above the deck) and deck edge (0.8 m deep); double-sided material
-          quad([at(t0, -0.8), at(t1, -0.8), at(t1, 0.95), at(t0, 0.95)], sideCol);
+          quad([at(t0, -DECK_DEPTH), at(t1, -DECK_DEPTH), at(t1, 0.95), at(t0, 0.95)], sideCol);
         }
       sinceLastPier += L;
       const groundZ = ground.h(deck.x[i], deck.y[i]);
@@ -661,7 +663,7 @@ function bridges(ground, decks, street) {
       ) {
         // pier: a square column from the river bed or the ground up to the deck
         sinceLastPier = 0;
-        const top = deck.z[i] - 0.8,
+        const top = deck.z[i] - DECK_DEPTH,
           bot = below - 1;
         const corners = [
           [cx - s, cy - s],
@@ -1982,6 +1984,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
         nearLines(trams, x, y, tramHalf + pierHalf + street.pierClearance),
     };
   };
+  const wire = new ContactWire(hf, data.tiles, settings.trams);
   const tileSet = new TileSet(
     scene,
     tiles,
@@ -2008,6 +2011,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
           ],
           settings.trams,
           street.roadLift + street.markingLift,
+          wire,
         ),
         streetLamps(hf, data.streets.keep(placesAlong(kerbLines(hf, one), lights.lampSpacing)), lights),
       );
@@ -2101,6 +2105,8 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
     water: water.material,
     shelters: blocked.map((b) => !b),
     tiles: tileSet,
+    /** height of the contact wire of the trams above the rails @param {number} x @param {number} y */
+    wireAt: (x, y) => wire.height(x, y),
     /**
      * A tile loaded on the way (#149), already added to the ground: its ground, streets and buildings by
      * distance, its bridges, water and collisions at once.

@@ -38,6 +38,8 @@ const C = {
   equipment: '#a9aeb6',
 };
 
+/** @typedef {(x: number, y: number) => number} WireHeight height of the contact wire above the rails (m) */
+
 /** @typedef {(g: CanvasRenderingContext2D, w: number, h: number) => void} Painter */
 
 /** @param {number} w @param {number} h @param {Painter} draw */
@@ -211,29 +213,45 @@ function module(car, line, length, kind, open) {
 }
 
 /**
- * Single-arm pantograph on the roof, its head under the contact wire.
- * @param {number} roofHeight @param {number} wireHeight
+ * Single-arm pantograph on the roof, its head under the contact wire, in the middle of the group.
+ * @param {number} roofHeight @param {number} wireHeight usual height of the wire above the rails
  */
 function pantograph(roofHeight, wireHeight) {
   const group = new THREE.Group();
   const steel = new THREE.MeshLambertMaterial({ color: '#2b2d30' });
-  const rise = wireHeight - roofHeight - 0.05;
   const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 1.2), steel);
   base.position.y = roofHeight + 0.06;
-  /** @param {number[]} a @param {number[]} b */
-  const bar = (a, b) => {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, 0.06, 0.06), steel);
-    mesh.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0);
-    mesh.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    return mesh;
-  };
-  const knee = [-0.9, roofHeight + rise * 0.55];
-  const head = [0.1, roofHeight + rise];
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 0.06), steel),
+    upper = new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 0.06), steel);
   const collector = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.06, 1.6), steel);
-  collector.position.set(head[0], head[1], 0);
-  group.add(base, bar([0.5, roofHeight + 0.12], knee), bar(knee, head), collector);
-  return group;
+  group.add(base, lower, upper, collector);
+  /** @param {THREE.Mesh} bar @param {number[]} a @param {number[]} b */
+  const stretch = (bar, a, b) => {
+    bar.scale.x = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    bar.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0);
+    bar.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  };
+  /** Fold or raise it to a wire at this height above the rails. @param {number} height */
+  const reach = (height) => {
+    const rise = height - roofHeight - 0.05;
+    const knee = [-0.9, roofHeight + rise * 0.55];
+    const head = [0, roofHeight + rise];
+    stretch(lower, [0.5, roofHeight + 0.12], knee);
+    stretch(upper, knee, head);
+    collector.position.set(head[0], head[1], 0);
+  };
+  reach(wireHeight);
+  return { group, reach };
+}
+
+/**
+ * Raise a pantograph to the wire over its module.
+ * @param {ReturnType<typeof pantograph>} panto @param {import('./tram.js').ModulePose} pose of the module
+ * @param {number} length of the module (m) @param {WireHeight} wireAt
+ */
+function followWire(panto, pose, length, wireAt) {
+  const along = length / 2;
+  panto.reach(wireAt(pose.x + Math.cos(pose.h) * along, pose.y + Math.sin(pose.h) * along));
 }
 
 /**
@@ -503,16 +521,17 @@ function headlightHalos(S, length) {
  * A tram of the other services (#140): the modules and the pantograph, without the cab inside.
  * @param {TramBus} geometry @param {Settings} S @param {{id: string, color: string}} line
  * @param {boolean} [open] open ends and hollow bellows, for the tram a pedestrian looks out of (#205)
+ * @param {WireHeight} [wireAt]
  */
-export function makeOtherTram(geometry, S, line, open = false) {
+export function makeOtherTram(geometry, S, line, open = false, wireAt = () => S.trams.wireHeight) {
   const lengths = geometry.tram.modules;
   const kinds = moduleKinds(lengths.length);
   // seen from outside only: closed modules and solid bellows, unless `open`
   const parts = lengths.map((length, k) => module(S.tramCar, line, length, kinds[k], open));
   const middle = Math.floor(parts.length / 2);
   const panto = pantograph(S.tramCar.bodyHeight, S.trams.wireHeight);
-  panto.position.x = lengths[middle] / 2;
-  parts[middle].body.add(panto);
+  panto.group.position.x = lengths[middle] / 2;
+  parts[middle].body.add(panto.group);
   const halos = headlightHalos(S, lengths[0]);
   for (const halo of halos) parts[0].body.add(halo);
   const group = new THREE.Group();
@@ -524,6 +543,7 @@ export function makeOtherTram(geometry, S, line, open = false) {
      */
     place(poses) {
       parts.forEach((part, k) => placeModule(part, poses[k]));
+      followWire(panto, poses[middle], lengths[middle], wireAt);
     },
     /** The headlights flashing (1) or not (0) as the tram greets the player. @param {number} level */
     flash(level) {
@@ -535,18 +555,19 @@ export function makeOtherTram(geometry, S, line, open = false) {
 /**
  * The tram of the player: the front module is `group` (placed like a bus), the others follow on the track.
  * @param {TramBus} geometry @param {Settings} S @param {{id: string, color: string}} line
+ * @param {WireHeight} [wireAt]
  */
-export function makeTram(geometry, S, line) {
+export function makeTram(geometry, S, line, wireAt = () => S.trams.wireHeight) {
   const car = S.tramCar;
   const lengths = geometry.tram.modules;
   const kinds = moduleKinds(lengths.length);
   const parts = lengths.map((length, k) => module(car, line, length, kinds[k], true));
   const [first] = parts;
   const others = parts.slice(1);
-  const middle = parts[Math.floor(parts.length / 2)];
+  const middle = Math.floor(parts.length / 2);
   const panto = pantograph(car.bodyHeight, S.trams.wireHeight);
-  panto.position.x = lengths[Math.floor(parts.length / 2)] / 2;
-  middle.body.add(panto);
+  panto.group.position.x = lengths[middle] / 2;
+  parts[middle].body.add(panto.group);
   const cabin = makeInterior(geometry, S, line);
   first.body.add(cabin.group);
   const brakes = new THREE.Mesh(
@@ -592,6 +613,7 @@ export function makeTram(geometry, S, line) {
     placeModules(poses) {
       others.forEach((part, k) => placeModule(part, poses[k + 1]));
       placeRooms(first, others, cabin.rooms.slice(1));
+      followWire(panto, poses[middle], lengths[middle], wireAt);
     },
     /**
      * The cab: the manipulator at its position, from traction (1) through neutral (0) to brake (-1); it moves

@@ -40,6 +40,9 @@ le tablier, et le bus sur le tablier était bloqué par les voitures en dessous 
   rampes et la rue au-dessus de la tranchée sont tenues par des murs sur toute leur longueur et n'ont
   pas de trottoir (ADR 0011). Le jeu ouvre le mur d'une terrasse là où une voie de tram la croise. Quelques points s'écartent du relevé de 0,3 m au plus, là où des voies
   dessinées plus larges que les vraies se recouvrent.
+- Là où un tram passe sous un pont routier, le fil de contact descend à 4 % (`trams.wireGrade`) jusqu'à
+  0,2 m sous le tablier, les pantographes le suivent et aucun poteau ne se dresse sous le pont
+  (`src/hd2d/contactWire.js`).
 - Dans le jeu, les voies de circulation sur un pont roulent sur le tablier (`Ground.deckAt`),
   celles d'un passage inférieur sur son plancher (`Ground.tunnelAt`), les autres sur le sol ; les voitures ignorent les obstacles à plus de `traffic.levelGap` (3 m)
   au-dessus ou en dessous d'elles, et le bus ne heurte ni ne pousse les voitures d'un autre

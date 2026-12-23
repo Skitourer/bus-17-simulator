@@ -38,6 +38,9 @@ by the cars under it (#75).
   above the cutting are held by walls on their whole length and have no sidewalk (ADR 0011).
   The game opens a terrace wall where a tram track crosses it. A few spots
   differ from the survey by up to 0.3 m, where lanes drawn wider than the real ones overlap.
+- Where a tram passes under a road bridge, the contact wire comes down at 4 % (`trams.wireGrade`) to 0.2 m
+  below the deck, the pantographs follow it and no pole stands under the bridge
+  (`src/hd2d/contactWire.js`).
 - In the game, traffic lanes on a bridge drive on the deck (`Ground.deckAt`), those in an
   underpass on its floor (`Ground.tunnelAt`), the others on the ground; cars ignore obstacles more than `traffic.levelGap` (3 m) above or below them, and the
   bus neither hits nor pushes cars on another level.
