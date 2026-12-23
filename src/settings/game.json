@@ -5198,6 +5198,44 @@
       "max": 3,
       "doc": "Width of the cap of a small belfry, relative to its posts.",
       "source": "Photos of the Lycée Champollion (Wikimedia Commons)"
+    },
+    "roseColor": {
+      "value": "#d3a08c",
+      "unit": "colour",
+      "doc": "Pink render of the walls.",
+      "source": "Photos of the Lycée Stendhal (Wikimedia Commons)"
+    },
+    "yellowColor": {
+      "value": "#e8dcab",
+      "unit": "colour",
+      "doc": "Pale yellow render of the walls.",
+      "source": "Photos of the Lycée Stendhal (Wikimedia Commons)"
+    },
+    "frontColor": {
+      "value": "#d6d0c3",
+      "unit": "colour",
+      "doc": "Stone of the front of a church, behind its pilasters.",
+      "source": "Photos of the Lycée Stendhal (Wikimedia Commons)"
+    },
+    "frontTrimColor": {
+      "value": "#eeeadf",
+      "unit": "colour",
+      "doc": "Pilasters, cornices and frames of the front of a church.",
+      "source": "Photos of the Lycée Stendhal (Wikimedia Commons)"
+    },
+    "frontDoorColor": {
+      "value": "#6d4024",
+      "unit": "colour",
+      "doc": "Wooden doors of the front of a church.",
+      "source": "Photos of the Lycée Stendhal (Wikimedia Commons)"
+    },
+    "pedimentRim": {
+      "value": 0.72,
+      "unit": "ratio",
+      "min": 0.3,
+      "max": 1,
+      "doc": "Size of the field of a pediment, relative to the pediment with its cornices.",
+      "source": "Photos of the Lycée Stendhal (Wikimedia Commons)"
     }
   },
   "churches": {

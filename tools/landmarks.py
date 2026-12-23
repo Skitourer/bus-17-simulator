@@ -1206,13 +1206,14 @@ class Side:
     """A wall of a castle: the middles of its columns of windows, those of its dormers with their width, and
     those of its arched doors, all along it from its first corner seen from outside (m). `openings` are single
     windows out of the columns: middle, sill, width, height, panes across, panes up; `clocks` its clock faces:
-    middle, height, radius."""
+    middle, height, radius; `bays` its large glazed arches: middle, sill, width, height."""
 
     windows: tuple[float, ...] = ()
     dormers: tuple[tuple[float, float], ...] = ()
     arches: tuple[float, ...] = ()
     openings: tuple[tuple[float, float, float, float, int, int], ...] = ()
     clocks: tuple[tuple[float, float, float], ...] = ()
+    bays: tuple[tuple[float, float, float, float], ...] = ()
 
 
 BLIND = Side()
@@ -1284,6 +1285,22 @@ class Stack:
 
 
 @dataclass(frozen=True)
+class Front:
+    """The stone front of a church, standing alone before it: its base, side 0 the face, and its `outline`
+    as points along the face and up (m). On the face, from its left: `mouldings` (from, to, foot, head, how
+    far out), `pediments` (middle, foot, width, height, how far out), arched `niches` and the `doors` (middle,
+    sill, width, height), `clocks` (middle, height, radius)."""
+
+    ring: tuple[Point, Point, Point, Point]
+    outline: tuple[Point, ...]
+    mouldings: tuple[tuple[float, float, float, float, float], ...]
+    pediments: tuple[tuple[float, float, float, float, float], ...] = ()
+    niches: tuple[tuple[float, float, float, float], ...] = ()
+    doors: tuple[tuple[float, float, float, float], ...] = ()
+    clocks: tuple[tuple[float, float, float], ...] = ()
+
+
+@dataclass(frozen=True)
 class Belfry:
     """A small open belfry on a roof: its middle, the radius of its posts, their foot and their head, and the
     tip of its cap (m)."""
@@ -1301,8 +1318,8 @@ class Castle:
     above the ground at `level`. `storeys` gives the drawing of its walls: the string course under each
     storey, the sill and the head of its windows, and their width; `shapes` the shape of these windows
     ('plain', 'shutters', 'arch', 'bay' or 'brick'). A plainer building of the same shapes takes a `look`
-    ('cream', 'ochre', 'bays', 'keep' or 'striped'), and may have no outline (`osm` None). The buildings of
-    the data whose centre lies in `cover` are left out too."""
+    ('cream', 'ochre', 'bays', 'keep', 'striped', 'rose' or 'yellow'), and may have no outline (`osm` None).
+    The buildings of the data whose centre lies in `cover` are left out too."""
 
     name: str
     osm: tuple[str, int] | None
@@ -1314,6 +1331,7 @@ class Castle:
     terraces: tuple[Terrace, ...] = ()
     chimneys: tuple[Stack, ...] = ()
     belfries: tuple[Belfry, ...] = ()
+    fronts: tuple[Front, ...] = ()
     shapes: tuple[str, ...] = ()
     look: str = ''
     cover: tuple[Point, ...] = ()
@@ -1783,6 +1801,7 @@ def school_wing(
     hips: tuple[float, float] = (0.0, 0.0),
     shift: float = 0.0,
     before: float = 0.0,
+    pitch: float = WINDOW_PITCH,
 ) -> CastleBlock:
     """A wing whose first wall runs from `start` to `end`, the building on its left; it starts `before`
     metres earlier, in the wing it joins."""
@@ -1790,7 +1809,7 @@ def school_wing(
     along = ((end[0] - start[0]) / length, (end[1] - start[1]) / length)
     corner = (start[0] - along[0] * before, start[1] - along[1] * before)
     length += before
-    front, side = spread(length), spread(depth)
+    front, side = spread(length, pitch), spread(depth, pitch)
     return CastleBlock(
         oblong(corner, along, length, depth),
         *heights,
@@ -1952,6 +1971,166 @@ LYCEE_CHAMPOLLION = Castle(
     # the centre of the outline lies in a court
     cover=((-4330.0, -2925.0), (-4292.0, -2925.0), (-4292.0, -2898.0), (-4330.0, -2898.0)),
 )
+# The Lycée Stendhal, the Jesuit college of the 17th century: four wings around a court, the chapel under a
+# higher roof with its baroque stone front on the street, and a long two-storey building in the south. Its
+# outline is that of OpenStreetMap; its eaves and ridges and the steps of the front are read on the IGN LiDAR
+# HD (Licence Ouverte 2.0), above 211.5 m; the storeys, the arched bays and the front are measured on photos
+# of the street and of the court (Wikimedia Commons). The windows of the southern building are estimated.
+COLLEGE = (0.9994, -0.0359)  # along the street, to the east
+COLLEGE_PITCH = 2.45  # m, between two windows: nine over the 22 m of the court
+
+
+def college(east: float, south: float) -> Point:
+    """A point from the north-west corner of the college, along the street and away from it (m)."""
+    return (
+        round(-4001.1 + COLLEGE[0] * east + COLLEGE[1] * south, 2),
+        round(-2597.1 + COLLEGE[1] * east - COLLEGE[0] * south, 2),
+    )
+
+
+def college_wing(
+    start: Point,
+    end: Point,
+    depth: float,
+    heights: tuple[float, float],
+    hips: tuple[float, float] = (0.0, 0.0),
+) -> CastleBlock:
+    """A wing of the college, its first wall between two points along the street and away from it."""
+    return school_wing(college(*start), college(*end), depth, heights, hips, pitch=COLLEGE_PITCH)
+
+
+def mirrored(offset: float) -> tuple[float, float]:
+    """Two places on the front of the chapel, as far from its middle (m)."""
+    return 10.0 - offset, 10.0 + offset
+
+
+def pilasters(
+    foot: float, head: float, *offsets: float
+) -> tuple[tuple[float, float, float, float, float], ...]:
+    """Pilasters on both sides of the front, each on its base and under its capital."""
+    parts = ((0.45, foot, head, 0.25), (0.65, foot, foot + 0.7, 0.35), (0.65, head - 0.9, head, 0.4))
+    return tuple(
+        (middle - half, middle + half, low, high, out)
+        for offset in offsets
+        for middle in mirrored(offset)
+        for half, low, high, out in parts
+    )
+
+
+COLLEGE_STOREYS = (
+    (1.1, 1.3, 3.6, 1.1),
+    (6.5, 7.3, 9.2, 1.05),
+    (10.7, 11.4, 12.9, 1.05),
+    (13.7, 14.2, 15.7, 1.0),
+)
+CHAPEL_FRONT = Front(
+    (college(66.7, -0.5), college(46.7, -0.5), college(46.7, 0.6), college(66.7, 0.6)),
+    # the scrolls narrow it from the cornice up to the pediment
+    outline=(
+        (0.0, -1.0),
+        (20.0, -1.0),
+        (20.0, 13.4),
+        (19.0, 14.6),
+        (17.6, 15.8),
+        (16.9, 17.4),
+        (16.7, 20.4),
+        (18.0, 21.1),
+        (10.0, 24.6),
+        (2.0, 21.1),
+        (3.3, 20.4),
+        (3.1, 17.4),
+        (2.4, 15.8),
+        (1.0, 14.6),
+        (0.0, 13.4),
+    ),
+    mouldings=(
+        (0.0, 20.0, -1.0, 1.2, 0.2),
+        *pilasters(1.2, 11.5, 3.1, 6.3, 9.2),
+        *pilasters(14.2, 19.8, 3.1, 5.7),
+        (0.0, 20.0, 11.5, 12.0, 0.45),
+        (-0.3, 20.3, 12.9, 13.4, 0.9),
+        (2.9, 17.1, 19.8, 20.2, 0.45),
+        (2.0, 18.0, 20.7, 21.1, 0.8),
+    ),
+    pediments=((10.0, 7.7, 5.2, 1.4, 0.5), (10.0, 18.3, 5.0, 1.2, 0.5), (10.0, 21.1, 16.0, 3.5, 0.35)),
+    niches=tuple(
+        (middle, sill, width, height)
+        for offset, sill, width, height in ((4.7, 4.0, 1.2, 3.1), (7.8, 4.0, 1.2, 3.1), (4.4, 15.0, 1.1, 2.6))
+        for middle in mirrored(offset)
+    ),
+    doors=((10.0, 0.0, 2.6, 5.6),),
+    clocks=((10.0, 15.9, 0.9),),
+)
+STENDHAL_STREET = Castle(
+    'Lycée Stendhal',
+    None,
+    (-3944.0, -2594.0),
+    COLLEGE_STOREYS,
+    blocks=(
+        college_wing((47.0, 0.4), (6.5, 0.4), 9.4, (16.7, 19.0)),
+        college_wing((7.5, 0.4), (0.0, 0.4), 16.1, (17.0, 20.5)),
+        college_wing((101.3, 1.1), (66.0, 1.1), 9.0, (16.7, 19.0), (0.0, 5.5)),
+        CastleBlock(oblong(college(47.0, 0.5), (COLLEGE[1], -COLLEGE[0]), 40.5, 19.5), 20.3, 23.7),
+    ),
+    fronts=(CHAPEL_FRONT,),
+    look='rose',
+    # the centre of the outline lies in the court
+    cover=(college(8.0, 43.0), college(67.0, 43.0), college(67.0, 0.0), college(8.0, 0.0)),
+)
+STENDHAL_COURT = Castle(
+    'Lycée Stendhal, court',
+    None,
+    (-3944.0, -2594.0),
+    COLLEGE_STOREYS,
+    blocks=(
+        # the wing of the clock, over the way into the court
+        CastleBlock(
+            oblong(college(8.6, 5.1), (COLLEGE[1], -COLLEGE[0]), 31.85, 10.5),
+            17.0,
+            19.1,
+            sides=(
+                spread(31.85, COLLEGE_PITCH),
+                BLIND,
+                replace(spread(31.85, COLLEGE_PITCH), arches=(15.93,), clocks=((15.93, 13.55, 0.55),)),
+                BLIND,
+            ),
+        ),
+        # the painted wall of the northern wing on the court, with the four bays of the old library
+        CastleBlock(
+            oblong(college(19.0, 10.0), COLLEGE, 22.3, 0.3),
+            16.6,
+            16.7,
+            sides=(
+                Side(
+                    openings=tuple((x, 7.3, 1.05, 1.9, 2, 3) for x in (2.4, 6.0, 9.6, 13.2, 16.8, 20.4)),
+                    bays=tuple((x, 10.9, 3.9, 4.8) for x in (2.9, 8.4, 13.9, 19.4)),
+                ),
+                BLIND,
+                BLIND,
+                BLIND,
+            ),
+        ),
+        college_wing((8.6, 43.0), (47.2, 43.0), 11.3, (17.0, 19.1)),
+        college_wing((-2.2, 31.8), (-2.2, 51.4), 11.5, (17.4, 20.6), (5.0, 5.0)),
+        college_wing((41.2, 6.0), (41.2, 38.0), 12.0, (16.9, 19.2)),
+        school_wing(
+            (-3985.0, -2686.5), (-3886.5, -2638.1), 15.8, (9.5, 11.9), (7.5, 7.5), -0.5, pitch=COLLEGE_PITCH
+        ),
+    ),
+    chimneys=tuple(
+        Stack(at, (0.8, 0.6), -2.0, 16.0, 20.6)
+        for at in (
+            (-3991.5, -2614.0),
+            (-3991.5, -2621.0),
+            (-3974.0, -2607.0),
+            (-3971.5, -2607.0),
+            (-3984.5, -2637.2),
+            (-3967.0, -2638.6),
+            (-3995.0, -2645.5),
+        )
+    ),
+    look='yellow',
+)
 CASTLES = (
     CHATEAU_DE_VIZILLE,
     UPPER_TILED_BUILDING,
@@ -1959,6 +2138,8 @@ CASTLES = (
     METAL_ROOFED_BUILDINGS,
     TOUR_DE_L_ISLE,
     LYCEE_CHAMPOLLION,
+    STENDHAL_STREET,
+    STENDHAL_COURT,
 )
 
 
@@ -1976,7 +2157,7 @@ def castle_record(castle: Castle) -> dict[str, Any]:
         return [place(p) for p in points]
 
     def side(s: Side) -> dict[str, Any]:
-        more = {'openings': s.openings, 'clocks': s.clocks}
+        more = {'openings': s.openings, 'clocks': s.clocks, 'bays': s.bays}
         return {
             'windows': s.windows,
             'dormers': s.dormers,
@@ -2024,6 +2205,7 @@ def castle_record(castle: Castle) -> dict[str, Any]:
         ],
         'chimneys': [{'ring': stack_ring(c), 'foot': c.foot, 'top': c.top} for c in castle.chimneys],
         **({'belfries': [asdict(b) for b in castle.belfries]} if castle.belfries else {}),
+        **({'fronts': [asdict(f) | {'ring': ring(f.ring)} for f in castle.fronts]} if castle.fronts else {}),
         **({'shapes': castle.shapes} if castle.shapes else {}),
         **({'look': castle.look} if castle.look else {}),
         **({'cover': ring(castle.cover)} if castle.cover else {}),
@@ -2032,13 +2214,13 @@ def castle_record(castle: Castle) -> dict[str, Any]:
 
 def castles(elements: Sequence[dict[str, Any]], keep_out: BaseGeometry | None = None) -> list[dict[str, Any]]:
     """The castles whose outline is among the elements, or that need none; with `keep_out`
-    (carriageway, tram tracks), one is refused if a block, a tower or a terrace does not keep ROAD_CLEARANCE
-    from it."""
+    (carriageway, tram tracks), one is refused if a block, a tower, a terrace or a front does not keep
+    ROAD_CLEARANCE from it."""
     known = {(e['type'], e['id']) for e in elements}
     chosen = [c for c in CASTLES if c.osm is None or c.osm in known]
     if keep_out is not None:
         for c in chosen:
-            solids: list[BaseGeometry] = [Polygon(part.ring) for part in (*c.blocks, *c.terraces)]
+            solids: list[BaseGeometry] = [Polygon(part.ring) for part in (*c.blocks, *c.terraces, *c.fronts)]
             solids += [ShapelyPoint(t.centre).buffer(t.radius + t.batter) for t in c.towers]
             if min(solid.distance(keep_out) for solid in solids) < ROAD_CLEARANCE:
                 raise ValueError(f'{c.name}: closer than {ROAD_CLEARANCE} m to a road or a track')

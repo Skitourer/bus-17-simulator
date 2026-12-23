@@ -223,6 +223,30 @@ describe('a striped building', () => {
   });
 });
 
+describe('the front of a chapel', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('stops the player and has its stone, its clock and the glazed arches beside it', () => {
+    const context = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    const p = SETTINGS.castles;
+    const block = { ...castle.blocks[0], sides: [{ ...blind, bays: [[10, 5, 4, 5]] }, blind, blind, blind] };
+    const front = { ring: rect(30, 0, 40, 1), outline: rect(0, 0, 10, 12), mouldings: [[0, 10, 5, 6, 0.5]], pediments: [], niches: [], doors: [], clocks: [[5, 9, 1]] }; // prettier-ignore
+    const chapel = { ...castle, look: /** @type {const} */ ('rose'), blocks: [block], domes: [], towers: [], terraces: [], fronts: [front] }; // prettier-ignore
+    expect(castleFootprint(chapel)).toContainEqual(front.ring);
+    const { children } = buildCastles(/** @type {any} */ ({ h: () => 0 }), [chapel], p).children[0];
+    const heights = (/** @type {string} */ colour) => {
+      const mesh = /** @type {any} */ (children.find((m) => /** @type {any} */ (m).material.color.getHexString() === colour.slice(1))); // prettier-ignore
+      return [...mesh.geometry.attributes.position.array].filter((_, i) => i % 3 === 1);
+    };
+    expect(Math.max(...heights(p.frontColor))).toBeCloseTo(12);
+    expect(Math.max(...heights(p.frontTrimColor))).toBeCloseTo(6);
+    // the arch of glass up to 10 m, as the clock
+    expect(Math.max(...heights(p.glassColor))).toBeCloseTo(10, 1);
+    expect(Math.min(...heights(p.glassColor))).toBeCloseTo(5);
+  });
+});
+
 describe('the bay pitch', () => {
   it('is the width of a bay drawn by the game', () => {
     const [building] = landmarks.castles.filter((c) => c.look === 'bays');
@@ -240,6 +264,8 @@ describe('lookSettings', () => {
     expect([cream.renderColor, ochre.renderColor]).toEqual([p.creamColor, p.ochreColor]);
     const metal = lookSettings('bays', p);
     expect(lookSettings('keep', p).renderColor).toBe(p.keepColor);
+    const [rose, yellow] = [lookSettings('rose', p), lookSettings('yellow', p)];
+    expect([rose.renderColor, yellow.renderColor]).toEqual([p.roseColor, p.yellowColor]);
     expect(lookSettings('striped', p).eaveOverhang).toBe(p.broadOverhang);
     expect([metal.slateColor, metal.columnWidth]).toEqual([p.metalRoofColor, p.bayColumnWidth]);
     expect([cream.columnWidth, ochre.columnWidth]).toEqual([p.broadColumnWidth, p.columnWidth]);

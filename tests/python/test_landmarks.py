@@ -35,6 +35,7 @@ from landmarks import (
     CastleBlock,
     Chimney,
     Footprint,
+    Front,
     Frontispiece,
     Lantern,
     Mansion,
@@ -457,6 +458,9 @@ def test_a_plainer_building_carries_its_look_and_its_windows() -> None:
     )
     assert school['blocks'][0]['sides'][0]['clocks'] == ((5.0, 4.0, 0.5),)
     assert school['terraces'][0]['gallery'] and 'gallery' not in school['terraces'][1]
+    front = Front(square_ring, ((0.0, 0.0), (10.0, 0.0), (5.0, 9.0)), ((0.0, 10.0, 4.0, 5.0, 0.5),))
+    chapel = castle_record(replace(building, fronts=(front,)))
+    assert chapel['fronts'][0]['outline'] == front.outline and 'fronts' not in found
     assert school['belfries'][0]['wall'] == 10.0 and 'belfries' not in found
     bare = castle_record(replace(building, shapes=(), look='', cover=()))
     assert not {'shapes', 'look', 'cover'} & set(bare)
