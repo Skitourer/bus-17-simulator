@@ -225,8 +225,8 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
   d'arrêt (B, X de la manette, modifiables dans les réglages ; le bouton « Arrêt demandé » sur téléphone ; une fois par arrêt) fait sonner
   la cloche et allume le voyant ; le passager descend au prochain arrêt. Un tram n'a pas de
   demande d'arrêt (ni bouton, ni touche, ni cloche, ni voyant) : « Descendre » fait descendre à n'importe quel
-  quai. Trams et bus desservent tous leurs arrêts, même en retard (`ride.lateDwell`). Au terminus, tout le monde descend. Le passager est déposé à côté des
-  portes, jamais sur une voie de tram.
+  quai. Trams et bus desservent tous leurs arrêts, même en retard (`ride.lateDwell`). Au terminus, tout le
+  monde descend. Le passager est déposé à côté des portes, jamais sur une voie de tram.
 - À venir : la vue assise à bord.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)

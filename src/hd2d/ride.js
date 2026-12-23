@@ -2,8 +2,9 @@
 /**
  * Riding a bus or a tram as a passenger (#205): the pedestrian stands by a door of a vehicle at a stop, which
  * waits for them a little, boards, rides, requests the stop of a bus, gets off at the next stop (a tram has no
- * stop request: it serves every stop and the passenger gets off at any of them), and is put off at the terminus when the service ends. Pure logic, no Three.js; the vehicles are those
- * of the fleets (fleet.js), read again at every update because `Fleet.update` recreates them at each step.
+ * stop request: it serves every stop and the passenger gets off at any of them), and is put off at the
+ * terminus when the service ends. Pure logic, no Three.js; the vehicles are those of the fleets (fleet.js),
+ * read again at every update because `Fleet.update` recreates them at each step.
  */
 
 /** @typedef {import('../settings/settings.js').Settings['ride']} RideSettings */
