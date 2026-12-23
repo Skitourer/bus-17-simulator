@@ -16,8 +16,9 @@ la plupart des rues qui plongent dessous restent plates.
   de l'IGN. La logique pure est dans `tools/railways.py`.
 - Une voie à moins de 1 m du sol est posée dessus, car les altitudes sont précises à 1,5 m ; au-delà de
   2 m, elle est sur un remblai. Une voie sur une route est un passage à niveau, à fleur de chaussée. Un
-  pont laisse au moins 4,5 m au-dessus de la route, 7 m au-dessus des voies de tram pour leur ligne
-  aérienne, et la voie redescend à 3,5 %.
+  pont laisse au moins 4,5 m au-dessus du côté le plus haut de la route sous son tablier (routes en terrasse
+  comprises, ADR 0011), 7 m au-dessus des voies de tram pour leur ligne aérienne, et la voie redescend à
+  3,5 %.
 - Sous un tablier de route ou de tram que le relief atteint, la voie passe sous le tablier, à son altitude
   BD TOPO si elle est plus basse, et le sol la cache à cet endroit. La construction liste tout endroit où
   une voie ferrée coupe encore un tablier, ou laisse trop peu de place à un bus ou à un tram.
@@ -25,6 +26,8 @@ la plupart des rues qui plongent dessous restent plates.
   même niveau et tend un pont entre ses extrémités.
 - Le jeu les dessine avec les rues de chaque tuile (`src/hd2d/railwayGeometry.js`, pur, et
   `src/hd2d/railway.js`) : ballast et traverses, talus ou murs jusqu'au sol, tabliers et piles.
+- Là où le tablier d'un pont ferroviaire cacherait le véhicule, la caméra extérieure descend, se rapproche
+  et le voit par-dessous (`src/hd2d/underBridge.js`, pur) ; la vue du ciel reste au-dessus.
 - Aucun arbre à moins de 4 m d'une voie (`build_streets.py`).
 
 ## Conséquences

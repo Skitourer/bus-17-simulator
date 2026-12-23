@@ -16,7 +16,8 @@ most streets that dip under it stay flat.
   TOPO. The pure logic is in `tools/railways.py`.
 - A track within 1 m of the ground lies on it, as the altitudes are precise to 1.5 m; over 2 m it stands
   on an embankment. A track on a road is a level crossing, flush with it. A bridge leaves at least 4.5 m
-  above the road below, 7 m above tram tracks for their wire, and the track comes back down at 3.5 %.
+  above the highest side of the road under its deck (roads on terraces included, ADR 0011), 7 m above tram
+  tracks for their wire, and the track comes back down at 3.5 %.
 - Under a road or tram deck that the terrain reaches, the track goes under the deck, at its BD TOPO
   altitude when lower, and the ground hides it there. The build lists any place left where a train track
   cuts through a deck, or leaves too little room for a bus or a tram.
@@ -24,6 +25,8 @@ most streets that dip under it stay flat.
   with each other and hangs a bridge between its ends.
 - The game draws them with the streets of each tile (`src/hd2d/railwayGeometry.js`, pure, and
   `src/hd2d/railway.js`): ballast and sleepers, banks or walls down to the ground, decks and piers.
+- Where the deck of a railway bridge would hide the vehicle, the exterior camera comes down and closer, and
+  sees it from under the deck (`src/hd2d/underBridge.js`, pure); the sky view stays above.
 - No tree stands within 4 m of a track (`build_streets.py`).
 
 ## Consequences

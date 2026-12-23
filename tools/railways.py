@@ -137,6 +137,12 @@ def kinds(
     return out.astype(np.intp)
 
 
+def highest_road(height: FloatArray, on_road: BoolArray) -> FloatArray:
+    """The highest road at every sample, from rows of heights across the track; NaN away from the roads."""
+    top: FloatArray = np.where(on_road, height, -np.inf).max(axis=0)
+    return np.where(top > -np.inf, top, np.nan)
+
+
 def conflicts(height: FloatArray, kind: IntArray, needed: FloatArray, deck: FloatArray) -> BoolArray:
     """The samples of a bridge lower than `needed` over what passes below, and those cutting through a deck
     (`deck`: height of the road or tram deck above, NaN without one)."""
