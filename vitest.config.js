@@ -61,6 +61,7 @@ export default defineConfig({
         'src/hd2d/fleet.js',
         'src/hd2d/fleetMotion.js',
         'src/hd2d/ride.js',
+        'src/hd2d/rideSound.js',
         'src/hd2d/lineNetwork.js',
         'src/hd2d/tiling.js',
         'src/hd2d/coarse.js',

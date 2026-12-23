@@ -112,6 +112,7 @@ import { MouseLook } from './mouseLook.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { Mixer, SoundPlayer } from './audio.js';
 import { Kind } from './passingSounds.js';
+import { RideSound } from './rideSound.js';
 import { PassingVoices } from './passingVoices.js';
 import {
   announceDue,
@@ -254,6 +255,16 @@ const speech = {
   queue: players.length > 1,
 };
 const sounds = players.map((one) => new SoundPlayer(S.audio, mixer, speech, one.isTram ? 'tram' : 'bus'));
+// a passenger hears the bus or the tram it rides with the sounds of its driver
+const rideSound =
+  walker &&
+  new RideSound(
+    {
+      bus: new SoundPlayer(S.audio, mixer, speech, 'bus'),
+      tram: new SoundPlayer(S.audio, mixer, speech, 'tram'),
+    },
+    { bus: S.drive, tram: S.tramDrive },
+  );
 /** the sounds of the current player */
 const sound = () => sounds[players.indexOf(player)];
 for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => mixer.wake());
@@ -4031,7 +4042,10 @@ function frame(t) {
   players.forEach((one, k) =>
     sounds[k].setEngine(one.drive.v, one.throttle, paused || one.isWalker, one.drive.braking),
   );
-  hearVehicles();
+  const at = aboard() ? rideVehicle() : null;
+  const ridden = at && { kind: at.owner.kind, vehicle: at.vehicle };
+  rideSound?.update(ridden, paused);
+  hearVehicles(ridden?.vehicle);
   render(el);
 }
 requestAnimationFrame(frame);
@@ -4044,8 +4058,11 @@ const KEY_CAR = 1e3,
 /** @param {import('./fleet.js').FleetBus} b */
 const serviceKey = (b) => b.dir * 1e6 + b.dep;
 
-/** The cars, buses and trams around each player, offered to its voices (nothing before the audio starts). */
-function hearVehicles() {
+/**
+ * The cars, buses and trams around each player, offered to its voices (nothing before the audio starts).
+ * @param {import('./fleet.js').FleetBus} [ridden] vehicle the pedestrian rides, heard from inside instead
+ */
+function hearVehicles(ridden) {
   if (!passing || !mixer.context) return;
   for (let k = 0; k < players.length; k++) {
     const voices = passing[k],
@@ -4053,7 +4070,7 @@ function hearVehicles() {
       me = players[k].drive;
     if (!output.context || !output.master) continue;
     if (!voices.context) voices.start(output.context, output.master);
-    voices.begin(me.center.x, me.center.y, me.v, me.h);
+    voices.begin(me.center.x, me.center.y, ridden?.v ?? me.v, me.h);
     for (let j = 0; j < players.length; j++) {
       const other = players[j];
       if (j !== k)
@@ -4069,9 +4086,9 @@ function hearVehicles() {
     for (const v of traffic.vehicles)
       if (!v.bike && !v.gone) voices.offer(KEY_CAR + v.id, Kind.CAR, v.x, v.y, v.v, v.h);
     for (const b of fleet.running.values())
-      voices.offer(KEY_BUS + serviceKey(b), Kind.BUS, b.x, b.y, b.v, b.h);
+      if (b !== ridden) voices.offer(KEY_BUS + serviceKey(b), Kind.BUS, b.x, b.y, b.v, b.h);
     for (const b of trams.running.values())
-      voices.offer(KEY_TRAM + serviceKey(b), Kind.TRAM, b.x, b.y, b.v, b.h);
+      if (b !== ridden) voices.offer(KEY_TRAM + serviceKey(b), Kind.TRAM, b.x, b.y, b.v, b.h);
     voices.play(paused);
   }
 }
