@@ -9,7 +9,7 @@
 import { Heightfield } from './heightfield.js';
 
 /** m: width of the terraces that hold the bed of a tram track in the tile data (BED_WIDTH, tools/trackbed.py) */
-const TRACK_TERRACE_WIDTH = 3;
+export const TRACK_TERRACE_WIDTH = 3;
 
 /**
  * @typedef {object} TileIndex
@@ -145,6 +145,41 @@ export function parapetOnOtherDeck(decks, own, x, y, z, reach) {
     const h = deckHeight(deck, x, y);
     return h !== null && Math.abs(h - z) < reach;
   });
+}
+
+/**
+ * The parts of a wall from `p` to `q`, as fractions [start, end] of it, left once it is opened where tram
+ * tracks cross it: a street crossed at grade can be held by a wall just beyond the tracks.
+ * @param {number[]} p [x, y] (m) @param {number[]} q
+ * @param {number[][][]} rails axes of the tracks, [x, y] points @param {number} halfWidth of a track (m)
+ * @returns {[number, number][]}
+ */
+export function wallBesideTracks(p, q, rails, halfWidth) {
+  const wx = q[0] - p[0],
+    wy = q[1] - p[1];
+  /** @type {[number, number][]} */
+  let parts = [[0, 1]];
+  for (const rail of rails)
+    for (let i = 0; i + 1 < rail.length; i++) {
+      const [ax, ay] = rail[i];
+      const dx = rail[i + 1][0] - ax,
+        dy = rail[i + 1][1] - ay;
+      const cross = wx * dy - wy * dx;
+      if (!cross) continue;
+      const along = ((ax - p[0]) * dy - (ay - p[1]) * dx) / cross,
+        onRail = ((ax - p[0]) * wy - (ay - p[1]) * wx) / cross;
+      const gap = Math.abs((halfWidth * Math.hypot(dx, dy)) / cross);
+      if (onRail < 0 || onRail > 1 || along < -gap || along > 1 + gap) continue;
+      parts = parts.flatMap(([from, to]) => {
+        /** @type {[number, number][]} */
+        const sides = [
+          [from, Math.min(to, along - gap)],
+          [Math.max(from, along + gap), to],
+        ];
+        return sides.filter(([start, end]) => end > start);
+      });
+    }
+  return parts;
 }
 
 export class Ground {

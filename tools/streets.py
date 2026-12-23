@@ -92,6 +92,8 @@ class RoadEdge:
     # ends where another edge carries on straight from it, when known from a longer road this edge is a part
     # of (terraces, #108); else counted from the graph (straight_ends)
     through: int | None = None
+    # held by walls on its whole length and without sidewalks (tools/levels.py)
+    walled: bool = False
 
     @property
     def level(self) -> str:

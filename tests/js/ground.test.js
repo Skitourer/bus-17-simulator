@@ -6,6 +6,7 @@ import {
   deckHeight,
   insideRings,
   parapetOnOtherDeck,
+  wallBesideTracks,
 } from '../../src/hd2d/ground.js';
 import { SETTINGS, tiltedTerrain } from './fixtures.js';
 
@@ -266,6 +267,41 @@ describe('bridge parapets', () => {
     expect(parapetOnOtherDeck(decks, link, 30, 0.5, 20, 2.5)).toBe(false);
     // just before the start of the expressway deck: a round end would reach there
     expect(parapetOnOtherDeck(decks, link, -1, 0.5, 10, 2.5)).toBe(false);
+  });
+});
+
+describe('retaining walls across tram tracks', () => {
+  const wall = (/** @type {number[][][]} */ rails) => wallBesideTracks([0, 0], [10, 0], rails, 1.5);
+
+  it('opens the wall over the width of the track that crosses it', () => {
+    const track = [
+      [5, -20],
+      [5, 20],
+    ];
+    expect(wall([track])).toEqual([
+      [0, 0.35],
+      [0.65, 1],
+    ]);
+  });
+
+  it('opens it at its end only when the track passes there', () => {
+    const track = [
+      [10.5, -20],
+      [10.5, 20],
+    ];
+    expect(wall([track])).toEqual([[0, 0.9]]);
+  });
+
+  it('keeps the wall whole beside a track or before its end', () => {
+    const beside = [
+      [0, 1],
+      [10, 1],
+    ];
+    const before = [
+      [5, 3],
+      [5, 20],
+    ];
+    expect(wall([beside, before])).toEqual([[0, 1]]);
   });
 });
 

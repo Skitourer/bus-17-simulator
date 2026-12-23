@@ -260,7 +260,7 @@ approved. An approval covers the proposed action only.
   Linux server, no professional network · deliverable: static site on GitHub Pages · API reference: not needed yet.
 - **Architecture**: plain JavaScript ES modules served as static files, no build step.
   Three.js is vendored in `vendor/` (MIT). Python scripts in `tools/` (standard library
-  plus `geo.py`, `lines.py`, `buildings.py`, `roads.py`, `streets.py`, `terraces.py`, `overpasses.py`, `landmarks.py`, `water.py`, `shapes.py`, `sources.py`, `osm.py`, `tracks.py`, `trackbed.py`, `railways.py`, `audit.py`; shapely, pyosmium) download OSM (Geofabrik extract, ADR 0015) / GTFS / IGN (RGE ALTI, BD TOPO) data and write the JSON files in `data/grenoble/`. `patrol_tour.py` (#224, with the pure `patrol_report.py`) drives every line on autopilot in a real browser (Playwright, not a declared dependency) and gathers the sensor reports.
+  plus `geo.py`, `lines.py`, `buildings.py`, `roads.py`, `streets.py`, `terraces.py`, `overpasses.py`, `levels.py`, `landmarks.py`, `water.py`, `shapes.py`, `sources.py`, `osm.py`, `tracks.py`, `trackbed.py`, `railways.py`, `audit.py`; shapely, pyosmium) download OSM (Geofabrik extract, ADR 0015) / GTFS / IGN (RGE ALTI, BD TOPO) data and write the JSON files in `data/grenoble/`. `patrol_tour.py` (#224, with the pure `patrol_report.py`) drives every line on autopilot in a real browser (Playwright, not a declared dependency) and gathers the sensor reports.
 - **Layout**: `index.html` + `src/menu.js` menu · `hd2d.html` + `src/hd2d/` game · shared
   `src/common/`, `src/world/track.js`, `src/ui/minimap.js`; heights only through
   `src/hd2d/ground.js` · `tests/js/`, `tests/python/` ·

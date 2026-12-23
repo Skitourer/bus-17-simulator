@@ -30,6 +30,14 @@ by the cars under it (#75).
   (`raised_deck_ends`), and the streets crossing the track in between rise to it, their rise
   fading along the road bridge they come from (`raised_roads`, both in `tools/trackbed.py`). The
   slip roads leaving the same bridge end climb straight to their next junction.
+- Measured levels (2026-12-23): beside the station, the cours Berriat, the avenue de Vizille, the tram A
+  and B and the trains cross on three levels within 100 m, and working out the headroom one bridge at a
+  time put the rue Pierre-Sémard at the height of the tram below it. There, `tools/surveyed_levels.json`
+  gives the heights along the axes, read from the LiDAR HD of the IGN, and the profiles pass through them
+  (`tools/levels.py`), whatever the 5.55 m: the real cutting is about 3 m deep. The ramps and the street
+  above the cutting are held by walls on their whole length and have no sidewalk (ADR 0011).
+  The game opens a terrace wall where a tram track crosses it. A few spots
+  differ from the survey by up to 0.3 m, where lanes drawn wider than the real ones overlap.
 - In the game, traffic lanes on a bridge drive on the deck (`Ground.deckAt`), those in an
   underpass on its floor (`Ground.tunnelAt`), the others on the ground; cars ignore obstacles more than `traffic.levelGap` (3 m) above or below them, and the
   bus neither hits nor pushes cars on another level.

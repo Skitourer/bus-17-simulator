@@ -37,6 +37,7 @@ ROUND_END_REACH = 15.0  # m
 # TERRACE_GAP, since the tilted triangle may lie on the far edge of the lower road (#150; 10 m missed the
 # service roads beside the routes, 20 m adds walls without fewer tilts)
 DEFECT_REACH = 15.0  # m
+GUTTER = 0.5  # m between the carriageway of a walled street and its wall
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,10 @@ class Terrace:
 
 
 def footprint_half_width(e: RoadEdge) -> float:
-    """Half width of the terrace of an edge: the carriageway and its sidewalks."""
+    """Half width of the terrace of an edge: the carriageway and its sidewalks. A walled street has only a
+    gutter: its sidewalk would cover the street beside its wall."""
+    if e.walled:
+        return e.width / 2 + GUTTER
     return e.width / 2 + (0.0 if e.cls in NO_SIDEWALK else SIDEWALK)
 
 
@@ -153,7 +157,8 @@ def terrace_runs(
     """The terraces of the ground-level roads, kept out of the `junctions` areas (a wall there would cut
     the junction surface); with `defects` (the places where the ground under a road is tilted across it),
     only where the road is tilted: elsewhere the close roads already share a fitting ground. A road above a
-    tram track beside it (`tracks`: ground-level beds and their profiles) is always a terrace."""
+    tram track beside it (`tracks`: ground-level beds and their profiles) is always a terrace, and so is the
+    whole of a walled street, up to its junctions: its heights were measured there."""
     kept = [k for k, e in enumerate(edges) if e.level == 'ground']
     if len(kept) < 2:
         return []
@@ -174,6 +179,9 @@ def terrace_runs(
         p, line = profiles[k], LineString(edges[k].coords)
         flags, causes = upper[start : start + len(p.s)], p.s[tilted[start : start + len(p.s)]]
         start += len(p.s)
+        if edges[k].walled:
+            out.append(Terrace(k, 0.0, line.length))
+            continue
         # the whole stretch above the lower road, wherever part of it tilts the ground: a shorter terrace
         # would move the tilt to its ends
         for s0, s1 in runs_of(flags, p.s, TERRACE_PAD, line.length):
@@ -281,7 +289,7 @@ def footprint(terrace_edges: Sequence[RoadEdge], keep_round: BaseGeometry | None
             continue
         shapes.append(line.buffer(half, quad_segs=4, cap_style='flat'))
         for end in (Point(line.coords[0]), Point(line.coords[-1])):
-            if end.distance(keep_round) < ROUND_END_REACH:
+            if not e.walled and end.distance(keep_round) < ROUND_END_REACH:
                 shapes.append(end.buffer(half, quad_segs=4))
     return union_all(shapes)
 
