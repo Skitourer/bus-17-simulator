@@ -108,6 +108,7 @@ import {
 } from '../common/gamepad.js';
 import { clearDistance, eyeLevelView, lookMove, pitchRange, restPitch, thirdPersonView } from './walkView.js';
 import { overlaps, pushOut } from './walkRules.js';
+import { messagesCorner } from './messages.js';
 import { MouseLook } from './mouseLook.js';
 import { applyPreferences, bindingsWith, loadPreferences, savePreferences } from '../settings/preferences.js';
 import { Mixer, SoundPlayer } from './audio.js';
@@ -580,6 +581,40 @@ function toast(text, kind = 'info') {
   d.textContent = text;
   player.hud.toasts.appendChild(d);
   setTimeout(() => d.remove(), 2800);
+}
+
+/**
+ * On the compact HUD of a phone, the messages of a player go under what shows in the left column.
+ * @param {Player['hud']} hud
+ */
+function placeMessages(hud) {
+  if (!document.body.classList.contains('compact')) return;
+  const seat = /** @type {HTMLElement} */ (hud.toasts.parentElement);
+  const origin = seat.getBoundingClientRect();
+  const shown = (/** @type {HTMLElement[]} */ ...elements) =>
+    elements
+      .map((element) => element.getBoundingClientRect())
+      .filter((box) => box.width > 0)
+      .map((box) => ({
+        left: box.left - origin.left,
+        right: box.right - origin.left,
+        top: box.top - origin.top,
+        bottom: box.bottom - origin.top,
+      }));
+  const header = /** @type {HTMLElement} */ (seat.querySelector('.syn'));
+  const panels = [hud.sae, hud.departures, hud.mirrorC, header];
+  const mirror = shown(hud.mirrorL)[0] ?? null;
+  const warning = messagesCorner(shown(...panels), mirror, S.touch.gap);
+  const list = messagesCorner(shown(...panels, hud.offroute), mirror, S.touch.gap);
+  seat.style.setProperty('--messages-x', `${warning.x}px`);
+  seat.style.setProperty('--off-route-y', `${warning.y}px`);
+  seat.style.setProperty('--messages-y', `${list.y}px`);
+}
+// a panel that shows, hides or grows moves the messages, even one already on screen
+for (const { hud } of players) {
+  const observer = new ResizeObserver(() => placeMessages(hud));
+  for (const panel of [hud.sae, hud.departures, hud.offroute, hud.mirrorL, hud.mirrorC])
+    observer.observe(panel);
 }
 
 /**
