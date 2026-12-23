@@ -133,6 +133,7 @@ describe('a line that joins and leaves the fleet', () => {
     fleet.crossTracks([[0, 0, 0, 0, 5000, -500, 5000, 500]], 2.4, SETTINGS.traffic);
     fleet.update(50, 0.1, []);
     const joined = { ...direction(), limits: new Float64Array(2000).fill(10) };
+    fleet.prepare(joined);
     fleet.add(joined);
     expect(fleet.directions[1].trackZones).toHaveLength(2);
     expect(fleet.directions[1].envelope?.[0]).toBeGreaterThan(0);

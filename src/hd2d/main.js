@@ -926,6 +926,7 @@ async function load() {
       laneOffsets(routeTrack, kerbs, laneParamsOf(owner)),
       guideParamsOf(owner),
     );
+    yield;
     return {
       track: new Track(drivingRoute(route, g), step),
       lines: stopLinesOf(g),
@@ -3251,8 +3252,12 @@ function linesAround(busLines, directions, serviceDay, get, routeSteps) {
       const built = [];
       for (const [route, shape] of data.routes.entries()) {
         const departures = departuresOf(data, [route], serviceDay).map((d) => toSec(d.time));
-        if (departures.length)
-          built.push({ ...(yield* routeSteps(shape, data.step)), departures, lane: () => 0, route });
+        if (!departures.length) continue;
+        const direction = { ...(yield* routeSteps(shape, data.step)), departures, lane: () => 0, route };
+        yield;
+        fleet.prepare(direction);
+        built.push(direction);
+        yield;
       }
       lineLooks.set(data.id, { color: data.color, text: data.text_color });
       return built;

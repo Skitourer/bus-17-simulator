@@ -146,7 +146,6 @@ export class Fleet {
     this.signals = signals;
     this.p = params;
     this.bus = bus;
-    for (const direction of directions) this.slowDown(direction);
     this.own = own;
     /** @type {Map<string, FleetBus>} running buses by "direction:departure" */
     this.running = new Map();
@@ -165,26 +164,30 @@ export class Fleet {
     this.holds = new Map();
     /** finds the tram crossings of a route, set by crossTracks @type {((direction: FleetDirection) => number[]) | null} */
     this.crossingZones = null;
+    for (const direction of directions) this.prepare(direction);
   }
 
   /**
-   * Add a direction while the game runs: its services appear where the timetable puts them. The directions
-   * keep their index, which is in the keys of the services.
+   * Prepare a direction: where it slows down for its speed limits, and where it crosses the tram tracks once
+   * they are known.
+   * @param {FleetDirection} direction
+   */
+  prepare(direction) {
+    if (direction.limits)
+      direction.envelope = brakingEnvelope(direction.limits, direction.track.step, this.bus.motion.braking);
+    if (this.crossingZones) direction.trackZones = this.crossingZones(direction);
+  }
+
+  /**
+   * Add a direction while the game runs, prepared before: its services appear where the timetable puts them.
+   * The directions keep their index, which is in the keys of the services.
    * @param {FleetDirection} direction
    */
   add(direction) {
-    this.slowDown(direction);
-    if (this.crossingZones) direction.trackZones = this.crossingZones(direction);
     this.directions.push(direction);
     // the players are looked for again along every route
     this.hints = [];
     this.farFrom = [];
-  }
-
-  /** Prepare where a direction slows down for its speed limits. @param {FleetDirection} direction */
-  slowDown(direction) {
-    if (direction.limits)
-      direction.envelope = brakingEnvelope(direction.limits, direction.track.step, this.bus.motion.braking);
   }
 
   /**
