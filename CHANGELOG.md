@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.1](https://github.com/Skitourer/bus-17-simulator/compare/v0.9.0...v0.9.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* at Cité Jean Macé the bus starts under the bridge, not halfway on it ([#415](https://github.com/Skitourer/bus-17-simulator/issues/415)) ([6611102](https://github.com/Skitourer/bus-17-simulator/commit/6611102aaa692b8685bdbff76cb43415338866dc))
+* the news on the loading screen fit on a phone ([#412](https://github.com/Skitourer/bus-17-simulator/issues/412)) ([6df0e8d](https://github.com/Skitourer/bus-17-simulator/commit/6df0e8d0eaf2f1e7681a63c6fe7dfc9916986457))
+* **trams:** no more stop sign between the tracks at the Plaine des Sports terminus ([#413](https://github.com/Skitourer/bus-17-simulator/issues/413)) ([b0c7c8a](https://github.com/Skitourer/bus-17-simulator/commit/b0c7c8a7d4ff5675ace33e9877c15b41965dc8bf))
+
+
+### Documentation
+
+* **news:** what is new in 0.9.1 ([#416](https://github.com/Skitourer/bus-17-simulator/issues/416)) ([f3f1163](https://github.com/Skitourer/bus-17-simulator/commit/f3f1163e12ed7f6efd838a8e46dd86d686d209e6))
+
 ## [0.9.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.8.0...v0.9.0) (2026-12-24)
 
 
