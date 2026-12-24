@@ -1,6 +1,13 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { PIECE, bankSide, railwayGeometry, nearLines, samplesOf } from '../../src/hd2d/railwayGeometry.js';
+import {
+  PIECE,
+  bankSide,
+  nearLines,
+  nearestTrackHeight,
+  railwayGeometry,
+  samplesOf,
+} from '../../src/hd2d/railwayGeometry.js';
 import { parseSettings } from '../../src/settings/settings.js';
 import game from '../../src/settings/game.json';
 
@@ -26,6 +33,26 @@ const drawn = (records, ground = flat()) =>
 
 /** Heights of a list of positions. @param {number[]} positions */
 const heights = (positions) => positions.filter((_, k) => k % 3 === 1);
+
+describe('nearestTrackHeight (#219)', () => {
+  const tracks = [
+    [
+      [0, 0, 10],
+      [100, 0, 20],
+    ],
+    [
+      [0, 6, 30],
+      [100, 6, 30],
+    ],
+  ];
+
+  it('reads the height along the nearest track within reach', () => {
+    expect(nearestTrackHeight(tracks, 50, 2, 5)).toBeCloseTo(15);
+    expect(nearestTrackHeight(tracks, 50, 4, 5)).toBeCloseTo(30);
+    expect(nearestTrackHeight(tracks, 50, -5.5, 5)).toBeNull();
+    expect(nearestTrackHeight([], 0, 0, 5)).toBeNull();
+  });
+});
 
 describe('train tracks', () => {
   it('reads a piece in the world, with its left side', () => {

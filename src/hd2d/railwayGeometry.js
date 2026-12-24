@@ -81,6 +81,30 @@ export function nearLines(lines, x, y, reach) {
   );
 }
 
+/**
+ * Height of the nearest train track within `reach` m of (x, y), null without one.
+ * @param {number[][][]} tracks [x, y, z] points (m) @param {number} x @param {number} y @param {number} reach
+ * @returns {number | null}
+ */
+export function nearestTrackHeight(tracks, x, y, reach) {
+  let best = reach;
+  /** @type {number | null} */
+  let z = null;
+  for (const track of tracks)
+    for (let k = 0; k + 1 < track.length; k++) {
+      const [ax, ay, az] = track[k],
+        [bx, by, bz] = track[k + 1];
+      const dx = bx - ax,
+        dy = by - ay;
+      const f = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(ax + dx * f - x, ay + dy * f - y);
+      if (d >= best) continue;
+      best = d;
+      z = az + (bz - az) * f;
+    }
+  return z;
+}
+
 /** The vertex `d` m to the left of a sample, at height `z`. @param {Sample} p @param {number} d @param {number} z @returns {Vertex} */
 const beside = (p, d, z) => [p.x + p.nx * d, z, -(p.y + p.ny * d)];
 

@@ -382,14 +382,22 @@ def tunnel_openings(
     return union_all(parts).difference(roads)
 
 
+def over_tunnels(pts: GeometryArray, tunnels: Sequence[RoadEdge]) -> npt.NDArray[np.bool_]:
+    """Which points lie over the road of a tunnel, between its two mouths."""
+    roads = union_all([LineString(e.coords).buffer(e.width / 2, cap_style='flat') for e in tunnels])
+    return intersects(roads, pts)
+
+
 def opened_triangles(
     triangles: GeometryArray,
     corners: FloatArray,
     openings: BaseGeometry,
     tunnels: Sequence[tuple[RoadEdge, Profile]],
+    tracks: BaseGeometry | None = None,
 ) -> list[int]:
     """Ground triangles left out over the underpasses: those that touch an opening and do not lie wholly at
-    the height of the cover over the nearest tunnel (`corners`: the heights of their three corners)."""
+    the height of the cover over the nearest tunnel (`corners`: the heights of their three corners). Under
+    the beds of the tram tracks (`tracks`), hiding the vault is enough: a real cover is thinner (#219)."""
     if openings.is_empty or not tunnels:
         return []
     hit = np.flatnonzero(intersects(openings, triangles))
@@ -402,6 +410,9 @@ def opened_triangles(
     along = locate(np.asarray(lines, dtype=object)[nearest], centres)
     profiles = [p for _, p in tunnels]
     owner: list[int] = [int(t) for t in nearest]
-    tops = np.array([profiles[t].at(float(si)) + CLEARANCE for t, si in zip(owner, along, strict=True)])
-    low = corners[hit].min(axis=1) < tops - 0.3
+    floors = np.array([profiles[t].at(float(si)) for t, si in zip(owner, along, strict=True)])
+    cover = np.full(len(hit), CLEARANCE - 0.3)
+    if tracks is not None:
+        cover[intersects(tracks, triangles[hit])] = VAULT_COVER
+    low = corners[hit].min(axis=1) < floors + cover
     return [int(k) for k in hit[low]]

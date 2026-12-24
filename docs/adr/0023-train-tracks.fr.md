@@ -22,6 +22,8 @@ la plupart des rues qui plongent dessous restent plates.
 - Sous un tablier de route ou de tram que le relief atteint, la voie passe sous le tablier, à son altitude
   BD TOPO si elle est plus basse, et le sol la cache à cet endroit. La construction liste tout endroit où
   une voie ferrée coupe encore un tablier, ou laisse trop peu de place à un bus ou à un tram.
+- Au-dessus d'un tunnel routier, la voie est sur un pont (#219) : ses talus descendaient dans l'entrée du
+  tunnel et bouchaient la route.
 - Un seul profil aux moindres carrés sur tout le réseau lisse les hauteurs, garde les voies parallèles au
   même niveau et tend un pont entre ses extrémités.
 - Le jeu les dessine avec les rues de chaque tuile (`src/hd2d/railwayGeometry.js`, pur, et

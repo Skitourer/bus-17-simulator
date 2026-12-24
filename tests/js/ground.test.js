@@ -196,6 +196,11 @@ describe('Ground', () => {
     );
     expect(ground.tunnelAt(10, 10)).toBeCloseTo(-6);
     expect(ground.tunnelAt(10, 15)).toBeNull();
+    // over the tunnel, its walls included, but not beyond its mouths (#219)
+    expect(ground.tunnelBelow(10, 10, 0)).toBeCloseTo(-6);
+    expect(ground.tunnelBelow(10, 15, 0)).toBeNull();
+    expect(ground.tunnelBelow(10, 15, 5)).toBeCloseTo(-6);
+    expect(ground.tunnelBelow(20.5, 10, 5)).toBeNull();
     expect(ground.surface(10, 10, -5.5)).toBeCloseTo(-6);
     expect(ground.surface(10, 10, 0)).toBeCloseTo(0);
     expect(ground.h(10, 10)).toBeCloseTo(0);

@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { ContactWire } from './contactWire.js';
 import { tramway, worldPoints } from './tramway.js';
 import { railway } from './railway.js';
-import { nearLines } from './railwayGeometry.js';
+import { nearLines, nearestTrackHeight, samplesOf } from './railwayGeometry.js';
 import { shelterProbes } from './kerb.js';
 import { platformShelters } from './platformShelters.js';
 import { gabledRoof, hippedRoof, isGable } from './roofs.js';
@@ -27,7 +27,7 @@ import {
   pierOnRoad,
   wallBesideTracks,
 } from './ground.js';
-import { coveredSegments, headwallShown, tunnelTriangles } from './tunnel.js';
+import { coveredSegments, headwallShown, roofHeights, tunnelTriangles } from './tunnel.js';
 import { dashPattern, dashSegments } from './markings.js';
 import { BillboardPool } from './instances.js';
 import { TileSet } from './tileset.js';
@@ -727,11 +727,13 @@ function bridges(ground, decks, street) {
 
 /**
  * Retaining walls (#108) along the sides of the terraces of a tile where the ground lies lower: stone faces
- * from below the ground up to a low wall above the road, open where a tram track crosses.
+ * from below the ground up to a low wall above the road, open where a tram track crosses. Over a tunnel they
+ * stop at its vault (#219).
  * @param {Ground} ground @param {string} key "i_j" @param {number[][]} records
  * @param {number[][]} tracks the "rails" of the tile @param {WorldSettings} street
+ * @param {import('./tunnel.js').TunnelSettings} tunnels
  */
-function retainingWalls(ground, key, records, tracks, street) {
+function retainingWalls(ground, key, records, tracks, street, tunnels) {
   const [ox, oy] = tileOrigin(ground, key);
   const rails = tracks.map((flat) => worldPoints(flat, ox, oy));
   /** @type {number[]} */
@@ -757,17 +759,25 @@ function retainingWalls(ground, key, records, tracks, street) {
         const p = side(k, s),
           q = side(k + 1, s);
         if (Math.max(p.drop, q.drop) < street.retainingWallMinDrop) continue;
-        const at = (/** @type {number} */ f) => ({
-          x: p.x + (q.x - p.x) * f,
-          y: p.y + (q.y - p.y) * f,
-          top: p.top + (q.top - p.top) * f,
-          bottom: p.bottom + (q.bottom - p.bottom) * f,
-        });
+        const at = (/** @type {number} */ f) => {
+          const x = p.x + (q.x - p.x) * f,
+            y = p.y + (q.y - p.y) * f;
+          const top = p.top + (q.top - p.top) * f,
+            bottom = p.bottom + (q.bottom - p.bottom) * f;
+          const floor = ground.tunnelBelow(x, y, tunnels.wallMargin);
+          const vault = floor === null ? -Infinity : floor + tunnels.clearance;
+          return { x, y, top, bottom: Math.min(top, Math.max(bottom, vault)), over: floor !== null };
+        };
         for (const [from, to] of wallBesideTracks([p.x, p.y], [q.x, q.y], rails, TRACK_TERRACE_WIDTH / 2)) {
-          const a = at(from),
-            b = at(to);
-          P.push(a.x, a.bottom, -a.y, b.x, b.bottom, -b.y, b.x, b.top, -b.y);
-          P.push(a.x, a.bottom, -a.y, b.x, b.top, -b.y, a.x, a.top, -a.y);
+          // short faces beside a tunnel, so that the bottom rises right at its walls
+          const parts = [from, (from + to) / 2, to].some((f) => at(f).over) ? 10 : 1;
+          for (let part = 0; part < parts; part++) {
+            const a = at(from + ((to - from) * part) / parts),
+              b = at(from + ((to - from) * (part + 1)) / parts);
+            if (a.over !== b.over) a.bottom = b.bottom = Math.max(a.bottom, b.bottom);
+            P.push(a.x, a.bottom, -a.y, b.x, b.bottom, -b.y, b.x, b.top, -b.y);
+            P.push(a.x, a.bottom, -a.y, b.x, b.top, -b.y, a.x, a.top, -a.y);
+          }
         }
       }
   }
@@ -964,7 +974,7 @@ function tunnelMouths(hf, key, portals, p) {
   // the floors that may end on this tile
   const tunnels = hf.tunnels
     .filter(({ box }) => box[0] <= ox + size && box[2] >= ox && box[1] <= oy + size && box[3] >= oy)
-    .map((floor) => ({ floor, covered: tunnelCover(hf, floor, p) }));
+    .map((floor) => ({ floor, covered: coveredSegments(floor, groundOver(hf, floor), p) }));
   /** @type {number[]} */
   const P = [];
   /** @type {number[]} */
@@ -1045,7 +1055,8 @@ function tunnelInteriors(hf, key, records, p) {
   const top = [];
   for (const [, ...rec] of records) {
     const floor = deckFromRecord(rec, ox, oy);
-    const parts = tunnelTriangles(floor, p, tunnelCover(hf, floor, p));
+    const ground = groundOver(hf, floor);
+    const parts = tunnelTriangles(floor, p, coveredSegments(floor, ground, p), roofHeights(floor, ground, p));
     top.push(...parts.top);
     for (const part of /** @type {const} */ (['floor', 'skirt', 'wall', 'vault', 'lamp'])) {
       const colour = new THREE.Color(colours[part]);
@@ -1071,15 +1082,11 @@ function tunnelInteriors(hf, key, records, p) {
 }
 
 /**
- * The segments of a tunnel floor under the ground drawn over it (#219).
- * @param {Ground} hf @param {import('./ground.js').Deck} floor @param {import('./tunnel.js').TunnelSettings} p
+ * Height of the ground drawn over each point of a tunnel floor (#219).
+ * @param {Ground} hf @param {import('./ground.js').Deck} floor
  */
-function tunnelCover(hf, floor, p) {
-  return coveredSegments(
-    floor,
-    floor.x.map((x, k) => hf.h(x, floor.y[k])),
-    p,
-  );
+function groundOver(hf, floor) {
+  return floor.x.map((x, k) => hf.h(x, floor.y[k]));
 }
 
 // ------------------------------------------------------------------ buildings
@@ -2006,8 +2013,22 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       waterLevel: (x, y) => hf.waterLevel(x, y),
       pierBlocked: (x, y) =>
         pierOnRoad(hf, x, y, pierHalf, street.pierClearance) ||
+        hf.tunnelBelow(x, y, pierHalf + street.pierClearance) !== null ||
         nearLines(trams, x, y, tramHalf + pierHalf + street.pierClearance),
     };
+  };
+  /** The train tracks of a tile and its neighbours. @param {string} key @returns {number[][][]} [x, y, z] (m) */
+  const trainTracksAround = (key) => {
+    const [i, j] = key.split('_').map(Number);
+    return [-1, 0, 1].flatMap((di) =>
+      [-1, 0, 1].flatMap((dj) => {
+        const near = `${i + di}_${j + dj}`;
+        const origin = tileOrigin(hf, near);
+        return (data.railways?.tiles[near] ?? []).map((record) =>
+          samplesOf(record, origin, Infinity).map(({ x, y, z }) => [x, y, z]),
+        );
+      }),
+    );
   };
   const wire = new ContactWire(hf, data.tiles, settings.trams);
   const tileSet = new TileSet(
@@ -2019,6 +2040,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       const one = new Map([[key, tile]]);
       const objects = tileObjects(hf, one, data.landmarks);
       const streets = new THREE.Group();
+      const trainTracks = trainTracksAround(key);
       streets.add(
         roadSurface(hf, one, street),
         sidewalks(hf, one, street),
@@ -2037,6 +2059,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
           settings.trams,
           street.roadLift + street.markingLift,
           wire,
+          (x, y) => nearestTrackHeight(trainTracks, x, y, settings.trams.platformTrackReach),
         ),
         streetLamps(hf, data.streets.keep(placesAlong(kerbLines(hf, one), lights.lampSpacing)), lights),
       );
@@ -2062,7 +2085,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       if (tile.portals?.length) streets.add(tunnelMouths(hf, key, tile.portals, settings.tunnels));
       if (tile.tunnels?.length) streets.add(tunnelInteriors(hf, key, tile.tunnels, settings.tunnels));
       if (tile.terraces?.length)
-        streets.add(retainingWalls(hf, key, tile.terraces, tile.rails ?? [], street));
+        streets.add(retainingWalls(hf, key, tile.terraces, tile.rails ?? [], street, settings.tunnels));
       if (tile.barriers?.length) streets.add(crashBarriers(hf, key, tile.barriers, street));
       return {
         fineGround: terrainTile(hf, key, tile, materialOf(key), street),
