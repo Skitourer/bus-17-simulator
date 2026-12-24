@@ -290,17 +290,17 @@
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
   "news": {
-    "version": "0.8.0",
+    "version": "0.9.0",
     "title": "Nouveautés de la version {version}",
     "versionOnly": "v{version}",
     "details": "v{version} · Tout le détail",
     "items": {
-      "1": "À pied, monte dans n’importe quel bus ou tram, sur toutes les lignes",
-      "2": "À bord, promène-toi parmi les passagers et regarde par les fenêtres",
-      "3": "Tous les arrêts en ville et sur la carte, avec les prochains passages",
-      "4": "Cinq nouveaux monuments, dont la préfecture et Sainte-Marie-d’en-Haut"
+      "1": "Onze nouveaux monuments, dont la gare de Grenoble et le château de Vizille",
+      "2": "Les voies ferrées, avec leurs ponts, leurs remblais et leurs passages à niveau",
+      "3": "Les monuments sont solides : bus et piétons ne passent plus à travers",
+      "4": "Près de la gare, rues, trams et trains se croisent à leurs vraies hauteurs"
     },
-    "also": "Et aussi : phares à allumer ou éteindre, choix de la ligne plus clair, arrêt de départ au choix à pied, tous les trams se saluent, voitures et bus ne bloquent plus les rails, messages mieux placés sur téléphone"
+    "also": "Et aussi : la caméra suit le bus sous les ponts ferroviaires, trams plus stables sur leurs rails, bouton pour replacer un bus coincé et rétroviseurs mieux placés sur téléphone, crédits complets"
   },
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
