@@ -42,6 +42,8 @@ Geometry: see tools/streets.py and ADR 0003. All coordinates in decimetres.
                       "water_level": [z, ...]   (n x n water surface, like "ground"; [] without water),
                       "holes": [k, ...]   (ground triangles left out over the tunnel mouths,
                                      numbered like "wet"; see tools/overpasses.py),
+                      "mouth_ground": [[ring, ...], ...]   (parts of the holes outside the tunnels, drawn
+                                                            instead of them; only where there are some),
                       "wet": [k, ...]   (ground triangles under water, not drawn: k < (n-1)^2 is the first
                                          triangle of cell k, else the second of cell k - (n-1)^2),
                       "dry": [[ring, ...], ...]   (dry parts of the wet triangles, drawn instead of them),
@@ -73,6 +75,7 @@ from lines import TILE, corridor, tiles_in, world_routes
 from overpasses import (
     covered_ground,
     dig_underpasses,
+    ground_around,
     join_bridge_ends,
     opened_triangles,
     over_tunnels,
@@ -753,17 +756,15 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
     road = MultiPolygon(polygon_parts(road.difference(w.openings)))
     pieces = split_pieces(road, terraces.area, ox, oy, n)
     walk = clip(w.sidewalks, box(ox, oy, ox + TILE, oy + TILE))
-    holes = opened_triangles(
-        grid_triangles(ox, oy, n, STEP),
-        triangle_corners(ground, n),
-        clip(w.openings, near),
-        [(edges[k], profiles[k]) for k in w.tunnels],
-        clip(w.beds, near),
-    )
+    triangles, corners = grid_triangles(ox, oy, n, STEP), triangle_corners(ground, n)
+    tunnels = [(edges[k], profiles[k]) for k in w.tunnels]
+    holes = opened_triangles(triangles, corners, clip(w.openings, near), tunnels, clip(w.beds, near))
     walk_pieces = (
         split_pieces(walk, terraces.area, ox, oy, n) if isinstance(walk, Polygon | MultiPolygon) else []
     )
     wet, wet_pieces, dry_pieces = water_cut(w.water, ox, oy, n, STEP)
+    under_water = set(wet)
+    around = ground_around(triangles, corners, [k for k in holes if k not in under_water], tunnels)
 
     def centred(e: RoadEdge) -> bool:
         c = LineString(e.coords).centroid
@@ -819,6 +820,7 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
             else [],
             'wet': wet,
             'holes': holes,
+            **({'mouth_ground': rings_of(MultiPolygon(around), ox, oy)} if around else {}),
             'dry': rings_of(MultiPolygon(dry_pieces), ox, oy) if dry_pieces else [],
             'banks': [flat_dm(line, ox, oy) for line in shore_lines(w.water, ox, oy, TILE)] if wet else [],
             'rails': [flat_dm(line, ox, oy) for line in w.rails.get((i, j), [])],

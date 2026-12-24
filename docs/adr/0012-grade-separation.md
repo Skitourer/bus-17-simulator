@@ -43,6 +43,8 @@ by the cars under it (#75).
   cover of its tunnel stood on the ground as a mound.
   It holds tram line E and the avenue around (-6309, -76) too (#153, RGE ALTI of the IGN): they are flat,
   and the 40 m terrain grid put a hump of 3 m on them.
+  It holds both ends of the twin A51 tunnels too (RGE
+  ALTI to the north, BD TOPO at the viaducts to the south): the motorway entered them up to 9 m too high.
 - Where a tram passes under a road bridge, the contact wire comes down at 4 % (`trams.wireGrade`) to 0.2 m
   below the deck, the pantographs follow it and no pole stands under the bridge
   (`src/hd2d/contactWire.js`).

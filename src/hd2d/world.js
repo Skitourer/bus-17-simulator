@@ -168,8 +168,10 @@ function terrainTile(ground, key, tile, material) {
   const P = [];
   /** @type {number[]} */
   const U = [];
-  /** @type {number[]} */
+  /** @type {number[]} the triangles drawn */
   const I = [];
+  /** @type {number[]} every triangle of the grid, for the slopes: a piece of one is lit like the ground around */
+  const whole = [];
   /** @param {number} x @param {number} y @param {number} z */
   const vertex = (x, y, z) => {
     P.push(x, z, -y);
@@ -177,9 +179,8 @@ function terrainTile(ground, key, tile, material) {
   };
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) vertex(ox + i * ix.step, oy + j * ix.step, grid[j * n + i]);
-  // triangles under water are replaced by their dry parts (tools/water.py)
-  // triangles under water are replaced by their dry parts; those over the mouths of the underpasses are left
-  // out (#86)
+  // triangles under water are replaced by their dry parts (tools/water.py), those over the tunnel mouths by
+  // their parts outside the tunnels (#86, #219; ground_around in tools/overpasses.py)
   const wet = new Set([...tile.wet, ...(tile.holes ?? [])]),
     cells = (n - 1) * (n - 1);
   for (let j = 0; j + 1 < n; j++)
@@ -190,8 +191,10 @@ function terrainTile(ground, key, tile, material) {
       // (a, b, d) and (a, d, c): counter-clockwise seen from above (y is mapped to -z)
       if (!wet.has(cell)) I.push(a, a + 1, c + 1);
       if (!wet.has(cell + cells)) I.push(a, c + 1, c);
+      whole.push(a, a + 1, c + 1, a, c + 1, c);
     }
-  for (const rings of tile.dry) {
+  /** @param {number[][]} rings @param {(a: number, b: number, c: number) => void} face */
+  const piece = (rings, face) => {
     const vec = rings.map((ring) => {
       const out = [];
       for (let k = 0; k + 1 < ring.length; k += 2)
@@ -202,16 +205,51 @@ function terrainTile(ground, key, tile, material) {
     for (const v of vec.flat()) vertex(v.x, v.y, ground.gridHeight(v.x, v.y));
     const [contour, ...holes] = vec;
     for (const tri of THREE.ShapeUtils.triangulateShape(contour, holes))
-      I.push(base + tri[0], base + tri[2], base + tri[1]);
-  }
+      face(base + tri[0], base + tri[1], base + tri[2]);
+  };
+  for (const rings of tile.dry) piece(rings, (a, b, c) => I.push(a, c, b));
+  // earcut gives counter-clockwise triangles whatever the way the ring turns: seen from above, like the grid
+  for (const rings of tile.mouth_ground ?? []) piece(rings, (a, b, c) => I.push(a, b, c));
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  geo.setIndex(I);
+  geo.setIndex(whole);
   geo.computeVertexNormals();
+  smoothPieces(geo, n, ox, oy, ix.step);
+  geo.setIndex(I);
   const m = new THREE.Mesh(geo, material);
   m.receiveShadow = true;
   return m;
+}
+
+/**
+ * Lights the ground pieces of a tile like the grid they are cut from: the vertices after the n x n first ones
+ * take the slope of the grid at their place.
+ * @param {THREE.BufferGeometry} geo with the normals of the grid @param {number} n @param {number} ox
+ * @param {number} oy @param {number} step
+ */
+function smoothPieces(geo, n, ox, oy, step) {
+  const { position, normal } = geo.attributes;
+  const at = new THREE.Vector3(),
+    corner = new THREE.Vector3();
+  for (let k = n * n; k < position.count; k++) {
+    const u = (position.getX(k) - ox) / step,
+      v = (-position.getZ(k) - oy) / step;
+    const i = Math.max(0, Math.min(n - 2, Math.floor(u))),
+      j = Math.max(0, Math.min(n - 2, Math.floor(v)));
+    at.set(0, 0, 0);
+    for (const [di, dj] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ]) {
+      const weight = (di ? u - i : 1 - u + i) * (dj ? v - j : 1 - v + j);
+      at.addScaledVector(corner.fromBufferAttribute(normal, (j + dj) * n + i + di), weight);
+    }
+    at.normalize();
+    normal.setXYZ(k, at.x, at.y, at.z);
+  }
 }
 
 /**
