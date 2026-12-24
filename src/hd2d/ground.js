@@ -92,35 +92,43 @@ export function deckFromRecord(rec, ox, oy) {
 }
 
 /**
- * An end of a deck, with its direction outwards (unit vector).
- * @typedef {{x: number, y: number, z: number, outX: number, outY: number}} DeckEnd
+ * An end of a deck: its direction outwards (unit vector) and the slope (m/m) at which its road goes on.
+ * @typedef {{x: number, y: number, outX: number, outY: number, grade: number}} DeckEnd
  */
 
 /**
- * The start and the end of a deck; its points can be at the same place, once rounded to dm.
- * @param {Deck} deck @returns {DeckEnd[]}
+ * The start and the end of a deck.
+ * @param {Deck} deck @param {number} span m over which the slope is taken at least, as the heights are in dm
+ * @returns {DeckEnd[]}
  */
-function deckEnds({ x, y, z }) {
+function deckEnds({ x, y, z }, span) {
   const last = x.length - 1;
   return [
     { end: 0, inward: 1 },
     { end: last, inward: -1 },
   ].map(({ end, inward }) => {
-    let next = end + inward;
-    while (next > 0 && next < last && x[next] === x[end] && y[next] === y[end]) next += inward;
-    const dx = x[end] - x[next],
-      dy = y[end] - y[next],
-      length = Math.hypot(dx, dy) || 1;
-    return { x: x[end], y: y[end], z: z[end], outX: dx / length, outY: dy / length };
+    let length = 0,
+      outX = 0,
+      outY = 0,
+      k = end;
+    for (; length < span && k + inward >= 0 && k + inward <= last; k += inward) {
+      const dx = x[k] - x[k + inward],
+        dy = y[k] - y[k + inward],
+        piece = Math.hypot(dx, dy);
+      // the first points can be at the same place, once rounded to dm
+      if (!length && piece) [outX, outY] = [dx / piece, dy / piece];
+      length += piece;
+    }
+    return { x: x[end], y: y[end], outX, outY, grade: length ? (z[end] - z[k]) / length : 0 };
   });
 }
 
 /**
  * Height of the deck at (x, y) and the distance to its centreline (m) if the point is on the deck (its sides
- * widened by `margin` m), else null. It reaches round beyond its ends, but not beyond the `square` ones.
- * @param {Deck} deck @param {number} x @param {number} y @param {number} margin @param {DeckEnd[]} [square]
+ * widened by `margin` m), else null. Past its ends, round, it is level, or goes on at the slope of its `ends`.
+ * @param {Deck} deck @param {number} x @param {number} y @param {number} margin @param {DeckEnd[]} [ends]
  */
-function onDeck(deck, x, y, margin, square = []) {
+function onDeck(deck, x, y, margin, ends = []) {
   const [x0, y0, x1, y1] = deck.box;
   if (x < x0 - margin || y < y0 - margin || x > x1 + margin || y > y1 + margin) return null;
   let distance = Infinity,
@@ -139,12 +147,12 @@ function onDeck(deck, x, y, margin, square = []) {
     }
   }
   if (distance > deck.halfWidth + margin) return null;
-  // past an end, it is the nearest point of the deck
-  const past = square.some(
-    (end) =>
-      (x - end.x) * end.outX + (y - end.y) * end.outY > 0 && Math.hypot(x - end.x, y - end.y) <= distance,
-  );
-  return past ? null : { z, distance };
+  for (const end of ends) {
+    const past = (x - end.x) * end.outX + (y - end.y) * end.outY;
+    // past an end, it is the nearest point of the deck
+    if (past > 0 && Math.hypot(x - end.x, y - end.y) <= distance) z += end.grade * past;
+  }
+  return { z, distance };
 }
 
 /**
@@ -231,12 +239,10 @@ export class Ground {
    * @param {number} deckCatch a vehicle closer than this (m) to a deck height drives on the deck
    * @param {number} deckMargin the water does not stop a vehicle this close (m) beyond the side of a deck
    * @param {number} terraceBlend overlapping terraces closer than this (m) in height are one place for a track
-   * @param {number} terraceMeet a terrace ends where the ground is this close (m) to its height
    */
-  constructor(terrain, index, tiles, deckCatch, deckMargin, terraceBlend, terraceMeet = 0) {
+  constructor(terrain, index, tiles, deckCatch, deckMargin, terraceBlend) {
     this.deckCatch = deckCatch;
     this.terraceBlend = terraceBlend;
-    this.terraceMeet = terraceMeet;
     this.deckMargin = deckMargin;
     this.natural = new Heightfield(terrain);
     this.index = index;
@@ -257,8 +263,8 @@ export class Ground {
     this.tunnels = [];
     /** @type {Deck[]} terraces (#108): stretches of road held up by a retaining wall */
     this.terraces = [];
-    /** @type {WeakMap<Deck, DeckEnd[]>} the ends of each terrace that meet the ground */
-    this.squareEnds = new WeakMap();
+    /** @type {WeakMap<Deck, DeckEnd[]>} the ends of each terrace */
+    this.terraceEnds = new WeakMap();
     /** @type {Map<string, Deck[]>} terraces by the tiles their box touches */
     this.terracesByTile = new Map();
     // decks and tunnel floors by the tiles their box touches: `surface` is asked for every vehicle and
@@ -345,24 +351,10 @@ export class Ground {
     this.revision++;
   }
 
-  /**
-   * Whether a road goes on at ground level past an end of its terrace: the ground there is at the height of the
-   * road on its middle half, across.
-   * @param {DeckEnd} end @param {number} halfWidth
-   */
-  meetsGround({ x, y, z, outX, outY }, halfWidth) {
-    return [-halfWidth / 2, 0, halfWidth / 2].every(
-      (side) => Math.abs(this.gridHeight(x - outY * side, y + outX * side) - z) <= this.terraceMeet,
-    );
-  }
-
   /** @param {Deck} terrace */
   addTerrace(terrace) {
     this.terraces.push(terrace);
-    this.squareEnds.set(
-      terrace,
-      deckEnds(terrace).filter((end) => this.meetsGround(end, terrace.halfWidth)),
-    );
+    this.terraceEnds.set(terrace, deckEnds(terrace, this.index.step));
     this.byTiles(this.terracesByTile, terrace);
   }
 
@@ -394,8 +386,8 @@ export class Ground {
   /**
    * Height of the terrace at (x, y), null outside every terrace. Where the sidewalks of two terraces overlap,
    * each road keeps its own height up to its edge: the terrace whose centreline is nearest, for its width
-   * (#150; the first of the list held half of the other road up). Past an end where the
-   * road goes on at ground level, the ground gives the height: the round end made a step across the road.
+   * (#150; the first of the list held half of the other road up). Past its ends, the
+   * terrace goes on at the slope of its road, which lies on the ground there: level, it made a step.
    * @param {number} x @param {number} y @param {number} margin m by which their sides are widened
    */
   terraceHeight(x, y, margin = 0) {
@@ -403,7 +395,7 @@ export class Ground {
     let height = null;
     let nearest = Infinity;
     for (const terrace of this.tileDecks(this.terracesByTile, x, y)) {
-      const on = onDeck(terrace, x, y, margin, this.squareEnds.get(terrace));
+      const on = onDeck(terrace, x, y, margin, this.terraceEnds.get(terrace));
       if (!on || on.distance / terrace.halfWidth >= nearest) continue;
       nearest = on.distance / terrace.halfWidth;
       height = on.z;

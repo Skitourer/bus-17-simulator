@@ -128,16 +128,16 @@ describe('Ground', () => {
     expect(ground.terraceHeight(-50, 10)).toBeNull();
   });
 
-  it('ends a terrace square where the road goes on at ground level, round elsewhere (#150)', () => {
-    // 5 m wide from x = 5 to x = 15, over flat ground at 0 m: its road meets the ground at its start only
-    // (its first two points are at the same place, as in the data once rounded)
-    const terraces = [[50, 50, 100, 1, 50, 100, 1, 150, 100, 20]];
+  it('goes on at the slope of the road past the ends of a terrace (#150)', () => {
+    // 5 m wide, climbing by 10 % from x = 5 to x = 15, its first two points at the same place once rounded
+    const terraces = [[50, 50, 100, 10, 50, 100, 10, 150, 100, 20]];
     const tile = oneTile([0, 0, 0, 0, 0, 0, 0, 0, 0]);
     const tiles = new Map([['0_0', { ...tileData(tile), terraces }]]);
-    const ground = new Ground(tiltedTerrain(0), tile.index, tiles, SETTINGS.world.deckCatch, 1, 1, 0.15);
-    expect(ground.terraceHeight(4.5, 10)).toBeNull();
-    expect(ground.h(5.5, 10)).toBeCloseTo(0.195);
-    expect(ground.h(15.5, 10)).toBeCloseTo(2);
+    const ground = new Ground(tiltedTerrain(0), tile.index, tiles, SETTINGS.world.deckCatch, 1, 1);
+    expect(ground.h(3, 10)).toBeCloseTo(0.8);
+    expect(ground.h(3, 11)).toBeCloseTo(0.8); // flat across
+    expect(ground.h(17, 10)).toBeCloseTo(2.2);
+    expect(ground.h(2, 10)).toBeCloseTo(0); // past its round end
   });
 
   it('keeps each road level where the sidewalks of two terraces overlap (#150)', () => {

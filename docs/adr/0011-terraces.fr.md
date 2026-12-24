@@ -32,12 +32,11 @@ n'y a pas de place entre les routes.
   toute sa largeur au suivant, au-dessus d'un sol qui ne change pas. Elle laisse les trottoirs de côté près
   d'une plateforme de tram et dans les lacets. Une route qui touche une plateforme de tram reste sur le sol,
   car la voie descendrait d'une marche sur la terrasse.
-- Mise à jour (#150), dans le jeu : là où deux terrasses se recouvrent, la route la plus proche, relativement à
-  sa largeur, donne la hauteur (la première de la liste soulevait la moitié de l'autre route) ; après le bout
-  d'une terrasse où la route continue au niveau du sol, le sol donne la hauteur et le bout arrondi ne fait plus
-  de marche (`world.terraceMeet`) ; les triangles de sol qui ressortiraient à travers une
-  terrasse sont découpés plus finement et abaissés dessous (`src/hd2d/sunkGround.js`, réglages
-  `world.terraceGround*`).
+- Mise à jour (#150), dans le jeu : là où deux terrasses se recouvrent, la route la plus proche,
+  relativement à sa largeur, donne la hauteur (la première de la liste soulevait la moitié de l'autre route)
+  ; après ses bouts, une terrasse continue selon la pente de sa route, qui repose là sur le sol ; les
+  triangles de sol qui ressortiraient à travers une terrasse sont découpés plus finement et abaissés dessous
+  (`src/hd2d/sunkGround.js`, réglages `world.terraceGround*`).
 - Mise à jour (#150) : après les liaisons aux nœuds et les limites de pente, les deux chaussées
   d'une route reprennent leur hauteur moyenne (`paired_carriageways`, en douceur sur 30 m depuis
   chaque bout) : chacune était décalée seule, jusqu'à 0,5 m d'écart le long de l'A41 à Venon. Le
