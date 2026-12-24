@@ -290,17 +290,16 @@
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
   "news": {
-    "version": "0.9.0",
+    "version": "0.9.1",
     "title": "Nouveautés de la version {version}",
     "versionOnly": "v{version}",
     "details": "v{version} · Tout le détail",
     "items": {
-      "1": "Onze monuments, dont la gare et le château de Vizille",
-      "2": "Les voies ferrées, avec ponts, remblais et passages à niveau",
-      "3": "Les monuments sont solides : on ne passe plus à travers",
-      "4": "Vers la gare, rues, trams et trains à leurs vraies hauteurs"
+      "1": "À Cité Jean Macé, le bus C1 démarre bien sous le pont",
+      "2": "La caméra passe sous les ponts routiers avec le bus",
+      "3": "Plus de poteau entre les voies aux terminus de tram"
     },
-    "also": "Et aussi : trams plus stables, bouton pour replacer le bus"
+    "also": "Et aussi : des nouveautés lisibles en entier sur téléphone"
   },
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
