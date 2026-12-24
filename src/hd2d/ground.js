@@ -92,13 +92,33 @@ export function deckFromRecord(rec, ox, oy) {
 }
 
 /**
- * Deck height at (x, y) if the point is on the deck (its sides widened by `margin` m), else null.
- * @param {Deck} deck @param {number} x @param {number} y
+ * Slopes (m/m) at which a road goes on beyond the start and the end of its terrace.
+ * @param {Deck} deck @param {number} span m over which they are taken at least: the heights are in dm
+ * @returns {[number, number]}
  */
-export function deckHeight(deck, x, y, margin = 0) {
+function endGrades({ x, y, z }, span) {
+  /** @param {number} from @param {number} way */
+  const grade = (from, way) => {
+    let length = 0,
+      k = from;
+    while (length < span && k + way >= 0 && k + way < x.length) {
+      length += Math.hypot(x[k + way] - x[k], y[k + way] - y[k]);
+      k += way;
+    }
+    return length ? (z[from] - z[k]) / length : 0;
+  };
+  return [grade(0, 1), grade(x.length - 1, -1)];
+}
+
+/**
+ * Height of the deck at (x, y) and the distance to its centreline (m) if the point is on the deck (its sides
+ * widened by `margin` m), else null. Beyond its ends, it goes on level, or at the slopes `grades` (start, end).
+ * @param {Deck} deck @param {number} x @param {number} y @param {number} margin @param {number[]} [grades]
+ */
+function onDeck(deck, x, y, margin, grades) {
   const [x0, y0, x1, y1] = deck.box;
   if (x < x0 - margin || y < y0 - margin || x > x1 + margin || y > y1 + margin) return null;
-  let best = Infinity,
+  let distance = Infinity,
     z = 0;
   for (let i = 0; i + 1 < deck.x.length; i++) {
     const ax = deck.x[i],
@@ -106,14 +126,26 @@ export function deckHeight(deck, x, y, margin = 0) {
       dx = deck.x[i + 1] - ax,
       dy = deck.y[i + 1] - ay;
     const l2 = dx * dx + dy * dy || 1e-9;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+    const along = ((x - ax) * dx + (y - ay) * dy) / l2;
+    const t = Math.max(0, Math.min(1, along));
     const d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
-    if (d < best) {
-      best = d;
+    if (d < distance) {
+      distance = d;
       z = deck.z[i] + (deck.z[i + 1] - deck.z[i]) * t;
+      if (!grades) continue;
+      if (i === 0 && along < 0) z -= grades[0] * along * Math.sqrt(l2);
+      if (i + 2 === deck.x.length && along > 1) z += grades[1] * (along - 1) * Math.sqrt(l2);
     }
   }
-  return best <= deck.halfWidth + margin ? z : null;
+  return distance <= deck.halfWidth + margin ? { z, distance } : null;
+}
+
+/**
+ * Deck height at (x, y) if the point is on the deck (its sides widened by `margin` m), else null.
+ * @param {Deck} deck @param {number} x @param {number} y
+ */
+export function deckHeight(deck, x, y, margin = 0) {
+  return onDeck(deck, x, y, margin)?.z ?? null;
 }
 
 /**
@@ -215,6 +247,8 @@ export class Ground {
     this.tunnels = [];
     /** @type {Deck[]} terraces (#108): stretches of road held up by a retaining wall */
     this.terraces = [];
+    /** @type {WeakMap<Deck, [number, number]>} slopes beyond the ends of each terrace */
+    this.terraceGrades = new WeakMap();
     /** @type {Map<string, Deck[]>} terraces by the tiles their box touches */
     this.terracesByTile = new Map();
     // decks and tunnel floors by the tiles their box touches: `surface` is asked for every vehicle and
@@ -304,6 +338,7 @@ export class Ground {
   /** @param {Deck} terrace */
   addTerrace(terrace) {
     this.terraces.push(terrace);
+    this.terraceGrades.set(terrace, endGrades(terrace, this.index.step));
     this.byTiles(this.terracesByTile, terrace);
   }
 
@@ -333,15 +368,44 @@ export class Ground {
   }
 
   /**
-   * Height of the terrace at (x, y), null outside every terrace.
-   * @param {number} x @param {number} y
+   * Height of the terrace at (x, y), null outside every terrace. Where the sidewalks of two terraces overlap,
+   * each road keeps its own height up to its edge: the terrace whose centreline is nearest, for its width
+   * (#150; the first of the list held half of the other road up). Its round ends go on at the slope of the road,
+   * which lies on the ground there: level, they made a step.
+   * @param {number} x @param {number} y @param {number} margin m by which their sides are widened
    */
-  terraceHeight(x, y) {
+  terraceHeight(x, y, margin = 0) {
+    /** @type {number | null} */
+    let height = null;
+    let nearest = Infinity;
     for (const terrace of this.tileDecks(this.terracesByTile, x, y)) {
-      const z = deckHeight(terrace, x, y);
-      if (z !== null) return z;
+      const on = onDeck(terrace, x, y, margin, this.terraceGrades.get(terrace));
+      if (!on || on.distance / terrace.halfWidth >= nearest) continue;
+      nearest = on.distance / terrace.halfWidth;
+      height = on.z;
     }
-    return null;
+    return height;
+  }
+
+  /**
+   * Whether the box of a terrace, widened by `margin` m, touches a rectangle.
+   * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {number} margin
+   */
+  nearTerrace(x0, y0, x1, y1, margin) {
+    return this.tileDecks(this.terracesByTile, (x0 + x1) / 2, (y0 + y1) / 2).some(
+      ({ box }) =>
+        box[0] - margin <= x1 && box[1] - margin <= y1 && box[2] + margin >= x0 && box[3] + margin >= y0,
+    );
+  }
+
+  /**
+   * Height at which the ground is drawn at (x, y): the ground grid, sunk under the terraces it would come out
+   * through (#150). On a bend or beside a tram bed, a 5 m triangle can rise above a road held level.
+   * @param {number} x @param {number} y
+   * @param {number} margin m beside a terrace where the ground is sunk too
+   */
+  drawnHeight(x, y, margin) {
+    return Math.min(this.gridHeight(x, y), this.terraceHeight(x, y, margin) ?? Infinity);
   }
 
   /**

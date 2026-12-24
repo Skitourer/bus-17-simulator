@@ -128,6 +128,32 @@ describe('Ground', () => {
     expect(ground.terraceHeight(-50, 10)).toBeNull();
   });
 
+  it('goes on at the slope of the road beyond the ends of a terrace (#150)', () => {
+    // 5 m wide, climbing by 10 % from x = 5 to x = 15, its last two points only 0.2 m apart
+    const terraces = [[50, 50, 100, 10, 148, 100, 20, 150, 100, 20]];
+    const tile = oneTile([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const tiles = new Map([['0_0', { ...tileData(tile), terraces }]]);
+    const ground = new Ground(tiltedTerrain(0), tile.index, tiles, SETTINGS.world.deckCatch, 1, 1);
+    expect(ground.h(3, 10)).toBeCloseTo(0.8);
+    expect(ground.h(3, 11)).toBeCloseTo(0.8); // flat across
+    expect(ground.h(17, 10)).toBeCloseTo(2.2);
+    expect(ground.h(2, 10)).toBeCloseTo(0); // past its round end
+  });
+
+  it('keeps each road level where the sidewalks of two terraces overlap (#150)', () => {
+    // two roads 10 m wide with their sidewalks, 7 m apart, the first of the list 2.5 m higher
+    const terraces = [
+      [100, 0, 120, 25, 200, 120, 25],
+      [100, 0, 50, 0, 200, 50, 0],
+    ];
+    const tile = oneTile([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const tiles = new Map([['0_0', { ...tileData(tile), terraces }]]);
+    const ground = new Ground(tiltedTerrain(0), tile.index, tiles, SETTINGS.world.deckCatch, 1, 1);
+    expect(ground.h(10, 7.5)).toBeCloseTo(0); // 4.5 m from the axis of the high road, 2.5 m from the low one
+    expect(ground.h(10, 2.5)).toBeCloseTo(0);
+    expect(ground.h(10, 9.5)).toBeCloseTo(2.5);
+  });
+
   it('leads a tram track from one terrace to the next without a step (Isère, line B)', () => {
     // the ground follows the track, 2 m high; the end of a terrace at 2.4 m overlaps the start of one at 1.8 m
     const terraces = [
