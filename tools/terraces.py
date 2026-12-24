@@ -6,7 +6,8 @@ there becomes a terrace: it keeps its own heights (flat across), the ground unde
 and a retaining wall stands along its edge. Pure functions; coordinates in metres.
 """
 
-from collections.abc import Sequence
+import math
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -14,7 +15,7 @@ from shapely import LineString, MultiPolygon, Point, STRtree, union_all
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import substring
 from shapes import FloatArray, coordinates, distances, interpolate, points, polygon_parts
-from streets import BANK, NO_SIDEWALK, SIDEWALK, Profile, RoadEdge, sample_frames, straight_ends
+from streets import BANK, NO_SIDEWALK, SIDEWALK, Profile, RoadChooser, RoadEdge, sample_frames, straight_ends
 
 # a road this much higher than a road beside it gets a wall: a step of 0.5 m over a 5 m ground triangle tilts
 # it by about 10 %, beyond the 7 % of superelevation of French roads (SETRA, ARP 1994)
@@ -37,6 +38,13 @@ ROUND_END_REACH = 15.0  # m
 # TERRACE_GAP, since the tilted triangle may lie on the far edge of the lower road (#150; 10 m missed the
 # service roads beside the routes, 20 m adds walls without fewer tilts)
 DEFECT_REACH = 15.0  # m
+# a road still tilted with the terraces is held level from this far on each side of the tilted place,
+# one ground cell, to where the ground meets it, this far at most (#150)
+LEVEL_NEAR = 5.0  # m
+LEVEL_FAR = 30.0  # m
+LEVEL_STEP = 0.05  # m between the road and the ground at the end of a level stretch: not felt in the bus
+LEVEL_CUT = 1.0  # m of ground above the road: cutting it away would need a wall on that side
+FOLD = 1.3  # length of an arc over its chord from which a road turns back on itself: a turn of 126 degrees
 GUTTER = 0.5  # m between the carriageway of a walled street and its wall
 
 
@@ -190,6 +198,96 @@ def terrace_runs(
             for a, b in outside(line, s0, s1, zone):
                 out.append(Terrace(k, a, b))
     return out
+
+
+type GroundHeights = Callable[[float, float], float]  # final height of the ground grid at (x, y)
+
+
+def level_terraces(
+    edges: Sequence[RoadEdge],
+    profiles: Sequence[Profile],
+    tilted: Sequence[tuple[float, float]],
+    junctions: BaseGeometry,
+    beds: BaseGeometry,
+    ground: GroundHeights,
+) -> list[tuple[RoadEdge, Profile]]:
+    """The stretches of ground-level road around the places `tilted` (#150): a road that climbs through a bend
+    changes height inside one ground triangle, which no height of its corners makes level across. Held as a
+    terrace, the road keeps its own profile, flat across, over a `ground` that does not change. Beside a tram
+    track (`beds`) it leaves out its sidewalks, and a road that touches the bed stays on the ground: the track
+    would step down to the terrace; so does a road under a ground more than LEVEL_CUT above it, a cliff."""
+    chooser = RoadChooser(edges)
+    if not tilted or not chooser.lines:
+        return []
+    xs, ys = np.array(tilted, dtype=np.float64).T
+    chosen, along = chooser.choose(points(xs, ys))
+    zone = parts_index(junctions)
+    out: list[tuple[RoadEdge, Profile]] = []
+    for n in sorted({int(k) for k in chosen}):
+        s = np.sort(along[chosen == n])
+        line, edge, profile = chooser.lines[n], edges[chooser.indices[n]], profiles[chooser.indices[n]]
+        runs: list[tuple[float, float]] = []
+        for first, last in runs_of(np.ones(len(s), dtype=bool), s, LEVEL_NEAR, line.length):
+            start, end = max(0.0, first - LEVEL_FAR), min(line.length, last + LEVEL_FAR)
+            for a, b in outside(line, start, end, zone):
+                if b <= first or a >= last:
+                    continue
+                a = level_end(line, edge, profile, ground, max(a, min(first, b)), a)
+                b = level_end(line, edge, profile, ground, min(b, max(last, a)), b)
+                if runs and a <= runs[-1][1]:
+                    runs[-1] = (runs[-1][0], max(runs[-1][1], b))
+                elif b - a >= 1.0:
+                    runs.append((a, b))
+        for a, b in runs:
+            # no distance to an empty zone
+            room = math.inf if beds.is_empty else substring(line, a, b).distance(beds)
+            if room <= edge.width / 2 + GUTTER:
+                continue
+            along_run = np.linspace(a, b, max(2, round(b - a))).tolist()
+            half = footprint_half_width(edge)
+            if max(max(ground_above(line, profile, ground, s, half)) for s in along_run) > LEVEL_CUT:
+                continue
+            e, p = sub_edge(edge, profile, a, b, edge.a, edge.b)
+            # like a walled street, a gutter in place of the sidewalks; inside a hairpin, the sidewalk would
+            # climb far more steeply than the road, or fold over itself
+            narrow = edge.walled or room <= half or folds(LineString(e.coords), half + SIDEWALK)
+            out.append((replace(e, walled=narrow), p))
+    return out
+
+
+def folds(line: LineString, half: float) -> bool:
+    """Whether a road turns so sharply that the strip `half` m wide on its inner side lies over itself: two of
+    its points closer than the strip is wide, much farther apart along it."""
+    s = np.linspace(0.0, line.length, max(2, round(line.length)))
+    xs, ys = coordinates(interpolate(line, s))
+    chord = np.hypot(xs[:, None] - xs, ys[:, None] - ys)
+    return bool(np.any((chord < 2 * half) & (np.abs(s[:, None] - s) > FOLD * np.maximum(chord, 1.0))))
+
+
+def level_end(
+    line: LineString, edge: RoadEdge, profile: Profile, ground: GroundHeights, near: float, far: float
+) -> float:
+    """Where a level stretch of road ends, between `near` and `far` (m along the edge): the first place where
+    the ground meets the road on its whole width (LEVEL_STEP), else the place where it comes closest."""
+    best, least = near, math.inf
+    for s in np.linspace(near, far, max(1, round(abs(far - near))) + 1).tolist():
+        step = max(abs(gap) for gap in ground_above(line, profile, ground, s, edge.width / 2))
+        if step < least:
+            best, least = s, step
+        if step <= LEVEL_STEP:
+            break
+    return best
+
+
+def ground_above(
+    line: LineString, profile: Profile, ground: GroundHeights, s: float, half: float
+) -> list[float]:
+    """Height of the ground above the road on its axis and `half` m on each side, `s` m along the edge."""
+    here, ahead = line.interpolate(max(0.0, s - 0.5)), line.interpolate(s + 0.5)
+    length = max(math.hypot(ahead.x - here.x, ahead.y - here.y), 1e-9)
+    nx, ny = -(ahead.y - here.y) / length, (ahead.x - here.x) / length
+    centre, z = line.interpolate(s), profile.at(s)
+    return [ground(centre.x + nx * d, centre.y + ny * d) - z for d in (-half, 0.0, half)]
 
 
 def parts_index(zone: BaseGeometry) -> STRtree:

@@ -4,14 +4,18 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from shapely import LineString, MultiPoint, MultiPolygon, Point, Polygon
+from shapely import LineString, MultiPoint, MultiPolygon, Point, Polygon, box
 from streets import SIDEWALK, Profile, RoadEdge
 from terraces import (
+    GUTTER,
+    LEVEL_NEAR,
     TERRACE_PAD,
     Terrace,
     above_tracks,
+    folds,
     footprint,
     footprint_half_width,
+    level_terraces,
     runs_of,
     split_edges,
     terrace_record,
@@ -84,6 +88,75 @@ def test_runs_merge_and_stay_on_the_road() -> None:
     s = np.array([0.0, 5.0, 10.0, 50.0, 95.0, 100.0])
     flags = np.array([True, False, True, False, False, True])
     assert runs_of(flags, s, 10.0, 100.0) == [(0.0, 20.0), (90.0, 100.0)]
+
+
+def test_the_road_is_level_from_where_the_ground_meets_it_out_of_the_junctions() -> None:
+    edges = [straight(1, 2, 0.0, 100.0, 100.0)[0], straight(3, 4, 46.0, 100.0, 120.0)[0]]
+    profiles = [straight(1, 2, 0.0, 100.0, 100.0)[1], straight(3, 4, 46.0, 100.0, 120.0)[1]]
+    junction = Polygon([(0, 30), (10, 30), (10, 50), (0, 50)])
+
+    def ground(x: float, y: float) -> float:
+        """The road climbs by 10 % eastwards; its ground is tilted across it from x = -40 to x = 72."""
+        return 110 + x / 10 + (0.1 * (y - 46) if -40 < x < 72 else 0)
+
+    tilted = [(-15.0, 47.0), (-5.0, 45.0), (60.0, 46.0)]
+    level = level_terraces(edges, profiles, tilted, junction, Polygon(), ground)
+    # nowhere better than next to the tilted place on the west of the second stretch
+    assert [e.coords[0][0] for e, _ in level] == pytest.approx([-40.0, 60 - LEVEL_NEAR], abs=1.0)
+    assert [e.coords[-1][0] for e, _ in level] == pytest.approx([0.0, 72.0], abs=1.0)
+    # each keeps the heights of its road
+    for e, p in level:
+        assert p.z[[0, -1]] == pytest.approx([110 + e.coords[0][0] / 10, 110 + e.coords[-1][0] / 10])
+    assert level_terraces(edges, profiles, [], junction, Polygon(), ground) == []
+
+
+def test_a_level_road_leaves_the_tram_beds_beside_it_alone() -> None:
+    road, profile = straight(1, 2, 0.0, 100.0, 120.0)
+
+    def half_widths(gap: float) -> list[float]:
+        """Half widths of the level stretches with a tram bed `gap` m from the axis of the road."""
+        bed = box(-50, gap, 50, gap + 3)
+        return [
+            footprint_half_width(e)
+            for e, _ in level_terraces(
+                [road], [profile], [(0.0, 0.0)], Polygon(), bed, lambda x, _: 110 + x / 10
+            )
+        ]
+
+    assert half_widths(3.0 + SIDEWALK + 0.1) == [3.0 + SIDEWALK]
+    assert half_widths(3.0 + SIDEWALK - 0.1) == [3.0 + GUTTER]
+    assert half_widths(3.0 + GUTTER - 0.1) == []
+
+
+def test_a_road_at_the_foot_of_a_cliff_stays_on_the_ground() -> None:
+    road, profile = straight(1, 2, 0.0, 100.0, 100.0)
+
+    def stretches(cliff: float) -> int:
+        """Level stretches of a road whose left edge lies under a ground `cliff` m higher around x = 0."""
+        return len(
+            level_terraces(
+                [road],
+                [profile],
+                [(0.0, 0.0)],
+                Polygon(),
+                Polygon(),
+                lambda x, y: 100.0 + (cliff if abs(x) < 8 and y > 2 else 0.0),
+            )
+        )
+
+    assert stretches(0.5) == 1
+    assert stretches(2.0) == 0
+
+
+def test_a_strip_folds_inside_a_hairpin_only() -> None:
+    angles = np.linspace(0, np.pi, 13)
+
+    def turn(radius: float) -> LineString:
+        return LineString(np.column_stack([radius * np.cos(angles), radius * np.sin(angles)]))
+
+    assert folds(turn(5.0), 5.75)
+    assert not folds(turn(5.0), 3.75)
+    assert not folds(turn(20.0), 5.75)
 
 
 def test_split_edges_cut_the_terraces_out_with_their_heights() -> None:

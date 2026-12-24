@@ -25,6 +25,20 @@ n'y a pas de place entre les routes.
   bus, la circulation, le marquage et la chaussée s'y posent. Un mur de soutènement en pierre avec
   un muret se dresse le long de ses côtés là où le sol est plus bas (réglages
   `world.retainingWall*`).
+- Mise à jour (#150) : une route qui monte dans un virage change de hauteur à l'intérieur d'un triangle de
+  sol, et aucune hauteur de ses coins ne la met à plat en travers. Là où le contrôle du build trouve encore,
+  une fois les terrasses posées, un triangle penché sous le trajet d'une ligne, la route devient une **portion
+  à plat** : une terrasse de quelques mètres (`level_terraces`), d'un endroit où le sol rejoint la route sur
+  toute sa largeur au suivant, au-dessus d'un sol qui ne change pas. Elle laisse les trottoirs de côté près
+  d'une plateforme de tram et dans les lacets. Une route qui touche une plateforme de tram reste sur le sol,
+  car la voie descendrait d'une marche sur la terrasse ; une route au pied d'une
+  falaise aussi.
+- Mise à jour (#150), dans le jeu : là où deux terrasses se recouvrent, la route la plus proche,
+  relativement à sa largeur, donne la hauteur (la première de la liste soulevait la moitié de l'autre route)
+  ; après ses bouts, une terrasse continue selon la pente de sa route et
+  rejoint peu à peu le sol, sauf à un pont, où elle est bien plus haute que lui ; les
+  triangles de sol qui ressortiraient à travers une terrasse sont découpés plus finement et abaissés dessous
+  (`src/hd2d/sunkGround.js`, réglages `world.terraceGround*`).
 - Mise à jour (#150) : après les liaisons aux nœuds et les limites de pente, les deux chaussées
   d'une route reprennent leur hauteur moyenne (`paired_carriageways`, en douceur sur 30 m depuis
   chaque bout) : chacune était décalée seule, jusqu'à 0,5 m d'écart le long de l'A41 à Venon. Le

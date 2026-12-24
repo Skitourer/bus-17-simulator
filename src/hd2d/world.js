@@ -17,6 +17,7 @@ import { platformShelters } from './platformShelters.js';
 import { gabledRoof, hippedRoof, isGable } from './roofs.js';
 import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
+import { sunkTriangle } from './sunkGround.js';
 import { quayWalls, waterSurface } from './water.js';
 import {
   DECK_DEPTH,
@@ -155,10 +156,12 @@ function groundTexture(map, b, season) {
 }
 
 /**
- * Fine ground of a tile (5 m grid shaped by the roads), triangles split like Ground.h().
+ * Fine ground of a tile (5 m grid shaped by the roads), triangles split like Ground.h(); those that would
+ * come out through a terrace are cut finer and sunk under it (#150).
  * @param {Ground} ground @param {string} key @param {TileData} tile @param {THREE.Material} material
+ * @param {WorldSettings} street
  */
-function terrainTile(ground, key, tile, material) {
+function terrainTile(ground, key, tile, material, street) {
   const b = ground.bounds,
     ix = ground.index,
     n = ground.n;
@@ -182,15 +185,29 @@ function terrainTile(ground, key, tile, material) {
   // triangles under water are replaced by their dry parts (tools/water.py), those over the tunnel mouths by
   // their parts outside the tunnels (#86, #219; ground_around in tools/overpasses.py)
   const wet = new Set([...tile.wet, ...(tile.holes ?? [])]),
-    cells = (n - 1) * (n - 1);
+    cells = (n - 1) * (n - 1),
+    terraces = ground.terracesByCell(key, street.terraceGroundMargin);
   for (let j = 0; j + 1 < n; j++)
     for (let i = 0; i + 1 < n; i++) {
       const a = j * n + i,
         c = a + n,
         cell = j * (n - 1) + i;
       // (a, b, d) and (a, d, c): counter-clockwise seen from above (y is mapped to -z)
-      if (!wet.has(cell)) I.push(a, a + 1, c + 1);
-      if (!wet.has(cell + cells)) I.push(a, c + 1, c);
+      const near = terraces.get(cell);
+      for (const [k, corners] of /** @type {[number, number[]][]} */ ([
+        [cell, [a, a + 1, c + 1]],
+        [cell + cells, [a, c + 1, c]],
+      ])) {
+        if (wet.has(k)) continue;
+        const sunk = near && sunkTriangle(ground, key, cell, k === cell, near, street);
+        if (!sunk) {
+          I.push(...corners);
+          continue;
+        }
+        const base = P.length / 3;
+        for (const p of sunk.points) vertex(p[0], p[1], p[2]);
+        I.push(...sunk.triangles.map((v) => base + v));
+      }
       whole.push(a, a + 1, c + 1, a, c + 1, c);
     }
   /** @param {number[][]} rings @param {(a: number, b: number, c: number) => void} face */
@@ -2109,7 +2126,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
         streets.add(retainingWalls(hf, key, tile.terraces, tile.rails ?? [], street, settings.tunnels));
       if (tile.barriers?.length) streets.add(crashBarriers(hf, key, tile.barriers, street));
       return {
-        fineGround: terrainTile(hf, key, tile, materialOf(key)),
+        fineGround: terrainTile(hf, key, tile, materialOf(key), street),
         streets,
         trees: treeBillboards(hf, objects.trees, season),
         buildings: block,

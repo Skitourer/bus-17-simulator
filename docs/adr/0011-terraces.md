@@ -21,6 +21,16 @@ up to 120 % (#92, #108). A bank cannot separate them: there is no room between t
 - In the game, `Ground.h()` returns the terrace height inside a terrace, so the bus, the traffic,
   the markings and the road pieces sit on it. A stone retaining wall with a low parapet stands
   along its sides where the ground is lower (`world.retainingWall*` settings).
+- Update (#150): a road that climbs through a bend changes height inside one ground triangle, which no
+  height of its corners makes level across. Where the build check still finds a tilted triangle under a line
+  route once the terraces are there, the road becomes a **level stretch**: a terrace of a few metres
+  (`level_terraces`), from one place where the ground meets the road on its whole width to the next, over a
+  ground that does not change. It leaves out the sidewalks beside a tram bed and in the hairpins. A road that
+  touches a tram bed stays on the ground, because the track would step down to the terrace, and so does a road at the foot of a cliff.
+- Update (#150), in the game: where two terraces overlap, the nearest road, for its width, gives the height
+  (the first of the list held half of the other road up); past its ends, a terrace goes on at the slope of
+  its road and joins the ground little by little, except at a bridge, where it is high above the ground; the ground triangles that would come out through a terrace are
+  cut finer and sunk under it (`src/hd2d/sunkGround.js`, `world.terraceGround*` settings).
 - Update (#150): after the node ties and the grade limits, the two carriageways of a road take
   their mean height again (`paired_carriageways`, easing in over 30 m from each end): each was
   shifted on its own, up to 0.5 m apart along the A41 at Venon. The build check no longer counts

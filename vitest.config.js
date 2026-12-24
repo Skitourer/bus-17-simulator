@@ -44,6 +44,7 @@ export default defineConfig({
         'src/hd2d/trailer.js',
         'src/hd2d/contactWire.js',
         'src/hd2d/ground.js',
+        'src/hd2d/sunkGround.js',
         'src/hd2d/orbit.js',
         'src/hd2d/shore.js',
         'src/hd2d/kerb.js',
