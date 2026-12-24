@@ -18,7 +18,8 @@ graph, and its stops are platforms on one side of the track.
 - `build_tracks.py` writes `data/grenoble/tracks.json`: the graph of the running tracks from the
   OSM extract (`railway=tram`, depot tracks left out, `oneway` kept), every tram route matched on it
   (the cheapest chain of tracks that follows the route, keeping right), and each stop's platform and
-  side. The pure logic is in `tools/tracks.py`.
+  side. The platform is the nearest one beside the matched track: GTFS gives a terminus one position for
+  its two tracks. The pure logic is in `tools/tracks.py`.
 
 ## Consequences
 

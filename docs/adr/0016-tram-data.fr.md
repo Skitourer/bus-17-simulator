@@ -19,7 +19,9 @@ pas sur le graphe routier, et ses arrêts sont des quais d'un côté de la voie.
 - `build_tracks.py` écrit `data/grenoble/tracks.json` : le graphe des voies de circulation tiré de
   l'extrait OSM (`railway=tram`, voies de dépôt écartées, `oneway` gardé), chaque parcours de tram
   recalé dessus (la suite de voies la moins coûteuse qui suit le parcours, en roulant à droite), et
-  le quai et le côté de chaque arrêt. La logique pure est dans `tools/tracks.py`.
+  le quai et le côté de chaque arrêt. Le quai est le plus proche parmi ceux qui bordent la voie
+  recalée : le GTFS donne une seule position pour les deux voies d'un terminus. La logique pure est dans
+  `tools/tracks.py`.
 
 ## Conséquences
 

@@ -38,6 +38,7 @@ from tracks import (
     match_route,
     platform_side,
     speed_limit,
+    stop_platform,
     track_level,
 )
 
@@ -50,6 +51,9 @@ SETTINGS = MatchSettings(
 PLATFORM_REACH = 25.0  # m from the GTFS stop position to its platform (the stop sits on the platform)
 # a platform edge stands half a 2.4 m Citadis and a 0.1 m boarding gap from the track axis (#179)
 PLATFORM_CLEARANCE = 1.3
+# m from the track axis to the platform of a stop: PLATFORM_CLEARANCE and the slack of the OSM outlines (up to
+# 2.2 m on the network), short of a platform across the other track (3.9 m at the least)
+PLATFORM_BESIDE = 2.5
 PLATFORM_WIDTH = 3.0  # m: an OSM platform drawn as a line becomes a band this wide beside its track
 # m of track kept behind the start of a route: the 44 m tram, the approach to its first stop
 # (gameplay.startApproach, 50 m) and room for a second player's tram queued behind it
@@ -117,11 +121,10 @@ def main() -> None:
             stops: list[list[Any]] = []
             for stop in route['stops']:
                 spot = ShapelyPoint(stop['x'], stop['y'])
-                near = tree.query_nearest(spot, max_distance=PLATFORM_REACH).tolist()
-                if not near:
+                p = stop_platform(track, spot, tree, PLATFORM_REACH, PLATFORM_BESIDE)
+                if p is None:
                     stops.append([-1, ''])
                     continue
-                p = int(near[0])
                 stops.append([p, platform_side(track, track.project(spot), platforms[p])])
             missing = [s['name'] for s, (p, _) in zip(route['stops'], stops, strict=True) if p < 0]
             gaps = ', '.join(f'{a:.0f}-{b:.0f} m' for a, b in match.gaps) or 'aucun'
