@@ -35,6 +35,8 @@ release notes of that version ("Tout le détail"). The texts live in the languag
 `also`, shown last.
 
 **Rule for the card**: 4 lines at most besides the summary, never a verbatim copy of the changelog.
+Each line has at most 60 characters: a phone held flat shows it on a single line and cuts the rest (a
+test checks it).
 
 - 2 to 4 **highlights**: what a player sees, hears or does differently, one plain sentence about the
   effect (never a commit title).
