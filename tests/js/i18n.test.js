@@ -46,6 +46,13 @@ describe('language files', () => {
     setMessages(fr);
     for (const key of Object.keys(shape(fr))) expect(t(key).trim()).not.toBe('');
   });
+
+  // a phone held flat shows a news line on one line and cuts the rest: 60 characters fit a 667 px wide screen
+  it.each(LANGUAGES)('%s.json has news lines that fit a phone', async (lang) => {
+    const { news } = (await import(`../../src/i18n/${lang}.json`)).default;
+    const tooLong = [...Object.values(news.items), news.also].filter((line) => line.length > 60);
+    expect(tooLong).toEqual([]);
+  });
 });
 
 describe('t', () => {

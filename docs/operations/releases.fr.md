@@ -36,6 +36,8 @@ dans les fichiers de langue, `src/i18n/<lang>.json`, groupe `news` : `version`, 
 forts `items` et la ligne de résumé `also`, montrée en dernier.
 
 **Règle de la carte** : 4 lignes au plus en plus du résumé, jamais une copie du changelog.
+Chaque ligne a au plus 60 caractères : un téléphone tenu à plat la montre sur une seule ligne et coupe
+le reste (un test le vérifie).
 
 - 2 à 4 **points forts** : ce qu'un joueur voit, entend ou fait autrement, une phrase simple sur
   l'effet (jamais un titre de commit).
