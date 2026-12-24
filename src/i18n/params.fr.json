@@ -383,6 +383,7 @@
   "world.retainingWallColor": "Couleur des murs de soutènement en pierre le long des routes surélevées au-dessus d'une route plus basse (#108).",
   "world.retainingWallParapet": "Hauteur du muret au-dessus de la route le long du vide d'un mur de soutènement.",
   "world.wallSlopeJump": "Un changement de pente du sol aussi brusque sur deux pas de grille marque le bord d'une terrasse : l'ombrage de la route et du trottoir y suit le côté du point, pas la chute du mur.",
+  "world.terraceMeet": "Une route en terrasse continue au niveau du sol après un bout où le sol est à moins que cela de sa hauteur ; après les autres, son bout arrondi porte la route jusqu'à la terrasse suivante.",
   "world.terraceGroundCut": "Côté des petits triangles qui remplacent un triangle de sol ressortant à travers une route en terrasse (#150).",
   "world.terraceGroundMargin": "Le sol est abaissé jusqu'à cette distance à côté d'une terrasse : un peu plus qu'un petit triangle (terraceGroundCut), pour qu'aucun ne remonte à travers son bord.",
   "world.retainingWallMinDrop": "Un mur de soutènement n'est dressé que là où le sol à côté de la route est au moins aussi bas que cette valeur.",

@@ -28,8 +28,8 @@ up to 120 % (#92, #108). A bank cannot separate them: there is no room between t
   ground that does not change. It leaves out the sidewalks beside a tram bed and in the hairpins. A road that
   touches a tram bed stays on the ground, because the track would step down to the terrace.
 - Update (#150), in the game: where two terraces overlap, the nearest road, for its width, gives the height
-  (the first of the list held half of the other road up); the round end of a terrace goes on at the slope of
-  the road; the ground triangles that would come out through a terrace are cut finer and sunk under it
+  (the first of the list held half of the other road up); past the end of a terrace where the road goes on at
+  ground level, the ground gives the height, and its round end no longer makes a step (`world.terraceMeet`); the ground triangles that would come out through a terrace are cut finer and sunk under it
   (`src/hd2d/sunkGround.js`, `world.terraceGround*` settings).
 - Update (#150): after the node ties and the grade limits, the two carriageways of a road take
   their mean height again (`paired_carriageways`, easing in over 30 m from each end): each was

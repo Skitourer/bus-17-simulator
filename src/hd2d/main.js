@@ -932,7 +932,15 @@ async function load() {
     ),
   );
   $('loadMsg').textContent = t('game.loadingLines');
-  hf = new Ground(terrain, tileIndex, tiles, S.world.deckCatch, S.world.deckMargin, S.world.terraceBlend);
+  hf = new Ground(
+    terrain,
+    tileIndex,
+    tiles,
+    S.world.deckCatch,
+    S.world.deckMargin,
+    S.world.terraceBlend,
+    S.world.terraceMeet,
+  );
   stream.index = tileIndex;
   stream.tiles = tiles;
   stream.get = get;

@@ -951,8 +951,8 @@ def raise_terraces(
     world.level = level_terraces(
         world.edges, world.profiles, still_tilted, junctions, world.beds, ground_height
     )
-    # round ends, like the terraces in the game
-    world.level_area = footprint([e for e, _ in world.level])
+    # square ends: the road goes on at ground level
+    world.level_area = footprint([e for e, _ in world.level], keep_round=Polygon())
     print(
         f'  {len(still_tilted)} triangles encore en devers sur le trajet des lignes : '
         f'{len(world.level)} portions mises a plat'

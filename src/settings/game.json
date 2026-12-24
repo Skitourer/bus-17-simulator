@@ -2706,6 +2706,13 @@
       "max": 1.5,
       "doc": "Height of the low wall above the road along the drop of a retaining wall."
     },
+    "terraceMeet": {
+      "value": 0.15,
+      "unit": "m",
+      "min": 0,
+      "max": 1,
+      "doc": "A road on a terrace goes on at ground level past an end where the ground is this close to its height; past the others, its round end holds the road up to the next terrace."
+    },
     "terraceGroundCut": {
       "value": 0.5,
       "unit": "m",
