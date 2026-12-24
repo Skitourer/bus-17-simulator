@@ -206,7 +206,8 @@ export class RideInside {
 
   /**
    * The player gets on: inside the door taken, facing the room, the other passengers in place.
-   * @param {{kind: 'bus' | 'tram', line: LineLook, vehicle: import('./fleet.js').FleetBus, track:
+   * `z` is the height of the road or rails under the vehicle (m).
+   * @param {{kind: 'bus' | 'tram', line: LineLook, vehicle: import('./fleet.js').FleetBus, z: number, track:
    * import('../world/track.js').Track, service: import('./stops.js').ServicePlan, seed: number, stop: number,
    * side: number, door: {x: number, y: number}}} on
    */
@@ -229,7 +230,7 @@ export class RideInside {
       service: on.service,
       model: this.modelOf(on.kind, on.line, plan),
     };
-    this.zRef = on.vehicle.z;
+    this.zRef = on.z;
     this.follow(on.vehicle, on.track);
     const at = entrance(plan, this.frames, on.door, on.side, this.p);
     // facing across the aisle, towards the longer part of the room

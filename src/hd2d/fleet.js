@@ -476,8 +476,8 @@ export class Fleet {
 
 /**
  * Height of each drawn bus kept from one frame to the next (#147): a bus stays on the surface it drives on
- * (the ground under a bridge, or the deck) like the player's bus. The route altitude only places a bus the
- * first time it is drawn: where the route passes under a bridge it is the height of the deck.
+ * (the ground under a bridge, or the deck) like the player's bus. The height of its route is only looked for
+ * the first time it is drawn.
  */
 export class DrawnHeights {
   constructor() {
@@ -496,11 +496,11 @@ export class DrawnHeights {
   }
 
   /**
-   * Height a bus is placed from: its drawn height of the last frame, else its route altitude.
-   * @param {string} key @param {number} routeAltitude
+   * Height a bus is placed from: its drawn height of the last frame, else the height of its route.
+   * @param {string} key @param {() => number} routeHeight
    */
-  reference(key, routeAltitude) {
-    return this.previous.get(key) ?? routeAltitude;
+  reference(key, routeHeight) {
+    return this.previous.get(key) ?? routeHeight();
   }
 
   /** @param {string} key @param {number} z height drawn this frame */

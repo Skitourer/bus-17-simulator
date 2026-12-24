@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * The chase camera while a vehicle passes under a railway bridge (ADR 0023): from its usual height the deck
+ * The chase camera while a vehicle passes under a bridge, of a railway (ADR 0023) or of a road: from its usual height the deck
  * would hide the vehicle, so the camera comes down and closer, and sees it from under the deck. Pure logic.
  */
 import { deckFromRecord, deckHeight } from './ground.js';
@@ -10,6 +10,7 @@ import { PIECE } from './railwayGeometry.js';
 /** @typedef {import('../settings/settings.js').Settings['camera']['underBridge']} UnderBridgeSettings */
 /** @typedef {{x: number, y: number, z: number}} Spot */
 /** @typedef {{under: number, top: number}} Cover heights of the underside and of the top of a bridge */
+/** @typedef {{decks: Deck[], depth: number, edge: number}} Bridges decks, their thickness, and the height of their edge above them (m) */
 
 /**
  * The decks of the railway bridges, their heights being the top of the ballast.
@@ -32,20 +33,30 @@ export function railwayDecks(tiles, originOf, r) {
 
 /**
  * The bridges near a place: what covers a point there, null in the open.
- * @param {Deck[]} decks @param {Spot} at @param {number} reach (m)
- * @param {import('../settings/settings.js').Settings['railway']} r
+ * @param {Bridges[]} bridges @param {Spot} at place of the vehicle, on its road: a deck that carries it, or
+ * passes below, covers nothing @param {number} reach (m)
  * @returns {((x: number, y: number) => Cover | null) | null} null without a bridge in reach
  */
-export function coversNear(decks, at, reach, r) {
-  const near = decks.filter(
-    ({ box: [x0, y0, x1, y1] }) =>
-      at.x > x0 - reach && at.x < x1 + reach && at.y > y0 - reach && at.y < y1 + reach,
+export function coversNear(bridges, at, reach) {
+  const near = bridges.flatMap(({ decks, depth, edge }) =>
+    decks
+      .filter(
+        ({ box: [x0, y0, x1, y1] }) =>
+          at.x > x0 - reach && at.x < x1 + reach && at.y > y0 - reach && at.y < y1 + reach,
+      )
+      .map((deck) => ({ deck, depth, edge })),
   );
   if (!near.length) return null;
   return (x, y) => {
-    const heights = near.map((deck) => deckHeight(deck, x, y)).filter((z) => z !== null);
-    if (!heights.length) return null;
-    return { under: Math.min(...heights) - r.deckDepth, top: Math.max(...heights) + r.deckKerb };
+    let under = Infinity,
+      top = -Infinity;
+    for (const { deck, depth, edge } of near) {
+      const z = deckHeight(deck, x, y);
+      if (z === null || z - depth <= at.z) continue;
+      under = Math.min(under, z - depth);
+      top = Math.max(top, z + edge);
+    }
+    return under === Infinity ? null : { under, top };
   };
 }
 

@@ -582,6 +582,46 @@ export class Ground {
   }
 
   /**
+   * Height of the road a bus drives at `s` m along its route (m). The route altitude is smoothed and says
+   * little beside a bridge: under one it can be nearer to the deck than to the road. So where a deck or a tunnel
+   * passes, the road is followed from the nearest place where the ground is the only surface, back along the
+   * route, or ahead near its start.
+   * @param {import('../world/track.js').Track} track @param {number} s
+   */
+  routeHeight(track, s) {
+    const here = track.pos(s);
+    for (const direction of [-1, 1]) {
+      const from = this.onlyGround(track, s, direction * track.step);
+      if (from === null) continue;
+      const start = track.pos(from);
+      let z = this.h(start.x, start.y);
+      for (let d = from; (s - d) * direction < 0; d -= direction * track.step) {
+        const p = track.pos(d);
+        z = this.surface(p.x, p.y, z);
+      }
+      return this.surface(here.x, here.y, z);
+    }
+    return this.surface(here.x, here.y, here.z);
+  }
+
+  /**
+   * First place along a route from `s`, `step` m by `step` m, with no deck and no tunnel floor above or below
+   * the ground; null when the route or the loaded tiles end before.
+   * @param {import('../world/track.js').Track} track @param {number} s @param {number} step negative: backwards
+   */
+  onlyGround(track, s, step) {
+    for (let d = s; step < 0 ? d >= 0 : d <= track.length; d += step) {
+      const { x, y } = track.pos(d);
+      if (!this.inFine(x, y)) return null;
+      const free = [this.decksByTile, this.tunnelsByTile].every((byTile) =>
+        this.tileDecks(byTile, x, y).every((deck) => deckHeight(deck, x, y) === null),
+      );
+      if (free) return d;
+    }
+    return null;
+  }
+
+  /**
    * Height of a ground-level tram track (m): its own bed where a wall holds it, a terrace as wide as the bed.
    * Elsewhere, where the terraces of roads overlap (the round end of one over the start of the next), `h`
    * steps from one to the other; the ground under them follows the track, so the track takes its height,

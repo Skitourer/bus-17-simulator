@@ -28,6 +28,7 @@ la plupart des rues qui plongent dessous restent plates.
   `src/hd2d/railway.js`) : ballast et traverses, talus ou murs jusqu'au sol, tabliers et piles.
 - Là où le tablier d'un pont ferroviaire cacherait le véhicule, la caméra extérieure descend, se rapproche
   et le voit par-dessous (`src/hd2d/underBridge.js`, pur) ; la vue du ciel reste au-dessus.
+  Depuis le 2026-12-24, elle fait de même sous les ponts routiers.
 - Aucun arbre à moins de 4 m d'une voie (`build_streets.py`).
 
 ## Conséquences

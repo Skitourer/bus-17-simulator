@@ -47,6 +47,10 @@ le tablier, et le bus sur le tablier était bloqué par les voitures en dessous 
   celles d'un passage inférieur sur son plancher (`Ground.tunnelAt`), les autres sur le sol ; les voitures ignorent les obstacles à plus de `traffic.levelGap` (3 m)
   au-dessus ou en dessous d'elles, et le bus ne heurte ni ne pousse les voitures d'un autre
   niveau.
+- L'altitude d'un trajet est lissée et ignore les niveaux : au terminus Cité Jean Macé de la C1, elle est
+  plus proche du tablier du pont que de la chaussée en dessous. Un bus placé sur son trajet (départ, arrêt,
+  autres bus, chevrons verts) prend la hauteur de la chaussée suivie depuis l'endroit le plus proche sans
+  tablier ni tunnel (`Ground.routeHeight`).
 
 ## Conséquences
 

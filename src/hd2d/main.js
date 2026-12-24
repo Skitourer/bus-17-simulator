@@ -29,7 +29,7 @@ import { skyAt } from '../common/astro.js';
 import { skyLook, towards } from './daylight.js';
 import { setBillboardLight } from './instances.js';
 import { dayOfYear, seasonLook } from './season.js';
-import { Ground } from './ground.js';
+import { DECK_DEPTH, Ground } from './ground.js';
 import { buildWorld } from './world.js';
 import { BuiltUpStreets } from './lamps.js';
 import { busHeadlampGeometry, makeBus, makeHeadlamps, setBusLights } from './bus3d.js';
@@ -703,7 +703,7 @@ function placeOnRoute(s) {
   }
   const p = player.driveTrack.pos(s);
   player.drive.place(p.x, p.y, p.h);
-  player.busZ = p.z; // route altitude: picks the deck when the route is on a bridge
+  player.busZ = hf.routeHeight(player.driveTrack, s); // on the deck or under it, as the route goes
   player.progress = s + player.shape.rearOverhang;
   player.camYaw = p.h;
 }
@@ -2290,6 +2290,7 @@ function enterVehicle({ owner, vehicle, direction, line, route }) {
     kind: owner.kind,
     line: { id: line, color: lineLooks.get(line)?.color ?? S.tramCar.bodyColor },
     vehicle,
+    z: tram ? vehicle.z : fleetBusHeight(vehicle),
     track: direction.track,
     service: drawService(stops.length, seed, S.gameplay, S.passengers, tram, demand),
     seed,
@@ -3308,6 +3309,15 @@ function render(dt) {
 }
 
 /**
+ * Height of the road under another bus where its route goes, on a bridge or under it (m).
+ * @param {import('./fleet.js').FleetBus} bus
+ */
+function fleetBusHeight(bus) {
+  const centre = bus.s + S.bus.frontDoorSetback - S.bus.bodyLength / 2;
+  return hf.routeHeight(fleet.directions[bus.dir].track, centre);
+}
+
+/**
  * The view of the current player in its part of the screen (#51): its camera, the things drawn near it, its
  * lights and shadows, then the HD-2D pass and its mirrors.
  * @param {number} dt @param {import('./split.js').Rect} rect
@@ -3367,6 +3377,7 @@ function renderView(dt, rect) {
     cx,
     cy,
     (x, y, zRef) => hf.surface(x, y, zRef),
+    fleetBusHeight,
     (bus) => greetingFlash(busKey(bus)),
   );
   drawWalkers(cx, cy);
@@ -3689,7 +3700,7 @@ function followCamera(dt, m, sh) {
 }
 
 /**
- * Move the place of the exterior camera under the railway bridge that would hide the vehicle, and back to its
+ * Move the place of the exterior camera under the bridge that would hide the vehicle, and back to its
  * usual place after it, both eased.
  * @param {number} dt @param {{x: number, y: number, z: number}} place changed in place
  */
@@ -3698,7 +3709,14 @@ function passUnderBridge(dt, place) {
   const { x, y } = player.drive.center;
   const vehicle = { x, y, z: player.busZ, h: player.drive.h, half: player.length / 2 };
   const reach = Math.hypot(place.x - x, place.y - y) + vehicle.half + p.lookAhead;
-  const cover = coversNear(railDecks, vehicle, reach, S.railway);
+  const cover = coversNear(
+    [
+      { decks: railDecks, depth: S.railway.deckDepth, edge: S.railway.deckKerb },
+      { decks: hf.decks, depth: DECK_DEPTH, edge: S.world.bridgeParapet },
+    ],
+    vehicle,
+    reach,
+  );
   const inBuilding = (/** @type {number} */ bx, /** @type {number} */ by) => world.index.hitWithin(bx, by, 0);
   const under = cover && cameraUnderBridge(vehicle, place, cover, inBuilding, p);
   const shift = player.bridgeShift;

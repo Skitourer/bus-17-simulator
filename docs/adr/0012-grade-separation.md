@@ -44,6 +44,10 @@ by the cars under it (#75).
 - In the game, traffic lanes on a bridge drive on the deck (`Ground.deckAt`), those in an
   underpass on its floor (`Ground.tunnelAt`), the others on the ground; cars ignore obstacles more than `traffic.levelGap` (3 m) above or below them, and the
   bus neither hits nor pushes cars on another level.
+- The altitude of a route is smoothed and does not know the levels: at the C1 terminus Cité Jean Macé it is
+  nearer to the deck of the bridge than to the road below. A bus placed on its route (start, stop, other
+  buses, green chevrons) takes the height of the road followed from the nearest place without a deck or a
+  tunnel (`Ground.routeHeight`).
 
 ## Consequences
 

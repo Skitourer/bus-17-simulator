@@ -26,7 +26,8 @@ most streets that dip under it stay flat.
 - The game draws them with the streets of each tile (`src/hd2d/railwayGeometry.js`, pure, and
   `src/hd2d/railway.js`): ballast and sleepers, banks or walls down to the ground, decks and piers.
 - Where the deck of a railway bridge would hide the vehicle, the exterior camera comes down and closer, and
-  sees it from under the deck (`src/hd2d/underBridge.js`, pure); the sky view stays above.
+  sees it from under the deck (`src/hd2d/underBridge.js`, pure); the sky view stays above. Since
+  2026-12-24 it does the same under the road bridges.
 - No tree stands within 4 m of a track (`build_streets.py`).
 
 ## Consequences

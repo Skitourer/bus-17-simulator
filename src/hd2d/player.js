@@ -204,7 +204,7 @@ export class Player {
     /** a tram is far longer than a bus: the exterior cameras start further away (#139) */
     this.zoom = this.isTram ? S.tramCar.cameraZoom : 1;
     this.camYaw = 0;
-    /** how far the exterior camera has moved from its usual place to pass under a railway bridge (m) */
+    /** how far the exterior camera has moved from its usual place to pass under a bridge (m) */
     this.bridgeShift = { x: 0, y: 0, z: 0 };
     /** angle of the pedestrian's camera above the horizon, set by the mouse (#205) */
     this.lookPitch = S.walk.camera.pitch;
