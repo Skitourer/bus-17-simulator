@@ -26,7 +26,7 @@ up to 120 % (#92, #108). A bank cannot separate them: there is no room between t
   route once the terraces are there, the road becomes a **level stretch**: a terrace of a few metres
   (`level_terraces`), from one place where the ground meets the road on its whole width to the next, over a
   ground that does not change. It leaves out the sidewalks beside a tram bed and in the hairpins. A road that
-  touches a tram bed stays on the ground, because the track would step down to the terrace.
+  touches a tram bed stays on the ground, because the track would step down to the terrace, and so does a road at the foot of a cliff.
 - Update (#150), in the game: where two terraces overlap, the nearest road, for its width, gives the height
   (the first of the list held half of the other road up); past its ends, a terrace goes on at the slope of
   its road, which lies on the ground there; the ground triangles that would come out through a terrace are

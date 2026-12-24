@@ -31,7 +31,8 @@ n'y a pas de place entre les routes.
   à plat** : une terrasse de quelques mètres (`level_terraces`), d'un endroit où le sol rejoint la route sur
   toute sa largeur au suivant, au-dessus d'un sol qui ne change pas. Elle laisse les trottoirs de côté près
   d'une plateforme de tram et dans les lacets. Une route qui touche une plateforme de tram reste sur le sol,
-  car la voie descendrait d'une marche sur la terrasse.
+  car la voie descendrait d'une marche sur la terrasse ; une route au pied d'une
+  falaise aussi.
 - Mise à jour (#150), dans le jeu : là où deux terrasses se recouvrent, la route la plus proche,
   relativement à sa largeur, donne la hauteur (la première de la liste soulevait la moitié de l'autre route)
   ; après ses bouts, une terrasse continue selon la pente de sa route, qui repose là sur le sol ; les

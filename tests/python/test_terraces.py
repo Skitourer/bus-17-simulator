@@ -128,6 +128,26 @@ def test_a_level_road_leaves_the_tram_beds_beside_it_alone() -> None:
     assert half_widths(3.0 + GUTTER - 0.1) == []
 
 
+def test_a_road_at_the_foot_of_a_cliff_stays_on_the_ground() -> None:
+    road, profile = straight(1, 2, 0.0, 100.0, 100.0)
+
+    def stretches(cliff: float) -> int:
+        """Level stretches of a road whose left edge lies under a ground `cliff` m higher around x = 0."""
+        return len(
+            level_terraces(
+                [road],
+                [profile],
+                [(0.0, 0.0)],
+                Polygon(),
+                Polygon(),
+                lambda x, y: 100.0 + (cliff if abs(x) < 8 and y > 2 else 0.0),
+            )
+        )
+
+    assert stretches(0.5) == 1
+    assert stretches(2.0) == 0
+
+
 def test_a_strip_folds_inside_a_hairpin_only() -> None:
     angles = np.linspace(0, np.pi, 13)
 
