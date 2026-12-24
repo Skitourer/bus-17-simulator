@@ -648,7 +648,12 @@ function bridges(ground, decks, street) {
           ];
           // parapet (above the deck) and deck edge (0.8 m deep); double-sided material
           quad(
-            [at(t0, -DECK_DEPTH), at(t1, -DECK_DEPTH), at(t1, street.bridgeParapet), at(t0, street.bridgeParapet)],
+            [
+              at(t0, -DECK_DEPTH),
+              at(t1, -DECK_DEPTH),
+              at(t1, street.bridgeParapet),
+              at(t0, street.bridgeParapet),
+            ],
             sideCol,
           );
         }
