@@ -247,6 +247,25 @@ def coverage_gaps(route: LineString, path: Sequence[Edge], gap: float) -> list[t
     return [(a, b) for a, b in out if b - a > END_SLACK or 0.0 < a < b < route.length]
 
 
+def stop_platform(
+    track: LineString, spot: ShapelyPoint, platforms: STRtree, reach: float, beside: float
+) -> int | None:
+    """Index of the platform of a stop within `reach` m of its timetable position; None without one.
+
+    GTFS gives one position for both tracks of a terminus, on the platform of the departures: the nearest
+    platform only counts within `beside` m of the track of the route, not across another track."""
+    nearest = platforms.query_nearest(spot, max_distance=reach).tolist()
+    if not nearest:
+        return None
+    first = int(nearest[0])
+    shapes: list[BaseGeometry] = platforms.geometries.tolist()
+    if track.distance(shapes[first]) <= beside:
+        return first
+    around: list[int] = platforms.query(spot, predicate='dwithin', distance=reach).tolist()
+    along = [p for p in around if track.distance(shapes[p]) <= beside]
+    return min(along, key=lambda p: (spot.distance(shapes[p]), p), default=first)
+
+
 def platform_side(track: LineString, s: float, platform: BaseGeometry) -> str:
     """Side of a platform ('left' or 'right') seen from a tram running along `track` at `s` m."""
     a = track.interpolate(max(s - 1.0, 0.0))

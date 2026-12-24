@@ -2,7 +2,7 @@
 
 import pytest
 from roads import Edge
-from shapely import LineString, MultiLineString, Point, Polygon, box
+from shapely import LineString, MultiLineString, Point, Polygon, STRtree, box
 from tracks import (
     MatchSettings,
     clear_platform,
@@ -15,6 +15,7 @@ from tracks import (
     pole_positions,
     speed_limit,
     split_line,
+    stop_platform,
     track_level,
 )
 
@@ -78,6 +79,19 @@ def test_the_platform_side_seen_from_the_tram() -> None:
     assert platform_side(line, 50.0, right) == 'right'
     assert platform_side(line, 50.0, island) == 'left'
     assert platform_side(line, 50.0, LineString([(40, 3), (60, 3)])) == 'left'
+
+
+def test_the_platform_of_a_stop_stands_beside_its_own_track() -> None:
+    # a terminus: one timetable position, on the platform of the departures (y < 0), for both tracks
+    departures, arrivals = (LineString([(0.0, y), (100.0, y)]) for y in (-1.75, 1.75))
+    south, north, far = box(40, -6, 80, -3), box(40, 3, 80, 6), box(40, 12, 80, 15)
+    platforms = STRtree([far, south, north])
+    spot = Point(60, -4)
+    assert stop_platform(departures, spot, platforms, 25.0, 2.5) == 1
+    assert stop_platform(arrivals, spot, platforms, 25.0, 2.5) == 2
+    # no platform beside the track: the nearest one stays, and none out of reach
+    assert stop_platform(arrivals, spot, STRtree([far, south]), 25.0, 2.5) == 1
+    assert stop_platform(arrivals, Point(60, -40), platforms, 25.0, 2.5) is None
 
 
 def test_track_levels() -> None:
