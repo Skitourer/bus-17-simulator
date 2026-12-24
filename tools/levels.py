@@ -4,7 +4,8 @@ several levels (ADR 0012).
 Elsewhere the heights come from the terrain, too coarse for the trenches and the ramps, and the headroom under
 a bridge is worked out from it. That fails where a tram passes below a street that has itself climbed to pass
 over another one. There, tools/surveyed_levels.json gives the heights of the LiDAR HD of the IGN along the
-axes, and the profiles take them. Pure functions; coordinates in metres.
+axes, and the profiles take them; also where the terrain grid makes a hump that does not exist (#153, RGE ALTI
+of the IGN). Pure functions; coordinates in metres.
 """
 
 from collections.abc import Sequence
