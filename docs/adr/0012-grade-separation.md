@@ -38,6 +38,9 @@ by the cars under it (#75).
   above the cutting are held by walls on their whole length and have no sidewalk (ADR 0011).
   The game opens a terrace wall where a tram track crosses it. A few spots
   differ from the survey by up to 0.3 m, where lanes drawn wider than the real ones overlap.
+  Since 2026-12-24 the file also holds the pas de la Gare at Champ Roman (#219, RGE ALTI of the IGN): the
+  terrain put the street, 5 m lower in reality, at the height of the tram and the trains above it, and the
+  cover of its tunnel stood on the ground as a mound.
 - Where a tram passes under a road bridge, the contact wire comes down at 4 % (`trams.wireGrade`) to 0.2 m
   below the deck, the pantographs follow it and no pole stands under the bridge
   (`src/hd2d/contactWire.js`).

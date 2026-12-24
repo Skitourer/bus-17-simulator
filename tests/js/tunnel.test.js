@@ -6,6 +6,7 @@ import {
   daylightShare,
   headwallShown,
   mitredSides,
+  roofHeights,
   tunnelShade,
   tunnelTriangles,
 } from '../../src/hd2d/tunnel.js';
@@ -54,6 +55,25 @@ const line = (length) => {
   return { halfWidth: 3, x, y: x.map(() => 0), z: x.map(() => 50), box: [0, -3, length, 3] };
 };
 const cover = 50 + P.clearance + 1;
+
+describe('roofHeights', () => {
+  const full = P.clearance + P.slab;
+
+  it('keeps the slab under a tram track that runs close over the vault (#219)', () => {
+    const track = 50 + P.clearance + 0.3;
+    const roof = roofHeights(line(25), [50, track, 60, 60, 60, 50], P);
+    // the mouths follow the point covered next to them, so the slab does not climb over the track
+    expect(roof.map((h) => Math.round(h * 10) / 10)).toEqual([4.7, 4.7, full, full, full, full]);
+    const top = tunnelTriangles(line(25), P, undefined, roof).top;
+    expect(Math.min(...heights(top))).toBeCloseTo(track - P.roofGap);
+    expect(Math.max(...heights(top))).toBeCloseTo(50 + full);
+  });
+
+  it('never goes under the vault, and stays whole with no cover', () => {
+    expect(roofHeights(line(5), [50 + P.clearance, 50], P)).toEqual([P.clearance, P.clearance]);
+    expect(roofHeights(line(5), [50, 50], P)).toEqual([full, full]);
+  });
+});
 
 describe('coveredSegments', () => {
   it('keeps every segment of a tunnel under a hill, the ramp of the ground at its mouths included', () => {

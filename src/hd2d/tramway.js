@@ -48,14 +48,15 @@ export function worldPoints(flat, ox, oy) {
 
 /**
  * The tram tracks, platforms and poles of tiles, as one mesh of vertex colours.
- * @param {{h: (x: number, y: number) => number, trackHeight: (x: number, y: number) => number, deckAt: (x: number, y: number) => number | null}} ground drawn
+ * @param {{h: (x: number, y: number) => number, trackHeight: (x: number, y: number) => number, deckAt: (x: number, y: number) => number | null, tunnelBelow: (x: number, y: number, margin: number) => number | null}} ground drawn
  * ground heights and bridge decks
  * @param {{origin: number[], rails: number[][], bridgeRails: number[][], platforms: number[][], poles: number[][]}[]} tiles
  * @param {import('../settings/settings.js').Settings['trams']} trams
  * @param {number} lift height of the bed above the road (m), like the road markings
  * @param {Pick<import('./contactWire.js').ContactWire, 'height' | 'underBridge'>} contactWire
+ * @param {(x: number, y: number) => number | null} trainTrack height of the train track beside a point, if any
  */
-export function tramway(ground, tiles, trams, lift, contactWire) {
+export function tramway(ground, tiles, trams, lift, contactWire, trainTrack) {
   /** @type {number[]} */
   const P = [];
   /** @type {number[]} */
@@ -128,17 +129,41 @@ export function tramway(ground, tiles, trams, lift, contactWire) {
     const closed =
       pts.length >= 4 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1];
     const ring = closed ? pts.slice(0, -1) : [...offsetLine(pts, 1), ...offsetLine(pts, -1).reverse()];
-    const h = trams.platformHeight;
+    // a platform beside a train track on its bank: a corner over the foot of the bank stays level with the
+    // track, the platform would come down through the street under the railway (#219)
+    const level = ring.map(([x, y]) => {
+      const z = ground.h(x, y),
+        track = trainTrack(x, y);
+      return (track !== null && track - z > trams.platformBankHeight ? track : z) + trams.platformHeight;
+    });
     const contour = ring.map(([x, y]) => new THREE.Vector2(x, y));
     for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(contour, [])) {
-      const v = [ring[a], ring[b], ring[c]].map(([x, y]) => at(x, y, h));
-      P.push(...v[0], ...v[1], ...v[2]);
+      for (const v of [a, b, c]) P.push(ring[v][0], level[v], -ring[v][1]);
       for (let k = 0; k < 3; k++) C.push(top.r, top.g, top.b);
     }
     for (let k = 0; k < ring.length; k++) {
-      const [x0, y0] = ring[k],
-        [x1, y1] = ring[(k + 1) % ring.length];
-      quad([at(x0, y0, 0), at(x1, y1, 0), at(x1, y1, h), at(x0, y0, h)], edge);
+      const next = (k + 1) % ring.length;
+      const side = densify([ring[k], ring[next]], trams.railSampleStep);
+      for (let q = 0; q + 1 < side.length; q++) {
+        const [[x0, y0], [x1, y1]] = [side[q], side[q + 1]];
+        /** @param {number} f @returns {number} height of the top of the side, a share f along it */
+        const topAt = (f) => level[k] + ((level[next] - level[k]) * f) / (side.length - 1);
+        const [t0, t1] = [topAt(q), topAt(q + 1)];
+        // down to the ground, but not into a tunnel below (#219)
+        const over = [side[q], side[q + 1]].some(([x, y]) => ground.tunnelBelow(x, y, 0) !== null);
+        const [b0, b1] = over
+          ? [t0 - trams.platformHeight, t1 - trams.platformHeight]
+          : [ground.h(x0, y0), ground.h(x1, y1)];
+        quad(
+          [
+            [x0, b0, -y0],
+            [x1, b1, -y1],
+            [x1, t1, -y1],
+            [x0, t0, -y0],
+          ],
+          edge,
+        );
+      }
     }
   }
 
@@ -159,12 +184,19 @@ export function tramway(ground, tiles, trams, lift, contactWire) {
       [x + w, y + w],
       [x - w, y + w],
     ];
-    const z = deck ? onDeck(x, y) : ground.h(x, y);
+    const foot = deck ? onDeck(x, y) : ground.h(x, y);
+    // the arm goes by the track: the pole may stand lower, in the trench of a street under it (#219)
+    const z = deck ? foot : onTrack(ax, ay);
     /** @param {number[]} c @param {number} up */
     const p = ([cx, cy], up) => [cx, z + up, -cy];
     for (let k = 0; k < 4; k++)
       quad(
-        [p(corners[k], 0), p(corners[(k + 1) % 4], 0), p(corners[(k + 1) % 4], H), p(corners[k], H)],
+        [
+          p(corners[k], foot - z),
+          p(corners[(k + 1) % 4], foot - z),
+          p(corners[(k + 1) % 4], H),
+          p(corners[k], H),
+        ],
         pole,
       );
     // arm to the left of the heading (over the track), at the wire height

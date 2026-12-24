@@ -117,11 +117,11 @@ export function deckHeight(deck, x, y, margin = 0) {
 }
 
 /**
- * Whether (x, y) lies on the surface of a deck as drawn: square at its ends, unlike `deckHeight`, which
- * reaches round beyond them so that a vehicle drives on from the ramp.
+ * Height of a deck as drawn at (x, y) (its sides widened by `margin` m), else null: square at its ends, unlike
+ * `deckHeight`, which reaches round beyond them so that a vehicle drives on from the ramp.
  * @param {Deck} deck @param {number} x @param {number} y
  */
-function onDeckSurface(deck, x, y) {
+function deckSurface(deck, x, y, margin = 0) {
   for (let i = 0; i + 1 < deck.x.length; i++) {
     const ax = deck.x[i],
       ay = deck.y[i],
@@ -129,9 +129,10 @@ function onDeckSurface(deck, x, y) {
       dy = deck.y[i + 1] - ay;
     const l2 = dx * dx + dy * dy || 1e-9;
     const t = ((x - ax) * dx + (y - ay) * dy) / l2;
-    if (t >= 0 && t <= 1 && Math.hypot(ax + dx * t - x, ay + dy * t - y) < deck.halfWidth) return true;
+    if (t >= 0 && t <= 1 && Math.hypot(ax + dx * t - x, ay + dy * t - y) < deck.halfWidth + margin)
+      return deck.z[i] + (deck.z[i + 1] - deck.z[i]) * t;
   }
-  return false;
+  return null;
 }
 
 /**
@@ -143,7 +144,7 @@ function onDeckSurface(deck, x, y) {
  */
 export function parapetOnOtherDeck(decks, own, x, y, z, reach) {
   return decks.some((deck) => {
-    if (deck === own || !onDeckSurface(deck, x, y)) return false;
+    if (deck === own || deckSurface(deck, x, y) === null) return false;
     const h = deckHeight(deck, x, y);
     return h !== null && Math.abs(h - z) < reach;
   });
@@ -451,6 +452,19 @@ export class Ground {
       if (z !== null && (best === null || z < best)) best = z;
     }
     return best;
+  }
+
+  /**
+   * Height of the tunnel floor below (x, y) between its two mouths, its sides widened by `margin` m, null when
+   * there is none: what stands over the tunnel must not come down into it (#219).
+   * @param {number} x @param {number} y @param {number} margin
+   */
+  tunnelBelow(x, y, margin) {
+    for (const floor of this.tunnels) {
+      const z = deckSurface(floor, x, y, margin);
+      if (z !== null) return z;
+    }
+    return null;
   }
 
   /**

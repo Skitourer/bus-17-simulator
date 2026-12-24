@@ -14,6 +14,7 @@ from overpasses import (
     dig_underpasses,
     join_bridge_ends,
     opened_triangles,
+    over_tunnels,
     plateau,
     separate_levels,
     tunnel_openings,
@@ -22,7 +23,7 @@ from overpasses import (
     underpass_crossings,
 )
 from shapely import LineString, Polygon
-from shapes import polygons
+from shapes import points, polygons
 from streets import Profile, RoadEdge
 
 
@@ -244,6 +245,24 @@ def test_the_ground_over_a_long_tunnel_opens_only_near_its_mouths() -> None:
     assert not openings.intersects(Polygon([(-1, 200), (1, 200), (1, 202), (-1, 202)]))
     # the end at node 4 goes on into another tunnel edge: no mouth there
     assert not openings.intersects(Polygon([(-1, 395), (1, 395), (1, 397), (-1, 397)]))
+
+
+def test_the_ground_stays_whole_under_a_tram_track_close_over_a_tunnel() -> None:
+    # #219: at Champ Roman the tram runs 4.9 m over the road, less than the cover elsewhere
+    tunnel = RoadEdge(3, 4, 6.5, frozenset({'tunnel'}), [(0.0, 0.0), (0.0, 60.0)])
+    openings = tunnel_openings([tunnel], {3, 4}, [], 2.5)
+    tris = polygons(np.array([[[-2.0, 14.0], [2.0, 14.0], [0.0, 17.0], [-2.0, 14.0]]] * 2))
+    corners = np.array([[104.9, 104.9, 104.9], [104.9, 104.9, 101.0]])
+    bed = LineString([(-50, 15), (50, 15)]).buffer(1.5)
+    floor = [(tunnel, flat(tunnel, 100.0))]
+    assert opened_triangles(tris, corners, openings, floor) == [0, 1]
+    assert opened_triangles(tris, corners, openings, floor, bed) == [1]
+
+
+def test_the_points_over_a_tunnel_lie_between_its_mouths() -> None:
+    tunnel = RoadEdge(3, 4, 6.0, frozenset({'tunnel'}), [(0.0, 0.0), (0.0, 60.0)])
+    pts = points(np.array([0.0, 2.9, 0.0, 5.0]), np.array([1.0, 30.0, 61.0, 30.0]))
+    assert over_tunnels(pts, [tunnel]).tolist() == [True, True, False, False]
 
 
 def test_short_tunnels_with_nothing_over_them_become_open_roads() -> None:
