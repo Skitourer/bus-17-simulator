@@ -75,6 +75,7 @@ from overpasses import (
     dig_underpasses,
     join_bridge_ends,
     opened_triangles,
+    over_tunnels,
     separate_levels,
     tunnel_openings,
     uncovered_tunnels,
@@ -560,7 +561,11 @@ def prepare_world(map_data: dict[str, Any], bx0: float, by0: float) -> World:
     survey = read_json(SURVEY)
     profiles = road_profiles(edges, terrain)
     edges = with_walls(edges, survey['walled'])
-    for level, spots in (('ground', survey['ground'] + survey['walled']), ('bridge', survey['bridges'])):
+    for level, spots in (
+        ('ground', survey['ground'] + survey['walled']),
+        ('tunnel', survey['tunnels']),
+        ('bridge', survey['bridges']),
+    ):
         at_level = [k for k, e in enumerate(edges[:roads_count]) if e.level == level]
         measured = surveyed([edges[k] for k in at_level], [profiles[k] for k in at_level], spots)
         for k, p in zip(at_level, measured, strict=True):
@@ -753,6 +758,7 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
         triangle_corners(ground, n),
         clip(w.openings, near),
         [(edges[k], profiles[k]) for k in w.tunnels],
+        clip(w.beds, near),
     )
     walk_pieces = (
         split_pieces(walk, terraces.area, ox, oy, n) if isinstance(walk, Polygon | MultiPolygon) else []
@@ -839,6 +845,8 @@ def tram_beds(
     ox, oy = float(xs[0]), float(ys[0])
     n = round(math.sqrt(len(xs)))
     keep = distances(local, pts) <= SIDEWALK if not local.is_empty else np.zeros(len(xs), dtype=bool)
+    # behind a tunnel mouth, the ramp ends below the bed: its height must not pull the track down (#219)
+    keep &= ~(flat_vertices(beds, ox, oy, n, STEP) & over_tunnels(pts, [w.edges[k] for k in w.tunnels]))
     raised = clip(w.terraces.area, near) if w.terraces is not None else Polygon()
     on_terrace = distances(raised, pts) <= 0 if not raised.is_empty else np.zeros(len(xs), dtype=bool)
     ground = track_ground(xs, ys, ground, beds, w.track_heights, keep | on_terrace, on_terrace)

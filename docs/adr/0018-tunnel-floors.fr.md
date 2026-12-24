@@ -25,7 +25,9 @@ donc passait par-dessus la colline.
 - Mise à jour (#219) : un tronçon de tunnel de moins de 25 m, entre deux routes ouvertes, sans route
   au sol ni voie de tram au-dessus et sans colline, est dessiné en route ouverte (tunnels OSM sous une
   voie ferrée, un bâtiment ou un pont que les données n'ont pas comme tels). Une sortie de tunnel
-  dans la chaussée de la route qu'il passe dessous n'a pas de tête.
+  dans la chaussée de la route qu'il passe dessous n'a pas de tête. Le sol au-dessus d'un tunnel n'est
+  pas ouvert sous une voie de tram, et les murs de soutènement, piles et quais au-dessus d'un tunnel
+  s'arrêtent au-dessus de sa voûte.
 
 ## Conséquences
 

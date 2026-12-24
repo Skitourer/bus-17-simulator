@@ -11937,6 +11937,20 @@
       "doc": "Height of a tram platform above the ground.",
       "source": "Low-floor trams of Grenoble: floor about 0.3 m above the rails"
     },
+    "platformTrackReach": {
+      "value": 5,
+      "unit": "m",
+      "min": 1,
+      "max": 20,
+      "doc": "A platform corner this close to a train track belongs to it (a train platform, ADR 0023)."
+    },
+    "platformBankHeight": {
+      "value": 2,
+      "unit": "m",
+      "min": 0.5,
+      "max": 10,
+      "doc": "Where the train track beside a platform corner stands higher than this above the ground, the corner is level with the track: over the foot of a bank, the platform came down through the street under the railway (#219)."
+    },
     "platformColor": {
       "value": "#b9b4a8",
       "unit": "colour",
@@ -12542,6 +12556,13 @@
       "min": 0.2,
       "max": 3,
       "doc": "Thickness of the tunnel roof slab, seen from above where the ground is open over a mouth."
+    },
+    "roofGap": {
+      "value": 0.1,
+      "unit": "m",
+      "min": 0.02,
+      "max": 1,
+      "doc": "The tunnel roof slab stays this far under the ground that covers it: a tram track close over the vault stays visible, without flicker (#219)."
     },
     "cameraStep": {
       "value": 1,

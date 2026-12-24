@@ -16,6 +16,7 @@
  * @property {number} lampLength length of a ceiling light (m)
  * @property {number} lampWidth width of a ceiling light (m)
  * @property {number} slab thickness of the roof slab seen from above at the mouths (m)
+ * @property {number} roofGap the roof slab stays this far under the ground that covers it (m)
  * @property {number} cameraStep distance between two probes of the chase camera path (m)
  * @property {number} cameraMargin the chase camera stays this far under the vault (m)
  * @property {number} insideLight share of the daylight left deep inside a tunnel (ratio)
@@ -57,6 +58,25 @@ export function coveredSegments(floor, ground, p) {
 }
 
 /**
+ * Height of the top of the roof slab above each point of a tunnel floor (#219): the full slab, or less where
+ * the ground over the vault is thinner, a tram track for instance, that the slab would cover. A point in the
+ * open, behind a mouth, takes the height of the nearest covered one.
+ * @param {Deck} floor @param {number[]} ground ground height over each point of the floor (m)
+ * @param {TunnelSettings} p @returns {number[]}
+ */
+export function roofHeights(floor, ground, p) {
+  const full = p.clearance + p.slab;
+  const covered = floor.x.flatMap((_, k) =>
+    ground[k] >= floor.z[k] + p.clearance - p.coverTolerance ? [k] : [],
+  );
+  return floor.x.map((_, k) => {
+    if (!covered.length) return full;
+    const near = covered.reduce((best, c) => (Math.abs(c - k) < Math.abs(best - k) ? c : best));
+    return Math.min(full, Math.max(p.clearance, ground[near] - floor.z[near] - p.roofGap));
+  });
+}
+
+/**
  * Whether the mouth at (x, y) gets its headwall (#219): not when the floor ending there runs in the open
  * from it (coveredSegments), the headwall would stand alone over the road. A mouth and the end of its floor
  * are the same road node: the mouth lies on the end of the carriageway.
@@ -78,9 +98,10 @@ export function headwallShown(tunnels, x, y) {
  * Triangles of the inside of a tunnel along its floor, in the Three.js frame (x, up, -y), grouped by part.
  * @param {Deck} floor @param {TunnelSettings} p
  * @param {boolean[]} [covered] the segments that get walls, vault and lights (coveredSegments), all by default
+ * @param {number[]} [roof] height of the roof slab above each point (roofHeights), the full slab by default
  * @returns {Record<TunnelPart, number[]>} flat xyz triangle positions of each part
  */
-export function tunnelTriangles(floor, p, covered) {
+export function tunnelTriangles(floor, p, covered, roof) {
   /** @type {Record<TunnelPart, number[]>} */
   const out = { floor: [], skirt: [], wall: [], vault: [], lamp: [], top: [] };
   const w = floor.halfWidth + p.wallMargin;
@@ -104,7 +125,8 @@ export function tunnelTriangles(floor, p, covered) {
       band(out.vault, side * w, p.haunch, side * inner, p.clearance);
     }
     band(out.vault, -inner, p.clearance, inner, p.clearance);
-    band(out.top, -w, p.clearance + p.slab, w, p.clearance + p.slab);
+    const [r0, r1] = roof ? [roof[i], roof[i + 1]] : [p.clearance + p.slab, p.clearance + p.slab];
+    quad(out.top, at(i, -w, r0), at(i + 1, -w, r1), at(i + 1, w, r1), at(i, w, r0));
   }
   lamps(floor, p, out.lamp, covered);
   return out;

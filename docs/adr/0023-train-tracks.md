@@ -21,6 +21,8 @@ most streets that dip under it stay flat.
 - Under a road or tram deck that the terrain reaches, the track goes under the deck, at its BD TOPO
   altitude when lower, and the ground hides it there. The build lists any place left where a train track
   cuts through a deck, or leaves too little room for a bus or a tram.
+- Over a road tunnel, the track is on a bridge (#219): its banks came down into the mouth of the tunnel and
+  closed the road.
 - One least-squares profile over the whole network smooths the heights, keeps parallel tracks level
   with each other and hangs a bridge between its ends.
 - The game draws them with the streets of each tile (`src/hd2d/railwayGeometry.js`, pure, and

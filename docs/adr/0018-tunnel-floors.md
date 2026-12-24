@@ -22,7 +22,8 @@ edges, 3.8 km, the longest about 560 m) ended in a dark 10 m mouth and no vehicl
 - Update (#219): a tunnel edge shorter than 25 m, between two open roads, with no ground road nor
   tram track over it and no hill above, is drawn as an open road (OSM tunnels under a railway, a
   building or a bridge the data does not hold as such). A tunnel end within the carriageway of the
-  road it passes under gets no headwall.
+  road it passes under gets no headwall. The ground over a tunnel is not cut open under a tram track,
+  and the retaining walls, piers and platforms over a tunnel stop above its vault.
 
 ## Consequences
 

@@ -51,6 +51,10 @@ TILES = os.path.join(DATA, 'tiles')
 OUT = os.path.join(DATA, 'railways.json')
 BDTOPO_LAYER = 'BDTOPO_V3:troncon_de_voie_ferree'
 BDTOPO_REACH = 6.0  # m: the BD TOPO draws a double track as one axis, 2 m from each track, within 2.5 m
+TUNNEL_WALL = 1.0  # m beside the road of a tunnel: its walls (world.js tunnelMouths)
+# m from the floor of a road tunnel to the track above it: the 4.5 m vault (tunnels.clearance in game.json)
+# and the 0.8 m deck (railway.deckDepth), with a margin
+TUNNEL_RISE = 5.4
 ROAD_MARGIN = 1.0  # m of road on each side of a crossing without ballast
 # m from a tram axis to the axis of a train track above it: half a tram bed and half a deck
 TRAM_REACH = 3.7
@@ -72,6 +76,7 @@ class Ground:
         self.roads: list[Polygon] = []
         self.decks: list[tuple[float, LineString]] = []  # half width, axis with its heights
         self.terraces: list[tuple[float, LineString]] = []  # the same for the roads held up by a wall (#108)
+        self.tunnels: list[tuple[float, LineString]] = []  # the same for the floors of the road tunnels
 
     def key(self, x: float, y: float) -> str:
         """The tile holding a point."""
@@ -91,6 +96,7 @@ class Ground:
             for records, strips in (
                 (tile['bridges'], self.decks),
                 (tile.get('terraces', []), self.terraces),
+                ([record for _, *record in tile.get('tunnels', [])], self.tunnels),
             ):
                 for width, *flat in records:
                     axis = [
@@ -132,6 +138,11 @@ class Ground:
     def deck_above(self, xs: FloatArray, ys: FloatArray) -> FloatArray:
         """Height of the lowest road or tram deck over points, NaN without one."""
         return _strip_heights(self.decks, 'flat', xs, ys)
+
+    def tunnel_below(self, xs: FloatArray, ys: FloatArray) -> FloatArray:
+        """Height of the floor of the road tunnel under points, its walls included, NaN without one."""
+        wider = [(half + TUNNEL_WALL, axis) for half, axis in self.tunnels]
+        return _strip_heights(wider, 'flat', xs, ys)
 
 
 def _strip_heights(
@@ -241,6 +252,9 @@ def main() -> None:
             bridge[chain] = True
     ground = Ground()
     ground.load({ground.key(x, y) for x, y in zip(net.x.tolist(), net.y.tolist(), strict=True)})
+    # on a bridge over a road tunnel too: the banks came down into its mouth and closed the road (#219)
+    tunnel = ground.tunnel_below(net.x, net.y)
+    bridge |= ~np.isnan(tunnel)
     below = ground.heights(net.x, net.y)
     inside = ~np.isnan(below)
     on_road = ground.on_road(net.x, net.y, ROAD_MARGIN)
@@ -261,6 +275,7 @@ def main() -> None:
     # under the whole deck: the road may climb across it on a hillside
     needed = road_under_deck(ground, net) + BRIDGE_RISE
     needed[on_tram] = known_below[on_tram] + TRAM_RISE
+    needed = np.fmax(needed, tunnel + TUNNEL_RISE)
     lacking = conflicts(z, kind, needed, np.full_like(deck, np.nan))
     print(f'{np.sum(lacking) * SAMPLE_STEP:.0f} m de ponts releves pour laisser passer les bus et les trams')
     # lowered last: a smoothed profile would rise again into the deck
