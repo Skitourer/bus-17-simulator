@@ -57,10 +57,12 @@ export class OtherBuses {
    * @param {import('./fleet.js').FleetBus[]} buses @param {string[]} lines line of each direction of the fleet
    * @param {number} x @param {number} y camera position (m)
    * @param {(x: number, y: number, zRef: number) => number} heightAt drawn surface nearest to an altitude
+   * @param {(bus: import('./fleet.js').FleetBus) => number} routeHeight height of the road of a bus where it is
+   *   first drawn
    * @param {(bus: import('./fleet.js').FleetBus) => number} [flashOf] headlight flash of a bus greeting a
    *   player, 0 or 1
    */
-  draw(buses, lines, x, y, heightAt, flashOf = () => 0) {
+  draw(buses, lines, x, y, heightAt, routeHeight, flashOf = () => 0) {
     /** @type {Map<string, {shut: number, open: number}>} */
     const counts = new Map([...this.looks.keys()].map((line) => [line, { shut: 0, open: 0 }]));
     let drawn = 0,
@@ -70,7 +72,7 @@ export class OtherBuses {
       const b = buses[i];
       if (lodOf(Math.hypot(b.x - x, b.y - y), this.budget) === 'hidden') continue;
       const key = DrawnHeights.key(b);
-      const zRef = this.heights.reference(key, b.z);
+      const zRef = this.heights.reference(key, () => routeHeight(b));
       const pose = groundPose({ x: b.x, y: b.y, h: b.h, width: this.width }, this.wheelbase, (px, py) =>
         heightAt(px, py, zRef),
       );

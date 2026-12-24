@@ -8,6 +8,7 @@ import {
   parapetOnOtherDeck,
   wallBesideTracks,
 } from '../../src/hd2d/ground.js';
+import { Track } from '../../src/world/track.js';
 import { SETTINGS, tiltedTerrain } from './fixtures.js';
 
 /** One 20 m tile with a 10 m grid: heights (m) given row by row from the south. */
@@ -332,5 +333,47 @@ describe('Ground tiles loaded on the way (#149)', () => {
     expect(ground.surface(23, 5, 7.5)).toBeCloseTo(8);
     ground.removeTile('1_0');
     expect(ground.surface(17, 5, 7.5)).toBeCloseTo(0);
+  });
+});
+
+describe('Ground.routeHeight', () => {
+  /** A route along y = 10 at altitude `z`. */
+  const route = (/** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ z) => {
+    /** @type {number[]} */
+    const pts = [];
+    for (let x = from; x <= to; x++) pts.push(x, 10, z);
+    const length = to - from;
+    return new Track({ direction: 0, headsign: '', trips: 1, length, pts, stops: [], services: {} }, 1);
+  };
+  const flat = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  // a deck 5 m above the road, across the route from x = 7 to x = 13
+  const across = [60, 100, 0, 50, 100, 200, 50];
+  // the altitude of the route, 3 m, is closer to the deck than to the road
+  const altitude = 3;
+
+  it('keeps a bus on the road under a bridge although the route altitude is near the deck', () => {
+    const ground = oneTile(flat, [across]);
+    expect(ground.surface(10, 10, altitude)).toBeCloseTo(5);
+    expect(ground.routeHeight(route(1, 19, altitude), 9)).toBeCloseTo(0);
+  });
+
+  it('looks ahead where the route starts under the bridge, even before its start', () => {
+    const ground = oneTile(flat, [across]);
+    const track = route(11, 19, altitude);
+    expect(ground.routeHeight(track, 0)).toBeCloseTo(0);
+    expect(ground.routeHeight(track, -3)).toBeCloseTo(0);
+  });
+
+  it('follows the route up onto a deck, both ways', () => {
+    // a hump 5 m high along the route, from x = 4 to x = 16
+    const ground = oneTile(flat, [[20, 40, 100, 0, 100, 100, 50, 160, 100, 0]]);
+    expect(ground.routeHeight(route(1, 19, 0), 9)).toBeCloseTo(5);
+    expect(ground.routeHeight(route(10, 19, 0), 0)).toBeCloseTo(5);
+  });
+
+  it('falls back on the route altitude when a deck covers the whole route', () => {
+    const ground = oneTile(flat, [across]);
+    expect(ground.routeHeight(route(9, 11, 4), 1)).toBeCloseTo(5);
+    expect(ground.routeHeight(route(9, 11, 0), 1)).toBeCloseTo(0);
   });
 });

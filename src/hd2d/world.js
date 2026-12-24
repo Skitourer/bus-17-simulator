@@ -603,7 +603,7 @@ function streetDetails(ground, tiles, street) {
  * Bridge decks (flat across, straight between their ends) with parapets and piers; no pier on a road, no
  * parapet on another deck.
  * @param {Ground} ground @param {import('./ground.js').Deck[]} decks
- * @param {WorldSettings} street pier clearance and parapet step
+ * @param {WorldSettings} street pier clearance, parapet height and step
  */
 function bridges(ground, decks, street) {
   /** @type {number[]} */
@@ -646,8 +646,16 @@ function bridges(ground, decks, street) {
             deck.z[i] + (deck.z[i + 1] - deck.z[i]) * t + dz,
             -(deck.y[i] + dy * t + ny * w * side),
           ];
-          // parapet (0.9 m above the deck) and deck edge (0.8 m deep); double-sided material
-          quad([at(t0, -DECK_DEPTH), at(t1, -DECK_DEPTH), at(t1, 0.95), at(t0, 0.95)], sideCol);
+          // parapet (above the deck) and deck edge (0.8 m deep); double-sided material
+          quad(
+            [
+              at(t0, -DECK_DEPTH),
+              at(t1, -DECK_DEPTH),
+              at(t1, street.bridgeParapet),
+              at(t0, street.bridgeParapet),
+            ],
+            sideCol,
+          );
         }
       sinceLastPier += L;
       const groundZ = ground.h(deck.x[i], deck.y[i]);
@@ -763,7 +771,7 @@ function retainingWalls(ground, key, records, tracks, street) {
 
 /**
  * Guidance strip (key G): green chevrons along the guidance line, on the drivable surface (the bridge deck
- * at the height of the route, not the ground below).
+ * where the route goes over it, the road below where it goes under).
  * @param {Ground} hf @param {import('../world/track.js').Track} track
  * @param {import('./guidance.js').GuidanceLine} guide one point per route point
  */
@@ -784,7 +792,7 @@ function routeStrip(hf, track, guide) {
       ly = cy - ny * 0.9,
       rx = cx + nx * 0.9,
       ry = cy + ny * 0.9;
-    const z = track.z[i];
+    const z = hf.routeHeight(track, i * track.step);
     P.push(lx, hf.surface(lx, ly, z) + 0.32, -ly, rx, hf.surface(rx, ry, z) + 0.32, -ry);
     U.push(0, (i * track.step) / 3, 1, (i * track.step) / 3);
     if (i > 0) {

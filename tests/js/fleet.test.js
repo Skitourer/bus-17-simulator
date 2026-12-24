@@ -498,20 +498,23 @@ describe('DrawnHeights', () => {
     const bus = { dir: 0, dep: 3600 };
     const key = DrawnHeights.key(/** @type {any} */ (bus));
     for (let x = 0; x <= 100; x += 2) {
-      const z = surface(x, heights.reference(key, routeAltitude(x)));
+      const z = surface(
+        x,
+        heights.reference(key, () => routeAltitude(x)),
+      );
       expect(z).toBe(0);
       heights.keep(key, z);
       heights.endFrame();
     }
   });
 
-  it('places a bus first drawn on the deck at its route altitude, then forgets the buses not drawn', () => {
+  it('places a bus first drawn at the height of its route, then forgets the buses not drawn', () => {
     const heights = new DrawnHeights();
-    expect(heights.reference('0:3600', 8)).toBe(8);
+    expect(heights.reference('0:3600', () => 8)).toBe(8);
     heights.keep('0:3600', 8);
     heights.endFrame();
-    expect(heights.reference('0:3600', 0)).toBe(8);
+    expect(heights.reference('0:3600', () => 0)).toBe(8);
     heights.endFrame();
-    expect(heights.reference('0:3600', 0)).toBe(0);
+    expect(heights.reference('0:3600', () => 0)).toBe(0);
   });
 });

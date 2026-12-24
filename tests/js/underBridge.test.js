@@ -10,8 +10,9 @@ const P = SETTINGS.camera.underBridge;
 // a bridge along y over a road along x at 50 m: the ballast at 55 m, between y = -100 and 100
 const tiles = { '0_0': [[PIECE.bridge, 1000, 0, 5500, 1000, 2000, 5500]] };
 const decks = railwayDecks(tiles, () => [-100, -100], R);
+const rail = { decks, depth: R.deckDepth, edge: R.deckKerb };
 const cover = /** @type {NonNullable<ReturnType<typeof coversNear>>} */ (
-  coversNear(decks, { x: 0, y: 0, z: 50 }, 100, R)
+  coversNear([rail], { x: 0, y: 0, z: 50 }, 100)
 );
 const open = () => false;
 
@@ -29,7 +30,27 @@ describe('railway decks', () => {
   });
 
   it('finds no bridge out of reach', () => {
-    expect(coversNear(decks, { x: 200, y: 0, z: 50 }, 100, R)).toBeNull();
+    expect(coversNear([rail], { x: 200, y: 0, z: 50 }, 100)).toBeNull();
+  });
+});
+
+describe('coversNear', () => {
+  // a road bridge over the same road, 6 m above it, beside the railway bridge
+  const road = {
+    decks: [{ halfWidth: 4, x: [12, 12], y: [-20, 20], z: [56, 56], box: [8, -24, 16, 24] }],
+    depth: 0.8,
+    edge: 0.95,
+  };
+
+  it('covers with the road bridges as with those of the railway', () => {
+    const both = coversNear([rail, road], { x: 0, y: 0, z: 50 }, 100);
+    expect(both?.(12, 0)?.under).toBeCloseTo(55.2);
+    expect(both?.(12, 0)?.top).toBeCloseTo(56.95);
+    expect(both?.(0, 0)).toEqual(cover(0, 0));
+  });
+
+  it('leaves out the bridge the vehicle drives on', () => {
+    expect(coversNear([road], { x: 12, y: 0, z: 56 }, 100)?.(12, 0)).toBeNull();
   });
 });
 
