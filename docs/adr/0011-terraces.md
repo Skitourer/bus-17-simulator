@@ -36,6 +36,11 @@ up to 120 % (#92, #108). A bank cannot separate them: there is no room between t
   shifted on its own, up to 0.5 m apart along the A41 at Venon. The build check no longer counts
   the ground triangles under a bridge deck or a tunnel floor (`deck_area`): the vehicles drive on
   the deck there, and the deck hides them.
+- Update (#153): the ground hidden under a terrace beside a tram track takes the height of the track bed
+  where no road on the ground uses it; at the height of the terrace, it tilted the bed by up to 17 %.
+  A double track between two roads of different heights lies between them, and the grade of a track is
+  limited over the edges that follow on from each other, so that both tracks stay level with each other
+  (`tools/trackbed.py`). No track on the ground is tilted by more than 8 % across, against 18 % before.
 
 ## Consequences
 

@@ -42,6 +42,12 @@ n'y a pas de place entre les routes.
   chaque bout) : chacune était décalée seule, jusqu'à 0,5 m d'écart le long de l'A41 à Venon. Le
   contrôle du build ne compte plus les triangles de sol sous un tablier de pont ou un sol de tunnel
   (`deck_area`) : les véhicules roulent sur le tablier, qui les cache.
+- Mise à jour (#153) : le sol caché sous une terrasse au bord d'une voie de tram prend la hauteur de la
+  plateforme de la voie là où aucune route au sol ne l'utilise ; à la hauteur de la terrasse, il penchait la
+  plateforme jusqu'à 17 %. Une double voie entre deux routes de hauteurs différentes se place entre les deux,
+  et la pente d'une voie est limitée sur les tronçons qui se suivent, pour que les deux voies restent au même
+  niveau (`tools/trackbed.py`). Plus aucune voie au sol ne penche de plus de 8 % en travers, contre 18 %
+  avant.
 
 ## Conséquences
 

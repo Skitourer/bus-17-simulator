@@ -19,6 +19,7 @@ from trackbed import (
     deck_profiles,
     end_decks,
     grid_height,
+    limited_grades,
     poles_off_decks,
     raised_deck_ends,
     raised_roads,
@@ -223,6 +224,53 @@ def test_a_terrace_vertex_on_the_bed_near_the_track_height_takes_it() -> None:
     on_bed = np.abs(ys) < 1
     assert np.allclose(ground[on_bed & (xs < 0)], 200.0)
     assert np.allclose(ground[on_bed & (xs > 0)], 202.0)
+
+
+def test_the_ground_hidden_under_a_terrace_beside_a_track_takes_the_track_height() -> None:
+    # #153: a road held 2 m above the track by a wall; the ground under it, not driven on, tilted the bed
+    terrain = side_slope(0.0)
+    edges = track_edges([record(0, 1, 0, [(-200, 0), (200, 0)])])
+    far = road([(-200, 300), (200, 300)])
+    roads = RoadHeights([far], road_profiles([far], terrain))
+    tracks = RoadHeights(edges, track_profiles(edges, terrain, roads, Polygon()))
+    xs, ys = tile_grid(-50.0, -50.0, 21, 5.0)
+    terrace = ys >= 5
+    raised = terrain.heights(xs, ys) + np.where(terrace, 2.0, 0.0)
+    driven = terrace & (xs > 0)  # to the east, a road on the ground shares the triangles
+    ground = track_ground(xs, ys, raised, bed_zone(edges), tracks, terrace, terrace, driven)
+    beside = ys == 5
+    assert np.allclose(ground[beside & (xs < 0)], 200.0)
+    assert np.allclose(ground[beside & (xs > 0)], 202.0)
+    assert np.allclose(ground[ys == 10], 202.0)  # beyond the bed, the road keeps its ground
+
+
+def test_a_double_track_between_two_roads_lies_between_their_heights() -> None:
+    # #153: level with the lower road, it lay a step below the other one
+    terrain = side_slope(0.0)
+    south, north = road([(-200, -8), (200, -8)]), road([(-200, 11.5), (200, 11.5)])
+    zone = union_all([LineString(e.coords).buffer(3.0) for e in (south, north)])
+    beside = zone.buffer(6.0)  # each track is beside the nearer road only
+    s = np.array([0.0, 400.0])
+    roads = RoadHeights(
+        [south, north], [Profile(s, np.array([199.7, 199.7])), Profile(s, np.array([200.3, 200.3]))]
+    )
+    profiles = track_profiles(track_edges(DOUBLE_TRACK), terrain, roads, zone, None, beside)
+    assert [p.at(200) for p in profiles] == pytest.approx([200.0, 200.0])
+
+
+def test_a_track_cut_in_two_is_eased_like_the_other_track() -> None:
+    # #153: the node in the middle of a steep climb kept its height on one track only
+    whole = track_edges([record(0, 1, 0, [(0, 0), (100, 0)])])
+    cut = track_edges([record(3, 4, 0, [(60, 3.5), (100, 3.5)]), record(2, 3, 0, [(0, 3.5), (60, 3.5)])])
+    s = np.arange(0.0, 101.0, 5.0)
+    z = np.interp(s, [0, 50, 65, 100], [0, 0, 3, 3])  # 20 % over 15 m
+    [eased] = limited_grades(whole, [Profile(s, z)], set())
+    parts = [Profile(s[12:] - 60, z[12:]), Profile(s[:13], z[:13])]
+    second, first = limited_grades(cut, parts, set())
+    assert np.allclose(np.concatenate([first.z, second.z[1:]]), eased.z)
+    assert np.max(np.diff(eased.z) / 5) <= TRACK_GRADE_MAX + 1e-9
+    second, first = limited_grades(cut, parts, {3})  # a deck end keeps its height
+    assert first.z[-1] == second.z[0] == z[12]
 
 
 def test_a_track_tied_to_a_road_climbs_gently() -> None:

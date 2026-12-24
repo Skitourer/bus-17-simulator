@@ -43,6 +43,8 @@ le tablier, et le bus sur le tablier était bloqué par les voitures en dessous 
   Depuis le 2026-12-24, le fichier contient aussi le pas de la Gare à Champ Roman (#219, RGE ALTI de
   l'IGN) : le relief mettait la rue, 5 m plus bas en réalité, à la hauteur du tram et des trains qui passent
   au-dessus, et la couverture de son tunnel formait une butte sur le sol.
+  Il contient aussi la ligne E du tram et l'avenue vers (-6309, -76) (#153, RGE ALTI de l'IGN) : elles sont
+  plates, et la grille de relief de 40 m y mettait une bosse de 3 m.
 - Là où un tram passe sous un pont routier, le fil de contact descend à 4 % (`trams.wireGrade`) jusqu'à
   0,2 m sous le tablier, les pantographes le suivent et aucun poteau ne se dresse sous le pont
   (`src/hd2d/contactWire.js`).
