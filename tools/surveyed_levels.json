@@ -1,9 +1,10 @@
 {
-  "source": "IGN LiDAR HD (Licence Ouverte 2.0), read on 2026-12-23 along the OpenStreetMap axes: terrain model for the roads and the tracks, surface model for the bridges and their ramps. Champ Roman and line E: IGN RGE ALTI (Licence Ouverte 2.0), read on 2026-12-24 along the same axes",
+  "source": "IGN LiDAR HD (Licence Ouverte 2.0), read on 2026-12-23 along the OpenStreetMap axes: terrain model for the roads and the tracks, surface model for the bridges and their ramps. Champ Roman and line E: IGN RGE ALTI (Licence Ouverte 2.0), read on 2026-12-24 along the same axes. A51: IGN RGE ALTI north of the tunnels, BD TOPO (Licence Ouverte 2.0) at their south mouths, on the viaducts, read on 2026-12-24",
   "places": [
     "Cours Berriat, avenue de Vizille and rue Pierre Semard, by the Gare de Grenoble",
     "Pas de la Gare at Champ Roman, under the tram and the railway",
-    "Tram line E and the avenue around (-6309, -76), where the 40 m terrain grid makes a 3 m hump"
+    "Tram line E and the avenue around (-6309, -76), where the 40 m terrain grid makes a 3 m hump",
+    "A51 motorway, both ends of its twin tunnels between the viaducts and the plain"
   ],
   "ground": [
     [-5062.4, -2797.4, 211.6],
@@ -116,7 +117,42 @@
     [-6225.7, -195.4, 209.4],
     [-6220.7, -201.4, 209.3],
     [-6215.7, -207.4, 209.2],
-    [-6210.7, -213.4, 209.1]
+    [-6210.7, -213.4, 209.1],
+    [-7430.0, -17566.2, 317.4],
+    [-7428.4, -17575.9, 317.8],
+    [-7426.7, -17585.7, 318.3],
+    [-7425.1, -17595.5, 318.8],
+    [-7423.5, -17605.3, 319.4],
+    [-7421.8, -17615.0, 319.8],
+    [-7420.4, -17624.8, 320.4],
+    [-7419.3, -17634.7, 320.8],
+    [-7418.3, -17644.5, 321.3],
+    [-7417.2, -17654.4, 322.1],
+    [-7416.1, -17664.2, 322.5],
+    [-7415.2, -17674.1, 322.9],
+    [-7415.0, -17684.4, 323.5],
+    [-7395.3, -17636.7, 321.4],
+    [-7396.7, -17626.9, 320.9],
+    [-7398.0, -17617.1, 320.4],
+    [-7399.4, -17607.4, 319.9],
+    [-7400.8, -17597.6, 319.5],
+    [-7402.5, -17587.9, 319.0],
+    [-7404.3, -17578.2, 318.4],
+    [-7406.1, -17568.4, 318.0],
+    [-7407.9, -17558.7, 317.3],
+    [-7409.6, -17549.0, 316.9],
+    [-7411.8, -17539.4, 316.6],
+    [-7414.0, -17529.8, 316.0],
+    [-7416.3, -17520.1, 315.5],
+    [-7418.5, -17510.5, 314.9],
+    [-7421.1, -17501.0, 314.4],
+    [-7423.8, -17491.5, 314.0],
+    [-7426.4, -17482.0, 313.5],
+    [-7393.4, -17655.3, 322.2],
+    [-7486.2, -18200.4, 348.8],
+    [-7488.9, -18205.9, 349.2],
+    [-7507.3, -18189.0, 353.8],
+    [-7509.7, -18194.7, 353.7]
   ],
   "walled": [
     [-5062.1, -2789.9, 211.7],
@@ -159,7 +195,11 @@
   ],
   "tunnels": [
     [217.8, -3205.3, 210.9],
-    [244.7, -3150.1, 211.1]
+    [244.7, -3150.1, 211.1],
+    [-7486.2, -18200.4, 348.8],
+    [-7393.4, -17655.3, 322.2],
+    [-7415.0, -17684.4, 323.5],
+    [-7507.3, -18189.0, 353.8]
   ],
   "bridges": [
     [-5112.9, -2807.7, 214.4],
@@ -172,7 +212,9 @@
     [-5151.9, -2758.2, 213.9],
     [-5158.1, -2753.6, 213.9],
     [-5164.4, -2749.1, 213.9],
-    [-5170.6, -2744.5, 213.9]
+    [-5170.6, -2744.5, 213.9],
+    [-7488.9, -18205.9, 349.2],
+    [-7509.7, -18194.7, 353.7]
   ],
   "tracks": [
     [-5174.1, -2766.8, 210.3],

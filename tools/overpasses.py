@@ -16,10 +16,20 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 import shapely
-from shapely import LineString, Point, STRtree, union_all
+from shapely import LineString, Point, Polygon, STRtree, union_all
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import substring
-from shapes import FloatArray, GeometryArray, coordinates, distances, interpolate, intersects, locate, points
+from shapes import (
+    FloatArray,
+    GeometryArray,
+    coordinates,
+    distances,
+    interpolate,
+    intersects,
+    locate,
+    points,
+    polygon_parts,
+)
 from streets import Profile, RoadEdge, deck_line
 
 # headroom of the French roads (4.75 m, ICTAAL / ARP gauge for new structures) plus the depth of a deck as
@@ -35,6 +45,14 @@ MOUTH_REACH = 25.0
 # m of ground over a tunnel floor that hides its vault: the 4.5 m vault (tunnels.clearance) less the 0.5 m
 # the game tolerates (tunnels.coverTolerance)
 VAULT_COVER = 4.0
+# the box of a tunnel as the game draws it (tunnels.wallMargin, tunnels.clearance + tunnels.slab)
+WALL_MARGIN = 0.5  # m from the edge of the carriageway to the wall
+ROOF_TOP = 5.5  # m from the floor up to the top of the roof slab
+HAIR = 0.001  # m
+# m before a mouth where a ground triangle, 5 m wide, may already climb to the cover, and the climb left out
+MOUTH_FRONT = 7.5
+MOUTH_STEP = 0.5
+MIN_BANK = 0.1  # m²: a smaller piece of ground is not worth a record
 DECK_GAP = 0.1  # m of the 0.8 m deck slab (world.js) kept above the ground under it, hiding the ground
 
 
@@ -416,3 +434,59 @@ def opened_triangles(
         cover[intersects(tracks, triangles[hit])] = VAULT_COVER
     low = corners[hit].min(axis=1) < floors + cover
     return [int(k) for k in hit[low]]
+
+
+def ground_around(
+    triangles: GeometryArray,
+    corners: FloatArray,
+    left_out: Sequence[int],
+    tunnels: Sequence[tuple[RoadEdge, Profile]],
+) -> list[Polygon]:
+    """The parts of the ground triangles `left_out` over the tunnel mouths that stay outside the tunnels:
+    beside their walls and above their roofs. Whole triangles left out opened gaps in the hillside around the
+    mouths, through which the sky showed (#219). The game draws these parts at the height of the ground. The
+    ground that climbs to the cover before a mouth, across the road, stays out."""
+    if not len(left_out) or not tunnels:
+        return []
+    # the zones, the tunnel of each, and the height over its floor from which the ground is in the way
+    zones: list[tuple[Polygon, int, float]] = []
+    for t, (e, _) in enumerate(tunnels):
+        line = LineString(e.coords)
+        zones.append((line.buffer(e.width / 2 + WALL_MARGIN, cap_style='flat'), t, -np.inf))
+        for (x, y), (bx, by) in ((e.coords[0], e.coords[1]), (e.coords[-1], e.coords[-2])):
+            reach = MOUTH_FRONT / float(np.hypot(x - bx, y - by))
+            front = LineString([(x, y), (x + (x - bx) * reach, y + (y - by) * reach)])
+            zones.append((front.buffer(e.width / 2, cap_style='flat'), t, MOUTH_STEP))
+    tree = STRtree([zone for zone, _, _ in zones])
+    out: list[Polygon] = []
+    for k in left_out:
+        triangle: Polygon = triangles[k]
+        rest: BaseGeometry = triangle
+        ring = list(triangle.exterior.coords)[:3]
+        near: list[int] = [int(z) for z in tree.query(triangle, predicate='intersects')]
+        for found in near:
+            zone, t, step = zones[found]
+            line, profile = LineString(tunnels[t][0].coords), tunnels[t][1]
+            over = [
+                float(z) - profile.at(line.project(Point(c))) for z, c in zip(corners[k], ring, strict=True)
+            ]
+            # a hair wider than the triangle: rounding left a hairline of it along its own edges
+            low = below_zero(ring, [h - ROOF_TOP for h in over]).buffer(HAIR, join_style='mitre')
+            if step > 0:
+                low = low.difference(below_zero(ring, [h - step for h in over]))
+            rest = rest.difference(zone.intersection(low))
+        out += [p for p in polygon_parts(rest) if p.area > MIN_BANK]
+    return out
+
+
+def below_zero(ring: Sequence[tuple[float, ...]], values: Sequence[float]) -> Polygon:
+    """The part of a triangle where a height given at its three corners, linear in between, is negative."""
+    kept: list[tuple[float, float]] = []
+    for i, (x, y, *_) in enumerate(ring):
+        (nx, ny, *_), v, following = ring[(i + 1) % 3], values[i], values[(i + 1) % 3]
+        if v < 0:
+            kept.append((x, y))
+        if (v < 0) != (following < 0):
+            t = v / (v - following)
+            kept.append((x + (nx - x) * t, y + (ny - y) * t))
+    return Polygon(kept) if len(kept) > 2 else Polygon()
