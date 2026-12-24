@@ -7,11 +7,13 @@ from overpasses import (
     CUT_GRADE,
     DECK_GAP,
     HUMP_GRADE,
+    ROOF_TOP,
     approach_edges,
     bridge_groups,
     covered_ground,
     crossings,
     dig_underpasses,
+    ground_around,
     join_bridge_ends,
     opened_triangles,
     over_tunnels,
@@ -305,3 +307,35 @@ def test_short_tunnels_with_nothing_over_them_become_open_roads() -> None:
     level[11] = Profile(s, np.array([200.0, 204.0, 208.0, 204.0, 200.0]))
     track = LineString([(10.0, 190.0), (10.0, 210.0)])
     assert uncovered_tunnels(edges, level, [track]) == {1, 17}
+
+
+def test_the_ground_stays_around_the_walls_and_above_the_roof_of_a_tunnel_mouth() -> None:
+    # #219: at the A51 the whole triangles were left out, and the sky showed through the hill
+    tunnel = RoadEdge(3, 4, 6.0, frozenset({'tunnel'}), [(0.0, 0.0), (0.0, 60.0)])
+    floor = [(tunnel, flat(tunnel, 100.0))]
+    triangle = [[0.0, 10.0], [10.0, 10.0], [0.0, 20.0], [0.0, 10.0]]
+    tris = polygons(np.array([triangle] * 3))
+    level, high = 100.0, 100.0 + ROOF_TOP + 1
+    corners = np.array([[level] * 3, [high] * 3, [level, level, high]])
+
+    # low ground: only what lies beyond the wall, 3.5 m from the axis
+    beside = ground_around(tris, corners, [0], floor)
+    assert sum(p.area for p in beside) == pytest.approx(6.5 * 6.5 / 2, abs=0.05)
+    assert min(p.bounds[0] for p in beside) == pytest.approx(3.5, abs=0.01)
+    # ground above the roof: all of it
+    assert sum(p.area for p in ground_around(tris, corners, [1], floor)) == pytest.approx(50, abs=0.05)
+    # ground climbing over the roof: the part beside, and the tip above the roof
+    climbing = ground_around(tris, corners, [2], floor)
+    assert sum(p.area for p in climbing) > sum(p.area for p in beside)
+    # no hairline left along the edges of the triangle
+    assert [len(p.exterior.coords) for p in beside] == [4]
+    assert ground_around(tris, corners, [], floor) == []
+
+
+def test_the_ground_climbing_before_a_tunnel_mouth_stays_out_of_the_road() -> None:
+    tunnel = RoadEdge(3, 4, 6.0, frozenset({'tunnel'}), [(0.0, 0.0), (0.0, 60.0)])
+    tris = polygons(np.array([[[-2.0, -4.0], [2.0, -4.0], [0.0, -1.0], [-2.0, -4.0]]] * 2))
+    corners = np.array([[102.0] * 3, [100.2] * 3])
+    floor = [(tunnel, flat(tunnel, 100.0))]
+    assert ground_around(tris, corners, [0], floor) == []
+    assert sum(p.area for p in ground_around(tris, corners, [1], floor)) == pytest.approx(6, abs=0.05)

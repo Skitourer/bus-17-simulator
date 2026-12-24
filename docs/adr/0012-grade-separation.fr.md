@@ -45,6 +45,9 @@ le tablier, et le bus sur le tablier était bloqué par les voitures en dessous 
   au-dessus, et la couverture de son tunnel formait une butte sur le sol.
   Il contient aussi la ligne E du tram et l'avenue vers (-6309, -76) (#153, RGE ALTI de l'IGN) : elles sont
   plates, et la grille de relief de 40 m y mettait une bosse de 3 m.
+  Il contient aussi les deux bouts
+  des tunnels jumeaux de l'A51 (RGE ALTI au nord, BD TOPO côté viaducs au sud) : l'autoroute y entrait
+  jusqu'à 9 m trop haut.
 - Là où un tram passe sous un pont routier, le fil de contact descend à 4 % (`trams.wireGrade`) jusqu'à
   0,2 m sous le tablier, les pantographes le suivent et aucun poteau ne se dresse sous le pont
   (`src/hd2d/contactWire.js`).

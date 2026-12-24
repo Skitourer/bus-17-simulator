@@ -2886,7 +2886,7 @@
       "unit": "m",
       "min": 0,
       "max": 5,
-      "doc": "Overlapping road terraces closer than this in height are one place for a tram track, which passes from one to the other without a step; farther apart they are two roads, one above the other."
+      "doc": "Overlapping road terraces closer than this in height are one place for a tram track, which passes from one to the other without a step; farther apart they are two roads, one above the other. A terrace that ends this close to the ground joins it gradually; twice as far, it ends at a bridge and stays level with it."
     },
     "kerbSearch": {
       "value": 12,

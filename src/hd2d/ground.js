@@ -58,7 +58,8 @@ export const DECK_DEPTH = 0.8;
  * @property {number[]} wet ground triangles under water (not drawn): k < (n-1)^2 is the first triangle of
  * cell k, else the second triangle of cell k - (n-1)^2
  * @property {number[][][]} dry dry parts of the wet triangles, like `road`
- * @property {number[]} [holes] ground triangles left out over the mouths of the underpasses (#86), like `wet`
+ * @property {number[]} [holes] ground triangles left out over the tunnel mouths (#86), like `wet`
+ * @property {number[][][]} [mouth_ground] parts of the `holes` outside the tunnels (#219), like `road`
  * @property {number[][]} banks water edges: [x, y, ...] (dm, relative to the tile origin)
  * @property {number[][]} [rails] axes of the tram tracks on the ground: [x, y, ...] (dm, relative; #79)
  * @property {number[][]} [platforms] tram platforms: outlines (closed) or lines [x, y, ...] (dm, relative)
@@ -124,7 +125,7 @@ function deckEnds({ x, y, z }, span) {
 }
 
 /**
- * Height of the deck at (x, y) and the distance to its centreline (m) if the point is on the deck (its sides
+ * Height of the deck at (x, y), the distance to its centreline and how far it is beyond an end (m) if the point is on the deck (its sides
  * widened by `margin` m), else null. Past its ends, round, it is level, or goes on at the slope of its `ends`.
  * @param {Deck} deck @param {number} x @param {number} y @param {number} margin @param {DeckEnd[]} [ends]
  */
@@ -140,19 +141,26 @@ function onDeck(deck, x, y, margin, ends = []) {
       dy = deck.y[i + 1] - ay;
     const l2 = dx * dx + dy * dy || 1e-9;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
-    const d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+    const awayX = ax + dx * t - x,
+      awayY = ay + dy * t - y;
+    // not Math.hypot, several times slower: every point of the ground beside a terrace comes here
+    const d = Math.sqrt(awayX * awayX + awayY * awayY);
     if (d < distance) {
       distance = d;
       z = deck.z[i] + (deck.z[i + 1] - deck.z[i]) * t;
     }
   }
   if (distance > deck.halfWidth + margin) return null;
+  let beyond = 0;
   for (const end of ends) {
     const past = (x - end.x) * end.outX + (y - end.y) * end.outY;
-    // past an end, it is the nearest point of the deck
-    if (past > 0 && Math.hypot(x - end.x, y - end.y) <= distance) z += end.grade * past;
+    // past an end, it is the nearest point of the deck, but for rounding
+    if (past > 0 && Math.hypot(x - end.x, y - end.y) <= distance + 1e-6) {
+      z += end.grade * past;
+      beyond = past;
+    }
   }
-  return { z, distance };
+  return { z, distance, beyond };
 }
 
 /**
@@ -238,7 +246,8 @@ export class Ground {
    * @param {TileIndex} index @param {Map<string, TileData>} tiles key "i_j"
    * @param {number} deckCatch a vehicle closer than this (m) to a deck height drives on the deck
    * @param {number} deckMargin the water does not stop a vehicle this close (m) beyond the side of a deck
-   * @param {number} terraceBlend overlapping terraces closer than this (m) in height are one place for a track
+   * @param {number} terraceBlend overlapping terraces closer than this (m) in height are one place for a track, and
+   * the end of a terrace this close to the ground joins it
    */
   constructor(terrain, index, tiles, deckCatch, deckMargin, terraceBlend) {
     this.deckCatch = deckCatch;
@@ -387,41 +396,119 @@ export class Ground {
    * Height of the terrace at (x, y), null outside every terrace. Where the sidewalks of two terraces overlap,
    * each road keeps its own height up to its edge: the terrace whose centreline is nearest, for its width
    * (#150; the first of the list held half of the other road up). Past its ends, the
-   * terrace goes on at the slope of its road, which lies on the ground there: level, it made a step.
+   * terrace goes on at the slope of its road and joins the ground little by little (`joinGround`): at either
+   * height alone, it ended on a step.
    * @param {number} x @param {number} y @param {number} margin m by which their sides are widened
+   * @param {readonly Deck[]} terraces those to look through @param {number} [grid] height of the ground grid
+   * there, when already known
    */
-  terraceHeight(x, y, margin = 0) {
+  terraceHeight(x, y, margin = 0, terraces = this.tileDecks(this.terracesByTile, x, y), grid) {
     /** @type {number | null} */
     let height = null;
     let nearest = Infinity;
-    for (const terrace of this.tileDecks(this.terracesByTile, x, y)) {
+    for (const terrace of terraces) {
       const on = onDeck(terrace, x, y, margin, this.terraceEnds.get(terrace));
       if (!on || on.distance / terrace.halfWidth >= nearest) continue;
       nearest = on.distance / terrace.halfWidth;
-      height = on.z;
+      height = on.beyond
+        ? this.joinGround(on.z, grid ?? this.gridHeight(x, y), on.beyond / terrace.halfWidth)
+        : on.z;
     }
     return height;
   }
 
   /**
-   * Whether the box of a terrace, widened by `margin` m, touches a rectangle.
-   * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {number} margin
+   * Height past the end of a terrace, on its way to the ground. High above the ground, the end is at a bridge
+   * and the road goes on there: it does not go down.
+   * @param {number} z height of the road of the terrace, gone on past its end @param {number} grid ground
+   * @param {number} along how far along the round end: 0 at the terrace, 1 where it stops
    */
-  nearTerrace(x0, y0, x1, y1, margin) {
-    return this.tileDecks(this.terracesByTile, (x0 + x1) / 2, (y0 + y1) / 2).some(
-      ({ box }) =>
-        box[0] - margin <= x1 && box[1] - margin <= y1 && box[2] + margin >= x0 && box[3] + margin >= y0,
-    );
+  joinGround(z, grid, along) {
+    // whole up to terraceBlend, none from twice as much: no step between the two cases
+    const share = Math.max(0, Math.min(1, 2 - Math.abs(grid - z) / this.terraceBlend));
+    return z + (grid - z) * share * Math.min(1, along);
   }
 
   /**
-   * Height at which the ground is drawn at (x, y): the ground grid, sunk under the terraces it would come out
-   * through (#150). On a bend or beside a tram bed, a 5 m triangle can rise above a road held level.
-   * @param {number} x @param {number} y
-   * @param {number} margin m beside a terrace where the ground is sunk too
+   * The pieces of terraces that reach into each ground cell of a tile, by cell number (row by row from the
+   * south-west). Looking through whole terraces for every point of the ground froze the game for seconds.
+   * @param {string} key "i_j" @param {number} margin m by which their sides are widened
+   * @returns {Map<number, Deck[]>}
    */
-  drawnHeight(x, y, margin) {
-    return Math.min(this.gridHeight(x, y), this.terraceHeight(x, y, margin) ?? Infinity);
+  terracesByCell(key, margin) {
+    const { x0, y0, size, step } = this.index,
+      [i, j] = key.split('_').map(Number);
+    const ox = x0 + i * size,
+      oy = y0 + j * size,
+      count = this.n - 1;
+    /** @type {Map<number, Deck[]>} */
+    const cells = new Map();
+    /** @param {number} from @param {number} to @returns {[number, number]} first and last cell of a side */
+    const range = (from, to) => [
+      Math.max(0, Math.floor(from / step)),
+      Math.min(count - 1, Math.floor(to / step)),
+    ];
+    for (const piece of this.terracePieces(i, j)) {
+      const reach = margin + step * Math.SQRT1_2; // from the middle of a cell to its corners
+      const [left, right] = range(piece.box[0] - margin - ox, piece.box[2] + margin - ox),
+        [bottom, top] = range(piece.box[1] - margin - oy, piece.box[3] + margin - oy);
+      for (let row = bottom; row <= top; row++)
+        for (let column = left; column <= right; column++) {
+          if (!onDeck(piece, ox + (column + 0.5) * step, oy + (row + 0.5) * step, reach)) continue;
+          const cell = row * count + column,
+            list = cells.get(cell);
+          if (list) list.push(piece);
+          else cells.set(cell, [piece]);
+        }
+    }
+    return cells;
+  }
+
+  /**
+   * The terraces of a tile and of those around it, as a neighbour can come up to the common side, cut into
+   * their straight pieces.
+   * @param {number} i @param {number} j @returns {Deck[]}
+   */
+  terracePieces(i, j) {
+    /** @type {Set<Deck>} */
+    const terraces = new Set();
+    for (const [di, dj] of [-1, 0, 1].flatMap((di) => [-1, 0, 1].map((dj) => [di, dj])))
+      for (const terrace of this.terracesByTile.get(i + di + '_' + (j + dj)) ?? []) terraces.add(terrace);
+    return [...terraces].flatMap((terrace) => {
+      const { halfWidth, x, y, z } = terrace,
+        ends = this.terraceEnds.get(terrace) ?? [];
+      return x.slice(1).map((_, k) => {
+        const [xs, ys, zs] = [x, y, z].map((values) => values.slice(k, k + 2));
+        const piece = {
+          halfWidth,
+          x: xs,
+          y: ys,
+          z: zs,
+          box: [
+            Math.min(...xs) - halfWidth,
+            Math.min(...ys) - halfWidth,
+            Math.max(...xs) + halfWidth,
+            Math.max(...ys) + halfWidth,
+          ],
+        };
+        this.terraceEnds.set(piece, ends);
+        return piece;
+      });
+    });
+  }
+
+  /**
+   * A height that the given terraces, widened by `margin` m, never go below, even past their ends.
+   * @param {readonly Deck[]} terraces @param {number} margin
+   */
+  terraceFloor(terraces, margin) {
+    let floor = Infinity;
+    for (const terrace of terraces) {
+      let grade = 0;
+      for (const end of this.terraceEnds.get(terrace) ?? []) grade = Math.max(grade, Math.abs(end.grade));
+      floor = Math.min(floor, Math.min(...terrace.z) - grade * (terrace.halfWidth + margin));
+    }
+    return floor;
   }
 
   /**

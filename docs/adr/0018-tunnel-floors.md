@@ -24,6 +24,9 @@ edges, 3.8 km, the longest about 560 m) ended in a dark 10 m mouth and no vehicl
   building or a bridge the data does not hold as such). A tunnel end within the carriageway of the
   road it passes under gets no headwall. The ground over a tunnel is not cut open under a tram track,
   and the retaining walls, piers and platforms over a tunnel stop above its vault.
+- Update (#219): of the ground triangles cut open over a mouth, the parts beside the walls and above the
+  roof slab are kept, in the optional `mouth_ground` list of the tile (`ground_around` in
+  `tools/overpasses.py`): left out whole, they opened gaps in the hillside.
 
 ## Consequences
 

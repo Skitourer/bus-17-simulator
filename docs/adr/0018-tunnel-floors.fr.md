@@ -28,6 +28,9 @@ donc passait par-dessus la colline.
   dans la chaussée de la route qu'il passe dessous n'a pas de tête. Le sol au-dessus d'un tunnel n'est
   pas ouvert sous une voie de tram, et les murs de soutènement, piles et quais au-dessus d'un tunnel
   s'arrêtent au-dessus de sa voûte.
+- Mise à jour (#219) : des triangles de sol ouverts au-dessus d'une entrée, les parties à côté des parois et
+  au-dessus de la dalle du toit sont gardées, dans la liste facultative `mouth_ground` de la tuile
+  (`ground_around` dans `tools/overpasses.py`) : ôtés en entier, ils trouaient la colline.
 
 ## Conséquences
 

@@ -35,7 +35,8 @@ n'y a pas de place entre les routes.
   falaise aussi.
 - Mise à jour (#150), dans le jeu : là où deux terrasses se recouvrent, la route la plus proche,
   relativement à sa largeur, donne la hauteur (la première de la liste soulevait la moitié de l'autre route)
-  ; après ses bouts, une terrasse continue selon la pente de sa route, qui repose là sur le sol ; les
+  ; après ses bouts, une terrasse continue selon la pente de sa route et
+  rejoint peu à peu le sol, sauf à un pont, où elle est bien plus haute que lui ; les
   triangles de sol qui ressortiraient à travers une terrasse sont découpés plus finement et abaissés dessous
   (`src/hd2d/sunkGround.js`, réglages `world.terraceGround*`).
 - Mise à jour (#150) : après les liaisons aux nœuds et les limites de pente, les deux chaussées
