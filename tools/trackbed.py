@@ -176,6 +176,7 @@ def track_profiles(
     deck_ends = end_points(edges, set(fixed or {}))
     before: list[Profile] = []
     out: list[Profile] = []
+    held: list[BoolArray] = []
     for e, p in zip(edges, natural, strict=True):
         t = p.s / p.s[-1] if p.s[-1] > 0 else np.zeros_like(p.s)
         za, zb = nodes.get(e.a, float(p.z[0])), nodes.get(e.b, float(p.z[-1]))
@@ -204,10 +205,59 @@ def track_profiles(
             on_deck = ~np.isnan(deck) & (np.abs(deck - tied.z) <= TIE_CROSSING_STEP)
             road = np.where(on_deck, deck, road)
             near |= on_deck
+            on_road |= on_deck
+        held.append(on_road)
         free = untied_share(e, p.s, untied or {})
         roads_tied = tied_to_roads(tied, near & (free == 1), road)
         out.append(Profile(p.s, tied.z + (roads_tied.z - tied.z) * free))
-    return [limit_grade(p, TRACK_GRADE_MAX) for p in shared_ties(edges, before, out)]
+    return limited_grades(edges, shared_ties(edges, before, out, held), set(fixed or {}))
+
+
+def limited_grades(edges: Sequence[RoadEdge], profiles: Sequence[Profile], held: set[int]) -> list[Profile]:
+    """Profiles under TRACK_GRADE_MAX, the edges that follow on from each other at a node no other track
+    reaches limited as one: a node in the middle of a climb kept its height on one track, while the other
+    track of the double track, not cut there, was eased, and the two parted by 0.6 m (line C, #153). The
+    `held` nodes (deck ends) keep their height."""
+    out = list(profiles)
+    for chain in chains(edges, held):
+        parts = [profiles[k] for k in chain]
+        starts = np.cumsum([0.0, *(float(p.s[-1]) for p in parts)])
+        s = np.concatenate(
+            [p.s[k > 0 :] + start for k, (p, start) in enumerate(zip(parts, starts, strict=False))]
+        )
+        z = np.concatenate([p.z[k > 0 :] for k, p in enumerate(parts)])
+        whole = limit_grade(Profile(s, z), TRACK_GRADE_MAX)
+        first = 0
+        for k, p in zip(chain, parts, strict=True):
+            out[k] = Profile(p.s, whole.z[first : first + len(p.s)])
+            first += len(p.s) - 1
+    return out
+
+
+def chains(edges: Sequence[RoadEdge], cuts: set[int]) -> list[list[int]]:
+    """The edges in runs that follow on from each other, start to end, at nodes where only two edges meet,
+    `cuts` excepted."""
+    degree = Counter(n for e in edges for n in (e.a, e.b))
+    starting = {e.a: k for k, e in enumerate(edges)}
+    following = {
+        k: starting[e.b]
+        for k, e in enumerate(edges)
+        if degree[e.b] == 2 and e.b not in cuts and starting.get(e.b, k) != k
+    }
+    out: list[list[int]] = []
+    seen: set[int] = set()
+    # the edges that follow none first; those left form closed loops, cut anywhere
+    followed = set(following.values())
+    for first in sorted(range(len(edges)), key=lambda k: k in followed):
+        if first in seen:
+            continue
+        chain = [first]
+        seen.add(first)
+        while following.get(chain[-1], first) not in seen:
+            chain.append(following[chain[-1]])
+            seen.add(chain[-1])
+        out.append(chain)
+    return out
 
 
 def crosses(line: LineString, s: FloatArray, roads: RoadHeights, xs: FloatArray, ys: FloatArray) -> BoolArray:
@@ -261,20 +311,31 @@ def near_points(xs: FloatArray, ys: FloatArray, ends: FloatArray) -> BoolArray:
 
 
 def shared_ties(
-    edges: Sequence[RoadEdge], before: Sequence[Profile], after: Sequence[Profile]
+    edges: Sequence[RoadEdge],
+    before: Sequence[Profile],
+    after: Sequence[Profile],
+    held: Sequence[BoolArray] | None = None,
 ) -> list[Profile]:
     """The two tracks of a double track tied alike: where only one of them was tied to a road (the other one
     beyond reach of it), the larger change of two facing samples applies to both, so the bed stays level
-    across (#166)."""
+    across (#166). Between two roads, one higher and one lower than the tracks, the two changes add up, so
+    that the bed lies between both instead of level with one and a step below the other (#153), except where a
+    track is on a road (`held` samples), which it follows."""
     if len(edges) < 2:
         return list(after)
     i, j = facing_samples(edges, list(after))
     delta = np.concatenate([a.z - b.z for a, b in zip(after, before, strict=True)])
-    larger = np.abs(delta[j]) > np.abs(delta[i])
+    opposite = np.zeros(len(i), dtype=bool)
+    if held is not None:
+        on_road = np.concatenate(list(held))
+        opposite = (delta[i] * delta[j] < 0) & ~on_road[i] & ~on_road[j]
+    between = i[opposite], delta[i[opposite]] + delta[j[opposite]]
+    larger = (np.abs(delta[j]) > np.abs(delta[i])) & ~opposite
     i, j = i[larger], j[larger]
     order = np.argsort(np.abs(delta[j]))
     shared = delta.copy()
     shared[i[order]] = delta[j[order]]  # the largest change of each sample is written last
+    shared[between[0]] = between[1]
     out: list[Profile] = []
     start = 0
     for b in before:
@@ -297,11 +358,14 @@ def track_ground(
     tracks: RoadHeights,
     keep: BoolArray,
     terrace: BoolArray | None = None,
+    driven: BoolArray | None = None,
 ) -> FloatArray:
     """Ground of a tile (n x n vertices from its south-west corner) with the track beds: the track height on
     every triangle touching a bed, then a bank of BANK m back to `ground`. The `keep` vertices (roads,
     terraces) keep their height: a track on a road lies on the road; but a `terrace` vertex on the bed, within
-    KEEP_STEP of the track height, takes it."""
+    KEEP_STEP of the track height, takes it, and so does one farther above the track that no road triangle on
+    the ground uses (`driven`: those that one uses): the road lies on its terrace, held by its wall, and the
+    ground hidden under it tilted the bed beside it."""
     if bed.is_empty:
         return ground
     n = round(len(xs) ** 0.5)
@@ -313,7 +377,8 @@ def track_ground(
         # the edge of a terrace beside the track, a little lower or higher than the bed, tilted it (#153)
         close = flat & terrace
         z = tracks.heights(xs[close], ys[close])
-        close[close] = np.abs(ground[close] - z) <= KEEP_STEP
+        hidden = np.zeros_like(close) if driven is None else ~driven
+        close[close] = (np.abs(ground[close] - z) <= KEEP_STEP) | (hidden[close] & (ground[close] > z))
         near |= close
     out = ground.copy()
     if near.any():

@@ -740,7 +740,7 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
         # beside the road tilted that triangle across the road (#150)
         on_roads = (distances(local, points(xs, ys)) <= SIDEWALK) | flat_vertices(local, ox, oy, n, STEP)
         ground = covered_ground(xs, ys, ground, [(edges[k], profiles[k]) for k in w.tunnels], on_roads)
-    ground, tilts = tram_beds(w, xs, ys, ground, local, near)
+    ground, tilts = tram_beds(w, xs, ys, ground, local, near, on_ground)
     ground = under_decks(
         xs, ys, ground, [(e, p) for e, p in w.bridges if LineString(e.coords).intersects(near)]
     )
@@ -835,9 +835,16 @@ def write_tile(job: tuple[TileKey, FloatArray, FloatArray]) -> tuple[Slopes, Slo
 
 
 def tram_beds(
-    w: World, xs: FloatArray, ys: FloatArray, ground: FloatArray, local: BaseGeometry, near: Polygon
+    w: World,
+    xs: FloatArray,
+    ys: FloatArray,
+    ground: FloatArray,
+    local: BaseGeometry,
+    near: Polygon,
+    on_ground: BaseGeometry | None,
 ) -> tuple[FloatArray, Slopes]:
-    """Ground of a tile with the flat beds of the tram tracks (#153), and the tilts across its tracks."""
+    """Ground of a tile with the flat beds of the tram tracks (#153), and the tilts across its tracks.
+    `on_ground`: the carriageway of the roads that are on no terrace."""
     beds = clip(w.beds, near)
     if w.track_heights is None or beds.is_empty:
         return ground, []
@@ -849,7 +856,8 @@ def tram_beds(
     keep &= ~(flat_vertices(beds, ox, oy, n, STEP) & over_tunnels(pts, [w.edges[k] for k in w.tunnels]))
     raised = clip(w.terraces.area, near) if w.terraces is not None else Polygon()
     on_terrace = distances(raised, pts) <= 0 if not raised.is_empty else np.zeros(len(xs), dtype=bool)
-    ground = track_ground(xs, ys, ground, beds, w.track_heights, keep | on_terrace, on_terrace)
+    driven = None if on_ground is None else flat_vertices(on_ground, ox, oy, n, STEP)
+    ground = track_ground(xs, ys, ground, beds, w.track_heights, keep | on_terrace, on_terrace, driven)
     axes = clip(w.axes, box(ox, oy, ox + TILE, oy + TILE))
     lines = [g for g in getattr(axes, 'geoms', [axes]) if isinstance(g, LineString) and not g.is_empty]
     tilts = track_tilts(ground, ox, oy, n, STEP, lines)
