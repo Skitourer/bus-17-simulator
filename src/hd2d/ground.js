@@ -491,7 +491,8 @@ export class Ground {
             Math.max(...ys) + halfWidth,
           ],
         };
-        this.terraceEnds.set(piece, ends);
+        const touches = (/** @type {DeckEnd} */ end) => xs.some((v, m) => v === end.x && ys[m] === end.y);
+        this.terraceEnds.set(piece, ends.filter(touches));
         return piece;
       });
     });

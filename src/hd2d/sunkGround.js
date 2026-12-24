@@ -34,8 +34,6 @@ export function sunkTriangle(ground, key, cell, southEast, terraces, settings) {
   const cut = Math.max(1, Math.round(step / settings.terraceGroundCut));
   /** @type {[number, number, number][]} */
   const points = [];
-  /** @type {number[]} */
-  const triangles = [];
   // ground above the terrace by less than the lift of the road stays hidden under it
   let sunk = false;
   // row by row from the south-west corner: row r holds the r + 1 points at r / cut of the way to the far side
@@ -47,12 +45,24 @@ export function sunkTriangle(ground, key, cell, southEast, terraces, settings) {
         terrace = ground.terraceHeight(px, py, margin, terraces, grid) ?? Infinity;
       sunk ||= terrace < grid - settings.roadLift;
       points.push([px, py, Math.min(grid, terrace)]);
-      if (r === cut) continue;
+    }
+  return sunk ? { points, triangles: cutTriangles(cut, southEast) } : null;
+}
+
+/**
+ * The small triangles between the points of a ground triangle cut `cut` times, counter-clockwise seen from
+ * above.
+ * @param {number} cut @param {boolean} southEast
+ */
+function cutTriangles(cut, southEast) {
+  /** @type {number[]} */
+  const triangles = [];
+  for (let r = 0; r < cut; r++)
+    for (let q = 0; q <= r; q++) {
       const here = (r * (r + 1)) / 2 + q,
         next = here + r + 1;
-      // counter-clockwise seen from above
       triangles.push(...(southEast ? [here, next, next + 1] : [here, next + 1, next]));
       if (q < r) triangles.push(...(southEast ? [here, next + 1, here + 1] : [here, here + 1, next + 1]));
     }
-  return sunk ? { points, triangles } : null;
+  return triangles;
 }
