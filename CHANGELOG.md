@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.9.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.8.0...v0.9.0) (2026-12-24)
+
+
+### Features
+
+* draw the Lycée Champollion, its clock tower and its galleries ([#404](https://github.com/Skitourer/bus-17-simulator/issues/404)) ([97f40b9](https://github.com/Skitourer/bus-17-simulator/commit/97f40b957be52a2fc05481bd0ee74d7550a62500)), refs [#298](https://github.com/Skitourer/bus-17-simulator/issues/298)
+* draw the Lycée Stendhal and the baroque front of its chapel ([#406](https://github.com/Skitourer/bus-17-simulator/issues/406)) ([fb8e83d](https://github.com/Skitourer/bus-17-simulator/commit/fb8e83da50e7b1e278672faf5501da517a1016bc)), refs [#298](https://github.com/Skitourer/bus-17-simulator/issues/298)
+* **landmarks:** a modern building with coloured fins ([8a6a66b](https://github.com/Skitourer/bus-17-simulator/commit/8a6a66bbbd317e6654353542bd8309ec2dde3f42))
+* **landmarks:** a modern building with coloured window fins, drawn by hand ([#398](https://github.com/Skitourer/bus-17-simulator/issues/398)) ([8a6a66b](https://github.com/Skitourer/bus-17-simulator/commit/8a6a66bbbd317e6654353542bd8309ec2dde3f42))
+* **landmarks:** buildings with glazed bays and light metal roofs, drawn by hand ([#402](https://github.com/Skitourer/bus-17-simulator/issues/402)) ([478fd05](https://github.com/Skitourer/bus-17-simulator/commit/478fd0507ba249bbb0404e4d378f9cc1540da03d))
+* **landmarks:** buses and pedestrians no longer go through the landmarks ([#385](https://github.com/Skitourer/bus-17-simulator/issues/385)) ([94af1f7](https://github.com/Skitourer/bus-17-simulator/commit/94af1f781dd4aac4ebc46a8b4145d321bd4f35ce)), refs [#324](https://github.com/Skitourer/bus-17-simulator/issues/324)
+* **landmarks:** Église Saint-Ferjus of La Tronche ([21098d8](https://github.com/Skitourer/bus-17-simulator/commit/21098d80a35b9f8bae692d90156cc2b435bb7224))
+* **landmarks:** Musée Hébert of La Tronche ([959fb19](https://github.com/Skitourer/bus-17-simulator/commit/959fb191e83222d5c8fe880f601aca38b623393f))
+* **landmarks:** Muséum d'histoire naturelle ([#387](https://github.com/Skitourer/bus-17-simulator/issues/387)) ([6994723](https://github.com/Skitourer/bus-17-simulator/commit/6994723ba9c904c5d2a7cae63a31e5d634908cf4))
+* **landmarks:** Palais du Parlement du Dauphiné ([123280b](https://github.com/Skitourer/bus-17-simulator/commit/123280bf2bb1b07257b31e66ec6c598216901611))
+* **landmarks:** the Château de Vizille ([7ff88f3](https://github.com/Skitourer/bus-17-simulator/commit/7ff88f36a5dc90fd483265b702249b8147bf0f8c))
+* **landmarks:** the Château de Vizille, with its towers, its dome and its staircase to the park ([#397](https://github.com/Skitourer/bus-17-simulator/issues/397)) ([7ff88f3](https://github.com/Skitourer/bus-17-simulator/commit/7ff88f36a5dc90fd483265b702249b8147bf0f8c))
+* **landmarks:** the Église Saint-Ferjus in La Tronche ([#392](https://github.com/Skitourer/bus-17-simulator/issues/392)) ([21098d8](https://github.com/Skitourer/bus-17-simulator/commit/21098d80a35b9f8bae692d90156cc2b435bb7224))
+* **landmarks:** the Gare de Grenoble, with its canopy, its Europole entrance and its platform roofs ([#399](https://github.com/Skitourer/bus-17-simulator/issues/399)) ([1c80a23](https://github.com/Skitourer/bus-17-simulator/commit/1c80a23bc412b4eb7efa22a0bc4e3841a2bfba92)), refs [#298](https://github.com/Skitourer/bus-17-simulator/issues/298)
+* **landmarks:** the Musée de Grenoble ([c7ea529](https://github.com/Skitourer/bus-17-simulator/commit/c7ea529933818aab8502dc112f2c29a5197170d9))
+* **landmarks:** the Musée de Grenoble, with its skylights and its gallery along the quay ([#396](https://github.com/Skitourer/bus-17-simulator/issues/396)) ([c7ea529](https://github.com/Skitourer/bus-17-simulator/commit/c7ea529933818aab8502dc112f2c29a5197170d9))
+* **landmarks:** the Musée Hébert in La Tronche, with its porch and its terrace ([#393](https://github.com/Skitourer/bus-17-simulator/issues/393)) ([959fb19](https://github.com/Skitourer/bus-17-simulator/commit/959fb191e83222d5c8fe880f601aca38b623393f))
+* **landmarks:** the Palais des Sports of Grenoble ([c834f26](https://github.com/Skitourer/bus-17-simulator/commit/c834f26d4c181ccbb5054bb7296621375ecd6ec6))
+* **landmarks:** the Palais des Sports of Grenoble, with its four concrete vaults ([#394](https://github.com/Skitourer/bus-17-simulator/issues/394)) ([c834f26](https://github.com/Skitourer/bus-17-simulator/commit/c834f26d4c181ccbb5054bb7296621375ecd6ec6))
+* **landmarks:** the Palais du Parlement du Dauphiné on the place Saint-André ([#391](https://github.com/Skitourer/bus-17-simulator/issues/391)) ([123280b](https://github.com/Skitourer/bus-17-simulator/commit/123280bf2bb1b07257b31e66ec6c598216901611))
+* **landmarks:** the Tour de l'Isle, with its machicolations, its mullioned windows and its tiled roof ([#403](https://github.com/Skitourer/bus-17-simulator/issues/403)) ([a141d90](https://github.com/Skitourer/bus-17-simulator/commit/a141d908be7395830cbdd2a3b4d9c82cb3a499cd))
+* **landmarks:** two old buildings with tiled roofs, shutters and arched windows, drawn by hand ([#401](https://github.com/Skitourer/bus-17-simulator/issues/401)) ([8cbc6fa](https://github.com/Skitourer/bus-17-simulator/commit/8cbc6fa3a30ee56533fa4d8781e8752a1d472313))
+* **touch:** a button puts a stuck bus back on its route on a phone ([#386](https://github.com/Skitourer/bus-17-simulator/issues/386)) ([7fb661b](https://github.com/Skitourer/bus-17-simulator/commit/7fb661be98c5d7434d59bae190fa7fe9d939a097)), refs [#281](https://github.com/Skitourer/bus-17-simulator/issues/281)
+* **world:** the train tracks, with their embankments, bridges and level crossings ([#405](https://github.com/Skitourer/bus-17-simulator/issues/405)) ([bbc7af2](https://github.com/Skitourer/bus-17-simulator/commit/bbc7af2d89a449cd97d0f7389a7ce7c3234663ae))
+
+
+### Bug Fixes
+
+* cours Berriat, trams and trains cross at their true levels by the station ([#409](https://github.com/Skitourer/bus-17-simulator/issues/409)) ([357df75](https://github.com/Skitourer/bus-17-simulator/commit/357df75f1f720f04187be826608add04933ebaef))
+* **landmarks:** no console error for a mansion without a porch ([65286bf](https://github.com/Skitourer/bus-17-simulator/commit/65286bfb43761051d35ad6222c316d862a882c97))
+* **landmarks:** no more error messages in the console while the monuments load ([#395](https://github.com/Skitourer/bus-17-simulator/issues/395)) ([65286bf](https://github.com/Skitourer/bus-17-simulator/commit/65286bfb43761051d35ad6222c316d862a882c97))
+* **landmarks:** the glazed pavilion of the modern building has its eight sides ([#400](https://github.com/Skitourer/bus-17-simulator/issues/400)) ([a7e393d](https://github.com/Skitourer/bus-17-simulator/commit/a7e393d66d19092fe2db12ab98354d5858abd865))
+* **menu:** full credits, with a link to every licence ([#408](https://github.com/Skitourer/bus-17-simulator/issues/408)) ([5bc5d33](https://github.com/Skitourer/bus-17-simulator/commit/5bc5d33794795166c5900fe7b7f5063f73443120))
+* **news:** the news on the loading screen stay long enough to be read ([#383](https://github.com/Skitourer/bus-17-simulator/issues/383)) ([c8e8656](https://github.com/Skitourer/bus-17-simulator/commit/c8e8656071d9d8d3a0e1bbdb915b332cb10a62cf))
+* **phone:** the bus mirrors no longer cover the next stop, and the road ahead is clear ([#388](https://github.com/Skitourer/bus-17-simulator/issues/388)) ([eb40180](https://github.com/Skitourer/bus-17-simulator/commit/eb4018000e564969927573651333e1fb4af2b937)), refs [#281](https://github.com/Skitourer/bus-17-simulator/issues/281)
+* **phone:** the cab mirrors have no black frame ([#389](https://github.com/Skitourer/bus-17-simulator/issues/389)) ([53d41c8](https://github.com/Skitourer/bus-17-simulator/commit/53d41c84977e30e0297d4e0a50fa1d8745a69088)), refs [#281](https://github.com/Skitourer/bus-17-simulator/issues/281)
+* the tram wire and pantograph pass under the road bridges ([#410](https://github.com/Skitourer/bus-17-simulator/issues/410)) ([0535a5e](https://github.com/Skitourer/bus-17-simulator/commit/0535a5edb39a9a280e52d62acd83b5e17b3a1a06))
+* **trams:** line B leaves the Isère bridge with a much smaller bump ([#384](https://github.com/Skitourer/bus-17-simulator/issues/384)) ([b55b9a1](https://github.com/Skitourer/bus-17-simulator/commit/b55b9a189fd30e2bfa8ddac58f1ec42bed172619))
+* **trams:** trams cross the road at Gières without jumping ([#381](https://github.com/Skitourer/bus-17-simulator/issues/381)) ([cdd9ab3](https://github.com/Skitourer/bus-17-simulator/commit/cdd9ab3826c8f4506b738d9666e61636a7014525))
+* **trams:** trams no longer tilt or bump where roads cross their track ([#390](https://github.com/Skitourer/bus-17-simulator/issues/390)) ([11ac9ef](https://github.com/Skitourer/bus-17-simulator/commit/11ac9efb6ebcb3e7451527cbfe7d02ea1d398232))
+* **world:** see the bus under the railway bridges, and clear every road below them ([#407](https://github.com/Skitourer/bus-17-simulator/issues/407)) ([8fd281e](https://github.com/Skitourer/bus-17-simulator/commit/8fd281e7b62547dc8e89e2dc354bcffb9a483900))
+
+
+### Documentation
+
+* **news:** what is new in 0.9.0 ([#411](https://github.com/Skitourer/bus-17-simulator/issues/411)) ([a0b02c1](https://github.com/Skitourer/bus-17-simulator/commit/a0b02c15d6d0fe0b8e5a3413285712f7b92be2c5))
+
 ## [0.8.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
