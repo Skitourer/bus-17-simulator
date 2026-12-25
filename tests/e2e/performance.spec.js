@@ -4,6 +4,7 @@
  * turns. Machines differ too much for a budget in milliseconds. PERFORMANCE_BASE is the folder of a checkout
  * of the version before.
  */
+import { cpus, freemem, loadavg, totalmem } from 'node:os';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { FRAME_TIME_BUDGET, compareFrameTimes, median } from './frameTimes.js';
@@ -33,8 +34,31 @@ for (const [view, query] of Object.entries(VIEWS))
       }),
     );
     for (let round = 0; round < ROUNDS; round++)
-      for (const version of round % 2 ? versions : versions.toReversed())
+      for (const version of round % 2 ? versions : versions.toReversed()) {
+        const start = Date.now();
         version.rounds.push(await drawFrames(version.page, FRAMES_PER_ROUND));
+        console.log(
+          'DIAG',
+          view,
+          round,
+          versions.indexOf(version),
+          'wall',
+          Date.now() - start,
+          version.rounds
+            .at(-1)
+            ?.map((f) => Math.round(f.milliseconds))
+            .join(' '),
+          'free',
+          Math.round(freemem() / 1e6),
+          'of',
+          Math.round(totalmem() / 1e6),
+          'load',
+          loadavg()[0].toFixed(1),
+          'cpus',
+          cpus().length,
+          cpus()[0].model,
+        );
+      }
 
     const [before, after] = versions.map(({ rounds }) => rounds.map((r) => r.map((f) => f.milliseconds)));
     const result = compareFrameTimes(before, after);
