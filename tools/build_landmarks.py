@@ -9,8 +9,10 @@ Output (local frame of the lines, metres):
     "towers": [ { "name", "x", "y", "radius" } ],   (radius of the base)
     "walls": [ [[x, y], ...], ... ],   (fortification walls around the fort)
     "monuments": [ { "style", "ring": [[x, y], ...], "height", "roof": "flat" | "gabled", "rise",
-                     "spire" } ],
-                  (buildings drawn by hand; the game leaves out the BD TOPO buildings inside them)
+                     "cover", "spire", "foot"?: { "style", "height" } } ],
+                  (buildings drawn by hand: materials of the walls and of the roof named in
+                   src/hd2d/monuments.js, `foot` the bottom of the walls in another
+                   one; the game leaves out the BD TOPO buildings inside them)
     "stadiums": [ { "name", "height", "sections": [[px, py, ox, oy], ...],
                     "annexes": [ { "ring": [[x, y], ...], "height" } ] } ],
                   (stadiums drawn by hand, #298: on each ray from the centre of the pitch, counter-clockwise,

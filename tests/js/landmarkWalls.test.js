@@ -52,7 +52,15 @@ const GATE = {
 };
 
 /** @param {number[][]} ring @param {string} [style] @returns {import('../../src/hd2d/monuments.js').Monument} */
-const monument = (ring, style = 'stone') => ({ style, ring, height: 8, roof: 'flat', rise: 0, spire: 0 });
+const monument = (ring, style = 'stone') => ({
+  style,
+  ring,
+  height: 8,
+  roof: 'flat',
+  rise: 0,
+  cover: 'flat',
+  spire: 0,
+});
 
 describe('landmarkWalls (#324)', () => {
   it('stops a bus and a pedestrian at a monument like at a building', () => {
