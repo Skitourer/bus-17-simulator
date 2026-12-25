@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import { ContactWire } from './contactWire.js';
 import { tramway, worldPoints } from './tramway.js';
 import { railway } from './railway.js';
+import { parkedCars, roadSigns } from './roadside.js';
+import { parkedCarMeshes, signMesh } from './roadside3d.js';
 import { nearLines, nearestTrackHeight, samplesOf } from './railwayGeometry.js';
 import { shelterProbes } from './kerb.js';
 import { platformShelters } from './platformShelters.js';
@@ -2027,7 +2029,7 @@ function tileObjects(ground, tiles, landmarks = null) {
 // ------------------------------------------------------------------ assembly
 /**
  * @param {THREE.Scene} scene @param {Ground} hf
- * @param {{map: import('../common/types.js').MapData | null, tiles: Map<string, TileData>, stops: import('./kerb.js').StopPlace[], guides: import('./guidance.js').GuidanceLine[], line: import('../common/types.js').LineData, streets: import('./lamps.js').BuiltUpStreets, landmarks: import('./landmarks.js').LandmarksData | null, railways: import('./railway.js').RailwaysData | null, roads: import('../common/types.js').RoadsData}} data
+ * @param {{map: import('../common/types.js').MapData | null, tiles: Map<string, TileData>, stops: import('./kerb.js').StopPlace[], guides: import('./guidance.js').GuidanceLine[], line: import('../common/types.js').LineData, streets: import('./lamps.js').BuiltUpStreets, landmarks: import('./landmarks.js').LandmarksData | null, railways: import('./railway.js').RailwaysData | null, roadside: import('./roadside.js').RoadsideData | null, roads: import('../common/types.js').RoadsData}} data
  * @param {import('../world/track.js').Track[]} tracks the route of each player, with its guidance line in `data.guides` (#51)
  * @param {import('../settings/settings.js').Settings} settings
  * @param {SeasonLook} season landscape of the date of the game (#70)
@@ -2100,6 +2102,16 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       }),
     );
   };
+  /** The road signs and the parked cars of a tile (#80). @param {string} key */
+  const roadsideOf = (key) => {
+    const group = new THREE.Group();
+    if (!data.roadside) return group;
+    const signs = signMesh(hf, roadSigns(data.roadside, ix, key), data.roadside.names, settings.roadside);
+    const cars = parkedCarMeshes(hf, parkedCars(data.roadside, ix, key), settings.traffic, street.kerbHeight);
+    if (signs) group.add(signs);
+    if (cars) group.add(cars);
+    return group;
+  };
   const wire = new ContactWire(hf, data.tiles, settings.trams);
   const tileSet = new TileSet(
     scene,
@@ -2162,6 +2174,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
         streets,
         trees: treeBillboards(hf, objects.trees, season),
         buildings: block,
+        roadside: roadsideOf(key),
       };
     },
     settings.tiles,

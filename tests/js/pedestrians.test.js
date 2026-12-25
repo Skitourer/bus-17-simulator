@@ -310,3 +310,16 @@ describe('Walkways.sidewalkSpots (#205)', () => {
     expect(new Walkways(streets(), SPEEDS).sidewalkSpots(100, 500, 20, 5, 1)).toEqual([]);
   });
 });
+
+describe('sidewalks behind parked cars (#80)', () => {
+  it('moves the people of the side with cars, and only them', () => {
+    const w = new Walkways(streets(), SPEEDS);
+    const road = [...w.ofRoad].find(([, id]) => id === 0)?.[0] ?? -1;
+    w.behindParkedCars([road, 27, 0, 9999, 30, 30]);
+    // the west road is 6 m wide
+    expect(w.lateral(0, 1, 1.6)).toBeCloseTo(3 + 2.7);
+    expect(w.lateral(0, -1, 1.6)).toBeCloseTo(3 + 1.6);
+    const walls = w.sidewalkSpots(100, 0, 20, 5, 1).map((spot) => Math.abs(spot.y));
+    expect(Math.max(...walls)).toBeCloseTo(5.7);
+  });
+});

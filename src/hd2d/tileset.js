@@ -11,6 +11,7 @@ import { buildOrder, nearestDistance, tileLevels } from './tiling.js';
  * @typedef {object} TileLayers
  * @property {THREE.Object3D} fineGround @property {THREE.Object3D} streets
  * @property {THREE.Object3D} trees @property {THREE.Object3D} buildings
+ * @property {THREE.Object3D} roadside road signs and parked cars (#80)
  */
 
 /** @param {THREE.Object3D} object */
@@ -73,6 +74,7 @@ export class TileSet {
       layers.fineGround.visible = fine;
       layers.streets.visible = levels.streets;
       layers.trees.visible = levels.trees;
+      layers.roadside.visible = levels.roadside;
     }
   }
 

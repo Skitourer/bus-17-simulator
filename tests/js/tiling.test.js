@@ -18,6 +18,7 @@ const p = {
   fineGroundDistance: 500,
   streetDistance: 600,
   treeDistance: 400,
+  roadsideDistance: 300,
 };
 
 describe('rectDistance', () => {
@@ -39,8 +40,14 @@ describe('tileLevels', () => {
       fineGround: true,
       streets: true,
       trees: true,
+      roadside: true,
     });
-    expect(tileLevels(450, p)).toMatchObject({ fineGround: true, streets: true, trees: false });
+    expect(tileLevels(450, p)).toMatchObject({
+      fineGround: true,
+      streets: true,
+      trees: false,
+      roadside: false,
+    });
     expect(tileLevels(550, p)).toMatchObject({ fineGround: false, streets: true });
     expect(tileLevels(800, p)).toMatchObject({ want: true, streets: false });
   });
