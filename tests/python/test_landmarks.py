@@ -147,10 +147,14 @@ def test_monuments_take_their_heights_and_towers_from_the_bd_topo() -> None:
     blocks = monuments(elements, flat, bd)
     by_style = [(b['style'], b['height'], b['roof'], b['spire']) for b in blocks]
     assert by_style[:2] == [('brick', 18.0, 'gabled', 0.0), ('brick', 30.0, 'flat', church.spire)]
-    assert by_style[2:4] == [('stone', 16.0, 'gabled', 0.0), ('brick', 27.0, 'flat', cathedral.spire)]
+    assert by_style[2:4] == [('brick', 16.0, 'gabled', 0.0), ('brick', 27.0, 'flat', cathedral.spire)]
     assert ('concrete', DEFAULT_HEIGHT, 'flat', 0.0) in by_style
     assert ('render', 7.0, 'flat', 0.0) in by_style
     assert all(b['ring'][0] != b['ring'][-1] for b in blocks)
+    # each building keeps the materials of its own walls, foot, roof and spire (#127)
+    assert [b['cover'] for b in blocks[:4]] == ['slate', 'stone', 'tile', 'tile']
+    assert [b.get('foot') for b in blocks[:4]] == [None, None, None, {'style': 'stone', 'height': 14.0}]
+    assert blocks[-1]['cover'] == site.cover
 
 
 def test_a_ray_leaves_a_ring_at_its_farthest_crossing() -> None:
