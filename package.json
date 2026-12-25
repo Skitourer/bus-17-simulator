@@ -14,9 +14,14 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:visual": "playwright test --project visual",
+    "test:visual:update": "playwright test --project visual --update-snapshots",
+    "test:performance": "playwright test --project performance",
     "check": "npm run format:check && npm run typecheck && npm run test:coverage"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.8",
     "@types/three": "0.170.0",
     "@vitest/coverage-v8": "5.1.2",
     "prettier": "3.10.3",

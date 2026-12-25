@@ -29,3 +29,7 @@ coverage/
 
 # Defect reports of the debug mode (#193), local only
 reports/
+
+# Reports of the browser tests
+test-results/
+playwright-report/

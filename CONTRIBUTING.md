@@ -14,5 +14,7 @@
 - Before pushing, run the same checks as CI: `npm run check` and `uv run poe check`
   (setup in the [README](README.md#development)); the pre-commit hooks run them on the
   changed files.
+- CI also compares pictures and the frame time of the game (README, "Browser tests"). When the look changes
+  on purpose, run `npm run test:visual:update` and commit the new pictures you checked.
 
 Coding agents: see [AGENTS.md](AGENTS.md).

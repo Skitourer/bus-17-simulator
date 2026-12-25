@@ -71,6 +71,21 @@ uv run poe check     # ruff, pyright, tests Python
 uv run poe serve     # http://localhost:8017/ sans cache navigateur
 ```
 
+### Tests dans un navigateur (ADR 0024)
+
+La CI joue aussi au jeu dans un vrai navigateur : images comparées à `tests/e2e/reference/`, et temps par
+image comparé à la version d'avant. Pour les lancer ici (environ 2 minutes chacun, sans son ni fenêtre) :
+
+```sh
+npx playwright install chromium   # une fois ; ou mettre dans CHROMIUM_PATH un Chromium installé
+npm run test:visual               # différences dans test-results/
+npm run test:visual:update        # après un changement d'aspect voulu : vérifier les nouvelles images, puis les commiter
+```
+
+Le test du temps par image a besoin d'une copie de la version à laquelle se comparer :
+`git worktree add ../bus-17-base origin/main`, puis `npm run test:performance` avec la variable
+d'environnement `PERFORMANCE_BASE=../bus-17-base`.
+
 ### Mode debug
 
 - L'activer dans Réglages, appuyer sur F9 en jeu, ou ouvrir
