@@ -71,6 +71,21 @@ uv run poe check     # ruff, pyright, Python tests
 uv run poe serve     # http://localhost:8017/ without browser caching
 ```
 
+### Browser tests (ADR 0024)
+
+CI also plays the game in a real browser: pictures compared with `tests/e2e/reference/`, and frame time
+compared with the version before. To run them here (about 2 minutes each, without sound or window):
+
+```sh
+npx playwright install chromium   # once; or set CHROMIUM_PATH to an installed Chromium
+npm run test:visual               # differences in test-results/
+npm run test:visual:update        # after a wanted change of look: check the new pictures, then commit them
+```
+
+The frame time test needs a checkout of the version to compare with:
+`git worktree add ../bus-17-base origin/main`, then `npm run test:performance` with the environment variable
+`PERFORMANCE_BASE=../bus-17-base`.
+
 ### Debug mode
 
 - Switch it on in Settings, press F9 during the game, or open

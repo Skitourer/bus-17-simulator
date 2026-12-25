@@ -272,7 +272,10 @@ approved. An approval covers the proposed action only.
   `data/` byte-identical (`git status data/`).
 - **Checks**: `npm ci` and `uv sync` once, `uv run pre-commit install`; then
   `npm run check` (Prettier, tsc, Vitest + coverage) and `uv run poe check` (ruff,
-  pyright, pytest + coverage), the same as CI.
+  pyright, pytest + coverage), the same as CI. Browser tests (ADR 0024): `npm run test:visual`;
+  `npm run test:visual:update` after a wanted change of look (look at each new picture, commit it);
+  `npm run test:performance` with `PERFORMANCE_BASE=<checkout of main>`. In the cloud, set
+  `CHROMIUM_PATH=/opt/pw-browsers/chromium` if the pinned browser is missing.
 - **Decisions**: `docs/adr/` (English + French mirror).
 - **Game parameters**: every tunable value only in `src/settings/game.json`, documented
   (unit, meaning, range, source); modules receive their group as an argument (ADR 0004).
