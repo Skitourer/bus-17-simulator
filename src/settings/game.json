@@ -2741,6 +2741,13 @@
       "max": 0.2,
       "doc": "Height of the road markings above the road."
     },
+    "markingStep": {
+      "value": 2.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 20,
+      "doc": "Longest straight piece of a road marking: a longer line is cut to follow the slope of the road and of the bridge decks."
+    },
     "markingWidth": {
       "value": 0.25,
       "unit": "m",
