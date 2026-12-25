@@ -67,54 +67,96 @@ def _dist(a: Point, b: Point) -> float:
 
 
 @dataclass(frozen=True)
+class Foot:
+    """The bottom of the walls of a building, up to `height` (m), in a `style` of its own."""
+
+    style: str
+    height: float
+
+
+@dataclass(frozen=True)
 class Part:
-    """How to draw one OSM building: `style` of its walls (stone, brick, concrete, glass, render, shelter),
-    `roof` (flat, gabled) and `rise` of a gabled roof, `height` of its walls (None: the tallest BD TOPO
-    building inside it). A tower stands on it: `tower`, another OSM element, or with `has_tower` its tallest
-    BD TOPO building, in `tower_style`, `tower_height` high (None: from the BD TOPO), with a `spire` above."""
+    """How to draw one OSM building: `style` of its walls (a key of WALLS in src/hd2d/monuments.js), on a
+    `foot` of another style if any, `roof` (flat, gabled) and `rise` of a gabled roof, `cover` of the roof (a
+    key of COVERS there), `height` of its walls (None: the tallest BD TOPO building inside it). A tower stands
+    on it: `tower`, another OSM element, or with `has_tower` its tallest BD TOPO building, in `tower_style`,
+    on a `tower_foot`, `tower_height` high (None: from the BD TOPO), under `tower_cover`, with a `spire`
+    above."""
 
     osm: tuple[str, int]
     style: str
     roof: str = 'flat'
     rise: float = 0.0
+    cover: str = 'flat'
     height: float | None = None
+    foot: Foot | None = None
     tower: tuple[str, int] | None = None
     has_tower: bool = False
     tower_style: str = ''
     tower_height: float | None = None
+    tower_cover: str = 'flat'
+    tower_foot: Foot | None = None
     spire: float = 0.0
 
 
 @dataclass(frozen=True)
 class Site:
-    """Every BD TOPO building inside an OSM area, drawn in one `style` with flat roofs."""
+    """Every BD TOPO building inside an OSM area, drawn in one `style` with flat roofs of one `cover`."""
 
     osm: tuple[str, int]
     style: str
+    cover: str = 'flat'
 
 
-# Wall heights from the BD TOPO unless given; spires from the sources cited.
+# Wall heights from the BD TOPO unless given; spires from the sources cited. Materials of the walls from the
+# photographs cited in the `monuments` group of game.json, of the roofs from the IGN aerial images (#127).
 PARTS: tuple[Part, ...] = (
-    # Collégiale Saint-André: brick, its bell tower 56 m to the top of the spire (Grenoble tourist office)
-    Part(('way', 32622734), 'brick', 'gabled', 6.0, has_tower=True, tower_style='brick', spire=23.0),
-    # Cathédrale Notre-Dame and its porch bell tower (OSM bell_tower), and the church of Saint-Hugues
+    # Collégiale Saint-André: brick, its bell tower 56 m to the top of its stone spire (tourist office)
     Part(
-        ('way', 33695011), 'stone', 'gabled', 5.0, tower=('way', 1460551638), tower_style='brick', spire=4.0
+        ('way', 32622734),
+        'brick',
+        'gabled',
+        6.0,
+        'slate',
+        has_tower=True,
+        tower_style='brick',
+        tower_cover='stone',
+        spire=23.0,
     ),
-    Part(('way', 1227262391), 'stone', 'gabled', 4.0),
-    # town hall (Novarina, 1967): a low block and its 46.5 m tower (OSM building part)
+    # Cathédrale Notre-Dame and its porch bell tower (OSM bell_tower), brick over a stone foot up to
+    # half of it (Wikimedia Commons, File:Grenoble_-_Cathédrale_Notre-Dame.jpg), and Saint-Hugues
     Part(
-        ('relation', 80393), 'concrete', tower=('way', 236256896), tower_style='concrete', tower_height=46.5
+        ('way', 33695011),
+        'brick',
+        'gabled',
+        5.0,
+        'tile',
+        tower=('way', 1460551638),
+        tower_style='brick',
+        tower_cover='tile',
+        tower_foot=Foot('stone', 14.0),
+        spire=4.0,
     ),
-    # cable car stations: on the quay, and at the fort
-    Part(('way', 32502225), 'glass', height=10.0),
-    Part(('way', 66619998), 'glass', height=10.0),
+    Part(('way', 1227262391), 'pale_brick', 'gabled', 4.0, 'tile'),
+    # town hall (Novarina, 1967): a low block and its 46.5 m tower (OSM building part), a curtain wall
+    Part(
+        ('relation', 80393),
+        'concrete',
+        cover='gravel',
+        tower=('way', 236256896),
+        tower_style='curtain',
+        tower_height=46.5,
+        tower_cover='pale',
+    ),
+    # cable car stations: glazed over a dark ground floor on the quay, white concrete at the fort
+    Part(('way', 32502225), 'glass', height=10.0, foot=Foot('sheeting', 4.0)),
+    Part(('way', 66619998), 'openings', cover='pale', height=10.0),
     # buildings of the fort (no BD TOPO there: outside the corridor of the buildings); heights estimated
-    Part(('way', 66620681), 'stone', 'gabled', 4.0, height=10.0),
-    Part(('way', 66621162), 'stone', height=8.0),
-    Part(('way', 66621465), 'stone', 'gabled', 3.0, height=6.0),
-    Part(('way', 66619276), 'stone', height=6.0),
-    Part(('way', 66619444), 'stone', height=6.0),
+    Part(('way', 66620681), 'stone', 'gabled', 4.0, 'pale', height=10.0),
+    Part(('way', 66621162), 'stone', cover='turf', height=8.0),
+    Part(('way', 66621465), 'stone', 'gabled', 3.0, 'pale', height=6.0),
+    Part(('way', 66619276), 'stone', cover='pale', height=6.0),
+    Part(('way', 66619444), 'stone', cover='pale', height=6.0),
     Part(('way', 66620290), 'shelter', height=4.0),
     Part(('way', 66621243), 'shelter', height=4.0),
     # the three towers of the Ile Verte (1967), 28 storeys and 98 m high (OSM building parts; PSS-Archi
@@ -122,16 +164,18 @@ PARTS: tuple[Part, ...] = (
     *(
         Part(
             ('way', outline),
-            'concrete',
+            'white_concrete',
+            cover='pale',
             height=5.0,
             tower=('way', part),
-            tower_style='concrete',
+            tower_style='white_concrete',
             tower_height=98.0,
+            tower_cover='pale',
         )
         for outline, part in ((33756314, 233263821), (33756315, 233263819), (33756316, 233263820))
     ),
 )
-SITES: tuple[Site, ...] = (Site(('way', 383545858), 'render'),)
+SITES: tuple[Site, ...] = (Site(('way', 383545858), 'render', 'gravel'),)
 DEFAULT_HEIGHT = 10.0  # m, walls of a part without a BD TOPO building inside
 
 
@@ -173,17 +217,30 @@ def block(
     roof: str = 'flat',
     rise: float = 0.0,
     spire: float = 0.0,
+    cover: str = 'flat',
+    foot: Foot | None = None,
 ) -> dict[str, Any]:
-    """One drawn block, its ring without closing point."""
+    """One drawn block, its ring without closing point; `foot` only when it has one."""
     coords = list(ring[:-1]) if ring[0] == ring[-1] else list(ring)
-    return {
+    record: dict[str, Any] = {
         'style': style,
         'ring': [[round(x, 1), round(y, 1)] for x, y in coords],
         'height': round(height, 1),
         'roof': roof,
         'rise': rise,
+        'cover': cover,
         'spire': spire,
     }
+    if foot:
+        record['foot'] = {'style': foot.style, 'height': foot.height}
+    return record
+
+
+def tower_block(part: Part, ring: Sequence[Point], height: float) -> dict[str, Any]:
+    """The drawn block of the tower of a part."""
+    return block(
+        ring, part.tower_style, height, spire=part.spire, cover=part.tower_cover, foot=part.tower_foot
+    )
 
 
 def part_blocks(part: Part, by_key: dict[tuple[str, int], Any], to_xy: Projection, bd: Sequence[Footprint]):
@@ -208,22 +265,24 @@ def part_blocks(part: Part, by_key: dict[tuple[str, int], Any], to_xy: Projectio
                 part.height or (rest[0].height if rest else DEFAULT_HEIGHT),
                 part.roof,
                 part.rise,
+                cover=part.cover,
+                foot=part.foot,
             )
         )
         if tower is not None:
-            out.append(block(corners_of(tower), part.tower_style, tower.height, spire=part.spire))
+            out.append(tower_block(part, corners_of(tower), tower.height))
     if part.tower and part.tower in by_key:
         for ring in rings_of(by_key[part.tower], to_xy):
             found = inside(Polygon(ring).buffer(0), bd)
             height = part.tower_height or (found[0].height if found else DEFAULT_HEIGHT)
-            out.append(block(ring, part.tower_style, height, spire=part.spire))
+            out.append(tower_block(part, ring, height))
     return out
 
 
 def monuments(
     elements: Sequence[dict[str, Any]], to_xy: Projection, bd: Sequence[Footprint]
 ) -> list[dict[str, Any]]:
-    """The buildings drawn by hand: one record per drawn block {style, ring, height, roof, rise, spire}."""
+    """The buildings drawn by hand: one record per drawn block."""
     by_key = {(e['type'], e['id']): e for e in elements}
     out: list[dict[str, Any]] = []
     for part in PARTS:
@@ -231,7 +290,7 @@ def monuments(
     for site in SITES:
         for ring in rings_of(by_key[site.osm], to_xy) if site.osm in by_key else []:
             for b in inside(Polygon(ring).buffer(0), bd):
-                out.append(block(corners_of(b), site.style, b.height))
+                out.append(block(corners_of(b), site.style, b.height, cover=site.cover))
     return out
 
 

@@ -2741,6 +2741,13 @@
       "max": 0.2,
       "doc": "Height of the road markings above the road."
     },
+    "markingStep": {
+      "value": 2.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 20,
+      "doc": "Longest straight piece of a road marking: a longer line is cut to follow the slope of the road and of the bridge decks."
+    },
     "markingWidth": {
       "value": 0.25,
       "unit": "m",
@@ -3572,9 +3579,10 @@
       "source": "Wikimedia Commons, File:Bulles_du_téléphérique_de_Grenoble_(2).jpg (Anfrx, CC BY-SA 4.0)"
     },
     "pylonColor": {
-      "value": "#5d6066",
+      "value": "#a9c6b8",
       "unit": "colour",
-      "doc": "Grey steel of the pylon and of its cross-arm."
+      "doc": "Pale green paint of the pylon and of its cross-arm.",
+      "source": "IGN aerial images (Licence Ouverte 2.0); same paint as the steel of the upper station, Wikimedia Commons, File:Station_d'arrivée_du_téléphérique_de_Grenoble.jpg, #6d7f72 in shade"
     },
     "cableColor": {
       "value": "#2b2d31",
@@ -3586,51 +3594,97 @@
     "stone": {
       "value": "#c8c3b5",
       "unit": "colour",
-      "doc": "Pale limestone of the fort buildings and of the stone churches (cathedral nave, Saint-Hugues) in daylight.",
-      "source": "Wikimedia Commons, File:Fort_de_la_Bastille_-_Grenoble.JPG (Milky, public domain), #d2ccb8; Wikimedia Commons, File:Grenoble_Cathédrale_Notre-Dame_Extérieure_Facade_1.jpg (Zairon, CC BY-SA 4.0), porch #7d7b7d in shade"
+      "doc": "Pale limestone of the fort buildings and of the foot of the cathedral bell tower, in daylight.",
+      "source": "Wikimedia Commons, File:Fort_de_la_Bastille_-_Grenoble.JPG (Milky, public domain), #d2ccb8; Wikimedia Commons, File:Restaurant_Bastille_-_Grenoble.JPG, fort building in sunlight, #babbac to #d9dad5; Wikimedia Commons, File:Église_Saint-Hugues,_Grenoble.jpg, foot of the bell tower #abb5be in shade"
     },
     "brick": {
       "value": "#957868",
       "unit": "colour",
-      "doc": "Brownish pink brick of the Collégiale Saint-André and of the cathedral bell tower, lightened to daylight.",
-      "source": "Wikimedia Commons, File:At_Grenoble_2025_222.jpg (Mike Peel, CC BY-SA 4.0), overcast, walls #74665c; Wikimedia Commons, File:Grenoble_Cathédrale_Notre-Dame_Extérieure_Facade_1.jpg (Zairon, CC BY-SA 4.0), tower #382b28 in shade"
+      "doc": "Brownish pink brick of the Collégiale Saint-André, of the cathedral and of its bell tower, lightened to daylight.",
+      "source": "Wikimedia Commons, File:At_Grenoble_2025_222.jpg (Mike Peel, CC BY-SA 4.0), overcast, walls #74665c; Wikimedia Commons, File:Grenoble_Cathédrale_Notre-Dame_Extérieure_Facade_1.jpg (Zairon, CC BY-SA 4.0), tower #382b28 in shade; Wikimedia Commons, File:Grenoble_-_Cathédrale_Notre-Dame.jpg, the nave and the tower in the same brick"
     },
-    "brickSpire": {
+    "paleBrick": {
+      "value": "#b99f8c",
+      "unit": "colour",
+      "doc": "Pale brick of the church of Saint-Hugues.",
+      "source": "Wikimedia Commons, File:Église_Saint-Hugues,_Grenoble.jpg, gable in daylight #b9a292"
+    },
+    "spireStone": {
       "value": "#9a9890",
       "unit": "colour",
-      "doc": "Grey stone spire on the brick bell towers (the octagonal spire of Saint-André).",
+      "doc": "Grey stone of the spire of Saint-André.",
       "source": "Wikimedia Commons, File:At_Grenoble_2025_222.jpg (Mike Peel, CC BY-SA 4.0), overcast, spire #656563"
     },
     "concrete": {
       "value": "#d2d1ce",
       "unit": "colour",
-      "doc": "Light grey concrete of the three towers of the Île Verte and of the town hall; the town hall tower is in fact a dark grey curtain wall (#5e625f, same photograph), which would need its own style in the landmarks data.",
+      "doc": "Light grey concrete of the low block of the town hall.",
       "source": "Wikimedia Commons, File:Parc_Paul_Mistral_-_Grenoble.jpg (Milky, CC BY-SA 3.0), #dcd9d9 in sunlight, #a3a9ab in shade"
     },
-    "glass": {
-      "value": "#9fb4c0",
+    "whiteConcrete": {
+      "value": "#e9e9e4",
       "unit": "colour",
-      "doc": "Glazing and steel of the cable car stations."
+      "doc": "White concrete of the three towers of the Île Verte and of the upper cable car station.",
+      "source": "Wikimedia Commons, File:Tour_Vercors,_Grenoble,_2026.jpg, balconies in sunlight #eceee8; Wikimedia Commons, File:Station_d'arrivée_du_téléphérique_de_Grenoble.jpg, pillars overexposed #f8f8fa"
+    },
+    "curtainWall": {
+      "value": "#c6c9c0",
+      "unit": "colour",
+      "doc": "Light fins of the curtain wall of the town hall tower, over its dark windows (whole wall about #5e625f from afar).",
+      "source": "Wikimedia Commons, File:Parc_Paul_Mistral_-_Grenoble.jpg (Milky, CC BY-SA 3.0)"
+    },
+    "glass": {
+      "value": "#c9ccd2",
+      "unit": "colour",
+      "doc": "Silver mullions of the glazing of the lower cable car station; the panes are darker.",
+      "source": "Wikimedia Commons, File:Les_bulles_quittant_la_station_basse_du_téléphérique.jpg"
+    },
+    "sheeting": {
+      "value": "#74797f",
+      "unit": "colour",
+      "doc": "Dark grey sheeting of the ground floor of the lower cable car station.",
+      "source": "Wikimedia Commons, File:Les_bulles_quittant_la_station_basse_du_téléphérique.jpg"
     },
     "render": {
       "value": "#e8dcc4",
       "unit": "colour",
-      "doc": "Render of the other buildings drawn by hand."
+      "doc": "Render of the other buildings drawn by hand; no photograph under a free licence found."
     },
     "slate": {
-      "value": "#5a6068",
+      "value": "#75757c",
       "unit": "colour",
-      "doc": "Slate roofs of the stone churches."
+      "doc": "Grey roof of the Collégiale Saint-André.",
+      "source": "IGN aerial images (Licence Ouverte 2.0), #797982"
     },
     "tile": {
-      "value": "#9a4a34",
+      "value": "#a38c82",
       "unit": "colour",
-      "doc": "Tile roofs of the brick churches."
+      "doc": "Old round tiles, brown to pale pink, of the cathedral, of its bell tower and of Saint-Hugues.",
+      "source": "IGN aerial images (Licence Ouverte 2.0), #a29190 to #d5c3b7; Wikimedia Commons, File:Grenoble_-_Cathédrale_Notre-Dame.jpg, overcast, #69626b"
+    },
+    "gravel": {
+      "value": "#86716e",
+      "unit": "colour",
+      "doc": "Red-brown gravel of the flat roofs of the low block of the town hall and of other modern buildings.",
+      "source": "IGN aerial images (Licence Ouverte 2.0), #82706f"
+    },
+    "paleRoof": {
+      "value": "#c8c6c3",
+      "unit": "colour",
+      "doc": "Pale flat roofs of the fort buildings, of the upper cable car station and of the towers.",
+      "source": "IGN aerial images (Licence Ouverte 2.0), #c3c1c1 to #cdccc9"
+    },
+    "turf": {
+      "value": "#6f7355",
+      "unit": "colour",
+      "doc": "Grass growing over the Cavalier du Donjon, at the fort.",
+      "source": "IGN aerial images (Licence Ouverte 2.0), #61675d"
     },
     "flatRoof": {
-      "value": "#8d8f93",
+      "value": "#94969b",
       "unit": "colour",
-      "doc": "Flat roofs and spires of the buildings drawn by hand."
+      "doc": "Flat roofs of the lower cable car station and of the shelters of the fort.",
+      "source": "IGN aerial images (Licence Ouverte 2.0), #979a9f"
     },
     "textureMetres": {
       "value": 4,

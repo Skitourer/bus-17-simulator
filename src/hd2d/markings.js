@@ -50,6 +50,18 @@ export function dashSegments(points, dash, gap, start = 0) {
 }
 
 /**
+ * A painted piece cut into equal parts of `step` m at most: a long one, straight between its ends, went through
+ * the road where its slope changes (#221).
+ * @param {number[]} piece [x0, y0, x1, y1] @param {number} step @returns {number[][]}
+ */
+export function shortPieces([x0, y0, x1, y1], step) {
+  const count = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / step));
+  /** @param {number} k @returns {[number, number]} */
+  const cut = (k) => [x0 + ((x1 - x0) * k) / count, y0 + ((y1 - y0) * k) / count];
+  return Array.from({ length: count }, (_, k) => [...cut(k), ...cut(k + 1)]);
+}
+
+/**
  * Dash and gap (m) of a line of the tiles.
  * @param {'lane' | 'edge'} family `lane_lines` or `edge_lines` @param {number} kind
  * @param {DashSettings} p @returns {[number, number]}
