@@ -12,7 +12,8 @@ de carte graphique et changent d'une exécution à l'autre.
 
 - **Playwright** (`@playwright/test`, pour le développement seulement) ouvre le jeu dans Chromium, qui le
   dessine par logiciel (SwiftShader). `tests/e2e/harness.js` fige l'horloge, la date et le hasard, et
-  dessine une image à la fois : le même code donne la même image. Le jeu lui-même n'a aucun code pour ces
+  dessine une image à la fois : le même code donne la même image. Chaque
+  fichier source a sa propre suite de hasard, pour qu'un nouveau décor ne déplace ni les voitures ni les piétons. Le jeu lui-même n'a aucun code pour ces
   tests.
 - **Image** : du menu au jeu dans les deux sens de la ligne 17, puis trois vues en route (bus de
   l'extérieur, cabine du bus, tram). Chacune est comparée à une image de référence de

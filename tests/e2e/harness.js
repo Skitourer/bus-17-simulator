@@ -26,13 +26,21 @@ export const FRAME_INTERVAL = 1000 / 30;
 function freeze(today) {
   const realNow = performance.now.bind(performance);
   let now = 0;
-  let seed = 1;
   /** @type {FrameRequestCallback[]} */
   let callbacks = [];
   const cost = { drawCalls: 0, triangles: 0 };
 
+  // one sequence per source file: with a single one, any new object of the scene (Three.js draws a random
+  // identifier for each) would move every car and pedestrian of the pictures
+  /** @type {Map<string, number>} */
+  const seeds = new Map();
   Math.random = () => {
-    seed = (seed * 48271) % 2147483647;
+    const { stackTraceLimit } = Error;
+    Error.stackTraceLimit = 2;
+    const caller = new Error().stack?.split('\n')[2]?.match(/[^/ (]+\.js/)?.[0] ?? '';
+    Error.stackTraceLimit = stackTraceLimit;
+    const seed = ((seeds.get(caller) ?? 1) * 48271) % 2147483647;
+    seeds.set(caller, seed);
     return seed / 2147483647;
   };
   performance.now = () => now;

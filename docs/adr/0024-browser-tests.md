@@ -12,7 +12,8 @@ one run to the next.
 
 - **Playwright** (`@playwright/test`, development only) opens the game in Chromium, which draws it in
   software (SwiftShader). `tests/e2e/harness.js` freezes the clock, the date and chance, and draws one
-  frame at a time: the same code gives the same image. The game itself has no code for these tests.
+  frame at a time: the same code gives the same image. Each
+  source file has its own random sequence, so that new scenery does not move the cars and the people. The game itself has no code for these tests.
 - **Image**: from the menu to the game in both directions of line 17, then three views on the road (bus
   from outside, bus cab, tram). Each is compared with a reference picture in `tests/e2e/reference/`, up to
   40 different pixels (erasing the dashes of the road changes about 100 to 300); any console error fails the test. The interface around the 3D view is hidden,
