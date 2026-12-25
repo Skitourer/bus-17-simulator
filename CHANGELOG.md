@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.2](https://github.com/Skitourer/bus-17-simulator/compare/v0.9.1...v0.9.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* at Champ Roman the street passes under the tram and the trains, in an open tunnel ([#417](https://github.com/Skitourer/bus-17-simulator/issues/417)) ([0e1ba39](https://github.com/Skitourer/bus-17-simulator/commit/0e1ba399df139cd24fd1b1934524bc9de9a40f08)), refs [#219](https://github.com/Skitourer/bus-17-simulator/issues/219)
+* the A51 enters its tunnels at the right height, with no more gaps in the hill around tunnel mouths ([#420](https://github.com/Skitourer/bus-17-simulator/issues/420)) ([7096882](https://github.com/Skitourer/bus-17-simulator/commit/7096882167b76ba095c39dfe318bb0314b65baa6)), refs [#219](https://github.com/Skitourer/bus-17-simulator/issues/219)
+* the bus no longer leans sideways in the climbing bends ([#421](https://github.com/Skitourer/bus-17-simulator/issues/421)) ([3cda49d](https://github.com/Skitourer/bus-17-simulator/commit/3cda49d3911afec3617572d3c853758518b0b8e3))
+* the ground goes right up to the water along the rivers ([#422](https://github.com/Skitourer/bus-17-simulator/issues/422)) ([601e87d](https://github.com/Skitourer/bus-17-simulator/commit/601e87db608d35640e38b6d446d3bcf36b8301a1))
+* **trams:** the tram tracks lie flat again beside raised streets, and line E loses a false hump ([f2fa73f](https://github.com/Skitourer/bus-17-simulator/commit/f2fa73f5a749a45b932ce6e71662fbf79a0ddc3e)), refs [#153](https://github.com/Skitourer/bus-17-simulator/issues/153)
+* **trams:** the tram tracks lie flat beside raised streets, and line E loses a false hump ([#419](https://github.com/Skitourer/bus-17-simulator/issues/419)) ([f2fa73f](https://github.com/Skitourer/bus-17-simulator/commit/f2fa73f5a749a45b932ce6e71662fbf79a0ddc3e))
+
+
+### Documentation
+
+* **news:** what is new in 0.9.2 ([#423](https://github.com/Skitourer/bus-17-simulator/issues/423)) ([40db903](https://github.com/Skitourer/bus-17-simulator/commit/40db903e8311d719646c3d37d4866d99c960a0cd))
+
 ## [0.9.1](https://github.com/Skitourer/bus-17-simulator/compare/v0.9.0...v0.9.1) (2026-12-24)
 
 
