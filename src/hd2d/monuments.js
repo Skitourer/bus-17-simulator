@@ -103,12 +103,18 @@ const PATTERNS = {
     for (let x = 0; x < PATTERN; x += 8) g.fillRect(x, 0, 1, PATTERN);
     g.fillRect(0, 15, PATTERN, 2);
   },
-  /** @param {CanvasRenderingContext2D} g rendered walls with wide windows */
-  render(g) {
-    g.fillStyle = '#3c4652';
-    for (let y = 3; y < PATTERN; y += 12) for (let x = 2; x < PATTERN; x += 16) g.fillRect(x, y, 12, 6);
-    g.fillStyle = '#bfbfbf';
-    for (let y = 10; y < PATTERN; y += 12) g.fillRect(0, y, PATTERN, 1);
+  /** @param {CanvasRenderingContext2D} g dark boards of several shades, a row of closed blinds every 4 m floor */
+  cladding(g) {
+    const shades = ['#7a7a7d', '#6c6c70', '#848487'];
+    for (let y = 0; y < PATTERN; y += 2)
+      for (let x = 0; x < PATTERN; x += 8) {
+        g.fillStyle = shades[(x / 8 + y * 3 + (y >> 2)) % 3];
+        g.fillRect(x, y, 8, 2);
+      }
+    g.fillStyle = '#ffffff';
+    g.fillRect(2, 9, 28, 13);
+    g.fillStyle = '#d4d4d6';
+    for (let y = 10; y < 22; y += 2) g.fillRect(2, y, 28, 1);
   },
 };
 
@@ -126,7 +132,7 @@ export const WALLS = {
   curtain: { pattern: 'curtain', colour: (p) => p.curtainWall },
   glass: { pattern: 'glass', colour: (p) => p.glass },
   sheeting: { pattern: 'sheeting', colour: (p) => p.sheeting },
-  render: { pattern: 'render', colour: (p) => p.render },
+  cladding: { pattern: 'cladding', colour: (p) => p.cladding },
 };
 
 /** Colours of the roofs and spires by cover. @type {Record<string, (p: MonumentSettings) => string>} */
@@ -152,7 +158,7 @@ export function buildMonuments(ground, blocks, p) {
   const roofs = {};
   for (const b of blocks) addBlock(ground, b, walls, roofs, p.textureMetres);
   for (const [style, { P, U }] of Object.entries(walls)) {
-    const { pattern: name, colour } = WALLS[style] ?? WALLS.render;
+    const { pattern: name, colour } = WALLS[style] ?? WALLS.concrete;
     const material = new THREE.MeshLambertMaterial({ map: pattern(PATTERNS[name]), color: colour(p) });
     group.add(meshOf(P, material, U));
   }

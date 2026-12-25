@@ -101,11 +101,20 @@ class Part:
 
 @dataclass(frozen=True)
 class Site:
-    """Every BD TOPO building inside an OSM area, drawn in one `style` with flat roofs of one `cover`."""
+    """Every BD TOPO building inside an OSM area, drawn in one `style` with flat roofs of one `cover`, except
+    the `others`: a point inside each of them (m, local frame), its style and its cover."""
 
     osm: tuple[str, int]
     style: str
     cover: str = 'flat'
+    others: tuple[tuple[Point, str, str], ...] = ()
+
+    def materials(self, building: Polygon) -> tuple[str, str]:
+        """Style and cover of one building of the site."""
+        for point, style, cover in self.others:
+            if building.contains(ShapelyPoint(point)):
+                return style, cover
+        return self.style, self.cover
 
 
 # Wall heights from the BD TOPO unless given; spires from the sources cited. Materials of the walls from the
@@ -175,7 +184,19 @@ PARTS: tuple[Part, ...] = (
         for outline, part in ((33756314, 233263821), (33756315, 233263819), (33756316, 233263820))
     ),
 )
-SITES: tuple[Site, ...] = (Site(('way', 383545858), 'render', 'gravel'),)
+SITES: tuple[Site, ...] = (
+    Site(
+        ('way', 383545858),
+        'cladding',
+        'gravel',
+        (
+            ((-1842.0, -487.0), 'cladding', 'flat'),
+            ((-1827.0, -450.0), 'cladding', 'flat'),
+            ((-1808.0, -477.0), 'cladding', 'flat'),
+            ((-1831.0, -528.0), 'openings', 'pale'),
+        ),
+    ),
+)
 DEFAULT_HEIGHT = 10.0  # m, walls of a part without a BD TOPO building inside
 
 
@@ -290,7 +311,8 @@ def monuments(
     for site in SITES:
         for ring in rings_of(by_key[site.osm], to_xy) if site.osm in by_key else []:
             for b in inside(Polygon(ring).buffer(0), bd):
-                out.append(block(corners_of(b), site.style, b.height, cover=site.cover))
+                style, cover = site.materials(b.polygon)
+                out.append(block(corners_of(b), style, b.height, cover=cover))
     return out
 
 

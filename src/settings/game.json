@@ -3645,10 +3645,11 @@
       "doc": "Dark grey sheeting of the ground floor of the lower cable car station.",
       "source": "Wikimedia Commons, File:Les_bulles_quittant_la_station_basse_du_téléphérique.jpg"
     },
-    "render": {
-      "value": "#e8dcc4",
+    "cladding": {
+      "value": "#98989b",
       "unit": "colour",
-      "doc": "Render of the other buildings drawn by hand; no photograph under a free licence found."
+      "doc": "Grey closed blinds of the modern buildings clad in charcoal boards; the boards are drawn darker.",
+      "source": "Photos of a building drawn with it"
     },
     "slate": {
       "value": "#75757c",
