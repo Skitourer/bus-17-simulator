@@ -19,9 +19,9 @@ Geometry: see tools/streets.py and ADR 0003. All coordinates in decimetres.
                       "kerbs": [[x, y, ...], ...]   (carriageway outline along sidewalks),
                       "centre_lines": [[x, y, ...], ...]   (dashed, stopped before junctions),
                       "lane_lines": [[kind, level, x, y, ...], ...]   (dashed lines between the lanes,
-                                    and the centre lines in the tunnels and the country; kind 0 T'1
-                                    in town, 1 T1; level 0 ground, 1 bridge deck, 2 tunnel; see
-                                    streets.LineKind and streets.LEVELS),
+                                    and the centre lines on the bridges, in the tunnels and the
+                                    country; kind 0 T'1 in town, 1 T1; level 0 ground, 1 bridge deck,
+                                    2 tunnel; see streets.LineKind and streets.LEVELS),
                       "barriers": [[kind, level, x, y, ...], ...]   (expressway crash barriers on the
                                   ground and the decks; kind 0 concrete wall, 1 steel rail; see
                                   streets.BarrierKind),

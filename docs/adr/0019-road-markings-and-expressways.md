@@ -48,6 +48,10 @@ at all; the tunnels had none either.
   other edge, in the same direction) each line starts; the game starts its dashes at that phase. The
   lines are also cut at the tile edges, each piece in its own tile: a line kept whole in the tile of its
   first point was missing until that tile, up to a kilometre away, was loaded.
+- Update (bridges, #221): the centre line of a two-way town street on a bridge moves from `centre_lines`,
+  which has no level and was painted on the ground under the deck, to `lane_lines` (level 1). The game cuts
+  the long lines into pieces of `markingStep` (2.5 m) at most: straight from end to end, the edge lines went
+  up to 1.4 m under the decks whose slope changes.
 
 ## Rejected alternatives
 

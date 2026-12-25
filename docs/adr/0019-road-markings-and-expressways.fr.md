@@ -54,6 +54,10 @@ les sens uniques n'avaient aucun marquage ; les tunnels non plus.
   ligne commence ; le jeu commence ses tirets à cette phase. Les lignes sont aussi coupées aux bords des
   tuiles, chaque morceau dans sa tuile : une ligne gardée entière dans la tuile de son premier point
   manquait tant que cette tuile, parfois à un kilomètre, n'était pas chargée.
+- Mise à jour (ponts, #221) : la ligne d'axe d'une rue à double sens sur un pont en ville passe de
+  `centre_lines`, qui n'a pas de niveau et la peignait sur le sol sous le tablier, à `lane_lines`
+  (niveau 1). Le jeu coupe les longues lignes en morceaux de `markingStep` (2,5 m) au plus : droites d'un
+  bout à l'autre, les lignes de rive passaient jusqu'à 1,4 m sous les tabliers dont la pente change.
 
 ## Alternatives rejetées
 

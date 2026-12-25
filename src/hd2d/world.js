@@ -29,7 +29,7 @@ import {
   wallBesideTracks,
 } from './ground.js';
 import { coveredSegments, headwallShown, roofHeights, tunnelTriangles } from './tunnel.js';
-import { dashPattern, dashSegments } from './markings.js';
+import { dashPattern, dashSegments, shortPieces } from './markings.js';
 import { BillboardPool } from './instances.js';
 import { TileSet } from './tileset.js';
 import { PlaceGrid, placesAlong } from './lamps.js';
@@ -590,6 +590,12 @@ function streetDetails(ground, tiles, street) {
     const inTunnel = level === 2;
     // a deck or a tunnel floor not loaded yet: no line on the ground below or the hill above it
     if (level && (!onLevel(ground, x0, y0, level) || !onLevel(ground, x1, y1, level))) return;
+    // under the edge of a higher deck, the line would climb from one deck to the other (#221)
+    if (
+      level === 1 &&
+      Math.abs(levelHeight(ground, x1, y1, level) - levelHeight(ground, x0, y0, level)) > DECK_DEPTH
+    )
+      return;
     const L = Math.hypot(x1 - x0, y1 - y0) || 1,
       nx = ((y1 - y0) / L) * w,
       ny = (-(x1 - x0) / L) * w;
@@ -633,7 +639,7 @@ function streetDetails(ground, tiles, street) {
       lines.forEach(([kind, level, ...line], k) => {
         const [dash, gap] = dashPattern(family, kind, street);
         for (const piece of dashSegments(pts(line), dash, gap, (starts[k] ?? 0) / 10))
-          strip(piece, markingWidth / 2, level);
+          for (const part of shortPieces(piece, street.markingStep)) strip(part, markingWidth / 2, level);
       });
     for (const stripe of tile.crossings) {
       const p = pts(stripe);

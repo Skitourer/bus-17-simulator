@@ -930,12 +930,12 @@ def trimmed(e: RoadEdge, radii: dict[int, float], extra: float = 0.0) -> LineStr
 
 
 def centre_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[list[Point]]:
-    """Dashed centre lines of the two-way streets of the built-up areas, stopped before junctions (the
-    country roads get theirs from lane_lines)."""
+    """Dashed centre lines of the two-way streets of the built-up areas on the ground, stopped before
+    junctions (the country roads, the bridges and the tunnels get theirs from lane_lines)."""
     out: list[list[Point]] = []
     for e in edges:
         if (
-            e.level == 'tunnel'
+            e.level != 'ground'
             or rural(e)
             or one_way(e)
             or e.cls in NO_SIDEWALK
@@ -1050,7 +1050,8 @@ def line_start(e: RoadEdge, radii: dict[int, float], chain_start: float) -> floa
 
 def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[DashedLine]:
     """Dashed lines between the lanes going the same way, stopped before junctions; also the centre lines of
-    the two-way roads in the tunnels and in the country, which centre_lines leaves to the built-up areas."""
+    the two-way roads on the bridges (#221), in the tunnels and in the country: centre_lines, which has no
+    level, only draws those of the built-up areas on the ground."""
     out: list[DashedLine] = []
     roads = Carriageways(edges, flat_ends=True)
     starts = chain_starts(edges)
@@ -1068,7 +1069,7 @@ def lane_lines(edges: Sequence[RoadEdge], radii: dict[int, float]) -> list[Dashe
         else:
             side = lanes // 2 if lanes % 2 == 0 else 0
             offsets = [sign * k * e.width / lanes for k in range(1, side) for sign in (-1, 1)]
-            if (level == 2 or rural(e)) and e.width >= CENTRE_LINE_MIN_WIDTH:
+            if (e.level != 'ground' or rural(e)) and e.width >= CENTRE_LINE_MIN_WIDTH:
                 offsets.append(0.0)
         start = line_start(e, radii, starts[index])
         for offset in offsets:
