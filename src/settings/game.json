@@ -11180,6 +11180,13 @@
       "max": 10000,
       "doc": "The trees of a tile are drawn within this distance of the bus."
     },
+    "roadsideDistance": {
+      "value": 400,
+      "unit": "m",
+      "min": 50,
+      "max": 5000,
+      "doc": "The road signs and the parked cars of a tile are drawn within this distance of the bus (#80): farther, they are smaller than a pixel or two."
+    },
     "lightGroundStep": {
       "value": 10,
       "unit": "grid points",
@@ -11381,6 +11388,13 @@
           "min": 100,
           "max": 10000,
           "doc": "Phone preset (#281), a cap over the other choices: the trees of a tile are drawn within this distance."
+        },
+        "roadsideDistance": {
+          "value": 100,
+          "unit": "m",
+          "min": 50,
+          "max": 5000,
+          "doc": "Phone preset (#281), a cap over the other choices: the road signs and the parked cars of a tile are drawn within this distance."
         }
       },
       "traffic": {
@@ -11774,6 +11788,82 @@
       "doc": "Time after any greeting, of a tram or a bus, before a bus greets the same player again (a convoy of buses greets once).",
       "min": 0,
       "max": 600
+    }
+  },
+  "roadside": {
+    "signSize": {
+      "value": 0.9,
+      "unit": "m",
+      "min": 0.4,
+      "max": 2,
+      "doc": "Width and height of the road signs, those of the normal range rounded to one size.",
+      "source": "Instruction interministerielle sur la signalisation routiere, 1st part, art. 5-3: discs 0.85 m, triangles 1 m, octagons 0.8 m, squares 0.7 m"
+    },
+    "signBottom": {
+      "value": 2.3,
+      "unit": "m",
+      "min": 0.5,
+      "max": 4,
+      "doc": "Height of the bottom of the road signs above the ground.",
+      "source": "Instruction interministerielle sur la signalisation routiere, 1st part, art. 9: 2.30 m in town, for the pedestrians"
+    },
+    "signGlow": {
+      "value": 0.35,
+      "unit": "share",
+      "min": 0,
+      "max": 1,
+      "doc": "Share of their colours the road signs show without any light on them, like the retroreflective film of real ones: readable in the shade and at night."
+    },
+    "postWidth": {
+      "value": 0.1,
+      "unit": "m",
+      "min": 0.03,
+      "max": 0.4,
+      "doc": "Drawn width of the post of a road sign, a little wider than a real one to stay visible at the HD-2D resolution."
+    },
+    "postColor": {
+      "value": "#8d9296",
+      "unit": "colour",
+      "doc": "Galvanised post of the road signs."
+    },
+    "backColor": {
+      "value": "#9a9fa3",
+      "unit": "colour",
+      "doc": "Bare metal back of the road signs."
+    },
+    "redColor": {
+      "value": "#c1121f",
+      "unit": "colour",
+      "doc": "Red of the road signs."
+    },
+    "blueColor": {
+      "value": "#1f4fa3",
+      "unit": "colour",
+      "doc": "Blue of the one-way signs."
+    },
+    "whiteColor": {
+      "value": "#f4f4f0",
+      "unit": "colour",
+      "doc": "White of the road signs."
+    },
+    "blackColor": {
+      "value": "#151515",
+      "unit": "colour",
+      "doc": "Figures of the speed limit signs."
+    },
+    "graze": {
+      "value": 0.25,
+      "unit": "m",
+      "min": 0,
+      "max": 0.9,
+      "doc": "A bus stops against a parked car only once this far into it, so that brushing past it is no collision."
+    },
+    "levelGap": {
+      "value": 3,
+      "unit": "m",
+      "min": 1,
+      "max": 10,
+      "doc": "A parked car stops only the vehicles and people within this height of its street: not those on a bridge over it."
     }
   },
   "railway": {

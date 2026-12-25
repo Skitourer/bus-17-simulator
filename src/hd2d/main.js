@@ -181,6 +181,7 @@ import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { showLoadingNews } from './loadingNews.js';
 import { makeTram, tramHeadlampGeometry } from './tram3d.js';
 import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
+import { ParkedCars } from './roadside.js';
 import { cameraUnderBridge, coversNear, railwayDecks } from './underBridge.js';
 import {
   cabinBoxes,
@@ -614,6 +615,8 @@ let viewYaw = 0;
 let eyeLevel = false;
 /** what stops the player's bus besides the water: buildings and the other buses @type {{hit: (x: number, y: number) => boolean}} */
 let solid;
+/** the cars parked beside the roads (#80) @type {ParkedCars} */
+let parkedAround;
 /** called with the game canvas right after the next frame is drawn, for a report screenshot (#193) @type {((canvas: HTMLCanvasElement) => void) | null} */
 let shotRequest = null;
 /** road lanes and lane sizes where a debug minimap click puts the bus (#180) */
@@ -873,26 +876,39 @@ async function load() {
       if (!r.ok) throw new Error(f);
       return r.json();
     });
-  const [index, networkData, map, terrain, tileIndex, roads, landmarks, tracks, railways, ...lineDatas] =
-    await Promise.all(
-      loadProgress.track('data', [
-        get('lines/index.json'),
-        // every line on the minimap (#130); the game runs without it
-        get('lines/network.json').catch(() => null),
-        get('map.json').catch(() => null),
-        get('terrain.json'),
-        get('tiles/index.json'),
-        get('roads.json'),
-        // landmarks drawn by hand (#16); the world stands without them
-        get('landmarks.json').catch(() => null),
-        // the tracks of every tram: the players', and the other trams in the world (#140)
-        get('tracks.json').catch(() => null),
-        // the train tracks (ADR 0023), only drawn
-        get('railways.json').catch(() => null),
-        // the line of each player (#51)
-        ...players.map((one) => get(`lines/${encodeURIComponent(one.seat.line)}.json`)),
-      ]),
-    );
+  const [
+    index,
+    networkData,
+    map,
+    terrain,
+    tileIndex,
+    roads,
+    landmarks,
+    tracks,
+    railways,
+    roadside,
+    ...lineDatas
+  ] = await Promise.all(
+    loadProgress.track('data', [
+      get('lines/index.json'),
+      // every line on the minimap (#130); the game runs without it
+      get('lines/network.json').catch(() => null),
+      get('map.json').catch(() => null),
+      get('terrain.json'),
+      get('tiles/index.json'),
+      get('roads.json'),
+      // landmarks drawn by hand (#16); the world stands without them
+      get('landmarks.json').catch(() => null),
+      // the tracks of every tram: the players', and the other trams in the world (#140)
+      get('tracks.json').catch(() => null),
+      // the train tracks (ADR 0023), only drawn
+      get('railways.json').catch(() => null),
+      // the road signs and the parked cars (ADR 0025)
+      get('roadside.json').catch(() => null),
+      // the line of each player (#51)
+      ...players.map((one) => get(`lines/${encodeURIComponent(one.seat.line)}.json`)),
+    ]),
+  );
   // a tram line is driven with a tram, a bus line with a bus: fix an address typed by hand
   const vehicles = players.map((one, k) =>
     lineDatas[k].mode === 'tram' ? 'tram' : one.isTram ? 'std' : one.seat.bus,
@@ -1153,6 +1169,7 @@ async function load() {
       streets,
       landmarks,
       railways,
+      roadside,
       roads,
     },
     // a pedestrian has no route: no guidance strip, and no building is left out of its collisions (#205)
@@ -1178,6 +1195,7 @@ async function load() {
     crossingCentres(tiles, tileIndex, S.pedestrians.crossingGather),
     S.pedestrians.crossingReach,
   );
+  if (roadside) walkways.behindParkedCars(roadside.walk);
   // nobody walks along the rails where a sidewalk of the street data falls on them (#191)
   if (tracks)
     walkways.keepOffTracks(
@@ -1209,9 +1227,11 @@ async function load() {
       (x, y) => hf.h(x, y),
       S.bufferStops,
     );
+  parkedAround = new ParkedCars(roadside, tileIndex, S.traffic);
   solid = {
     hit: (x, y) =>
       world.index.hit(x, y) ||
+      parkedAt(x, y, player.busZ, -S.roadside.graze) ||
       fleet.hit(x, y) ||
       tramAt(x, y) ||
       traffic.hit(x, y, player.busZ) ||
@@ -2133,7 +2153,16 @@ function vehicleAround(x, y, z, r) {
     [0, -r],
   ])
     if (fleet.hit(x + dx, y + dy) || tramAt(x + dx, y + dy) || traffic.hit(x + dx, y + dy, z)) return true;
-  return false;
+  return parkedAt(x, y, z, r);
+}
+
+/**
+ * Whether a parked car comes within `margin` m of (x, y) for someone at the height z: not from the deck of a
+ * bridge over its street.
+ * @param {number} x @param {number} y @param {number} z @param {number} margin
+ */
+function parkedAt(x, y, z, margin) {
+  return parkedAround.hit(x, y, margin) && Math.abs(hf.h(x, y) - z) < S.roadside.levelGap;
 }
 
 /** One step of the pedestrian: its keys, gamepad or touch stick, then the walk itself. @param {number} dt */

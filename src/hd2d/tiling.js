@@ -37,6 +37,7 @@ export function nearestDistance(rect, points) {
  * @property {boolean} fineGround the 5 m ground grid is drawn (else the light one)
  * @property {boolean} streets carriageway, sidewalks, kerbs and markings are drawn
  * @property {boolean} trees
+ * @property {boolean} roadside road signs and parked cars (#80)
  */
 
 /**
@@ -51,6 +52,7 @@ export function tileLevels(distance, p) {
     fineGround: distance <= p.fineGroundDistance,
     streets: distance <= p.streetDistance,
     trees: distance <= p.treeDistance,
+    roadside: distance <= p.roadsideDistance,
   };
 }
 
