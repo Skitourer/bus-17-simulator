@@ -28,6 +28,7 @@ for (const [view, query] of Object.entries(VIEWS))
         await open(page, `hd2d.html?${query}`);
         await waitForGame(page);
         await drawFrames(page, WARM_UP_FRAMES);
+        console.log(`${view}: loaded and warmed up ${folder ? 'the version before' : 'this version'}`);
         return { page, rounds: /** @type {import('./harness.js').FrameCost[][]} */ ([]) };
       }),
     );

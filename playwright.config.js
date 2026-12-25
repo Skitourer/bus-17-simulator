@@ -16,7 +16,7 @@ export default defineConfig({
   expect: {
     // the same code gives the same image to the byte on one machine: this small margin is for other
     // processors and for the fonts of the signs
-    toHaveScreenshot: { maxDiffPixels: 40, threshold: 0.1 },
+    toMatchSnapshot: { maxDiffPixels: 40, threshold: 0.1 },
   },
   use: {
     viewport: { width: 640, height: 360 },

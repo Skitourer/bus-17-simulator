@@ -18,7 +18,7 @@ de carte graphique et changent d'une exécution à l'autre.
 - **Image** : du menu au jeu dans les deux sens de la ligne 17, puis trois vues en route (bus de
   l'extérieur, cabine du bus, tram). Chacune est comparée à une image de référence de
   `tests/e2e/reference/`, à 40 pixels différents près (effacer les tirets de la route en change environ 100 à 300) ; toute erreur de console fait échouer le test.
-  L'interface autour de la vue 3D est masquée, car ses polices dépendent de la machine.
+  Seule la vue 3D est comparée : les polices de l'interface autour d'elle dépendent de la machine.
 - **Temps par image** : le même trajet tourne dans la version d'avant et dans la nouvelle, sur la même
   machine, à tour de rôle. La CI échoue quand la nouvelle version prend plus de 1,25 fois le temps par
   image de la précédente (`tests/e2e/frameTimes.js`). Les appels de dessin et les triangles sont affichés,

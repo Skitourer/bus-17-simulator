@@ -94,7 +94,15 @@ function freeze(today) {
       return { milliseconds: realNow() - start, ...cost };
     });
   };
-  Object.assign(window, { drawFrames });
+  /**
+   * The next frames, then the 3D view as a PNG data URL, read before the browser clears it.
+   * @param {number} frames @param {number} interval
+   */
+  const drawPicture = (frames, interval) => {
+    drawFrames(frames, interval);
+    return /** @type {HTMLCanvasElement} */ (document.getElementById('view')).toDataURL('image/png');
+  };
+  Object.assign(window, { drawFrames, drawPicture });
 }
 
 /**
@@ -125,7 +133,11 @@ const ORIGIN = 'http://bus17.test';
 /** @param {Page} page @param {string} file page of the game, with its parameters */
 export const open = (page, file) => page.goto(`${ORIGIN}/${file}`);
 
-/** Waits until the world is loaded, or fails with the error of the loading screen. @param {Page} page */
+/**
+ * Waits until the world is loaded, or fails with the error of the loading screen; then hides the page, which
+ * the browser would otherwise display after every drawing: several seconds each time on the CI machines.
+ * @param {Page} page
+ */
 export async function waitForGame(page) {
   const state = await page.waitForFunction(
     () => {
@@ -139,7 +151,14 @@ export async function waitForGame(page) {
   );
   const { error } = /** @type {{error: string}} */ (await state.jsonValue());
   if (error) throw new Error(`the game did not load: ${error}`);
+  await page.addStyleTag({ content: 'body, body * { visibility: hidden !important; }' });
 }
+
+/**
+ * @typedef {object} FrameDrawing what `freeze` adds to the window of the page
+ * @property {(frames: number, interval: number) => FrameCost[]} drawFrames
+ * @property {(frames: number, interval: number) => string} drawPicture
+ */
 
 /**
  * Draws the next frames of the game and measures them.
@@ -148,12 +167,19 @@ export async function waitForGame(page) {
 export const drawFrames = (page, frames) =>
   page.evaluate(
     ([count, interval]) =>
-      /** @type {Window & {drawFrames?: (frames: number, interval: number) => FrameCost[]}} */ (
-        window
-      ).drawFrames?.(count, interval) ?? [],
+      /** @type {FrameDrawing} */ (/** @type {unknown} */ (window)).drawFrames(count, interval),
     [frames, FRAME_INTERVAL],
   );
 
-/** Leaves only the 3D view on the page: the texts around it use the fonts of the machine. @param {Page} page */
-export const hideInterface = (page) =>
-  page.addStyleTag({ content: 'body > :not(#view) { display: none !important; }' });
+/**
+ * Draws the next frames of the game and returns the last one, the 3D view alone, as a PNG file.
+ * @param {Page} page @param {number} frames
+ */
+export async function drawPicture(page, frames) {
+  const url = await page.evaluate(
+    ([count, interval]) =>
+      /** @type {FrameDrawing} */ (/** @type {unknown} */ (window)).drawPicture(count, interval),
+    [frames, FRAME_INTERVAL],
+  );
+  return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+}

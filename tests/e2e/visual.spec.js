@@ -4,7 +4,7 @@
  * of `reference/`. After a wanted change of look: `npm run test:visual:update`, then check the new pictures.
  */
 import { expect, test } from '@playwright/test';
-import { drawFrames, hideInterface, open, prepare, waitForGame } from './harness.js';
+import { drawPicture, open, prepare, waitForGame } from './harness.js';
 
 /** Frames drawn before a picture: the camera and the tiles settle. */
 const SETTLING_FRAMES = 30;
@@ -12,9 +12,7 @@ const SETTLING_FRAMES = 30;
 /** @param {import('@playwright/test').Page} page @param {string} picture @param {string[]} errors */
 async function comparePicture(page, picture, errors) {
   await waitForGame(page);
-  await drawFrames(page, SETTLING_FRAMES);
-  await hideInterface(page);
-  await expect(page).toHaveScreenshot(`${picture}.png`);
+  expect(await drawPicture(page, SETTLING_FRAMES)).toMatchSnapshot(`${picture}.png`);
   expect(errors).toEqual([]);
 }
 

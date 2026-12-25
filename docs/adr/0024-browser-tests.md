@@ -16,8 +16,8 @@ one run to the next.
   source file has its own random sequence, so that new scenery does not move the cars and the people. The game itself has no code for these tests.
 - **Image**: from the menu to the game in both directions of line 17, then three views on the road (bus
   from outside, bus cab, tram). Each is compared with a reference picture in `tests/e2e/reference/`, up to
-  40 different pixels (erasing the dashes of the road changes about 100 to 300); any console error fails the test. The interface around the 3D view is hidden,
-  because its fonts depend on the machine.
+  40 different pixels (erasing the dashes of the road changes about 100 to 300); any console
+  error fails the test. Only the 3D view is compared: the fonts of the interface around it depend on the machine.
 - **Frame time**: the same drive runs in the version before and in the new one, on the same machine, in
   turns. CI fails when the new version takes more than 1.25 times the frame time of the one before
   (`tests/e2e/frameTimes.js`). The draw calls and triangles are printed, not limited.
