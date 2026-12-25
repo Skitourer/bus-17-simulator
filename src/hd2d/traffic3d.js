@@ -11,7 +11,16 @@ import { blinkOn } from './indicators.js';
 import { groundPose } from './traffic.js';
 
 /** Car body colours, picked by the vehicle's look. */
-const CAR_COLOURS = ['#c8ccd2', '#2b2f36', '#a8322c', '#2f5d9a', '#e8e4da', '#6b7a5a', '#d9a440', '#7a7f88'];
+export const CAR_COLOURS = [
+  '#c8ccd2',
+  '#2b2f36',
+  '#a8322c',
+  '#2f5d9a',
+  '#e8e4da',
+  '#6b7a5a',
+  '#d9a440',
+  '#7a7f88',
+];
 /** Shirt colours of the cyclists. */
 const RIDER_COLOURS = ['#d04a3a', '#3a6fd0', '#e0c040', '#40a060', '#e8e8e8', '#303030'];
 
