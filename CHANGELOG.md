@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.10.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.9.2...v0.10.0) (2026-12-25)
+
+
+### Features
+
+* charcoal walls for the last modern building drawn by hand ([#428](https://github.com/Skitourer/bus-17-simulator/issues/428)) ([829c2eb](https://github.com/Skitourer/bus-17-simulator/commit/829c2eb02d0bdacda7533ccf31e1637872fc8b80))
+* **landmarks:** charcoal walls for the last modern building drawn by hand ([829c2eb](https://github.com/Skitourer/bus-17-simulator/commit/829c2eb02d0bdacda7533ccf31e1637872fc8b80))
+* **landmarks:** real colours for the cathedral, Saint-André, the town hall, the Île Verte towers and the cable car stations ([3490794](https://github.com/Skitourer/bus-17-simulator/commit/34907943a7aee88862a428835cc6be92d6e5035f))
+* real colours for the cathedral, Saint-André, the town hall, the Île Verte towers and the cable car ([#425](https://github.com/Skitourer/bus-17-simulator/issues/425)) ([3490794](https://github.com/Skitourer/bus-17-simulator/commit/34907943a7aee88862a428835cc6be92d6e5035f))
+* road markings on the bridges ([#424](https://github.com/Skitourer/bus-17-simulator/issues/424)) ([ee49840](https://github.com/Skitourer/bus-17-simulator/commit/ee49840c156c6fcd37acc8ac05252c66c7fca1ee)), refs [#221](https://github.com/Skitourer/bus-17-simulator/issues/221)
+* road signs and parked cars along the streets ([#429](https://github.com/Skitourer/bus-17-simulator/issues/429)) ([3a5f3bf](https://github.com/Skitourer/bus-17-simulator/commit/3a5f3bf28d7269e5f60dea52838c9c4dc9df4119))
+
+
+### Documentation
+
+* **news:** what is new in 0.10.0 ([#430](https://github.com/Skitourer/bus-17-simulator/issues/430)) ([fcac7b2](https://github.com/Skitourer/bus-17-simulator/commit/fcac7b262615bbad10a59e6c2ffd14faaf4b4274))
+
+
+### Tests
+
+* check the image and the smoothness of the game in a real browser ([#427](https://github.com/Skitourer/bus-17-simulator/issues/427)) ([dfd8d47](https://github.com/Skitourer/bus-17-simulator/commit/dfd8d47f9699cab7a09a92821a1e7f3835cabcd8))
+
 ## [0.9.2](https://github.com/Skitourer/bus-17-simulator/compare/v0.9.1...v0.9.2) (2026-12-25)
 
 
