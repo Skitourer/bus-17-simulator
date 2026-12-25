@@ -22,6 +22,9 @@ rivière et ses berges, et les routes des quais sont façonnées dans la même g
   dessinée à son niveau avec un shader pixel art (reflet du ciel avec effet de Fresnel,
   vaguelettes, écume à moins de `foamWidth` d'une berge) ; des murs de quai en pierre
   longent les berges, du sol jusque sous l'eau.
+  La texture du sol ne peint plus les surfaces d'eau, seulement les cours d'eau cartographiés par une simple
+  ligne : ses pixels font plusieurs mètres et bleuissaient les berges. Les surfaces y sont marquées par l'opacité,
+  pour le sol allégé des tuiles lointaines, qui cache la surface de l'eau et prend là sa couleur.
 - Les piles de pont descendent sous la surface de l'eau.
 
 ## Conséquences
