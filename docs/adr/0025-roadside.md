@@ -19,7 +19,8 @@ tags of a street or as the outlines of its bays. In Grenoble the bays hold most 
   sides of the streets (`parking:<side>`, or the older `parking:lane:<side>`). A street without either has
   no parked car. Four bays out of five are taken, always the same ones.
 - The carriageway of the game is as wide as its lanes, so the cars stand beside it, over the edge of the
-  sidewalk; people walk behind them (`walk` in the file).
+  sidewalk; people go around them and come back to the sidewalk at 45 degrees (`walk` in the file). A car that
+  would send them into a building is left out.
 - No car within 5 m of a crossing, near a junction, 20 m around a bus stop, on tram or train tracks, against
   a building or a tree, within 2.8 m of the axis of a line, or
   within 5 m of it in a bend, where a bus swings wide.

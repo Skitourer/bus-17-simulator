@@ -8,6 +8,7 @@ from roadside import (
     CAR_LENGTH,
     CAR_WIDTH,
     KERB_GAP,
+    SIDEWALK,
     SIGN_SETBACK,
     Car,
     Sign,
@@ -15,6 +16,8 @@ from roadside import (
     bay_cars,
     bends,
     chance,
+    detour_of,
+    joined,
     junction_room,
     limit_signs,
     may_park,
@@ -26,7 +29,6 @@ from roadside import (
     sign_at,
     spaced,
     tagged_cars,
-    walk_offsets,
 )
 from shapely import box
 from streets import RoadEdge
@@ -160,10 +162,35 @@ def test_signs_keep_their_distance_the_first_one_wins() -> None:
     assert [s.name for s in spaced(signs)] == ['stop', '50']
 
 
-def test_people_walk_behind_the_cars() -> None:
-    cars = [Car(50, -4.2, 0, 0, 1)]
-    offsets = walk_offsets(cars, [EAST], 0.5)
-    assert offsets[0] == pytest.approx((4.2 + CAR_WIDTH / 2 - 3 + 0.5, 0))
+def test_people_walk_behind_the_cars_and_only_there() -> None:
+    detour = detour_of(Car(50, -4.2, 0, 0, 1), EAST)
+    assert detour
+    beyond = 4.2 + CAR_WIDTH / 2 - 3 + 0.5
+    assert (detour.start, detour.end) == pytest.approx((50 - CAR_LENGTH / 2, 50 + CAR_LENGTH / 2))
+    assert detour.beyond == pytest.approx(beyond)
+    path = detour.path(EAST)
+    # from the sidewalk and back to it at 45 degrees, no farther than the car needs
+    x0, y0, x1, y1 = path.bounds
+    aside = beyond - SIDEWALK
+    assert (x0, x1) == pytest.approx((detour.start - aside, detour.end + aside))
+    assert (y0, y1) == pytest.approx((-3 - beyond, -3 - SIDEWALK))
+
+
+def test_nobody_goes_around_a_car_off_the_sidewalk() -> None:
+    assert detour_of(Car(50, -8.0, 0, 0, 1), EAST) is None  # in a deep bay: people pass in front of it
+    service = road(0, 1, [(0, 0), (100, 0)], cls='service')
+    assert detour_of(Car(50, -4.2, 0, 0, 1), service) is None  # nobody walks along a private access
+
+
+def test_cars_in_a_row_are_passed_in_one_go_unless_a_wall_stands_between() -> None:
+    row = [d for x in (62, 50, 56, 90) if (d := detour_of(Car(x, -4.2, 0, 0, 1), EAST))]
+    first, last = joined(row, lambda _: True)
+    assert (first.start, first.end) == pytest.approx((50 - CAR_LENGTH / 2, 62 + CAR_LENGTH / 2))
+    assert last.start == pytest.approx(90 - CAR_LENGTH / 2)
+    wall = box(52.8, -7, 53.2, -5.5)  # a corner of a building between the first two cars
+    kept = joined(row, lambda d: not d.path(EAST).intersects(wall))
+    assert [round(d.start + CAR_LENGTH / 2) for d in kept] == [50, 56, 90]
+    assert not any(d.path(EAST).intersects(wall) for d in kept)
 
 
 def test_spread_finds_what_is_near() -> None:

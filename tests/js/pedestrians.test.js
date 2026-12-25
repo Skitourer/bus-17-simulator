@@ -312,14 +312,44 @@ describe('Walkways.sidewalkSpots (#205)', () => {
 });
 
 describe('sidewalks behind parked cars (#80)', () => {
-  it('moves the people of the side with cars, and only them', () => {
-    const w = new Walkways(streets(), SPEEDS);
-    const road = [...w.ofRoad].find(([, id]) => id === 0)?.[0] ?? -1;
-    w.behindParkedCars([road, 27, 0, 9999, 30, 30]);
-    // the west road is 6 m wide
-    expect(w.lateral(0, 1, 1.6)).toBeCloseTo(3 + 2.7);
-    expect(w.lateral(0, -1, 1.6)).toBeCloseTo(3 + 1.6);
-    const walls = w.sidewalkSpots(100, 0, 20, 5, 1).map((spot) => Math.abs(spot.y));
-    expect(Math.max(...walls)).toBeCloseTo(5.7);
+  /** @param {import('../../src/common/types.js').RoadsData} roads @param {number[]} walk */
+  const withCars = (roads, walk) => {
+    const w = new Walkways(roads, SPEEDS);
+    w.behindParkedCars(walk);
+    return w;
+  };
+
+  it('moves the people beside the cars only, not all along the street', () => {
+    // cars from 50 to 60 m on the right of the west road, 6 m wide; road 3 has no sidewalk
+    const w = withCars(streets(), [0, 1, 500, 600, 40, 3, 1, 0, 100, 40]);
+    expect(w.lateral(0, 1, 1.6, 55)).toBeCloseTo(3 + 4);
+    expect(w.lateral(0, 1, 1.6, 49)).toBeCloseTo(3 + 3);
+    for (const s of [0, 47, 63, 200]) expect(w.lateral(0, 1, 1.6, s)).toBeCloseTo(3 + 1.6);
+    expect(w.lateral(0, -1, 1.6, 55)).toBeCloseTo(3 + 1.6);
+    const reached = w.sidewalkSpots(55, 0, 20, 5, 1.6).map((spot) => Math.abs(spot.y));
+    expect(Math.max(...reached)).toBeCloseTo(7);
+  });
+
+  it.each([
+    ['in the same direction', [1, 2, 1, 60, 0, 0, 1000, 0, 2000, 0], 1],
+    ['the other way round', [2, 1, 1, 60, 0, 0, 2000, 0, 1000, 0], -1],
+  ])('nobody jumps sideways where the street goes on %s', (_, second, side) => {
+    const roads = streets();
+    roads.nodes = [0, 0, 1000, 0, 2000, 0];
+    roads.edges = [[0, 1, 1, 60, 0, 0, 0, 0, 1000, 0], second];
+    // the cars end 1 m before the node
+    const crowd = new Pedestrians(withCars(roads, [0, 1, 900, 990, 40]), P, 4, seeded(3));
+    const q = walker(crowd, { s: 80, side: 1 });
+    let farthest = 0;
+    for (let k = 0; k < 400; k++) {
+      const { x, y } = q;
+      crowd.step(q, 0.05, free);
+      expect(Math.hypot(q.x - x, q.y - y)).toBeLessThan(1.5 * 0.05 * 1.5);
+      farthest = Math.max(farthest, -q.y);
+    }
+    expect(farthest).toBeCloseTo(7);
+    expect(q.edge).toBe(1);
+    expect(q.side).toBe(side);
+    expect(q.y).toBeCloseTo(-4.6);
   });
 });

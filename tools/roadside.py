@@ -7,10 +7,11 @@ parked cars from its `parking:*` tags and its mapped bays (no network, no files)
 import hashlib
 import math
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Literal
 
+import numpy as np
 from geo import Point
 from shapely import LineString, Polygon
 from shapely import Point as ShapelyPoint
@@ -37,6 +38,12 @@ SERVICE_GAP = 3.0  # m kept free beyond a private access (R417-10: no parking be
 BEND_REACH = 25.0  # m: a bend and the length of two buses that straighten after it
 BEND_TURN = 0.4  # rad over twice BEND_REACH: a radius under 125 m
 BEND_STEP = 2.5  # m between two headings of a line
+
+SIDEWALK = 1.6  # m from the carriageway to where people walk (pedestrians.sidewalkOffset in game.json)
+WALK_ROOM = 0.5  # m between a parked car and the people who pass it
+DETOUR_STEP = 1.0  # m between two points of the way around a car
+DETOUR_GAP = 8.0  # m between two cars passed in one go: a free bay and its margins
+ROW_TOLERANCE = 0.5  # m: cars of a row stand as far from the road as one another
 
 SIGN_SETBACK = 0.7  # m from the carriageway to a sign: IISR 1st part, art. 8 (0.7 m to the edge of the panel)
 SIGN_AFTER = 8.0  # m after a junction where a sign for the street begins
@@ -413,7 +420,13 @@ def bends(route: Sequence[Point], reach: float = BEND_REACH) -> list[LineString]
         return []
     line = LineString(route)
     count = int(line.length // BEND_STEP)
-    headings = [at(line, k * BEND_STEP)[2] for k in range(count + 1)]
+    # all at once: long lines take minutes point by point
+    xs, ys = np.array([p[0] for p in route]), np.array([p[1] for p in route])
+    lengths = np.concatenate(([0.0], np.cumsum(np.hypot(np.diff(xs), np.diff(ys)))))
+    along = np.arange(count + 1) * BEND_STEP
+    ahead_x, ahead_y = np.interp(along + 0.5, lengths, xs), np.interp(along + 0.5, lengths, ys)
+    back_x, back_y = np.interp(along - 0.5, lengths, xs), np.interp(along - 0.5, lengths, ys)
+    headings: list[float] = np.arctan2(ahead_y - back_y, ahead_x - back_x).tolist()
     span = round(reach / BEND_STEP)
     out: list[LineString] = []
     run: list[Point] = []
@@ -428,19 +441,63 @@ def bends(route: Sequence[Point], reach: float = BEND_REACH) -> list[LineString]
     return out + ([LineString(run)] if len(run) >= 2 else [])
 
 
-def walk_offsets(
-    cars: Sequence[Car], edges: Sequence[RoadEdge], room: float
-) -> dict[int, tuple[float, float]]:
-    """How far beyond the carriageway people walk, right and left of each road with parked cars, to pass
-    `room` m behind them (0: no car on that side)."""
-    out: dict[int, tuple[float, float]] = {}
-    for car in cars:
-        edge = edges[car.edge]
+@dataclass(frozen=True)
+class Detour:
+    """Where people leave the sidewalk of a street to pass behind parked cars: from `start` to `end` along the
+    road they walk `beyond` m from the carriageway, and they come back to the sidewalk at 45 degrees."""
+
+    edge: int
+    side: Side
+    start: float
+    end: float
+    beyond: float
+
+    def path(self, edge: RoadEdge) -> LineString:
+        """The way people walk, from the sidewalk back to the sidewalk."""
         line = LineString(edge.coords)
-        far = max(line.distance(ShapelyPoint(corner)) for corner in car.outline().exterior.coords)
-        right, left = out.get(car.edge, (0.0, 0.0))
-        beyond = far - edge.width / 2 + room
-        out[car.edge] = (max(right, beyond), left) if car.side > 0 else (right, max(left, beyond))
+        aside = max(0.0, self.beyond - SIDEWALK)
+        first, last = max(0.0, self.start - aside), min(line.length, self.end + aside)
+        steps = max(1, math.ceil((last - first) / DETOUR_STEP))
+        stops = {first + (last - first) * k / steps for k in range(steps + 1)}
+        stops |= {s for s in (self.start, self.end) if first < s < last}
+        points: list[Point] = []
+        for s in sorted(stops):
+            away = max(self.start - s, s - self.end, 0.0)
+            x, y, _ = at(line, s, self.side * (edge.width / 2 + self.beyond - min(away, aside)))
+            points.append((x, y))
+        return LineString(points)
+
+
+def detour_of(car: Car, edge: RoadEdge) -> Detour | None:
+    """The way around a car standing on the sidewalk; None when people pass in front of it, or do not walk
+    along that road."""
+    if not is_street(edge):
+        return None
+    line = LineString(edge.coords)
+    corners = [ShapelyPoint(corner) for corner in car.outline().exterior.coords]
+    across = [line.distance(corner) - edge.width / 2 for corner in corners]
+    if min(across) >= SIDEWALK + WALK_ROOM or max(across) + WALK_ROOM <= SIDEWALK:
+        return None
+    along = [line.project(corner) for corner in corners]
+    return Detour(car.edge, car.side, min(along), max(along), max(across) + WALK_ROOM)
+
+
+def joined(detours: Iterable[Detour], clear: Callable[[Detour], bool]) -> list[Detour]:
+    """The detours of cars in a row made one, so that nobody weaves between them, where `clear` accepts it."""
+    out: list[Detour] = []
+    for one in sorted(detours, key=lambda d: (d.edge, d.side, d.start)):
+        last = out[-1] if out else None
+        if (
+            last
+            and (last.edge, last.side) == (one.edge, one.side)
+            and one.start - last.end <= DETOUR_GAP
+            and abs(one.beyond - last.beyond) <= ROW_TOLERANCE
+        ):
+            both = replace(last, end=max(last.end, one.end), beyond=max(last.beyond, one.beyond))
+            if clear(both):
+                out[-1] = both
+                continue
+        out.append(one)
     return out
 
 

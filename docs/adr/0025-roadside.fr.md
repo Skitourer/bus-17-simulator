@@ -21,7 +21,8 @@ Grenoble, ces contours en donnent la plus grande part.
   les côtés de rue renseignés (`parking:<côté>`, ou l'ancien `parking:lane:<côté>`). Une rue sans l'un ni
   l'autre n'a pas de voiture garée. Quatre places sur cinq sont occupées, toujours les mêmes.
 - La chaussée du jeu a la largeur de ses voies : les voitures sont donc à côté, sur le bord du trottoir ; les
-  gens marchent derrière elles (`walk` dans le fichier).
+  gens les contournent, en biais à 45 degrés, puis reviennent sur le trottoir (`walk` dans le fichier). Une
+  voiture qui les enverrait dans un bâtiment est retirée.
 - Aucune voiture à moins de 5 m d'un passage piéton, près d'un carrefour, à 20 m autour d'un arrêt de bus,
   sur des voies de tram ou de train, contre un bâtiment ou un arbre, à moins de 2,8 m de l'axe d'une
   ligne, ni à moins de 5 m dans un virage, où un bus déborde.

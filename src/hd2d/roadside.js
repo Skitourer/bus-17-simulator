@@ -10,7 +10,8 @@
  * @property {string[]} names kinds of signs; a number is a speed limit (km/h)
  * @property {Record<string, number[]>} signs per tile, flat [name, x, y, heading, ...]
  * @property {Record<string, number[]>} cars per tile, flat [x, y, heading, ...]
- * @property {number[]} walk flat [road edge, right, left, ...]: where people walk behind the parked cars (dm)
+ * @property {number[]} walk flat [road edge, side, start, end, beyond, ...]: where people pass behind
+ *   the parked cars, `beyond` the carriageway from `start` to `end` along the road (dm), right (1) or left (-1)
  */
 
 /** @typedef {{x: number, y: number, h: number}} ParkedCar centre (m) and heading (rad) */

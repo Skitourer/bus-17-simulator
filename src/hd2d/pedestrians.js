@@ -13,13 +13,18 @@ import { SegmentCells } from './segmentCells.js';
 /** @typedef {import('./traffic.js').Point} Point */
 
 /**
+ * @typedef {object} Detour a stretch where people pass behind parked cars
+ * @property {number} start @property {number} end distances along the walkway (m), outside of it for the cars of
+ *   the next one @property {number} beyond how far beyond the carriageway people walk there (m)
+ */
+
+/**
  * @typedef {object} Walkway a street with its two sidewalks
  * @property {number} a start node @property {number} b end node
  * @property {Float64Array} pts flat [x, y, ...] from a to b @property {Float64Array} cum distance at each point
  * @property {number} length @property {number} width width of the carriageway (m)
  * @property {number[]} crossings distances of its zebra crossings from a, sorted
- * @property {[number, number]} beyond where people walk behind parked cars, m beyond the carriageway on the right
- *   and left sides, 0 where nothing is parked (#80)
+ * @property {[Detour[], Detour[]]} detours around the cars parked on its right and left sidewalks (#80)
  * @property {[boolean, boolean]} onTrack whether its right and left sidewalks run along a tram track (#191)
  */
 
@@ -74,7 +79,7 @@ export class Walkways {
         length: cum[cum.length - 1],
         width: widthDm / 10,
         crossings: [],
-        beyond: [0, 0],
+        detours: [[], []],
         onTrack: [false, false],
       });
       for (const node of [a, b]) push(this.atNode, node, id);
@@ -119,23 +124,52 @@ export class Walkways {
 
   /**
    * People pass behind the parked cars, between them and the buildings (#80).
-   * @param {number[]} walk flat [road edge, right, left, ...] of roadside.json (dm beyond the carriageway)
+   * @param {number[]} walk flat [road edge, side, start, end, beyond, ...] of roadside.json (dm)
    */
   behindParkedCars(walk) {
-    for (let k = 0; k + 2 < walk.length; k += 3) {
+    for (let k = 0; k + 4 < walk.length; k += 5) {
       const id = this.ofRoad.get(walk[k]);
-      if (id !== undefined) this.edges[id].beyond = [walk[k + 1] / 10, walk[k + 2] / 10];
+      if (id === undefined) continue;
+      const side = walk[k + 1] > 0 ? 1 : -1;
+      const [start, end, beyond] = walk.slice(k + 2, k + 5).map((v) => v / 10);
+      const edge = this.edges[id];
+      edge.detours[side > 0 ? 0 : 1].push({ start, end, beyond });
+      this.carryOn(id, edge.b, side, edge.length - end, edge.length - start, beyond);
+      this.carryOn(id, edge.a, /** @type {1 | -1} */ (-side), start, end, beyond);
     }
   }
 
   /**
-   * Distance of a sidewalk from the centre line of its street, `offset` m beyond the carriageway or behind
-   * the parked cars.
-   * @param {number} id @param {1 | -1} side @param {number} offset
+   * Where a street goes on as another edge, the detour around cars near its end goes on too: nobody jumps
+   * sideways at the node.
+   * @param {number} id @param {number} node end of the walkway `id` people walk to
+   * @param {1 | -1} side of the cars, seen by them @param {number} from distance of the cars before the node (m)
+   * @param {number} to @param {number} beyond
    */
-  lateral(id, side, offset) {
+  carryOn(id, node, side, from, to, beyond) {
+    const met = this.atNode.get(node) ?? [];
+    const next = met.find((other) => other !== id);
+    if (from >= beyond || met.length !== 2 || next === undefined) return;
+    const edge = this.edges[next];
+    const forward = edge.a === node;
+    const detour = forward
+      ? { start: -to, end: -from, beyond }
+      : { start: edge.length + from, end: edge.length + to, beyond };
+    edge.detours[side > 0 === forward ? 0 : 1].push(detour);
+    this.carryOn(next, forward ? edge.b : edge.a, side, from + edge.length, to + edge.length, beyond);
+  }
+
+  /**
+   * Distance of a sidewalk from the centre line of its street at `s` m from its start: `offset` m beyond the
+   * carriageway, or behind the parked cars, reached and left at 45 degrees.
+   * @param {number} id @param {1 | -1} side @param {number} offset @param {number} s
+   */
+  lateral(id, side, offset, s) {
     const edge = this.edges[id];
-    return edge.width / 2 + (edge.beyond[side > 0 ? 0 : 1] || offset);
+    let beyond = offset;
+    for (const d of edge.detours[side > 0 ? 0 : 1])
+      beyond = Math.max(beyond, d.beyond - Math.max(d.start - s, s - d.end, 0));
+    return edge.width / 2 + beyond;
   }
 
   /**
@@ -156,7 +190,7 @@ export class Walkways {
       for (const side of /** @type {const} */ ([1, -1])) {
         let run = 0;
         for (let s = 0; s <= edge.length && run < p.trackRun; s += p.trackSample) {
-          const at = this.pointAt(id, s, side * this.lateral(id, side, offset));
+          const at = this.pointAt(id, s, side * this.lateral(id, side, offset, s));
           run = tracks.within(at.x, at.y, p.trackClearance) ? run + p.trackSample : 0;
         }
         edge.onTrack[side > 0 ? 0 : 1] = run >= p.trackRun;
@@ -184,7 +218,7 @@ export class Walkways {
       const edge = this.edges[id];
       for (let s = 0; s <= edge.length; s += step)
         for (const side of /** @type {const} */ ([1, -1])) {
-          const at = this.pointAt(id, s, side * this.lateral(id, side, offset));
+          const at = this.pointAt(id, s, side * this.lateral(id, side, offset, s));
           if (Math.hypot(at.x - x, at.y - y) <= reach) out.push(at);
         }
     }
@@ -296,9 +330,12 @@ export class Pedestrians {
     this.lastUse = new Map();
   }
 
-  /** Distance of a sidewalk from the street centre line. @param {number} edge @param {1 | -1} side */
-  offset(edge, side) {
-    return this.walkways.lateral(edge, side, this.p.sidewalkOffset);
+  /**
+   * Distance of a sidewalk from the street centre line at `s`.
+   * @param {number} edge @param {1 | -1} side @param {number} s
+   */
+  offset(edge, side, s) {
+    return this.walkways.lateral(edge, side, this.p.sidewalkOffset, s);
   }
 
   /**
@@ -332,7 +369,7 @@ export class Pedestrians {
       q.t = 0;
     }
     if (q.state === 'cross') {
-      q.t += (q.speed * dt) / (this.offset(q.edge, 1) + this.offset(q.edge, -1));
+      q.t += (q.speed * dt) / (this.offset(q.edge, 1, q.s) + this.offset(q.edge, -1, q.s));
       if (q.t >= 1) {
         q.side = /** @type {1 | -1} */ (-q.side);
         q.state = 'walk';
@@ -342,11 +379,8 @@ export class Pedestrians {
     }
     const before = q.s;
     const next = q.s + q.dir * q.speed * dt;
-    const ahead = this.walkways.pointAt(
-      q.edge,
-      next + q.dir * this.p.lookAhead,
-      q.side * this.offset(q.edge, q.side),
-    );
+    const seen = next + q.dir * this.p.lookAhead;
+    const ahead = this.walkways.pointAt(q.edge, seen, q.side * this.offset(q.edge, q.side, seen));
     if (around.blocked(ahead.x, ahead.y)) return;
     q.s = next;
     const crossing = this.crossingPassed(q, before);
@@ -382,7 +416,7 @@ export class Pedestrians {
    * @param {Pedestrian} q
    */
   turn(q) {
-    const here = this.walkways.pointAt(q.edge, q.s, q.side * this.offset(q.edge, q.side));
+    const here = this.walkways.pointAt(q.edge, q.s, q.side * this.offset(q.edge, q.side, q.s));
     const edge = this.walkways.edges[q.edge];
     const node = q.dir > 0 ? edge.b : edge.a;
     const all = this.walkways.atNode.get(node) ?? [q.edge];
@@ -397,7 +431,7 @@ export class Pedestrians {
     q.lastCrossing = NaN;
     /** @param {1 | -1} side */
     const gap = (side) => {
-      const p = this.walkways.pointAt(id, q.s, side * this.offset(id, side));
+      const p = this.walkways.pointAt(id, q.s, side * this.offset(id, side, q.s));
       return Math.hypot(p.x - here.x, p.y - here.y);
     };
     const right = this.walkways.free(id, 1),
@@ -407,8 +441,8 @@ export class Pedestrians {
 
   /** Position of a person, on a sidewalk or on the crossing. @param {Pedestrian} q */
   place(q) {
-    const near = this.offset(q.edge, q.side);
-    const across = near + this.offset(q.edge, /** @type {1 | -1} */ (-q.side));
+    const near = this.offset(q.edge, q.side, q.s);
+    const across = near + this.offset(q.edge, /** @type {1 | -1} */ (-q.side), q.s);
     const lateral = q.side * (q.state === 'cross' ? near - across * q.t : near);
     const at = this.walkways.pointAt(q.edge, q.s, lateral);
     q.x = at.x;

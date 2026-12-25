@@ -11,15 +11,16 @@ Output (local frame of the lines):
     "signs": { "i_j": [name, x, y, heading, ...] },     x, y in decimetres relative to the tile origin;
                                                         heading of its readers, in milliradians
     "cars": { "i_j": [x, y, heading, ...] },            middle of each parked car
-    "walk": [edge, right, left, ...] }                  roads (index in roads.json) with parked cars: how far
-                                                        beyond the carriageway people walk behind them, on the
-                                                        right and left sides, in decimetres (0: as elsewhere)
+    "walk": [edge, side, start, end, beyond, ...] }     where people pass behind parked cars: road (index
+                                                        in roads.json), side (1 right, -1 left), stretch along
+                                                        it and distance from its carriageway, in decimetres
 """
 
 import math
 import os
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
+from itertools import pairwise
 from typing import Any, Literal, cast
 
 from geo import Point, Projection, make_proj
@@ -29,6 +30,7 @@ from roads import HIGHWAY_REGEX, Way, highway_base, split_ways
 from roadside import (
     OCCUPANCY,
     Car,
+    Detour,
     Orientation,
     Side,
     Sign,
@@ -36,7 +38,9 @@ from roadside import (
     bay_cars,
     bends,
     chance,
+    detour_of,
     is_street,
+    joined,
     junction_room,
     limit_signs,
     may_park,
@@ -49,7 +53,6 @@ from roadside import (
     sign_at,
     spaced,
     tagged_cars,
-    walk_offsets,
 )
 from shapely import LineString, Polygon, STRtree
 from shapely import Point as ShapelyPoint
@@ -68,7 +71,7 @@ BAY_ROAD = 12.0  # m from a mapped bay to its road
 BAYS = ('street_side', 'lane')
 # m kept free around a parked car
 BUILDING_ROOM = 1.0  # people pass between it and the wall
-WALK_ROOM = 0.5  # half of that passage: where they walk
+WALL_ROOM = 0.2  # between a wall and the people who pass behind a parked car
 TREE_ROOM = 0.4
 CROSSING_ROOM = 5.0  # Code de la route R417-11: no parking within 5 m before a crossing
 STOP_ROOM = 20.0  # an 18 m bus along the kerb of its stop
@@ -195,12 +198,27 @@ class Obstacles:
         self.x0, self.y0, self.size = float(index['x0']), float(index['y0']), float(index['size'])
         self.keys = set(index['tiles'])
         self.loaded: dict[tuple[int, int], Shapes] = {}
+        self.buildings = STRtree(self.all_buildings(index['tiles']))
 
     def tile(self, x: float, y: float) -> tuple[int, int]:
         return int((x - self.x0) // self.size), int((y - self.y0) // self.size)
 
     def origin(self, i: int, j: int) -> Point:
         return self.x0 + i * self.size, self.y0 + j * self.size
+
+    def all_buildings(self, keys: Sequence[str]) -> list[Polygon]:
+        """The buildings of every tile: a large one reaches far into the tiles next to its own."""
+        out: list[Polygon] = []
+        for key in keys:
+            i, j = map(int, key.split('_'))
+            tile: dict[str, Any] = read_json(os.path.join(TILES, f't_{key}.json'))
+            for _h, _kind, _style, _rise, _roof, *ring in tile['buildings']:
+                out.append(Polygon(points_of(ring, *self.origin(i, j))))
+        return out
+
+    def walled(self, shape: BaseGeometry, room: float) -> bool:
+        """Whether a building stands within `room` m."""
+        return bool(within(self.buildings, shape, room))
 
     def load(self, i: int, j: int) -> 'Shapes':
         """The shapes of a tile."""
@@ -210,8 +228,6 @@ class Obstacles:
         if f'{i}_{j}' in self.keys:
             tile: dict[str, Any] = read_json(os.path.join(TILES, f't_{i}_{j}.json'))
             ox, oy = self.origin(i, j)
-            for _h, _kind, _style, _rise, _roof, *ring in tile['buildings']:
-                found.add(Polygon(points_of(ring, ox, oy)), BUILDING_ROOM, 0.1)
             for x, y in points_of(tile['trees'], ox, oy):
                 found.add(ShapelyPoint(x, y), TREE_ROOM, 0.3)
             for ring in tile['crossings']:
@@ -234,6 +250,8 @@ class Obstacles:
 
     def blocks(self, shape: BaseGeometry, sign: bool = False) -> bool:
         """Whether something of the tiles is too near a car, or a sign."""
+        if self.walled(shape, 0.1 if sign else BUILDING_ROOM):
+            return True
         x0, y0, x1, y1 = shape.bounds
         i0, j0 = self.tile(x0 - TILE_EDGE, y0 - TILE_EDGE)
         i1, j1 = self.tile(x1 + TILE_EDGE, y1 + TILE_EDGE)
@@ -320,7 +338,9 @@ def main() -> None:
             for stop in route['stops']
         ]
     )
-    paths = STRtree([LineString(route) for route in routes if len(route) >= 2])
+    # by segments, each once: lines share their streets, and a whole line is slow to measure from
+    steps = {tuple(sorted(pair)) for route in routes for pair in pairwise(route) if pair[0] != pair[1]}
+    paths = STRtree([LineString(pair) for pair in sorted(steps)])
     turns = STRtree([bend for route in routes for bend in bends(route)])
     posts = STRtree([ShapelyPoint(sign.x, sign.y) for sign in signs])
     places = candidates(edges, tagged, bays, to_xy)
@@ -333,6 +353,7 @@ def main() -> None:
             taken.add(outline)
             free.append(car)
     cars: list[Car] = []
+    detours: list[Detour] = []
     obstacles.loaded.clear()
     for n, car in enumerate(sorted(free, key=lambda one: one.x)):
         if n % 500 == 0:
@@ -353,9 +374,17 @@ def main() -> None:
             or obstacles.blocks(outline)
         ):
             continue
+        detour = detour_of(car, edges[car.edge])
+        if detour:
+            if obstacles.walled(detour.path(edges[car.edge]), WALL_ROOM):
+                continue  # nobody could pass behind it
+            detours.append(detour)
         cars.append(car)
     progress('voitures garees', len(free), len(free))
     print(f'{len(cars)} voitures garees ({len(places)} places relevees)')
+
+    walk = joined(detours, lambda one: not obstacles.walled(one.path(edges[one.edge]), WALL_ROOM))
+    print(f'{len(walk)} contournements a pied')
 
     kinds = ['stop', 'give_way', 'one_way', 'no_entry']
     kinds += sorted({s.name for s in signs if s.name.isdigit()}, key=int)
@@ -368,8 +397,8 @@ def main() -> None:
             'cars': by_tile(obstacles, [(c.x, c.y, c.heading, []) for c in cars]),
             'walk': [
                 v
-                for k, (right, left) in sorted(walk_offsets(cars, edges, WALK_ROOM).items())
-                for v in (k, round(right * 10), round(left * 10))
+                for d in walk
+                for v in (d.edge, d.side, round(d.start * 10), round(d.end * 10), round(d.beyond * 10))
             ],
         },
     )
