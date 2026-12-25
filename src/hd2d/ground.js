@@ -36,8 +36,8 @@ export const DECK_DEPTH = 0.8;
  * @property {number[][][]} sidewalks sidewalk polygons, like `road`
  * @property {number[][]} kerbs carriageway outline along sidewalks: [x, y, ...] (dm, relative to the tile origin)
  * @property {number[][]} centre_lines dashed centre lines: [x, y, ...] (dm, relative)
- * @property {number[][]} [lane_lines] lines between the lanes, centre lines in the country and the
- *   tunnels: [kind, level, x, y, ...] (kind 0 T'1 in town, 1 T1; level 0 ground, 1 bridge deck, 2 tunnel; dm,
+ * @property {number[][]} [lane_lines] lines between the lanes, centre lines in the country, on the
+ *   bridges and in the tunnels: [kind, level, x, y, ...] (kind 0 T'1 in town, 1 T1; level 0 ground, 1 bridge deck, 2 tunnel; dm,
  *   relative)
  * @property {number[][]} [barriers] expressway crash barriers: [kind, level, x, y, ...] (kind 0 concrete, 1
  *   steel; level as for the lane lines)

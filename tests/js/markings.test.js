@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { dashPattern, dashSegments } from '../../src/hd2d/markings.js';
+import { dashPattern, dashSegments, shortPieces } from '../../src/hd2d/markings.js';
 import { SETTINGS } from './fixtures.js';
 
 describe('dashSegments', () => {
@@ -69,5 +69,19 @@ describe('dashPattern', () => {
     expect(dashPattern('edge', 1, p)).toEqual([p.shoulderDash, p.shoulderGap]);
     expect(dashPattern('edge', 2, p)).toEqual([p.linkEdgeDash, p.linkEdgeGap]);
     expect(dashPattern('edge', 0, p)[1]).toBe(0);
+  });
+});
+
+describe('shortPieces', () => {
+  it('cuts a long piece into equal parts end to end, no longer than the step (#221)', () => {
+    expect(shortPieces([0, 0, 6, 0], 2.5)).toEqual([
+      [0, 0, 2, 0],
+      [2, 0, 4, 0],
+      [4, 0, 6, 0],
+    ]);
+  });
+
+  it('keeps a short dash whole', () => {
+    expect(shortPieces([1, 2, 1, 3.5], 2.5)).toEqual([[1, 2, 1, 3.5]]);
   });
 });

@@ -580,6 +580,14 @@ def test_lane_lines_draw_the_centre_line_in_the_tunnels() -> None:
     assert (kind, level, pts[0][1]) == (LineKind.TOWN_DASH, 2, 0.0)
 
 
+def test_the_centre_line_of_a_town_bridge_is_on_its_deck() -> None:
+    """Without a level, it was painted on the ground under the bridge (#221)."""
+    bridge = edge(1, 2, [(0.0, 0.0), (100.0, 0.0)], frozenset({'bridge', 'built_up'}), width=6.5)
+    assert centre_lines([bridge], {}) == []
+    [(kind, level, pts, _)] = lane_lines([bridge], {})
+    assert (kind, level, pts[0][1]) == (LineKind.TOWN_DASH, LEVELS['bridge'], 0.0)
+
+
 def test_expressway_edge_lines_dash_along_the_shoulder_and_run_on_by_the_reserve() -> None:
     carriageway = edge(1, 2, [(0.0, 0.0), (100.0, 0.0)], frozenset({'oneway', 'expressway'}), width=6.5)
     reversed_one = edge(
