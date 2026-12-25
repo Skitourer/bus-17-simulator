@@ -21,6 +21,9 @@ banks, and roads along the quays are shaped into the same ground grid.
   so no ground or road shows through the water. The water is drawn at its level with a
   pixel-art shader (sky reflection with Fresnel, ripples, foam within `foamWidth` of a
   bank); stone quay walls stand along the banks, from the ground down below the water.
+  The ground texture no longer paints the water areas, only the streams mapped as a mere line: its pixels
+  are several metres wide and turned the banks blue. The areas are marked in its opacity instead, for the
+  light ground of the far tiles, which hides the water surface and is coloured there.
 - Bridge piers reach below the water surface.
 
 ## Consequences

@@ -18,6 +18,7 @@ import { gabledRoof, hippedRoof, isGable } from './roofs.js';
 import { buildingLevels, plinthColour, wallColour } from './facades.js';
 import { tree, shelter, stopPole } from './sprites.js';
 import { sunkTriangle } from './sunkGround.js';
+import { linesOutside } from './shore.js';
 import { quayWalls, waterSurface } from './water.js';
 import {
   DECK_DEPTH,
@@ -88,6 +89,30 @@ const GROUND = {
   tram: '#8b8377',
 };
 
+/** Opacity of the ground texture on the water areas: a mark for the far tiles, the near ground ignores it */
+const WATER_OPACITY = 0.5;
+
+/**
+ * The ground material of the far tiles: the water areas marked in its texture take the colour of the water.
+ * @param {THREE.MeshLambertMaterial} material after `weathered` @returns {THREE.MeshLambertMaterial}
+ */
+function farWater(material) {
+  const weather = material.onBeforeCompile,
+    weatherKey = material.customProgramCacheKey();
+  const { r, g, b } = new THREE.Color(GROUND.water);
+  const water = [r, g, b].map((v) => v.toFixed(4)).join(', ');
+  material.onBeforeCompile = (shader, renderer) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${water}), clamp((1.0 - diffuseColor.a) / ${(1 - WATER_OPACITY).toFixed(4)}, 0.0, 1.0));`,
+    );
+    weather.call(material, shader, renderer);
+  };
+  material.customProgramCacheKey = () => `far-water ${weatherKey}`;
+  return material;
+}
+
 /** CSS colour of an sRGB [r, g, b] in 0..1. @param {number[]} c */
 const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`;
 
@@ -134,8 +159,14 @@ function groundTexture(map, b, season) {
   if (map) {
     poly(map.polys.forest, css(season.forest));
     poly(map.polys.park, css(season.park));
-    poly(map.polys.water, GROUND.water);
-    lines(map.lines.river, GROUND.water, 30);
+    // the water areas have their own surface (water.js): painted here, a texture pixel being several metres
+    // wide, they turned the banks blue. Only the streams mapped as a mere line are painted.
+    lines(linesOutside(map.lines.river, map.polys.water, 1 / scale), GROUND.water, 30);
+    // the light ground of the far tiles hides the water surface: the areas are marked by a lower opacity,
+    // which only that ground reads (farWater)
+    g.globalCompositeOperation = 'destination-out';
+    poly(map.polys.water, `rgba(0, 0, 0, ${1 - WATER_OPACITY})`);
+    g.globalCompositeOperation = 'source-over';
     lines(map.lines.rail, GROUND.tram, 5);
   }
   // pixel-art grain: slight random variations per pixel
@@ -210,8 +241,7 @@ function terrainTile(ground, key, tile, material, street) {
       }
       whole.push(a, a + 1, c + 1, a, c + 1, c);
     }
-  /** @param {number[][]} rings @param {(a: number, b: number, c: number) => void} face */
-  const piece = (rings, face) => {
+  for (const rings of [...tile.dry, ...(tile.mouth_ground ?? [])]) {
     const vec = rings.map((ring) => {
       const out = [];
       for (let k = 0; k + 1 < ring.length; k += 2)
@@ -221,12 +251,9 @@ function terrainTile(ground, key, tile, material, street) {
     const base = P.length / 3;
     for (const v of vec.flat()) vertex(v.x, v.y, ground.gridHeight(v.x, v.y));
     const [contour, ...holes] = vec;
-    for (const tri of THREE.ShapeUtils.triangulateShape(contour, holes))
-      face(base + tri[0], base + tri[1], base + tri[2]);
-  };
-  for (const rings of tile.dry) piece(rings, (a, b, c) => I.push(a, c, b));
-  // earcut gives counter-clockwise triangles whatever the way the ring turns: seen from above, like the grid
-  for (const rings of tile.mouth_ground ?? []) piece(rings, (a, b, c) => I.push(a, b, c));
+    // earcut gives counter-clockwise triangles whatever the way the ring turns: seen from above, like the grid
+    for (const tri of THREE.ShapeUtils.triangulateShape(contour, holes)) I.push(...tri.map((v) => base + v));
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
@@ -2005,18 +2032,17 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
   const coarse = terrainCoarse(hf, season, settings.seasons, settings.tiles);
   scene.add(coarse.mesh);
   const textured = hf.bounds;
-  const groundMaterial = weathered(
-    new THREE.MeshLambertMaterial({ map: groundTexture(data.map, textured, season) }),
-    'ground',
-  );
+  const groundMap = groundTexture(data.map, textured, season);
+  const groundMaterial = weathered(new THREE.MeshLambertMaterial({ map: groundMap }), 'ground');
+  const farMaterial = farWater(weathered(new THREE.MeshLambertMaterial({ map: groundMap }), 'ground'));
   // tiles loaded on the way beyond the map texture (#149): the land colour of the season, like the far terrain
   const plainMaterial = weathered(new THREE.MeshLambertMaterial({ color: css(season.land) }), 'ground');
-  /** @param {string} key */
-  const materialOf = (key) => {
+  /** @param {string} key @param {THREE.Material} [mapped] the material where the texture reaches */
+  const materialOf = (key, mapped = groundMaterial) => {
     const [x0, y0] = tileOrigin(hf, key);
     const inside =
       x0 >= textured.x0 && y0 >= textured.y0 && x0 + ix.size <= textured.x1 && y0 + ix.size <= textured.y1;
-    return inside ? groundMaterial : plainMaterial;
+    return inside ? mapped : plainMaterial;
   };
   const ix = hf.index;
   /** seed of the facades of a tile, from its place: the same look whatever the order the tiles load in */
@@ -2072,7 +2098,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
   const tileSet = new TileSet(
     scene,
     tiles,
-    (key) => terrainTileLight(hf, key, materialOf(key), settings.tiles.lightGroundStep),
+    (key) => terrainTileLight(hf, key, materialOf(key, farMaterial), settings.tiles.lightGroundStep),
     (key) => {
       const tile = /** @type {TileData} */ (data.tiles.get(key));
       const one = new Map([[key, tile]]);
