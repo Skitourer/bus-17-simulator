@@ -30,6 +30,9 @@ de carte graphique et changent d'une exécution à l'autre.
   PR de ce type entrent en conflit : la seconde refait ses images depuis `main`.
 - Une reconstruction des données peut aussi changer les images, ou mettre fin à l'horaire de la date de
   test (`harness.js`).
+- Quand un ajout voulu dépasse le budget de temps par image, chercher d'abord une façon moins coûteuse de le
+  dessiner. Sinon, la PR donne le ralentissement mesuré et demande au propriétaire ; après son accord, elle
+  relève le budget, et la PR suivante le remet à 1,25.
 - Plusieurs petits ralentissements à la suite, chacun dans le budget, ne sont pas détectés.
 - Le rendu par logiciel dit si le jeu est devenu plus lent, pas combien d'images par seconde atteint un
   téléphone ou un PC : cela se mesure toujours sur le vrai appareil.

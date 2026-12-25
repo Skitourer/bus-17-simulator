@@ -27,6 +27,9 @@ one run to the next.
 - A pull request that changes the look on purpose updates the reference pictures, and its reviewer looks at
   them. Two such pull requests conflict: the second one makes its pictures again from `main`.
 - A data rebuild may change the pictures too, or end the timetable of the test date (`harness.js`).
+- When a wanted addition goes over the frame time budget, first look for a cheaper way to draw it. Otherwise
+  the pull request gives the measured slowdown and asks the owner; once they agree, it raises the budget, and
+  the next pull request puts it back to 1.25.
 - Several small slowdowns in a row, each within the budget, are not caught.
 - The software renderer tells whether the game got slower, not how many frames per second a phone or a PC
   reaches: that is still measured on the real device.
