@@ -25,7 +25,6 @@ export const FRAME_INTERVAL = 1000 / 30;
  */
 function freeze(today) {
   const realNow = performance.now.bind(performance);
-  Object.assign(window, { __now: realNow });
   let now = 0;
   /** @type {FrameRequestCallback[]} */
   let callbacks = [];

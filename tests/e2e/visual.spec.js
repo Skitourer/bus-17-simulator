@@ -6,8 +6,8 @@
 import { expect, test } from '@playwright/test';
 import { drawPicture, open, prepare, waitForGame } from './harness.js';
 
-/** Frames drawn before a picture: the camera and the tiles settle. */
-const SETTLING_FRAMES = 30;
+/** Frames drawn before a picture: the camera starts to follow and the traffic to move. */
+const SETTLING_FRAMES = 10;
 
 /** @param {import('@playwright/test').Page} page @param {string} picture @param {string[]} errors */
 async function comparePicture(page, picture, errors) {

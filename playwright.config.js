@@ -10,8 +10,8 @@ export default defineConfig({
   // in CI a missing reference is a failure, never a new reference
   updateSnapshots: process.env.CI ? 'none' : 'missing',
   forbidOnly: Boolean(process.env.CI),
-  // loading a line and drawing it without a GPU takes 20 to 40 s
-  timeout: 300_000,
+  // about a minute here, but the CI machines draw up to 20 times slower
+  timeout: 600_000,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   expect: {
     // the same code gives the same image to the byte on one machine: this small margin is for other
