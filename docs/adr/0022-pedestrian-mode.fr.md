@@ -1,6 +1,6 @@
 # ADR 0022 : Le piéton, un genre de joueur qui marche librement et voyage dans la flotte
 
-_[English](0022-pedestrian-mode.md)_ · Statut : acceptée · Date : 2026-12-21 · Amendée : 2026-12-21 (la pull request de la marche : collisions, souris, départ ; l'arrêt de départ), 2026-12-23 (toutes les lignes ; la marche à bord)
+_[English](0022-pedestrian-mode.md)_ · Statut : acceptée · Date : 2026-12-21 · Amendée : 2026-12-21 (la pull request de la marche : collisions, souris, départ ; l'arrêt de départ), 2026-12-23 (toutes les lignes ; la marche à bord), 2026-12-27 (le sprite animé)
 
 ## Contexte
 
@@ -43,6 +43,11 @@ derniers commentaires de #205.
   pur), un seul pour toutes les lignes d'un endroit, et redessinés quand il se déplace
   (`src/hd2d/stops3d.js`, trois appels de dessin). La carte prend les arrêts de tout le réseau dans
   `network.json`, qui n'a pas les noms : noms et pastilles viennent avec les lignes proches du piéton.
+- Le piéton est un sprite animé (propriétaire, amendé le 2026-12-27, au lieu du personnage 3D prévu le
+  2026-12-21) : 8 vues, à l'arrêt, en marche et en course. La planche est calculée au démarrage à partir d'un
+  seul corps articulé (`src/hd2d/walkerSprite.js`), donc sans fichier image ni licence ;
+  `src/hd2d/walkerMotion.js` (pur) choisit l'image. Seul le dessin se tourne vers le sens de la marche : le cap
+  reste celui de la vue.
 - Valeurs dans `game.json` (`walk`), chacune ajoutée par la pull request qui s'en sert la première.
 
 ## Conséquences
@@ -104,5 +109,7 @@ derniers commentaires de #205.
 - Un moteur physique pour les collisions : une dépendance pour un disque face à quelques tests de points.
 - Descendre seulement en marchant jusqu'à une porte : un joueur qui ne la trouve pas, ou sur téléphone,
   manquerait l'arrêt.
+- Un personnage en 3D : il détonnerait parmi les passants plats des rues, et demanderait un modèle et ses
+  animations.
 - Tourner au clavier (gauche et droite font tourner le piéton) : le propriétaire veut la visée à la souris
   avec des pas de côté.

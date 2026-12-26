@@ -191,18 +191,28 @@ const PEOPLE = {
 };
 
 /**
+ * The colours of a person, picked by `seed`.
+ * @param {number} seed
+ */
+export function personClothes(seed) {
+  const r = rng(seed * 7919 + 1);
+  /** @param {string[]} list */
+  const pick = (list) => list[Math.floor(r() * list.length)];
+  return {
+    skin: pick(PEOPLE.skin),
+    hair: pick(PEOPLE.hair),
+    top: pick(PEOPLE.top),
+    legs: pick(PEOPLE.legs),
+  };
+}
+
+/**
  * A standing person, 12 x 24 px (anchor bottom-centre), colours picked by `seed`.
  * @param {number} seed
  */
 export function person(seed) {
   const [c, g] = cv(12, 24);
-  const r = rng(seed * 7919 + 1);
-  /** @param {string[]} list */
-  const pick = (list) => list[Math.floor(r() * list.length)];
-  const skin = pick(PEOPLE.skin),
-    hair = pick(PEOPLE.hair),
-    top = pick(PEOPLE.top),
-    legs = pick(PEOPLE.legs);
+  const { skin, hair, top, legs } = personClothes(seed);
   g.fillStyle = hair;
   g.fillRect(3, 0, 6, 3);
   g.fillStyle = skin;

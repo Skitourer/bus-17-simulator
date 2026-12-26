@@ -13103,6 +13103,46 @@
       "integer": true,
       "doc": "Pedestrian mode: which of the people sprites (passengers.looks) stands for the walker; one fixed look, so that the player always finds it in the crowd."
     },
+    "sprite": {
+      "walkCycle": {
+        "value": 1.35,
+        "unit": "m",
+        "min": 0.5,
+        "max": 3,
+        "doc": "Pedestrian mode, sprite of the walker: ground covered by two steps of the walk; the feet keep pace with the ground.",
+        "source": "Twice the step of its drawn legs (0.8 m long, swung by 25°)"
+      },
+      "runCycle": {
+        "value": 2.2,
+        "unit": "m",
+        "min": 0.8,
+        "max": 5,
+        "doc": "Pedestrian mode, sprite of the walker: ground covered by two strides of the run.",
+        "source": "About 160 steps a minute at walk.runSpeed, a usual jogging cadence"
+      },
+      "idleSpeed": {
+        "value": 0.15,
+        "unit": "m/s",
+        "min": 0.01,
+        "max": 1,
+        "doc": "Pedestrian mode, sprite of the walker: slower than this, it is drawn standing."
+      },
+      "turnRate": {
+        "value": 12,
+        "unit": "rad/s",
+        "min": 1,
+        "max": 60,
+        "doc": "Pedestrian mode, sprite of the walker: how fast its body turns to the way it walks (half a turn in about a quarter of a second)."
+      },
+      "breathTime": {
+        "value": 2.4,
+        "unit": "s",
+        "min": 0.5,
+        "max": 10,
+        "doc": "Pedestrian mode, sprite of the walker: duration of a breath while it stands.",
+        "source": "An adult at rest breathes 12 to 20 times a minute (3 to 5 s); a little faster so that it shows"
+      }
+    },
     "startBehind": {
       "value": 5,
       "unit": "m",
