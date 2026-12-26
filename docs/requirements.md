@@ -211,6 +211,9 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
   thumb and a swipe on the right to look.
 - The camera stays behind the walker (third person), in front of a wall behind it; C (gamepad Y, the
   "Vue" button on a phone) switches to the eye-level view (`walk.eyeHeight`, the walker unseen) and back.
+- The walker is an animated pixel-art sprite, drawn by code (`src/hd2d/walkerSprite.js`): seen from 8 sides
+  according to the camera, it breathes at rest, walks and runs, its steps in pace with the ground
+  (`walk.sprite`). Its body turns to the way it walks; at rest it keeps its place while the view turns around it.
 - The cars brake for it; a bus or a tram that drives onto it pushes it aside with a warning (no game over).
 - "Replace" (R) puts it back on the nearest free sidewalk.
 - At a bus pole or along a tram platform (`walk.stopReach`), a "Prochains passages" board lists the next

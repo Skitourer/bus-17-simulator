@@ -78,6 +78,9 @@ import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { peopleAtlas } from './crowd.js';
 import { BillboardPool } from './instances.js';
+import { personClothes } from './sprites.js';
+import { BODY, PICTURE, walkerSheet } from './walkerSprite.js';
+import { COLUMNS, VIEWS, WalkerMotion } from './walkerMotion.js';
 import {
   SegmentGrid,
   TileKerbs,
@@ -589,6 +592,10 @@ let padRun = false;
 let pushedAt = -Infinity;
 /** @type {BillboardPool} */
 let walkerSprites;
+/** the animated sprite of the pedestrian of the player, none when driving (#205) @type {BillboardPool | null} */
+let ownSprite = null;
+/** how the pedestrian of the player moves its body */
+const walkerMotion = new WalkerMotion(S.walk);
 /** the bus and tram directions of the fleets, for the boards of the stops (#205) @type {import('./stopDepartures.js').DepartureDirection[]} */
 let departureDirections = [];
 /** the stops the pedestrian reads a board at, one per pole or platform edge @type {import('./stopDepartures.js').StopGroup[]} */
@@ -1206,6 +1213,11 @@ async function load() {
   walkers = new Pedestrians(walkways, S.pedestrians, S.passengers.looks, Math.random);
   walkerSprites = new BillboardPool(peopleAtlas(S.passengers.looks), S.passengers.looks, S.budget.capacity);
   scene.add(walkerSprites.mesh);
+  if (walker) {
+    const clothes = personClothes((S.walk.look % S.passengers.looks) + 1);
+    ownSprite = new BillboardPool(walkerSheet(clothes), COLUMNS, 1, VIEWS);
+    scene.add(ownSprite.mesh);
+  }
   trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators);
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
   // the signals of every tram route, once each where routes share their tracks (#235)
@@ -2063,23 +2075,31 @@ function busWaiting(x, y) {
  * @param {number} x @param {number} y camera (m)
  */
 function drawWalkers(x, y) {
-  // the first sprite is kept for the pedestrian of the player (#205), drawn unless it rides a vehicle or the
-  // player looks through its eyes
-  const reserved = walker && !aboard() && !eyeLevel ? 1 : 0;
   const near = walkers.people
     .map((q) => ({ q, d: Math.hypot(q.x - x, q.y - y) }))
     .filter((item) => item.d <= S.pedestrians.drawDistance)
     .sort((a, b) => a.d - b.d)
-    .slice(0, walkerSprites.capacity - reserved);
+    .slice(0, walkerSprites.capacity);
   const h = S.passengers.height;
-  if (walker?.walk && reserved) {
-    const walk = walker.walk;
-    walkerSprites.set(0, walk.x, walk.y, walk.z, h * 0.5, h, S.walk.look % S.passengers.looks);
-  }
   near.forEach(({ q }, i) =>
-    walkerSprites.set(i + reserved, q.x, q.y, hf.surface(q.x, q.y, hf.h(q.x, q.y)), h * 0.5, h, q.look),
+    walkerSprites.set(i, q.x, q.y, hf.surface(q.x, q.y, hf.h(q.x, q.y)), h * 0.5, h, q.look),
   );
-  walkerSprites.show(near.length + reserved);
+  walkerSprites.show(near.length);
+  drawOwnWalker(x, y);
+}
+
+/**
+ * The pedestrian of the player (#205), seen from the side the camera is on; not drawn while it rides a vehicle
+ * or when the player looks through its eyes.
+ * @param {number} x @param {number} y camera (m)
+ */
+function drawOwnWalker(x, y) {
+  const walk = walker?.walk;
+  if (!ownSprite || !walk) return;
+  const pixel = S.passengers.height / BODY;
+  const picture = walkerMotion.picture(Math.atan2(walk.y - y, walk.x - x));
+  ownSprite.set(0, walk.x, walk.y, walk.z, PICTURE.width * pixel, PICTURE.height * pixel, picture);
+  ownSprite.show(aboard() || eyeLevel ? 0 : 1);
 }
 
 // ------------------------------------------------------------------ the pedestrian (#205, ADR 0022)
@@ -2122,6 +2142,7 @@ function startWalk(one) {
   const x = place.x - Math.cos(place.h) * S.walk.startBehind,
     y = place.y - Math.sin(place.h) * S.walk.startBehind;
   walk.place(x, y, place.h, hf.surface(x, y, hf.h(x, y)));
+  walkerMotion.reset(walk.h);
   if (walkerBlocked(walk)(walk.x, walk.y, walk.z)) replaceWalker(walk, false);
   one.busZ = walk.z;
 }
@@ -2182,6 +2203,7 @@ function stepWalker(dt) {
     return;
   }
   walk.update(input, dt, (x, y, zRef) => hf.surface(x, y, zRef), walkerBlocked(walk));
+  walkerMotion.update(walk, dt);
   player.busZ = walk.z;
 }
 
@@ -2273,6 +2295,7 @@ function rideEvent(event, walk) {
     walk.place(at.x, at.y, at.h, hf.surface(at.x, at.y, walk.z));
     player.busZ = walk.z;
     leaveVehicle();
+    walkerMotion.reset(walk.h);
     if (event === 'terminus') {
       toast(t('ride.terminus'), 'info');
       sound().say(t('speech.terminus'));

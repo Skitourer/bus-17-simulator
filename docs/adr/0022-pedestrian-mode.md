@@ -1,6 +1,6 @@
 # ADR 0022: The pedestrian, a kind of player that walks freely and rides the fleet
 
-_[Français](0022-pedestrian-mode.fr.md)_ · Status: accepted · Date: 2026-12-21 · Amended: 2026-12-21 (the walking pull request: collisions, the mouse, the start; the start stop), 2026-12-23 (any line; walking on board)
+_[Français](0022-pedestrian-mode.fr.md)_ · Status: accepted · Date: 2026-12-21 · Amended: 2026-12-21 (the walking pull request: collisions, the mouse, the start; the start stop), 2026-12-23 (any line; walking on board), 2026-12-27 (the animated sprite)
 
 ## Context
 
@@ -38,6 +38,10 @@ of the timetable, ask for the stop and get off. The game only knows players that
   lines of a place, and drawn again as it moves (`src/hd2d/stops3d.js`, three draw calls). The map takes the
   stops of the whole network from `network.json`, which has no names: names and line badges come with the
   lines near the pedestrian.
+- The walker is an animated sprite (owner, amended 2026-12-27, instead of the 3D character planned on
+  2026-12-21): 8 views, at rest, walking and running. The sheet is computed at the start from one jointed body
+  (`src/hd2d/walkerSprite.js`), so no image file nor licence; `src/hd2d/walkerMotion.js` (pure) chooses the
+  picture. Only the drawing turns to the way it walks: the heading stays that of the view.
 - Values in `game.json` (`walk`), each added by the pull request that first uses it.
 
 ## Consequences
@@ -93,4 +97,5 @@ of the timetable, ask for the stop and get off. The game only knows players that
   rides away from them reaches streets whose buses are only on the map.
 - A physics engine for the collisions: a dependency for a disc against a few point tests.
 - Getting off only by walking to a door: a player who does not find it, or on a phone, would miss the stop.
+- A 3D character: it would stand out among the flat people of the streets, and need a model and its animations.
 - Keyboard turning (left and right turn the walker): the owner wants mouse look with strafing.

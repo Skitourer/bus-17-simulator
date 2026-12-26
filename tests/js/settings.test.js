@@ -51,8 +51,8 @@ describe('game.json', () => {
     // layout, the half-travel that counts as a press and the mark of an unbound button, the four views of a
     // split screen (#51), gravity, sides of the polygon standing for a round tower in the collisions,
     // width of the walled track beds in the tiles (tools/trackbed.py), depth of the bridge decks, which the
-    // headroom of the tiles counts on (tools/overpasses.py), mark of the water areas in the ground texture, and
-    // pixel size of the pictures of the road signs
+    // headroom of the tiles counts on (tools/overpasses.py), mark of the water areas in the ground texture,
+    // pixel size of the pictures of the road signs, and views and pixel height of the pedestrian's sprite sheet
     const allowed = [
       'GRAVITY',
       'CABIN_BOXES',
@@ -76,6 +76,8 @@ describe('game.json', () => {
       'DECK_DEPTH',
       'WATER_OPACITY',
       'PICTURE',
+      'VIEWS',
+      'BODY',
     ];
     const found = SOURCES.flatMap(({ text }) => [...text.matchAll(constant)].map((m) => m[1]));
     expect(found.filter((name) => !allowed.includes(name))).toEqual([]);
