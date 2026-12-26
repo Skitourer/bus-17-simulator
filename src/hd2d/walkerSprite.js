@@ -1,12 +1,13 @@
 // @ts-check
 /**
- * The sprite sheet of the pedestrian of the player (#205): a small pixel-art person with a backpack, seen
- * from 8 sides, standing, walking and running. Every picture is computed from one jointed body, so that the
- * clothes and the steps match from every side; no image file. Pure but for `walkerSheet`.
+ * The pixel-art people (#205): the pedestrian of the player and everybody else, seen from 8 sides, standing,
+ * walking, running and seated. Every picture is computed from one jointed body, so that the clothes and the
+ * steps match from every side; no image file. Pure: the sheets are made in `people.js`.
  */
-import { COLUMNS, FIRST, FRAMES, VIEWS } from './walkerMotion.js';
+import { VIEWS } from './walkerMotion.js';
 
-/** @typedef {import('./walkerMotion.js').Gait} Gait */
+/** @typedef {import('./walkerMotion.js').Gait | 'sit'} Pose */
+/** @typedef {{pack?: boolean, longHair?: boolean}} Outfit what changes the outline of a person */
 /** @typedef {[number, number, number]} Vector forward, left, up, in pixels of the sprite */
 /** @typedef {{skin: string, hair: string, top: string, legs: string}} Clothes CSS colours "#rrggbb" */
 /** @typedef {keyof Clothes | 'pack' | 'shoes' | 'eyes'} Paint */
@@ -36,48 +37,66 @@ const SHADES = [0.72, 1, 1.18];
 /** Colours the clothes do not choose. */
 const FIXED = { pack: '#d8892b', shoes: '#e8e4da', eyes: '#1c1820' };
 
-/**
- * What tells the gaits apart: angles in rad, `lean` forward, `bend` of the knee standing and `lift` in the
- * swing, `flight` px off the ground between two steps, `sway` px over the foot that carries the body and
- * `twist` px of each shoulder against its leg.
- */
-const GAITS = {
-  idle: { stride: 0, bend: 0.04, lift: 0, arms: 0, elbow: 0.15, lean: 0, flight: 0, sway: 0, twist: 0 },
+/** Standing still; the other poses change some of these. */
+const STANDING = {
+  /** angle of the thighs and of the arms forward (rad) */
+  raise: 0,
+  reach: 0,
+  /** swing of the legs and of the arms (rad) */
+  stride: 0,
+  arms: 0,
+  /** bend of the knees, more of it while the foot comes forward, and bend of the elbows (rad) */
+  bend: 0.04,
+  lift: 0,
+  elbow: 0.15,
+  /** the trunk forward (rad) */
+  lean: 0,
+  /** off the ground between two steps (px) */
+  flight: 0,
+  /** over the foot that carries the body, and each shoulder against its leg (px) */
+  sway: 0,
+  twist: 0,
+};
+/** @type {Record<Pose, typeof STANDING>} */
+const POSES = {
+  idle: STANDING,
   walk: {
+    ...STANDING,
     stride: 0.44,
+    arms: 0.5,
     bend: 0.1,
     lift: 0.85,
-    arms: 0.5,
     elbow: 0.3,
     lean: 0.04,
-    flight: 0,
     sway: 0.9,
     twist: 1.2,
   },
   run: {
+    ...STANDING,
     stride: 0.72,
+    arms: 0.85,
     bend: 0.3,
     lift: 1.45,
-    arms: 0.85,
     elbow: 1.45,
     lean: 0.2,
     flight: 2,
     sway: 0.9,
     twist: 1.6,
   },
+  sit: { ...STANDING, raise: 0.72, reach: 0.5, bend: 1.45, elbow: 0.7 },
 };
 
 /** From `joint`, `length` px along a limb hanging down, swung forward by `angle`. @param {Vector} joint @param {number} length @param {number} angle @returns {Vector} */
 const hang = ([x, y, z], length, angle) => [x + Math.sin(angle) * length, y, z - Math.cos(angle) * length];
 
 /**
- * The body at `phase` (0 to 1) of a gait, facing forward, its lowest foot on the ground.
- * @param {Gait} gait @param {number} phase @returns {Limb[]}
+ * The body at `phase` (0 to 1) of a pose, facing forward, its lowest foot on the ground.
+ * @param {Pose} pose @param {number} phase @param {Outfit} [outfit] @returns {Limb[]}
  */
-export function body(gait, phase) {
-  const g = GAITS[gait];
+export function body(pose, phase, outfit = {}) {
+  const g = POSES[pose];
   const turn = phase * 2 * Math.PI;
-  const breath = gait === 'idle' ? Math.sin(turn) * 0.5 : 0;
+  const breath = pose === 'idle' ? Math.sin(turn) * 0.5 : 0;
   /** A point of the trunk, `x` px forward and `z` px above the hips. @param {number} x @param {number} y @param {number} z @returns {Vector} */
   const trunk = (x, y, z) => [
     x * Math.cos(g.lean) + z * Math.sin(g.lean),
@@ -91,7 +110,7 @@ export function body(gait, phase) {
     const swing = side * Math.sin(turn);
     // the knee bends while the foot comes forward
     const forward = Math.max(0, side * Math.cos(turn));
-    const thigh = g.stride * swing + g.bend / 2;
+    const thigh = g.raise + g.stride * swing + g.bend / 2;
     const shin = thigh - g.bend - g.lift * forward;
     const hip = trunk(0, side * 2.7, 0);
     const knee = hang(hip, BONES.thigh, thigh);
@@ -105,7 +124,7 @@ export function body(gait, phase) {
       { from: hang(heel, 0.6, foot), to: hang(toe, 0.4, foot), radius: 2.1, paint: 'shoes' },
     );
     // each arm goes with the opposite leg
-    const upper = -g.arms * swing + g.lean / 2;
+    const upper = g.reach - g.arms * swing + g.lean / 2;
     const shoulder = trunk(-g.twist * swing, side * 6, chest - 0.5);
     const elbow = hang(shoulder, BONES.upperArm, upper);
     const hand = hang(elbow, BONES.forearm, upper + g.elbow);
@@ -113,14 +132,27 @@ export function body(gait, phase) {
       { from: shoulder, to: elbow, radius: 1.9, paint: 'top' },
       { from: elbow, to: hand, radius: 1.6, paint: 'top' },
       { from: hand, to: hand, radius: 1.8, paint: 'skin' },
-      { from: trunk(0, side * 2.2, 2.5), to: trunk(0, side * 3, chest - 2), radius: 3.1, paint: torso },
       {
+        from: trunk(0, side * 2.2, 2.5),
+        to: trunk(0, side * 3, chest - 2),
+        radius: 3.1,
+        paint: outfit.pack ? torso : 'top',
+      },
+    );
+    if (outfit.pack)
+      limbs.push({
         from: trunk(-5, side * 1.8, 5),
         to: trunk(-4.6, side * 1.8, chest - 1.5),
         radius: 2.5,
         paint: 'pack',
-      },
-    );
+      });
+    if (outfit.longHair)
+      limbs.push({
+        from: trunk(-2.4, side * 2.4, chest + 6),
+        to: trunk(-2.8, side * 2.8, chest + 0.5),
+        radius: 2.3,
+        paint: 'hair',
+      });
   }
   limbs.push(
     { from: trunk(0, -2.2, 0.8), to: trunk(0, 2.2, 0.8), radius: 3, paint: 'legs' },
@@ -148,16 +180,17 @@ function head([x, y, z]) {
   return x > 2.5 && z > -1 && z < 0.9 && Math.abs(y) > 1 && Math.abs(y) < 2.2 ? 'eyes' : 'skin';
 }
 
-/** @param {string} css "#rrggbb" @param {number} shade @returns {number[]} */
-function shaded(css, shade) {
-  return [1, 3, 5].map((k) => Math.min(255, Math.round(parseInt(css.slice(k, k + 2), 16) * shade)));
-}
+/** Every paint, by its number in a shape. @type {Paint[]} */
+const PAINTS = ['skin', 'hair', 'top', 'legs', 'pack', 'shoes', 'eyes'];
+/** Tones of a paint in a shape: the shades, then the dark line. */
+const TONES = [...SHADES, STYLE.line];
 
 /**
- * One picture of the sheet, RGBA from its top left corner.
- * @param {Gait} gait @param {number} phase 0 to 1 @param {number} view 0 to VIEWS - 1 @param {Clothes} clothes
+ * The shape of a person, to be coloured by `paintShape`: for each pixel from the top left corner 0 when empty,
+ * else 1 + its paint times the number of tones + its tone. One shape serves everybody of the same outfit.
+ * @param {Pose} pose @param {number} phase 0 to 1 @param {number} view 0 to VIEWS - 1 @param {Outfit} [outfit]
  */
-export function drawWalker(gait, phase, view, clothes) {
+export function drawShape(pose, phase, view, outfit = {}) {
   const { width, height } = PICTURE;
   const turn = (view * 2 * Math.PI) / VIEWS;
   const c = Math.cos(turn),
@@ -175,14 +208,10 @@ export function drawWalker(gait, phase, view, clothes) {
     return [-right * s + away * c, -right * c - away * s, up * ct - depth * st];
   };
   const depths = new Float32Array(width * height).fill(Infinity);
-  /** @type {(number[] | null)[]} colour and its dark line, by pixel */
-  const colours = new Array(width * height).fill(null);
-  /** @type {(string | null)[]} */
-  const paints = new Array(width * height).fill(null);
-  const palette = { ...FIXED, ...clothes };
+  const shape = new Uint8Array(width * height);
   // the foot behind, seen from above, must not go under the ground
   const bottom = height - 2;
-  for (const { from, to, radius, paint } of body(gait, phase)) {
+  for (const { from, to, radius, paint } of body(pose, phase, outfit)) {
     const a = project(from),
       b = project(to);
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -208,23 +237,21 @@ export function drawWalker(gait, phase, view, clothes) {
         depths[k] = depth;
         const light = (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / radius;
         const name = typeof paint === 'string' ? paint : paint(toBody(nx, ny, nz));
-        paints[k] = name;
-        colours[k] = shaded(palette[name], SHADES[light < -0.1 ? 0 : light < 0.75 ? 1 : 2]);
+        const tone = light < -0.1 ? 0 : light < 0.75 ? 1 : 2;
+        shape[k] = 1 + PAINTS.indexOf(name) * TONES.length + tone;
       }
   }
-  return outlined(depths, colours, paints, palette);
+  return outlined(shape, depths);
 }
 
 /**
- * The picture with a dark line round the person and where a limb passes in front of another.
- * @param {Float32Array} depths @param {(number[] | null)[]} colours @param {(string | null)[]} paints
- * @param {Record<string, string>} palette
+ * The shape with a dark line round the person and where a limb passes in front of another.
+ * @param {Uint8Array} shape @param {Float32Array} depths
  */
-function outlined(depths, colours, paints, palette) {
-  const { width, height } = PICTURE;
-  const pixels = new Uint8ClampedArray(width * height * 4);
-  colours.forEach((colour, k) => {
-    if (!colour) return;
+function outlined(shape, depths) {
+  const { width } = PICTURE;
+  return shape.map((code, k) => {
+    if (!code) return 0;
     const x = k % width;
     const neighbours = [
       x > 0 ? depths[k - 1] : Infinity,
@@ -233,27 +260,35 @@ function outlined(depths, colours, paints, palette) {
       k + width < depths.length ? depths[k + width] : Infinity,
     ];
     const edge = neighbours.some((depth) => depth - depths[k] > STYLE.gap);
-    const shown = edge ? shaded(palette[/** @type {string} */ (paints[k])], STYLE.line) : colour;
-    pixels.set([...shown, 255], k * 4);
+    if (!edge) return code;
+    // an eye on the edge of the face would be a black hole in its outline
+    const paint = Math.floor((code - 1) / TONES.length);
+    const line = PAINTS[paint] === 'eyes' ? PAINTS.indexOf('skin') : paint;
+    return (line + 1) * TONES.length;
   });
-  return pixels;
 }
 
 /**
- * The sprite sheet, a row per view and the pictures of the gaits side by side (`WalkerMotion.picture`).
+ * The colours of a shape for someone's clothes: RGB of each code, three numbers per code.
  * @param {Clothes} clothes
  */
-export function walkerSheet(clothes) {
-  const { width, height } = PICTURE;
-  const sheet = document.createElement('canvas');
-  sheet.width = width * COLUMNS;
-  sheet.height = height * VIEWS;
-  const g = /** @type {CanvasRenderingContext2D} */ (sheet.getContext('2d'));
-  for (let view = 0; view < VIEWS; view++)
-    for (const gait of /** @type {Gait[]} */ (Object.keys(FRAMES)))
-      for (let k = 0; k < FRAMES[gait]; k++) {
-        const pixels = drawWalker(gait, k / FRAMES[gait], view, clothes);
-        g.putImageData(new ImageData(pixels, width, height), (FIRST[gait] + k) * width, view * height);
-      }
-  return sheet;
+export function paletteOf(clothes) {
+  const colours = { ...FIXED, ...clothes };
+  const shades = PAINTS.flatMap((paint) =>
+    TONES.flatMap((tone) =>
+      [1, 3, 5].map((k) => Math.min(255, Math.round(parseInt(colours[paint].slice(k, k + 2), 16) * tone))),
+    ),
+  );
+  return Uint8ClampedArray.from([0, 0, 0, ...shades]);
+}
+
+/** A shape in colours, RGBA. @param {Uint8Array} shape @param {Uint8ClampedArray} palette from `paletteOf` */
+export function paintShape(shape, palette) {
+  const pixels = new Uint8ClampedArray(shape.length * 4);
+  shape.forEach((code, k) => {
+    if (!code) return;
+    for (let c = 0; c < 3; c++) pixels[k * 4 + c] = palette[code * 3 + c];
+    pixels[k * 4 + 3] = 255;
+  });
+  return pixels;
 }

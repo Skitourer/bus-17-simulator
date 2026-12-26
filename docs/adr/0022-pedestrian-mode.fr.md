@@ -48,6 +48,10 @@ derniers commentaires de #205.
   seul corps articulé (`src/hd2d/walkerSprite.js`), donc sans fichier image ni licence ;
   `src/hd2d/walkerMotion.js` (pur) choisit l'image. Seul le dessin se tourne vers le sens de la marche : le cap
   reste celui de la vue.
+- Tous les autres ont le même style (propriétaire, 2026-12-27) : passants, voyageurs aux arrêts et à bord,
+  conducteurs, en marche, debout ou assis. Ils partagent une seule planche (`src/hd2d/people.js`) : une silhouette
+  est calculée une fois par tenue, puis coloriée pour chaque allure. Chaque véhicule ou rue dessine ses personnes
+  en un seul appel, et la carte graphique choisit le côté à montrer, donc les rétroviseurs montrent le bon.
 - Valeurs dans `game.json` (`walk`), chacune ajoutée par la pull request qui s'en sert la première.
 
 ## Conséquences

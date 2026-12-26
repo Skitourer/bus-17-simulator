@@ -9378,6 +9378,20 @@
       "max": 15,
       "doc": "How far people walk away from the bus after getting off."
     },
+    "waitGlance": {
+      "value": 0.9,
+      "unit": "rad",
+      "min": 0,
+      "max": 3.1,
+      "doc": "People waiting at a stop face the road, each turned aside by up to this much."
+    },
+    "lap": {
+      "value": 0.25,
+      "unit": "m",
+      "min": 0,
+      "max": 0.6,
+      "doc": "Seen from the front, a seated person is drawn this far ahead of its place, so that its legs come before its seat."
+    },
     "waitSpread": {
       "value": 2.6,
       "unit": "m",
@@ -10324,12 +10338,12 @@
         "max": 10,
         "doc": "A passenger getting on or off waits this long behind the player before squeezing past. (#205)"
       },
-      "seatedDrop": {
-        "value": 0.4,
+      "seatedRise": {
+        "value": 0.15,
         "unit": "m",
         "min": 0,
-        "max": 0.8,
-        "doc": "How much lower than standing a seated passenger is. (#205)"
+        "max": 0.5,
+        "doc": "How far above the floor the feet of a seated passenger are drawn, so that it sits on its seat and not in it. (#205)"
       },
       "driverLook": {
         "value": 1,

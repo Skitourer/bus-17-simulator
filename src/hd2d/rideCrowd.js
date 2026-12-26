@@ -16,7 +16,9 @@ import { clearPlaces } from './ridePlan.js';
 /**
  * A passenger on board. `way` holds the points left to walk, empty once at its place; `leaving` ends the way
  * outside a door; `wait` is the time before it sets off (s).
- * @typedef {{look: number, place: Place, u: number, r: number, way: Spot[], leaving: boolean, wait: number}} Rider
+ * `h` is the way it walks on the plan (rad, 0 forward, counter-clockwise), `walked` how far (m), `moving` now.
+ * @typedef {{look: number, place: Place, u: number, r: number, way: Spot[], leaving: boolean, wait: number,
+ * h: number, walked: number, moving: boolean}} Rider
  */
 
 /**
@@ -67,7 +69,18 @@ export class RideCrowd {
     const place = this.freePlace(player);
     if (!place) return null;
     const look = Math.floor(this.next() * this.people.looks);
-    const rider = { look, place, u: place.u, r: place.r, way: [], leaving: false, wait: 0 };
+    const rider = {
+      look,
+      place,
+      u: place.u,
+      r: place.r,
+      way: [],
+      leaving: false,
+      wait: 0,
+      h: 0,
+      walked: 0,
+      moving: false,
+    };
     this.riders.push(rider);
     return rider;
   }
@@ -148,6 +161,7 @@ export class RideCrowd {
 
   /** @param {Rider} rider @param {number} dt @param {Spot | null} player */
   walk(rider, dt, player) {
+    rider.moving = false;
     if (!rider.way.length) return;
     if (rider.wait > 0) {
       rider.wait -= dt;
@@ -162,6 +176,9 @@ export class RideCrowd {
     const settling = rider.way.length === 1 && !rider.leaving && !rider.place.seated;
     if (settling && this.near(rider.place, player)) return;
     if (this.near(at, player) && this.closer(at, rider, player) && this.held(rider, dt)) return;
+    rider.moving = left > 0;
+    if (rider.moving) rider.h = Math.atan2(rider.r - at.r, at.u - rider.u);
+    rider.walked += left * f;
     rider.u = at.u;
     rider.r = at.r;
     if (f === 1) rider.way.shift();

@@ -42,6 +42,10 @@ of the timetable, ask for the stop and get off. The game only knows players that
   2026-12-21): 8 views, at rest, walking and running. The sheet is computed at the start from one jointed body
   (`src/hd2d/walkerSprite.js`), so no image file nor licence; `src/hd2d/walkerMotion.js` (pure) chooses the
   picture. Only the drawing turns to the way it walks: the heading stays that of the view.
+- Everybody else has the same style (owner, 2026-12-27): people in the streets and at the stops, passengers and
+  drivers, walking, standing or seated. All of them share one sheet (`src/hd2d/people.js`): a shape is computed
+  once per outfit, then coloured for each look. Each vehicle or street draws its people in one call, and the
+  graphics card picks the side to show, so the mirrors show the right one.
 - Values in `game.json` (`walk`), each added by the pull request that first uses it.
 
 ## Consequences

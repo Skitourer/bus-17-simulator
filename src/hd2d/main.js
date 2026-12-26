@@ -76,11 +76,8 @@ import { TramSignalLook } from './tramSignals3d.js';
 import { addBufferStops } from './bufferStops3d.js';
 import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
-import { peopleAtlas } from './crowd.js';
-import { BillboardPool } from './instances.js';
-import { personClothes } from './sprites.js';
-import { BODY, PICTURE, walkerSheet } from './walkerSprite.js';
-import { COLUMNS, VIEWS, WalkerMotion } from './walkerMotion.js';
+import { PeoplePool, peopleSheet, personCell, walkerSheet } from './people.js';
+import { WalkerMotion } from './walkerMotion.js';
 import {
   SegmentGrid,
   TileKerbs,
@@ -590,9 +587,9 @@ let runHeld = false;
 let padRun = false;
 /** game time of the last warning of the pedestrian pushed by a vehicle (s) */
 let pushedAt = -Infinity;
-/** @type {BillboardPool} */
+/** @type {PeoplePool} */
 let walkerSprites;
-/** the animated sprite of the pedestrian of the player, none when driving (#205) @type {BillboardPool | null} */
+/** the animated sprite of the pedestrian of the player, none when driving (#205) @type {PeoplePool | null} */
 let ownSprite = null;
 /** how the pedestrian of the player moves its body */
 const walkerMotion = new WalkerMotion(S.walk);
@@ -1211,11 +1208,11 @@ async function load() {
       S.pedestrians,
     );
   walkers = new Pedestrians(walkways, S.pedestrians, S.passengers.looks, Math.random);
-  walkerSprites = new BillboardPool(peopleAtlas(S.passengers.looks), S.passengers.looks, S.budget.capacity);
+  const { looks, height } = S.passengers;
+  walkerSprites = new PeoplePool(peopleSheet(looks), S.budget.capacity, height);
   scene.add(walkerSprites.mesh);
   if (walker) {
-    const clothes = personClothes((S.walk.look % S.passengers.looks) + 1);
-    ownSprite = new BillboardPool(walkerSheet(clothes), COLUMNS, 1, VIEWS);
+    ownSprite = new PeoplePool(walkerSheet(S.walk.look % looks), 1, height);
     scene.add(ownSprite.mesh);
   }
   trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators);
@@ -1685,6 +1682,7 @@ function startService(one, k) {
     seed,
     S.passengers,
     S.budget,
+    S.walk.sprite.walkCycle,
     one.bus.interior,
   );
   if (debugStart && debug && P.stress > 0)
@@ -2080,25 +2078,19 @@ function drawWalkers(x, y) {
     .filter((item) => item.d <= S.pedestrians.drawDistance)
     .sort((a, b) => a.d - b.d)
     .slice(0, walkerSprites.capacity);
-  const h = S.passengers.height;
-  near.forEach(({ q }, i) =>
-    walkerSprites.set(i, q.x, q.y, hf.surface(q.x, q.y, hf.h(q.x, q.y)), h * 0.5, h, q.look),
-  );
+  near.forEach(({ q }, i) => {
+    const cell = personCell(q.look, q.moving ? 'walk' : 'stand', q.walked / S.walk.sprite.walkCycle);
+    walkerSprites.set(i, q.x, q.y, hf.surface(q.x, q.y, hf.h(q.x, q.y)), q.h, cell);
+  });
   walkerSprites.show(near.length);
-  drawOwnWalker(x, y);
+  drawOwnWalker();
 }
 
-/**
- * The pedestrian of the player (#205), seen from the side the camera is on; not drawn while it rides a vehicle
- * or when the player looks through its eyes.
- * @param {number} x @param {number} y camera (m)
- */
-function drawOwnWalker(x, y) {
+/** The pedestrian of the player (#205), not drawn while it rides a vehicle or when the player looks through its eyes. */
+function drawOwnWalker() {
   const walk = walker?.walk;
   if (!ownSprite || !walk) return;
-  const pixel = S.passengers.height / BODY;
-  const picture = walkerMotion.picture(Math.atan2(walk.y - y, walk.x - x));
-  ownSprite.set(0, walk.x, walk.y, walk.z, PICTURE.width * pixel, PICTURE.height * pixel, picture);
+  ownSprite.set(0, walk.x, walk.y, walk.z, walkerMotion.facing, { column: walkerMotion.picture, row: 0 });
   ownSprite.show(aboard() || eyeLevel ? 0 : 1);
 }
 
@@ -3441,6 +3433,7 @@ function renderView(dt, rect) {
   sun.target.position.set(c.x, z, -c.y);
   sun.position.copy(tmpV.copy(sunDir).multiplyScalar(400).add(sun.target.position));
   scene.updateMatrixWorld();
+  if (inside) player.crowd.drawRiders();
   // the glass as dark as the falling rain or snow around it
   const night = daylight?.night ?? 0;
   // a pedestrian has no windscreen (#205)
