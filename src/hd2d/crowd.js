@@ -6,8 +6,7 @@
  * instanced call, the nearest ones only (#47).
  */
 import * as THREE from 'three';
-import { person } from './sprites.js';
-import { BillboardPool } from './instances.js';
+import { PeoplePool, peopleSheet, personCell } from './people.js';
 import { nearestWithin } from './budget.js';
 import { INTERIOR_LAYER } from './interior.js';
 import { random, waitingPlaces } from './stops.js';
@@ -18,24 +17,11 @@ import { tramSeats } from './seatOrder.js';
 /** @typedef {import('./ground.js').Ground} Ground */
 /** @typedef {import('./stops.js').WaitAnchor} WaitAnchor */
 
-/** @typedef {{x: number, y: number, z: number, look: number}} Person a person standing in the street (m) */
-/** @typedef {{who: Person, from: Person, to: {x: number, y: number}, t: number, duration: number, then: 'hide' | 'stay'}} Walker */
-
-/** Size of a person sprite (sprites.js `person`), in pixels. */
-const SPRITE = { width: 12, height: 24 };
-
 /**
- * The people sprites side by side, one per look.
- * @param {number} looks
+ * @typedef {{x: number, y: number, z: number, h: number, look: number, walked: number, moving: boolean}} Person a
+ * person in the street (m), the way it faces (rad) and how far it has walked (m)
  */
-export function peopleAtlas(looks) {
-  const atlas = document.createElement('canvas');
-  atlas.width = SPRITE.width * looks;
-  atlas.height = SPRITE.height;
-  const g = /** @type {CanvasRenderingContext2D} */ (atlas.getContext('2d'));
-  for (let k = 0; k < looks; k++) g.drawImage(person(k + 1), k * SPRITE.width, 0);
-  return atlas;
-}
+/** @typedef {{who: Person, from: Person, to: {x: number, y: number}, t: number, duration: number, then: 'hide' | 'stay'}} Walker */
 
 export class Crowd {
   /**
@@ -45,15 +31,17 @@ export class Crowd {
    * @param {number[]} waiting people waiting at each stop
    * @param {{along: number, front: number, back: number, gap: number}} room how the people spread (m)
    * @param {number} seed same people at the same places for a service
-   * @param {PassengerSettings} params @param {BudgetSettings} budget
+   * @param {PassengerSettings} params @param {BudgetSettings} budget @param {number} cycle ground covered by
+   * two steps (m)
    * @param {THREE.Group} interior bus interior, with `userData.seats`; or tram interior, with the seats of
    * each module (`userData.roomSeats`), its standing places (`userData.roomStanding`) and the room group of each module (`userData.seatRooms`, #278)
    */
-  constructor(scene, ground, stops, waiting, room, seed, params, budget, interior) {
+  constructor(scene, ground, stops, waiting, room, seed, params, budget, cycle, interior) {
     this.ground = ground;
     this.p = params;
     this.budget = budget;
-    this.pool = new BillboardPool(peopleAtlas(params.looks), params.looks, budget.capacity);
+    this.cycle = cycle;
+    this.pool = new PeoplePool(peopleSheet(params.looks), budget.capacity, params.height);
     scene.add(this.pool.mesh);
     this.count = 0;
     /** people who walked to a door so far: each next one takes the next door */
@@ -61,13 +49,12 @@ export class Crowd {
     const next = random(seed);
     /** @type {Person[][]} people waiting, by stop */
     this.waiting = stops.map((anchors, i) =>
-      waitingPlaces(anchors, waiting[i], room, next).map(({ x, y }) => this.add(x, y)),
+      waitingPlaces(anchors, waiting[i], room, next).map(({ x, y, h }) => this.add(x, y, h + this.glance())),
     );
     /** @type {Person[]} people who got off, standing where they stopped */
     this.standing = [];
     /** @type {Walker[]} */
     this.walkers = [];
-    /** @type {THREE.Sprite[]} */
     /** @type {THREE.Group[] | undefined} */
     const rooms = interior.userData.seatRooms;
     // a tram fills its seats in a seeded random order over every module (#278); a bus keeps its own order
@@ -78,27 +65,29 @@ export class Crowd {
           seat,
           standing: false,
         }));
-    this.seated = seats.map(({ room, seat: [x, y, z], standing }, k) => {
-      const map = new THREE.CanvasTexture(person((k % params.looks) + 1));
-      map.magFilter = THREE.NearestFilter;
-      map.minFilter = THREE.NearestFilter;
-      map.colorSpace = THREE.SRGBColorSpace;
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, alphaTest: 0.5 }));
-      sprite.center.set(0.5, 0); // anchor at the feet
-      // a seated person shows from the seat up, about 80 % of a standing one
-      const height = standing ? params.height : params.height * 0.8;
-      sprite.scale.set(height * 0.5, height, 1);
-      sprite.position.set(x, y, z);
-      sprite.visible = false;
-      sprite.layers.enable(INTERIOR_LAYER);
-      (rooms ? rooms[room] : interior).add(sprite);
-      return sprite;
-    });
+    this.seated = seats.map(({ room, seat, standing }) => ({
+      body: rooms ? rooms[room] : interior,
+      seat,
+      standing,
+    }));
+    this.onBoard = 0;
+    this.interior = interior;
+    this.riders = new PeoplePool(this.pool.sheet, Math.max(1, this.seated.length), params.height);
+    // the room keeps its light on the people, day and night
+    this.riders.lightWith(new THREE.Color(1, 1, 1));
+    this.riders.mesh.layers.enable(INTERIOR_LAYER);
+    interior.add(this.riders.mesh);
   }
 
-  /** A new person standing at (x, y). @param {number} x @param {number} y @returns {Person} */
-  add(x, y) {
-    return { x, y, z: this.ground.h(x, y), look: this.count++ % this.p.looks };
+  /** A new person standing at (x, y), facing `h`. @param {number} x @param {number} y @param {number} h @returns {Person} */
+  add(x, y, h) {
+    const look = this.count++ % this.p.looks;
+    return { x, y, z: this.ground.h(x, y), h, look, walked: 0, moving: false };
+  }
+
+  /** How far the next person waiting looks aside from the road (rad): not everybody the same way. */
+  glance() {
+    return (((this.count * 0.618034) % 1) - 0.5) * 2 * this.p.waitGlance;
   }
 
   /**
@@ -130,7 +119,7 @@ export class Crowd {
   alight(doors, heading) {
     if (doors.length === 0) return;
     const door = doors[this.moves++ % doors.length];
-    const who = this.add(door.x, door.y);
+    const who = this.add(door.x, door.y, heading - Math.PI / 2);
     const away = this.p.walkAway,
       along = ((this.count % 5) - 2) * 0.8;
     // to the right of the bus (the kerb side), a little along it so that people do not stack up
@@ -144,12 +133,15 @@ export class Crowd {
    */
   walk(who, to, then) {
     const from = { ...who };
-    const duration = Math.max(0.2, Math.hypot(to.x - from.x, to.y - from.y) / this.p.walkSpeed);
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const duration = Math.max(0.2, length / this.p.walkSpeed);
+    who.h = Math.atan2(to.y - from.y, to.x - from.x);
+    who.moving = true;
     this.walkers.push({ who, from, to, t: 0, duration, then });
   }
 
   /**
-   * Move the walkers and seat the people on board.
+   * Move the walkers and count the people on board.
    * @param {number} dt @param {number} onBoard
    */
   update(dt, onBoard) {
@@ -159,11 +151,13 @@ export class Crowd {
       w.who.x = w.from.x + (w.to.x - w.from.x) * f;
       w.who.y = w.from.y + (w.to.y - w.from.y) * f;
       w.who.z = this.ground.h(w.who.x, w.who.y);
+      w.who.walked = f * Math.hypot(w.to.x - w.from.x, w.to.y - w.from.y);
       if (w.t < w.duration) return true;
+      w.who.moving = false;
       if (w.then === 'stay') this.standing.push(w.who);
       return false;
     });
-    this.seated.forEach((sprite, k) => (sprite.visible = k < onBoard));
+    this.onBoard = onBoard;
   }
 
   /**
@@ -173,11 +167,28 @@ export class Crowd {
   draw(x, y) {
     const people = [...this.waiting.flat(), ...this.standing, ...this.walkers.map((w) => w.who)];
     const shown = nearestWithin(people, x, y, this.budget.spriteDistance, this.pool.capacity);
-    const h = this.p.height;
     shown.forEach((index, i) => {
       const who = people[index];
-      this.pool.set(i, who.x, who.y, who.z, h * 0.5, h, who.look);
+      const cell = personCell(who.look, who.moving ? 'walk' : 'stand', who.walked / this.cycle);
+      this.pool.set(i, who.x, who.y, who.z, who.h, cell);
     });
     this.pool.show(shown.length);
+  }
+
+  /** Put the people on board at their seats, once the vehicle and its modules are placed for the frame. */
+  drawRiders() {
+    if (!this.interior.visible) return;
+    const at = new THREE.Vector3();
+    const shown = this.seated.slice(0, this.onBoard);
+    shown.forEach(({ body, seat, standing }, i) => {
+      const [x, y, z] = seat;
+      body.localToWorld(at.set(x, y, z));
+      const forward = body.matrixWorld.elements;
+      const h = Math.atan2(-forward[2], forward[0]);
+      const look = i % this.p.looks;
+      if (standing) this.riders.set(i, at.x, -at.z, at.y, h + look, personCell(look, 'stand'));
+      else this.riders.set(i, at.x, -at.z, at.y, h, personCell(look, 'sit'), this.p.lap);
+    });
+    this.riders.show(shown.length);
   }
 }

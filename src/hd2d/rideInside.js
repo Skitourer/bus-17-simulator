@@ -5,9 +5,8 @@
  * carries it along; the drawing here puts the room and the people at the poses of the bodies.
  */
 import * as THREE from 'three';
-import { BillboardPool } from './instances.js';
 import { INTERIOR_LAYER } from './interior.js';
-import { peopleAtlas } from './crowd.js';
+import { PeoplePool, peopleSheet, personCell } from './people.js';
 import { RideCrowd, onBoardAfter } from './rideCrowd.js';
 import {
   busPlan,
@@ -88,11 +87,11 @@ class Room {
       return group;
     });
     this.materials = [...mats.values()];
-    const { looks } = S.passengers;
+    const { looks, height } = S.passengers;
     // everyone at a place, and as many again on their way out
-    this.people = new BillboardPool(peopleAtlas(looks), looks, 2 * plan.places.length + 1);
+    this.people = new PeoplePool(peopleSheet(looks), 2 * plan.places.length + 1, height);
     this.light = new THREE.Color(1, 1, 1);
-    /** @type {THREE.ShaderMaterial} */ (this.people.mesh.material).uniforms.light = { value: this.light };
+    this.people.lightWith(this.light);
     this.group.add(this.people.mesh);
     this.group.traverse((object) => object.layers.set(INTERIOR_LAYER));
     this.group.visible = false;
@@ -113,17 +112,27 @@ class Room {
    * @param {RideCrowd} crowd @param {readonly Frame[]} frames @param {Settings} S
    */
   drawPeople(crowd, frames, S) {
-    const height = S.passengers.height;
     let count = 0;
-    /** @param {import('./ridePlan.js').Spot} at @param {number} y @param {boolean} seated @param {number} look */
-    const draw = (at, y, seated, look) => {
-      // a seated person is a whole one, its legs down in the seat
-      const p = planPoint(this.plan, frames, at, y - (seated ? S.ride.inside.seatedDrop : 0));
-      this.people.set(count++, p.x, p.y, p.z, height / 2, height, look);
+    /**
+     * @param {import('./ridePlan.js').Spot} at @param {number} y @param {number} h heading on the plan (rad)
+     * @param {import('./people.js').Cell} cell @param {number} [lap]
+     */
+    const draw = (at, y, h, cell, lap) => {
+      const p = planPoint(this.plan, frames, at, y);
+      this.people.set(count++, p.x, p.y, p.z, p.h + h, cell, lap);
     };
     const { driver, floor } = this.plan;
-    draw(driver, driver.y, true, S.ride.inside.driverLook % S.passengers.looks);
-    for (const rider of crowd.visible()) draw(rider, floor, crowd.seated(rider), rider.look);
+    const { driverLook, seatedRise } = S.ride.inside;
+    const { lap, looks } = S.passengers;
+    draw(driver, driver.y, 0, personCell(driverLook % looks, 'sit'), lap);
+    for (const rider of crowd.visible()) {
+      const { look } = rider;
+      if (crowd.seated(rider)) draw(rider, floor + seatedRise, 0, personCell(look, 'sit'), lap);
+      else if (rider.moving)
+        draw(rider, floor, rider.h, personCell(look, 'walk', rider.walked / S.walk.sprite.walkCycle));
+      // standing people look here and there, always the same way for the same person
+      else draw(rider, floor, look, personCell(look, 'stand'));
+    }
     this.people.show(count);
   }
 

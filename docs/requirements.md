@@ -214,6 +214,8 @@ Chosen in the menu ("Conduire / À pied"), played alone. First version, a free w
 - The walker is an animated pixel-art sprite, drawn by code (`src/hd2d/walkerSprite.js`): seen from 8 sides
   according to the camera, it breathes at rest, walks and runs, its steps in pace with the ground
   (`walk.sprite`). Its body turns to the way it walks; at rest it keeps its place while the view turns around it.
+- Everybody else is drawn the same way (`src/hd2d/people.js`): people in the streets, at the stops and on board,
+  walking, standing or seated, drivers included. Only the player's pedestrian has a backpack.
 - The cars brake for it; a bus or a tram that drives onto it pushes it aside with a warning (no game over).
 - "Replace" (R) puts it back on the nearest free sidewalk.
 - At a bus pole or along a tram platform (`walk.stopReach`), a "Prochains passages" board lists the next

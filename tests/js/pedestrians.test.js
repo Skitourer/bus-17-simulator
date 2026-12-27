@@ -52,6 +52,9 @@ function walker(crowd, more) {
     t: 0,
     waited: 0,
     lastCrossing: NaN,
+    h: 0,
+    walked: 0,
+    moving: false,
     x: 0,
     y: 0,
     ...more,
@@ -351,5 +354,17 @@ describe('sidewalks behind parked cars (#80)', () => {
     expect(q.edge).toBe(1);
     expect(q.side).toBe(side);
     expect(q.y).toBeCloseTo(-4.6);
+  });
+
+  it('faces the way it goes, its legs in pace with the ground, and stands at the kerb', () => {
+    const crowd = new Pedestrians(new Walkways(streets(), SPEEDS), P, 4, seeded(3));
+    const q = walker(crowd, { s: 20, dir: -1, side: 1 });
+    crowd.follow(q, 0.1, free);
+    expect(q.moving).toBe(true);
+    expect(Math.abs(q.h)).toBeCloseTo(Math.PI);
+    expect(q.walked).toBeCloseTo(q.speed * 0.1);
+    q.state = 'wait';
+    crowd.follow(q, 0.1, { ...free, vehicleComing: () => true });
+    expect(q.moving).toBe(false);
   });
 });

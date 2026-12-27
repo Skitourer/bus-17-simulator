@@ -12,7 +12,7 @@ import * as THREE from 'three';
  * face the camera.
  */
 /** Light on every billboard (#55): white by day, dark at night; billboards have no normals to light. */
-const BILLBOARD_LIGHT = { value: new THREE.Color(1, 1, 1) };
+export const BILLBOARD_LIGHT = { value: new THREE.Color(1, 1, 1) };
 
 /**
  * Colour the billboards are multiplied by, sRGB 0..1.
@@ -26,10 +26,9 @@ export class BillboardPool {
   /**
    * @param {HTMLCanvasElement | THREE.Texture} atlas variants of equal width, side by side (a texture may be
    *   shared by several pools)
-   * @param {number} variants number of variants in a row of the atlas @param {number} capacity largest instance count
-   * @param {number} [rows] rows of variants, counted from the top left one
+   * @param {number} variants number of variants in the atlas @param {number} capacity largest instance count
    */
-  constructor(atlas, variants, capacity, rows = 1) {
+  constructor(atlas, variants, capacity) {
     const map = atlas instanceof THREE.Texture ? atlas : new THREE.CanvasTexture(atlas);
     map.magFilter = THREE.NearestFilter;
     map.minFilter = THREE.NearestFilter;
@@ -63,8 +62,7 @@ export class BillboardPool {
         varying vec2 vUv;
         #include <fog_pars_vertex>
         void main() {
-          float row = floor((variant + 0.5) / ${variants}.0);
-          vUv = vec2((uv.x + variant - row * ${variants}.0) / ${variants}.0, (uv.y + ${rows - 1}.0 - row) / ${rows}.0);
+          vUv = vec2((uv.x + variant) / ${variants}.0, uv.y);
           // cylindrical billboard: faces the camera, stays upright
           vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
           vec3 wp = offset + right * position.x * scale.x + vec3(0.0, position.y * scale.y, 0.0);

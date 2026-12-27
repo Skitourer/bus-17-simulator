@@ -217,6 +217,8 @@ Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, u
 - Le piéton est un sprite animé en pixel art, dessiné par le code (`src/hd2d/walkerSprite.js`) : vu de 8 côtés
   selon la caméra, il respire à l'arrêt, marche et court, ses pas au rythme du sol (`walk.sprite`). Son corps se
   tourne vers le sens de sa marche ; à l'arrêt, il reste en place pendant que la vue tourne autour de lui.
+- Tous les autres sont dessinés de la même façon (`src/hd2d/people.js`) : passants, voyageurs aux arrêts et à
+  bord, en marche, debout ou assis, conducteurs compris. Seul le piéton du joueur a un sac à dos.
 - Les voitures freinent pour lui ; un bus ou un tram qui roule sur lui le pousse de côté avec un
   avertissement (pas de fin de partie).
 - « Replacer » (R) le remet sur le trottoir libre le plus proche.

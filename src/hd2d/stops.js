@@ -109,16 +109,17 @@ export function drawService(count, seed, gameplay, passengers, tram = false, dem
  * @param {WaitAnchor[]} anchors @param {number} count people
  * @param {{along: number, front: number, back: number, gap: number}} room m
  * @param {() => number} next random generator
- * @returns {{x: number, y: number}[]}
+ * @returns {{x: number, y: number, h: number}[]} each facing the road, on the left of the heading of its anchor
  */
 export function waitingPlaces(anchors, count, room, next) {
-  /** @type {{x: number, y: number}[]} */
+  /** @type {{x: number, y: number, h: number}[]} */
   const placed = [];
   if (anchors.length === 0) return placed;
   const first = Math.floor(next() * anchors.length);
   for (let k = 0; k < count; k++) {
     const anchor = anchors[(first + k) % anchors.length];
-    let best = { x: anchor.x, y: anchor.y },
+    const h = anchor.h + Math.PI / 2;
+    let best = { x: anchor.x, y: anchor.y, h },
       bestGap = -1;
     // a few tries for a free place; the most isolated one wins when the stop is crowded
     for (let attempt = 0; attempt < 8 && bestGap < room.gap; attempt++) {
@@ -129,7 +130,7 @@ export function waitingPlaces(anchors, count, room, next) {
         y = anchor.y + Math.sin(anchor.h) * along - Math.cos(anchor.h) * across;
       const gap = Math.min(Infinity, ...placed.map((q) => Math.hypot(q.x - x, q.y - y)));
       if (gap > bestGap) {
-        best = { x, y };
+        best = { x, y, h };
         bestGap = gap;
       }
     }

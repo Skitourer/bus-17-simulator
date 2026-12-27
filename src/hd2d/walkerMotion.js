@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * How the pedestrian of the player moves its body (#205, ADR 0022): which way it faces, its gait and the
- * step it is in, and the picture of its sprite to show. Same frame as `walk.js`: x east, y north, angles
+ * step it is in, and the picture of its sprite. Same frame as `walk.js`: x east, y north, angles
  * counter-clockwise from east. Pure.
  */
 
@@ -14,10 +14,7 @@ export const VIEWS = 8;
 /** Pictures of each gait, side by side in the sprite sheet. @type {Record<Gait, number>} */
 export const FRAMES = { idle: 2, walk: 8, run: 8 };
 
-/** Pictures in a row of the sprite sheet: the gaits one after the other. */
-export const COLUMNS = FRAMES.idle + FRAMES.walk + FRAMES.run;
-
-/** First picture of each gait in a row. @type {Record<Gait, number>} */
+/** First picture of each gait, one after the other. @type {Record<Gait, number>} */
 export const FIRST = { idle: 0, walk: FRAMES.idle, run: FRAMES.idle + FRAMES.walk };
 
 /** Angle brought back to [-π, π]. @param {number} a */
@@ -66,14 +63,9 @@ export class WalkerMotion {
     this.facing = wrap(this.facing + Math.max(-most, Math.min(most, gap)));
   }
 
-  /**
-   * The picture of the sprite sheet to show, counted row by row.
-   * @param {number} bearing direction from the camera to the walker (rad)
-   */
-  picture(bearing) {
-    const turns = Math.round((this.facing - bearing) / ((2 * Math.PI) / VIEWS));
-    const view = ((turns % VIEWS) + VIEWS) % VIEWS;
+  /** The picture of the sprite sheet to show, whatever the side it is seen from. */
+  get picture() {
     const count = FRAMES[this.gait];
-    return view * COLUMNS + FIRST[this.gait] + (Math.floor(this.phase * count) % count);
+    return FIRST[this.gait] + (Math.floor(this.phase * count) % count);
   }
 }

@@ -205,27 +205,3 @@ export function personClothes(seed) {
     legs: pick(PEOPLE.legs),
   };
 }
-
-/**
- * A standing person, 12 x 24 px (anchor bottom-centre), colours picked by `seed`.
- * @param {number} seed
- */
-export function person(seed) {
-  const [c, g] = cv(12, 24);
-  const { skin, hair, top, legs } = personClothes(seed);
-  g.fillStyle = hair;
-  g.fillRect(3, 0, 6, 3);
-  g.fillStyle = skin;
-  g.fillRect(3, 2, 6, 5);
-  g.fillStyle = top;
-  g.fillRect(2, 7, 8, 8);
-  g.fillStyle = skin;
-  g.fillRect(1, 9, 1, 5);
-  g.fillRect(10, 9, 1, 5);
-  g.fillStyle = legs;
-  g.fillRect(3, 15, 6, 7);
-  g.fillStyle = '#111111';
-  g.fillRect(3, 22, 2, 2);
-  g.fillRect(7, 22, 2, 2);
-  return c;
-}

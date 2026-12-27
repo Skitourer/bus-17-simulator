@@ -37,6 +37,8 @@ import { SegmentCells } from './segmentCells.js';
  * @property {number} waited time waiting at the kerb (s)
  * @property {number} lastCrossing distance of the last crossing passed on this walkway, NaN when none
  * @property {number} x @property {number} y
+ * @property {number} h way the person faces (rad, 0 = east) @property {number} walked ground covered (m)
+ * @property {boolean} moving whether it walked at the last step
  */
 
 /** Side of the cells that index the walkways (m). */
@@ -345,10 +347,24 @@ export class Pedestrians {
    */
   update(dt, centres, around) {
     this.time += dt;
-    for (const person of this.people) this.step(person, dt, around);
+    for (const person of this.people) this.follow(person, dt, around);
     this.people = this.people.filter((q) => nearestTo(centres, q.x, q.y) <= this.p.despawnRadius);
     this.spawn(centres, this.started ? this.p.spawnMinDistance : this.p.startMinDistance);
     this.started = true;
+  }
+
+  /**
+   * One step of a person and of its legs: it faces the way it goes.
+   * @param {Pedestrian} q @param {number} dt @param {Surroundings} around
+   */
+  follow(q, dt, around) {
+    const { x, y } = q;
+    this.step(q, dt, around);
+    const length = Math.hypot(q.x - x, q.y - y);
+    q.moving = length > 0;
+    if (!q.moving) return;
+    q.h = Math.atan2(q.y - y, q.x - x);
+    q.walked += length;
   }
 
   /**
@@ -505,6 +521,10 @@ export class Pedestrians {
         lastCrossing: NaN,
         x: 0,
         y: 0,
+        h: 0,
+        // people do not walk in step
+        walked: this.nextId * 0.37,
+        moving: false,
       };
       this.place(q);
       const d = nearestTo(centres, q.x, q.y);

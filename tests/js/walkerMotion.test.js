@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { COLUMNS, FIRST, FRAMES, VIEWS, WalkerMotion } from '../../src/hd2d/walkerMotion.js';
+import { FIRST, FRAMES, WalkerMotion } from '../../src/hd2d/walkerMotion.js';
 import { SETTINGS } from './fixtures.js';
 
 const P = SETTINGS.walk;
@@ -61,23 +61,16 @@ describe('facing', () => {
 });
 
 describe('picture', () => {
-  it.each([
-    ['from behind', 0, 0],
-    ['its left side to the camera when it goes right', Math.PI / 2, 6],
-    ['its right side when it goes left', -Math.PI / 2, 2],
-    ['its face when it comes', Math.PI, 4],
-  ])('shows it %s', (_, bearing, view) => {
-    expect(standing().picture(bearing)).toBe(view * COLUMNS);
-  });
-
-  it('stays in the pictures of the gait and of the sheet', () => {
+  it('stays in the pictures of the gait', () => {
     const motion = standing();
+    expect(motion.picture).toBe(FIRST.idle);
+    const seen = new Set();
     for (let k = 0; k < 200; k++) {
       motion.update({ vx: P.runSpeed, vy: 0 }, 0.017);
-      const picture = motion.picture(k);
-      expect(picture).toBeLessThan(COLUMNS * VIEWS);
-      expect(picture % COLUMNS).toBeGreaterThanOrEqual(FIRST.run);
-      expect(picture % COLUMNS).toBeLessThan(FIRST.run + FRAMES.run);
+      seen.add(motion.picture);
     }
+    expect([...seen].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: FRAMES.run }, (_, k) => FIRST.run + k),
+    );
   });
 });

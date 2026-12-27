@@ -97,4 +97,19 @@ describe('RideCrowd', () => {
     pass(crowd, 10, { u: 0, r: 0 }, true);
     expect(crowd.standing().length).toBe(1);
   });
+
+  it('walks facing its way, and stands still at its place', () => {
+    const crowd = new RideCrowd(bus, p, people, 3);
+    crowd.fill(20, null);
+    crowd.exchange(1, 0, 1, null);
+    const rider = /** @type {import('../../src/hd2d/rideCrowd.js').Rider} */ (
+      crowd.riders.find((q) => q.leaving)
+    );
+    const { u, r } = rider;
+    crowd.update(0.1, null, true);
+    expect(rider.moving).toBe(true);
+    expect(rider.walked).toBeCloseTo(people.walkSpeed * 0.1);
+    expect(Math.atan2(r - rider.r, rider.u - u)).toBeCloseTo(rider.h);
+    expect(crowd.riders.filter((q) => !q.leaving).some((q) => q.moving)).toBe(false);
+  });
 });
