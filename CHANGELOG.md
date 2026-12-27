@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.10.0...v0.11.0) (2026-12-27)
+
+
+### Features
+
+* everybody in the city walks, waits and sits like the pedestrian ([#433](https://github.com/Skitourer/bus-17-simulator/issues/433)) ([c3fb3b0](https://github.com/Skitourer/bus-17-simulator/commit/c3fb3b0948890dba8ae04d4de616a0c669abcd98))
+* the pedestrian walks and runs, seen from every side ([#431](https://github.com/Skitourer/bus-17-simulator/issues/431)) ([bdefd68](https://github.com/Skitourer/bus-17-simulator/commit/bdefd685d9d28a2e1697dc51301d9ba8d63680e9))
+
+
+### Documentation
+
+* **news:** what is new in 0.11.0 ([#434](https://github.com/Skitourer/bus-17-simulator/issues/434)) ([4ab07ec](https://github.com/Skitourer/bus-17-simulator/commit/4ab07ecd7610ac1499de8077ce30307febfd4864))
+
 ## [0.10.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.9.2...v0.10.0) (2026-12-25)
 
 
