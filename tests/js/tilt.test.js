@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyTilt, slopeAlong, trustedHeight } from '../../src/hd2d/tilt.js';
+import { bendRoll, bodyTilt, slopeAlong, trustedHeight } from '../../src/hd2d/tilt.js';
 
 const P = { tiltStep: 0.5, tiltGrade: 0.35 };
 const at = (/** @type {number} */ z, distance = 5) => ({ z, distance });
@@ -56,5 +56,15 @@ describe('slopeAlong', () => {
     // beyond a tunnel mouth, the sample ahead reads the hill 90 m above
     const mouth = (/** @type {number} */ x) => (x > 3 ? 190 : 100);
     expect(slopeAlong((x) => mouth(x), 0, 0, 0, 100, 6, P)).toBe(0);
+  });
+});
+
+describe('bendRoll', () => {
+  it('leans out of the bend in proportion to the sideways acceleration', () => {
+    // 10 m/s with wheels at atan(0.3), 6 m wheelbase: 5 m/s², half a degree each
+    const roll = bendRoll(10, Math.atan(0.3), 6, 0.5);
+    expect((roll * 180) / Math.PI).toBeCloseTo(2.5);
+    expect(bendRoll(10, -Math.atan(0.3), 6, 0.5)).toBeCloseTo(-roll);
+    expect(bendRoll(10, 0, 6, 0.5)).toBe(0);
   });
 });

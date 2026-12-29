@@ -89,6 +89,8 @@ export class Player {
     this.lever = 0;
     /** height of the vehicle on the drivable surface (decides between a bridge deck and the ground below) */
     this.busZ = 0;
+    /** lean of the body in the bend, left side up positive (rad) */
+    this.lean = 0;
     /** darkness of the tunnel the vehicle is in (#175): 0 in the open, 1 deep inside */
     this.tunnelDark = 0;
     this.doors = new Doors(S.gameplay);

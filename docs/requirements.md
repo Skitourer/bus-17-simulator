@@ -64,7 +64,7 @@ Pseudo-3D road made of **segments** (OutRun / "Javascript Racer" technique):
 | Draw distance       | 420 segments                                                                                                                                                               |                                             |
 | Field of view       | 100°                                                                                                                                                                       |                                             |
 | External camera     | height 2600 u (≈ 4.5 m), 3800 u (≈ 6.7 m) back from the front of the bus                                                                                                   |                                             |
-| Top speed           | 50 km/h                                                                                                                                                                    | Simulation value; the arcade may go faster. |
+| Top speed           | 70 km/h                                                                                                                                                                    | Simulation value; the arcade may go faster. |
 | Standard bus        | 12 m × 2.55 m × 3 m                                                                                                                                                        |                                             |
 | Car                 | 4.3 m × 1.8 m × 1.45 m                                                                                                                                                     |                                             |
 | Articulated bus     | ≈ 18 m                                                                                                                                                                     | TO DO                                       |
@@ -175,10 +175,10 @@ Structure of a theme (to be kept in the code):
 
 ### 4.5 Physics (prototype, indicative values)
 
-- Acceleration: 0 → 50 km/h in ≈ 7 s; braking ≈ 1.1 s from 50 km/h; coasting deceleration ≈ 6 s.
+- Acceleration: 0 → 50 km/h in ≈ 8 s; braking ≈ 1.1 s from 50 km/h; coasting deceleration ≈ 6 s.
 - Reverse limited to ≈ 8 km/h.
 - Off the road (|x| > 1.05 road width): strong deceleration above 12 km/h.
-- Centrifugal force in bends: the player must steer against it.
+- Bends: the wheels turn less as the speed grows, so that the sideways acceleration stays below 6 m/s²; the body leans outwards by 3° at most.
 - Collision with a vehicle ahead (same direction): slowdown + "Distance de sécurité !" message.
 - Collision with an oncoming vehicle: pushed back + "Accrochage !" message.
 
@@ -190,7 +190,7 @@ Structure of a theme (to be kept in the code):
 | ---------------- | --------------------------------------- | ------------------------------------ |
 | Goal             | Keep to the timetable, serve every stop | Best score before the timer runs out |
 | Time             | Real, network timetables                | Countdown with time bonuses          |
-| Top speed        | Realistic (50 km/h in town)             | Higher, with turbo                   |
+| Top speed        | Realistic (70 km/h, 50 in town)         | Higher, with turbo                   |
 | Bumps            | Penalty, incident report                | Slowdown, combo lost                 |
 | Passengers       | Comfort, complaints on harsh braking    | Bonuses, combos                      |
 | Length of a game | A full service (20 to 40 min)           | 3 to 5 min                           |

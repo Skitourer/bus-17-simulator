@@ -125,12 +125,11 @@
   },
   "drive": {
     "maxSpeed": {
-      "value": 50,
+      "value": 70,
       "unit": "km/h",
       "min": 10,
       "max": 90,
-      "doc": "Top speed going forward.",
-      "source": "French urban speed limit (Code de la route, art. R413-3)"
+      "doc": "Top speed going forward: above the 50 km/h of the town streets, for the faster roads of the routes (owner's request, 2026-12-29). The speed limits of the roads still apply (busLimits)."
     },
     "reverseMaxSpeed": {
       "value": 8,
@@ -204,12 +203,26 @@
       "doc": "Largest front wheel angle at low speed: with the 6 m wheelbase, the outer front corner sweeps a circle of about 10.8 m radius.",
       "source": "Turning circle of a 12 m city bus, about 21 to 22 m between walls (e.g. Mercedes-Benz Citaro data sheet)"
     },
-    "steerReductionAtMaxSpeed": {
-      "value": 0.6,
-      "unit": "ratio",
+    "maxLateralAcceleration": {
+      "value": 6,
+      "unit": "m/s²",
+      "min": 1,
+      "max": 15,
+      "doc": "Sideways acceleration never exceeded in a bend: the wheels turn less and less as the speed grows, so that v² / radius nears it without reaching it (tightest bend: about 16 m of radius at 30 km/h, 37 m at 50, 68 m at 70). Firmer than a real driver with passengers (1 to 2 m/s²) so that the bus stays easy to steer."
+    },
+    "bendLean": {
+      "value": 0.5,
+      "unit": "°/(m/s²)",
       "min": 0,
-      "max": 0.95,
-      "doc": "Share of the largest wheel angle removed at top speed (linear in speed)."
+      "max": 3,
+      "doc": "Lean of the bus body towards the outside of a bend, per m/s² of sideways acceleration: 3° at most with maxLateralAcceleration."
+    },
+    "bendLeanTime": {
+      "value": 0.4,
+      "unit": "s",
+      "min": 0.01,
+      "max": 3,
+      "doc": "Time constant of the lean of the body in the bends (bus and tram): the suspension leans and comes back progressively, however fast the wheels turn."
     },
     "steerRate": {
       "value": 1.3,
@@ -269,6 +282,20 @@
       "min": 1,
       "max": 20,
       "doc": "Cruising speed of the test pilot (?auto in the address), below the 50 km/h of the town streets."
+    },
+    "autopilotBendAcceleration": {
+      "value": 1.5,
+      "unit": "m/s²",
+      "min": 0.5,
+      "max": 10,
+      "doc": "The test pilot of a bus slows down before a bend, so that its sideways acceleration stays below this, well under drive.maxLateralAcceleration, to keep room to steer (3.9 m/s in a bend of 10 m of radius): it then follows the hairpins of line 63 as closely as before."
+    },
+    "autopilotBendReach": {
+      "value": 20,
+      "unit": "m",
+      "min": 0,
+      "max": 100,
+      "doc": "How far ahead the test pilot of a bus looks for bends: beyond its braking distance from autopilotSpeed."
     }
   },
   "patrol": {
@@ -12252,6 +12279,13 @@
       "max": 90,
       "doc": "Top speed of the tram.",
       "source": "Alstom Citadis 402 of Grenoble: 70 km/h in service"
+    },
+    "bendLean": {
+      "value": 0.69,
+      "unit": "°/(m/s²)",
+      "min": 0,
+      "max": 3,
+      "doc": "Lean of the tram body towards the outside of a bend, per m/s² of sideways acceleration."
     },
     "reverseMaxSpeed": {
       "value": 6,
