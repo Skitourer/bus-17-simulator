@@ -66,6 +66,16 @@ export class Drive {
     return brakingStart + (braking - brakingStart) * ramp;
   }
 
+  /**
+   * Largest front wheel angle at the current speed (rad): the sideways acceleration v² · tan(angle) /
+   * wheelbase stays below `maxLateralAcceleration`, whatever the top speed (the debug turbo raises it).
+   */
+  steerLimit() {
+    const { maxSteer, maxLateralAcceleration } = this.p;
+    const reach = this.bus.wheelbase * maxLateralAcceleration;
+    return Math.atan(1 / (1 / Math.tan(maxSteer) + (this.v * this.v) / reach));
+  }
+
   /** point of the bus `f` m ahead of the rear axle and `r` m to the right @param {number} f */
   point(f, r = 0) {
     const c = Math.cos(this.h),
@@ -134,10 +144,12 @@ export class Drive {
     this.accelerate(inp, dt, hf);
 
     // steering wheel: held to steer, it comes back to the centre by itself; less steering at high speed
-    const lim = p.maxSteer * (1 - p.steerReductionAtMaxSpeed * Math.min(1, Math.abs(this.v) / this.maxSpeed));
+    const lim = this.steerLimit();
     const target = (Number(inp.left) - Number(inp.right)) * lim;
     const rate = target === 0 ? p.steerReturnRate : p.steerRate;
     this.delta += Math.max(-rate * dt, Math.min(rate * dt, target - this.delta));
+    // speeding up in a bend opens it: the limit shrinks under a wheel already turned
+    this.delta = Math.max(-lim, Math.min(lim, this.delta));
 
     const px = this.x,
       py = this.y,

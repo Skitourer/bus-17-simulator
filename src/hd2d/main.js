@@ -59,7 +59,7 @@ import { OtherBuses } from './otherBuses.js';
 import { RoadNetwork, Traffic, nearestTo } from './traffic.js';
 import { TrafficLook } from './traffic3d.js';
 import { RedLightWatch, SignalMap, routeStopLines, stopLineAhead } from './signals.js';
-import { autopilotSpeed } from './autopilot.js';
+import { autopilotSpeed, bendSpeed } from './autopilot.js';
 import { SignalLook } from './signals3d.js';
 import {
   calledGroups,
@@ -114,7 +114,7 @@ import { alongStops, busRearAxle, nearestVehicle, takeOverQuery, timeParam } fro
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
 import { OVERRIDES_KEY } from '../settings/overrides.js';
-import { bodyTilt, slopeAlong } from './tilt.js';
+import { bendRoll, bodyTilt, slopeAlong } from './tilt.js';
 import {
   assignPads,
   combineInput,
@@ -3079,6 +3079,15 @@ function autopilot() {
     clear,
     // a tram runs on along its track past its route, up to the tram ahead or the end of the track
     toRouteEnd: player.rail ? Infinity : player.track.length - player.progress,
+    // the rails hold a tram in its bends
+    bend: player.rail
+      ? Infinity
+      : bendSpeed(
+          player.driveTrack,
+          player.progress,
+          S.simulation.autopilotBendReach,
+          S.simulation.autopilotBendAcceleration,
+        ),
     top: Math.min(S.simulation.autopilotSpeed, player.rail ? currentLimit(player.rail) : busLimit()),
     braking: S.traffic.braking,
   });
@@ -3229,6 +3238,9 @@ function placeVehicle(dt) {
   const z = sh(c.x, c.y);
   g.position.set(player.drive.x, player.busZ, -player.drive.y);
   g.rotation.set(0, player.drive.h, 0);
+  const { v, delta: wheels } = player.drive;
+  const lean = bendRoll(v, wheels, player.shape.wheelbase, player.driveParams.bendLean);
+  player.lean += (lean - player.lean) * (1 - Math.exp(-dt / S.drive.bendLeanTime));
   const { roll, pitch } = bodyPose();
   player.bus.body.rotation.set(roll, 0, pitch);
   player.bus.setBrake(player.drive.braking || !player.doors.closed);
@@ -3277,9 +3289,7 @@ function bodyPose() {
     2.4,
     S.drive,
   );
-  const lean =
-    ((player.drive.v * player.drive.v * Math.tan(player.drive.delta)) / player.shape.wheelbase) * 0.012;
-  return { roll: tilt.roll + lean, pitch: tilt.pitch };
+  return { roll: tilt.roll + player.lean, pitch: tilt.pitch };
 }
 
 /** @param {number} dt */

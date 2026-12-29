@@ -42,6 +42,15 @@ export function bodyTilt(samples, busZ, length, width, p) {
 }
 
 /**
+ * Lean of the body towards the outside of a bend, in radians (left side up positive, like the roll).
+ * @param {number} v speed (m/s) @param {number} delta front wheel angle, left positive (rad)
+ * @param {number} wheelbase m @param {number} bendLean degrees per m/s² of sideways acceleration
+ */
+export function bendRoll(v, delta, wheelbase, bendLean) {
+  return ((v * v * Math.tan(delta)) / wheelbase) * bendLean * (Math.PI / 180);
+}
+
+/**
  * Slope of the surface along a heading, for the speed of the bus and the slope shown to the player, with the
  * samples on another surface set aside like for the tilt (a sample beyond a tunnel mouth read the hill).
  * @param {(x: number, y: number) => number} surface height of the surface the bus is on, near a point (m)

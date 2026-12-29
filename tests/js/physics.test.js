@@ -146,11 +146,44 @@ describe('Drive (HD-2D free driving)', () => {
     expect(drive.braking).toBe(true);
   });
 
+  it.each([50, 70, 150])('keeps the sideways acceleration of a bend in check at %i km/h', (speed) => {
+    const drive = new Drive({ ...SETTINGS.drive, maxSpeed: 150 }, SETTINGS.bus);
+    drive.v = speed / 3.6;
+    let strongest = 0;
+    for (let t = 0; t < 3; t += DT) {
+      const before = drive.h;
+      drive.update({ ...NO_INPUT, up: true, left: true }, DT, flat, noWalls);
+      strongest = Math.max(strongest, ((drive.h - before) / DT) * drive.v);
+    }
+    expect(strongest).toBeGreaterThan(0.8 * SETTINGS.drive.maxLateralAcceleration);
+    expect(strongest).toBeLessThanOrEqual(SETTINGS.drive.maxLateralAcceleration + 1e-6);
+  });
+
+  it('steers fully when manoeuvring, less and less as the speed grows, whatever the top speed', () => {
+    const drive = new Drive(SETTINGS.drive, SETTINGS.bus);
+    expect(drive.steerLimit()).toBeCloseTo(SETTINGS.drive.maxSteer);
+    drive.v = 5;
+    const town = drive.steerLimit();
+    expect(town).toBeLessThan(SETTINGS.drive.maxSteer);
+    drive.v = 15;
+    const fast = drive.steerLimit();
+    expect(fast).toBeLessThan(town);
+    drive.tune({ ...SETTINGS.drive, maxSpeed: 150 });
+    expect(drive.steerLimit()).toBe(fast);
+  });
+
+  it('reaches 70 km/h without the turbo', () => {
+    const drive = new Drive(SETTINGS.drive, SETTINGS.bus);
+    run(drive, (dt) => drive.update({ ...NO_INPUT, up: true }, dt, flat, noWalls), 40);
+    expect(drive.v * 3.6).toBeGreaterThan(69);
+    expect(drive.v * 3.6).toBeLessThanOrEqual(70);
+  });
+
   it('drives faster once tuned for the turbo', () => {
     const drive = new Drive(SETTINGS.drive, SETTINGS.bus);
     drive.tune({ ...SETTINGS.drive, maxSpeed: 150 });
     run(drive, (dt) => drive.update({ ...NO_INPUT, up: true }, dt, flat, noWalls), 40);
-    expect(drive.v * 3.6).toBeGreaterThan(60);
+    expect(drive.v * 3.6).toBeGreaterThan(100);
   });
 
   it('bounces off buildings and reports at most one collision per 0.6 s', () => {

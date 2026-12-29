@@ -64,7 +64,7 @@ Route pseudo-3D par **segments** (technique OutRun / « Javascript Racer ») :
 | Distance d'affichage | 420 segments                                                                                                                                                                   |                                                      |
 | Champ de vision      | 100°                                                                                                                                                                           |                                                      |
 | Caméra externe       | hauteur 2600 u (≈ 4,5 m), recul 3800 u (≈ 6,7 m) derrière l'avant du bus                                                                                                       |                                                      |
-| Vitesse max          | 50 km/h                                                                                                                                                                        | Valeur simulation ; l'arcade pourra aller plus vite. |
+| Vitesse max          | 70 km/h                                                                                                                                                                        | Valeur simulation ; l'arcade pourra aller plus vite. |
 | Bus standard         | 12 m × 2,55 m × 3 m                                                                                                                                                            |                                                      |
 | Voiture              | 4,3 m × 1,8 m × 1,45 m                                                                                                                                                         |                                                      |
 | Bus articulé         | ≈ 18 m                                                                                                                                                                         | À FAIRE                                              |
@@ -175,10 +175,10 @@ Structure d'un thème (à conserver dans le code) :
 
 ### 4.5 Physique (prototype, valeurs indicatives)
 
-- Accélération : 0 → 50 km/h en ≈ 7 s ; freinage ≈ 1,1 s depuis 50 km/h ; décélération libre ≈ 6 s.
+- Accélération : 0 → 50 km/h en ≈ 8 s ; freinage ≈ 1,1 s depuis 50 km/h ; décélération libre ≈ 6 s.
 - Marche arrière limitée à ≈ 8 km/h.
 - Hors route (|x| > 1,05 largeur de route) : forte décélération au-delà de 12 km/h.
-- Force centrifuge dans les virages : le joueur doit contre-braquer.
+- Virages : les roues tournent moins quand la vitesse augmente, pour que l'accélération latérale reste sous 6 m/s² ; la caisse penche vers l'extérieur de 3° au plus.
 - Collision avec un véhicule devant (même sens) : ralentissement + message « Distance de sécurité ! ».
 - Collision avec un véhicule en sens inverse : recul + message « Accrochage ! ».
 
@@ -190,7 +190,7 @@ Structure d'un thème (à conserver dans le code) :
 | ------------------ | ------------------------------------------ | ------------------------------------- |
 | Objectif           | Tenir l'horaire, desservir tous les arrêts | Meilleur score avant la fin du chrono |
 | Temps              | Réel, horaires du réseau                   | Compte à rebours avec bonus de temps  |
-| Vitesse max        | Réaliste (50 km/h en ville)                | Plus élevée, avec turbo               |
+| Vitesse max        | Réaliste (70 km/h, 50 en ville)            | Plus élevée, avec turbo               |
 | Accrochages        | Pénalité, rapport d'incident               | Ralentissement, perte de combo        |
 | Passagers          | Confort, réclamations si freinage brusque  | Bonus, combos                         |
 | Durée d'une partie | Un service complet (20 à 40 min)           | 3 à 5 min                             |
