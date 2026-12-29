@@ -7,6 +7,9 @@ updates:
     ignore:
       # must match the Three.js version vendored in vendor/; updated together with it
       - dependency-name: '@types/three'
+      # must match the Node.js version of .nvmrc; its major version is raised together with it
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       npm:
         patterns: ['*']
