@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.12.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.11.0...v0.12.0) (2026-12-30)
+
+
+### Features
+
+* gentler bus in the bends, and up to 70 km/h ([#436](https://github.com/Skitourer/bus-17-simulator/issues/436)) ([3084022](https://github.com/Skitourer/bus-17-simulator/commit/308402253762f458d20d2ff7785e80afe1d97437))
+
+
+### Documentation
+
+* **news:** what is new in 0.12.0 ([#441](https://github.com/Skitourer/bus-17-simulator/issues/441)) ([e555035](https://github.com/Skitourer/bus-17-simulator/commit/e555035a758a1570ce230e38a729423d7e2dbfc7))
+
+
+### Continuous Integration
+
+* keep the Node types on the Node version of the project ([#439](https://github.com/Skitourer/bus-17-simulator/issues/439)) ([2452e0c](https://github.com/Skitourer/bus-17-simulator/commit/2452e0c3fc6b87f88a6354c033774c25cca6170a))
+
+
+### Miscellaneous Chores
+
+* **deps-dev:** bump Playwright to 1.66.1 ([#438](https://github.com/Skitourer/bus-17-simulator/issues/438)) ([f523f2b](https://github.com/Skitourer/bus-17-simulator/commit/f523f2b1f6153b79abc2a05a4e371646452a1089))
+
 ## [0.11.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.10.0...v0.11.0) (2026-12-27)
 
 
