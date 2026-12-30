@@ -181,10 +181,13 @@
     <dialog class="driver-editor" id="driverEditor" aria-labelledby="editorTitle">
       <form method="dialog" id="driverForm">
         <h2 id="editorTitle" data-i18n="career.editTitle"></h2>
+        <div class="editor-face">
+          <canvas id="editorPortrait" role="img"></canvas>
+          <button class="menu-button" type="button" id="randomLook" data-i18n="career.random"></button>
+        </div>
         <label for="driverName" data-i18n="career.name"></label>
         <input id="driverName" autocomplete="off" spellcheck="false" enterkeyhint="done" />
-        <span data-i18n="career.colourTitle"></span>
-        <div class="swatches" id="driverColours"></div>
+        <div id="lookChoices"></div>
         <div class="row" id="editorButtons">
           <button class="go" data-i18n="career.save"></button>
           <button class="menu-button" type="button" id="closeEditor" data-i18n="career.cancel"></button>

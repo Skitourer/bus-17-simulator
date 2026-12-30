@@ -308,6 +308,22 @@ export function busHeadlampGeometry(bus) {
 }
 
 /**
+ * Where the driver shows on the windows that `front` and `side` paint (ADR 0026), in the frame of the body:
+ * just outside the glass, over the edge of the livery.
+ * @param {BusSettings} bus @returns {import('./driverWindow.js').DriverWindows}
+ */
+export function busDriverWindows(bus) {
+  const face = busFace(bus);
+  const nose = bus.bodyLength - bus.rearOverhang;
+  /** @param {number} share of the face, from its top */
+  const y = (share) => face.bottom + face.height * (1 - share);
+  return {
+    front: [nose + 0.02, y(33 / face.rows), -0.65],
+    left: [nose - 1.2, y(13 / (face.rows / 2)), -bus.bodyWidth / 2 - 0.02],
+  };
+}
+
+/**
  * What glows at night on the front or the back (#55): black but for the lights and the destination sign.
  * @param {BusSettings} bus @param {boolean} back @param {string} lineNumber
  */

@@ -1,7 +1,16 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { BODY, PICTURE, body, drawShape, paintShape, paletteOf } from '../../src/hd2d/walkerSprite.js';
+import {
+  BODY,
+  PICTURE,
+  body,
+  driverSprite,
+  drawShape,
+  paintShape,
+  paletteOf,
+} from '../../src/hd2d/walkerSprite.js';
 import { FRAMES, VIEWS } from '../../src/hd2d/walkerMotion.js';
+import { LOOKS, lookOf } from '../../src/common/look.js';
 
 const CLOTHES = { skin: '#f0c0a0', hair: '#503020', top: '#2050a0', legs: '#303540' };
 const PALETTE = paletteOf(CLOTHES);
@@ -83,5 +92,58 @@ describe('drawShape', () => {
     expect(count(draw('sit', 0, 0, { longHair: true }), hair)).toBeGreaterThan(
       count(draw('sit', 0, 0), hair) + 10,
     );
+  });
+});
+
+describe('driverSprite (ADR 0026)', () => {
+  const look = {
+    ...lookOf('a'),
+    hair: /** @type {const} */ ('short'),
+    tie: /** @type {const} */ ('#c0303a'),
+  };
+  /** Seated, seen from the front. @param {import('../../src/common/look.js').Look} chosen @param {number} rank @param {boolean} [cap] */
+  const front = (chosen, rank, cap = false) => {
+    const { outfit, clothes } = driverSprite(chosen, rank, cap);
+    return paintShape(drawShape('sit', 0, VIEWS / 2, outfit), paletteOf(clothes));
+  };
+  const GOLD = [0xe8, 0xb9, 0x3a],
+    SILVER = [0xc9, 0xce, 0xd6];
+  /** Pixels of a colour in any of its shades but the dark line. @param {Uint8ClampedArray} pixels @param {number[]} colour */
+  const shades = (pixels, colour) =>
+    [0.72, 1, 1.18].reduce(
+      (n, tone) =>
+        n +
+        count(
+          pixels,
+          colour.map((c) => Math.min(255, Math.round(c * tone))),
+        ),
+      0,
+    );
+
+  it('wears its suit open on the tie', () => {
+    expect(shades(front(look, 0), [0xc0, 0x30, 0x3a])).toBeGreaterThan(5);
+    expect(shades(front({ ...look, tie: 'none' }, 0), [0xc0, 0x30, 0x3a])).toBe(0);
+  });
+
+  it('has silver braid at the second rank, gold from the third on', () => {
+    expect(shades(front(look, 0), SILVER) + shades(front(look, 0), GOLD)).toBe(0);
+    expect(shades(front(look, 1), SILVER)).toBeGreaterThan(0);
+    expect(shades(front(look, 2), GOLD)).toBeGreaterThan(0);
+  });
+
+  it('keeps every haircut, with or without the cap, inside its frame', () => {
+    for (const hair of LOOKS.hair)
+      for (const cap of [true, false])
+        for (let view = 0; view < VIEWS; view++) {
+          const { outfit, clothes } = driverSprite({ ...look, hair, beard: 'full' }, 4, cap);
+          const pixels = paintShape(drawShape('sit', 0, view, outfit), paletteOf(clothes));
+          for (let x = 0; x < PICTURE.width; x++) expect(drawn(pixels, x, 0)).toBe(false);
+        }
+  });
+
+  it('draws the cuts that change the outline', () => {
+    const outline = (/** @type {typeof LOOKS.hair[number]} */ hair) => front({ ...look, hair }, 0).join();
+    const cuts = /** @type {const} */ (['short', 'bald', 'bob', 'long', 'bun', 'afro']);
+    expect(new Set(cuts.map(outline)).size).toBe(cuts.length);
   });
 });

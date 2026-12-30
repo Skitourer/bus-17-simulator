@@ -7,10 +7,16 @@
 import { VIEWS } from './walkerMotion.js';
 
 /** @typedef {import('./walkerMotion.js').Gait | 'sit'} Pose */
-/** @typedef {{pack?: boolean, longHair?: boolean}} Outfit what changes the outline of a person */
+/**
+ * What changes the outline of a person; `suit`, a jacket open on a shirt and a tie, `braid` on its shoulders;
+ * `hair`, a cut other than short or long
+ * @typedef {{pack?: boolean, longHair?: boolean, suit?: boolean, braid?: boolean, cap?: boolean,
+ *   beard?: boolean, hair?: 'bald' | 'bob' | 'bun' | 'afro'}} Outfit
+ */
 /** @typedef {[number, number, number]} Vector forward, left, up, in pixels of the sprite */
 /** @typedef {{skin: string, hair: string, top: string, legs: string}} Clothes CSS colours "#rrggbb" */
-/** @typedef {keyof Clothes | 'pack' | 'shoes' | 'eyes'} Paint */
+/** @typedef {'pack' | 'shoes' | 'eyes' | 'shirt' | 'tie' | 'braid' | 'cap'} FixedPaint those the clothes may leave out */
+/** @typedef {keyof Clothes | FixedPaint} Paint */
 /**
  * A rounded limb between two joints; `paint` may depend on the place on it, from the middle of the limb.
  * @typedef {{from: Vector, to: Vector, radius: number, paint: Paint | ((at: Vector) => Paint)}} Limb
@@ -35,7 +41,15 @@ const LIGHT = [-0.45, 0.75, -0.5];
 const SHADES = [0.72, 1, 1.18];
 
 /** Colours the clothes do not choose. */
-const FIXED = { pack: '#d8892b', shoes: '#e8e4da', eyes: '#1c1820' };
+const FIXED = {
+  pack: '#d8892b',
+  shoes: '#e8e4da',
+  eyes: '#1c1820',
+  shirt: '#ffffff',
+  tie: '#c0303a',
+  braid: '#e8b93a',
+  cap: '#1d2740',
+};
 
 /** Standing still; the other poses change some of these. */
 const STANDING = {
@@ -136,9 +150,16 @@ export function body(pose, phase, outfit = {}) {
         from: trunk(0, side * 2.2, 2.5),
         to: trunk(0, side * 3, chest - 2),
         radius: 3.1,
-        paint: outfit.pack ? torso : 'top',
+        paint: outfit.pack ? torso : outfit.suit ? jacket(side) : 'top',
       },
     );
+    if (outfit.braid)
+      limbs.push({
+        from: trunk(-0.2, side * 4.6, chest + 0.9),
+        to: trunk(-0.2, side * 6.6, chest + 0.3),
+        radius: 1.7,
+        paint: 'braid',
+      });
     if (outfit.pack)
       limbs.push({
         from: trunk(-5, side * 1.8, 5),
@@ -146,10 +167,10 @@ export function body(pose, phase, outfit = {}) {
         radius: 2.5,
         paint: 'pack',
       });
-    if (outfit.longHair)
+    if (outfit.longHair || outfit.hair === 'bob')
       limbs.push({
         from: trunk(-2.4, side * 2.4, chest + 6),
-        to: trunk(-2.8, side * 2.8, chest + 0.5),
+        to: trunk(-2.8, side * 2.8, chest + (outfit.longHair ? 0.5 : 3.5)),
         radius: 2.3,
         paint: 'hair',
       });
@@ -158,8 +179,34 @@ export function body(pose, phase, outfit = {}) {
     { from: trunk(0, -2.2, 0.8), to: trunk(0, 2.2, 0.8), radius: 3, paint: 'legs' },
     { from: trunk(0, -4, chest - 0.8), to: trunk(0, 4, chest - 0.8), radius: 2.2, paint: 'top' },
     { from: trunk(0, 0, chest), to: trunk(0.5, 0, chest + 3), radius: 1.8, paint: 'skin' },
-    { from: trunk(0.4, 0, chest + 6.8), to: trunk(0.4, 0, chest + 8), radius: 4.6, paint: head },
+    { from: trunk(0.4, 0, chest + 6.8), to: trunk(0.4, 0, chest + 8), radius: 4.6, paint: headOf(outfit) },
   );
+  if (outfit.hair === 'bun' && !outfit.cap)
+    limbs.push({
+      from: trunk(-0.6, 0, chest + 13.4),
+      to: trunk(-0.6, 0, chest + 13.4),
+      radius: 2,
+      paint: 'hair',
+    });
+  if (outfit.hair === 'afro' && !outfit.cap)
+    limbs.push({
+      from: trunk(-1.8, 0, chest + 7.6),
+      to: trunk(-1.8, 0, chest + 9),
+      radius: 5.6,
+      paint: 'hair',
+    });
+  // the cap, wider than the head and round from above
+  if (outfit.cap)
+    for (const [x, y] of [
+      [2.8, 0],
+      [0, 2.8],
+    ])
+      limbs.push({
+        from: trunk(0.4 - x, -y, chest + 11.6),
+        to: trunk(0.4 + x, y, chest + 11.6),
+        radius: 2.7,
+        paint: 'cap',
+      });
   const lowest = Math.min(...limbs.map(({ from, to, radius }) => Math.min(from[2], to[2]) - radius));
   // whole pixels: the face and the clothes keep the same drawing from one picture to the next
   const rise = Math.round(g.flight * Math.abs(Math.sin(turn)) - lowest),
@@ -174,6 +221,26 @@ function torso([x, y]) {
   return x > 0.5 && Math.abs(y) < 0.75 ? 'pack' : 'top';
 }
 
+/** One side of a jacket, open on the shirt and the tie in the middle of the chest. @param {number} side @returns {(at: Vector) => Paint} */
+const jacket =
+  (side) =>
+  ([x, y]) => {
+    const fromMiddle = Math.abs(y + side * 2.6);
+    if (x < 0.6 || fromMiddle > 1.7) return 'top';
+    return fromMiddle < 0.75 ? 'tie' : 'shirt';
+  };
+
+/** The head with its haircut, its beard and the cap over it. @param {Outfit} outfit @returns {(at: Vector) => Paint} */
+const headOf = (outfit) => (at) => {
+  const [x, y, z] = at;
+  if (outfit.cap && z > 1.4) return 'braid';
+  if (outfit.beard && x > 0.4 && z < -2) return 'hair';
+  // bald: hair only round the back of the head
+  if (outfit.hair === 'bald' && (z > 0.8 || (x > -0.8 && Math.abs(y) < 4)))
+    return x > 0.4 && z < 0.9 ? head(at) : 'skin';
+  return head(at);
+};
+
 /** Hair on the top and the back, a face with two eyes in front. @param {Vector} at @returns {Paint} */
 function head([x, y, z]) {
   if (z > 2.4 || x < (z < -2.5 ? -2.5 : 0.4)) return 'hair';
@@ -181,7 +248,7 @@ function head([x, y, z]) {
 }
 
 /** Every paint, by its number in a shape. @type {Paint[]} */
-const PAINTS = ['skin', 'hair', 'top', 'legs', 'pack', 'shoes', 'eyes'];
+const PAINTS = ['skin', 'hair', 'top', 'legs', 'pack', 'shoes', 'eyes', 'shirt', 'tie', 'braid', 'cap'];
 /** Tones of a paint in a shape: the shades, then the dark line. */
 const TONES = [...SHADES, STYLE.line];
 
@@ -270,7 +337,7 @@ function outlined(shape, depths) {
 
 /**
  * The colours of a shape for someone's clothes: RGB of each code, three numbers per code.
- * @param {Clothes} clothes
+ * @param {Clothes & Partial<Record<FixedPaint, string>>} clothes
  */
 export function paletteOf(clothes) {
   const colours = { ...FIXED, ...clothes };
@@ -291,4 +358,37 @@ export function paintShape(shape, palette) {
     pixels[k * 4 + 3] = 255;
   });
   return pixels;
+}
+
+/** Colours of the uniform of a driver: its shoes, and the braid of the first stripe, then of the others. */
+const UNIFORM = { shoes: '#22252b', silver: '#c9ced6', gold: '#e8b93a' };
+
+/**
+ * A driver of the career in uniform (ADR 0026): too small to count its stripes, so the braid is silver for the
+ * first one and gold from the second on.
+ * @param {import('../common/look.js').Look} look @param {number} rank 0 for the first to 4 for the last
+ * @param {boolean} cap whether it wears the cap
+ */
+export function driverSprite(look, rank, cap) {
+  const cut = look.hair;
+  /** @type {Outfit} */
+  const outfit = {
+    suit: true,
+    braid: rank > 0,
+    cap,
+    beard: look.beard === 'full' || look.beard === 'goatee',
+    longHair: cut === 'long',
+    ...(cut === 'bald' || cut === 'bob' || cut === 'bun' || cut === 'afro' ? { hair: cut } : {}),
+  };
+  const clothes = {
+    skin: look.skin,
+    hair: look.hairColour,
+    top: look.suit,
+    legs: look.suit,
+    shirt: look.shirt,
+    tie: look.tie === 'none' ? look.shirt : look.tie,
+    shoes: UNIFORM.shoes,
+    braid: rank > 1 ? UNIFORM.gold : UNIFORM.silver,
+  };
+  return { outfit, clothes };
 }

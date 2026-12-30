@@ -4,6 +4,8 @@
  * points give. Kept in the browser. Pure logic; the storage and the thresholds are given by the caller.
  */
 
+import { lookOf, readLook } from './look.js';
+
 /** Key of the career in the browser storage. */
 export const CAREER_KEY = 'bus17.career';
 
@@ -18,6 +20,7 @@ export const RANKS = /** @type {const} */ (['apprentice', 'trainee', 'qualified'
 /**
  * @typedef {object} Driver
  * @property {string} id @property {string} name @property {string} colour one of `DRIVER_COLOURS`
+ * @property {import('./look.js').Look} look
  * @property {number} points earned so far, never taken back @property {number} services finished
  */
 /** @typedef {{drivers: Driver[], current: string}} Career `current`: id of the last driver chosen, or '' */
@@ -30,7 +33,7 @@ export const RANKS = /** @type {const} */ (['apprentice', 'trainee', 'qualified'
 /** @param {unknown} value */
 const isCount = (value) => Number.isSafeInteger(value) && Number(value) >= 0;
 
-/** @param {unknown} value @returns {value is Driver} */
+/** Whether a value is a driver, but for its look, which `readLook` completes. @param {unknown} value @returns {value is Driver} */
 function isDriver(value) {
   if (typeof value !== 'object' || value === null) return false;
   const { id, name, colour, points, services } = /** @type {Record<string, unknown>} */ (value);
@@ -44,6 +47,9 @@ function isDriver(value) {
     isCount(services)
   );
 }
+
+/** @param {Driver} driver @returns {Driver} */
+const withLook = (driver) => ({ ...driver, look: readLook(driver.look, driver.id) });
 
 /** A name as it is kept: single spaces, none at the ends. @param {string} name */
 export function cleanName(name) {
@@ -62,7 +68,7 @@ export function readCareer(storage) {
   } catch {
     // unreadable storage or broken JSON: no drivers
   }
-  const drivers = Array.isArray(raw?.drivers) ? raw.drivers.filter(isDriver) : [];
+  const drivers = Array.isArray(raw?.drivers) ? raw.drivers.filter(isDriver).map(withLook) : [];
   const current = drivers.some((/** @type {Driver} */ d) => d.id === raw.current)
     ? raw.current
     : (drivers[0]?.id ?? '');
@@ -90,18 +96,21 @@ export function driverOf(career, id) {
 
 /**
  * The career with a new driver, chosen: a provisional name with the first number no other driver has, and the
- * first colour no other one has.
- * @param {Career} career left as it is @param {string} id @param {(n: number) => string} nameOf
+ * first colour no other one has; its look is drawn from its id.
+ * @param {Career} career left as it is @param {string} id
+ * @param {(n: number, sex: Driver['look']['sex']) => string} nameOf
  * @returns {Career}
  */
 export function addDriver(career, id, nameOf) {
   const { drivers } = career;
+  const look = lookOf(id);
   let n = 1;
-  while (drivers.some((driver) => driver.name === cleanName(nameOf(n)))) n++;
+  while (drivers.some((driver) => driver.name === cleanName(nameOf(n, look.sex)))) n++;
   const free = DRIVER_COLOURS.find((colour) => !drivers.some((driver) => driver.colour === colour));
   const driver = {
     id,
-    name: cleanName(nameOf(n)),
+    name: cleanName(nameOf(n, look.sex)),
+    look,
     colour: free ?? DRIVER_COLOURS[drivers.length % DRIVER_COLOURS.length],
     points: 0,
     services: 0,
@@ -112,13 +121,13 @@ export function addDriver(career, id, nameOf) {
 /**
  * The career with a driver changed; an empty name leaves the one it had.
  * @param {Career} career left as it is @param {string} id
- * @param {{name: string, colour: string}} change @returns {Career}
+ * @param {Pick<Driver, 'name' | 'colour' | 'look'>} change @returns {Career}
  */
-export function changeDriver(career, id, { name, colour }) {
+export function changeDriver(career, id, { name, colour, look }) {
   return {
     ...career,
     drivers: career.drivers.map((driver) =>
-      driver.id === id ? { ...driver, name: cleanName(name) || driver.name, colour } : driver,
+      driver.id === id ? { ...driver, name: cleanName(name) || driver.name, colour, look } : driver,
     ),
   };
 }
@@ -146,6 +155,9 @@ export function addService(career, id, points) {
     ),
   };
 }
+
+/** Key of the name of a rank, which French writes in two genders. @param {Rank} rank @param {Driver} driver */
+export const rankKey = (rank, { look }) => `career.rank_${rank}_${look.sex}`;
 
 /** Points from which a driver has a rank. @param {Rank} rank @param {CareerSettings} p */
 export function rankPoints(rank, p) {

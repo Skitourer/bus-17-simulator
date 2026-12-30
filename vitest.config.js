@@ -28,6 +28,8 @@ export default defineConfig({
         'src/hd2d/messages.js',
         'src/common/records.js',
         'src/common/career.js',
+        'src/common/look.js',
+        'src/ui/portrait.js',
         'src/i18n/i18n.js',
         'src/world/track.js',
         'src/hd2d/heightfield.js',

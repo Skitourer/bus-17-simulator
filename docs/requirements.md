@@ -201,12 +201,17 @@ Chosen in the menu ("Conduire / Carrière / À pied"), played alone; the free dr
 
 - Several drivers on the same device, without a password: "Qui conduit ?" shows a card per driver (name,
   colour, rank, points), up to `career.maxDrivers`. The first one is created at once with a provisional name;
-  changing its name and colour is optional. Deleting a driver asks first.
+  changing it is optional. Deleting a driver asks first.
+- Each driver has a look, drawn at random at first, then changed in "Ton profil" or drawn again: sex, skin, haircut
+  and its colour, facial hair, shirt, suit, tie, background of the portrait. All are open to everyone. The portrait
+  shows on the card and in the terminus report; the driver sits at the wheel, seen from outside through the windows.
+- A sign on the suit follows the rank: a badge, one silver stripe, two gold ones, three with a tie clip, four with a
+  cap that can be taken off.
 - Each service driven to its terminus adds its points (`score`) to the driver, who never loses any. As for the
   records, the debug mode, the autopilot and the debug jumps earn nothing.
 - Ranks: apprentice, trainee, qualified, experienced, expert; the points of each are in `game.json` (`career`).
   The terminus report shows the total, the rank and the way to the next one.
-- Next: the look of the driver, saving a service half-way, lines and the articulated bus opened by the ranks.
+- Next: saving a service half-way, lines and the articulated bus opened by the ranks.
 
 ### Pedestrian mode (#205, ADR 0022)
 

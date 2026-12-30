@@ -764,6 +764,12 @@ body.touch .prompt {
 #reportCareer[hidden] {
   display: none;
 }
+#careerPortrait {
+  width: 128px;
+  height: 128px;
+  border-radius: 14px;
+  image-rendering: pixelated;
+}
 #careerRank {
   font-size: 20px;
   color: #ffd34d;
@@ -788,6 +794,10 @@ body.touch .prompt {
 }
 /* phone held flat: the points on the left, the record and the career on the right */
 @media (max-height: 480px) {
+  #careerPortrait {
+    width: 64px;
+    height: 64px;
+  }
   #pause:has(#report:not([hidden])) {
     gap: 8px;
     padding: 8px 0;
