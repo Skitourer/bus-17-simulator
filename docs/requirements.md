@@ -159,7 +159,7 @@ Structure of a theme (to be kept in the code):
 | ------- | -------------------------------------------------------------------------------------------------------------------- | -------- | ------ |
 | VEH-01  | Choice between a **standard bus** (12 m) and an **articulated bus** (accordion, ≈ 18 m), an idea of the owner's son. | P1       | TO DO  |
 | PROG-01 | Points accumulated over the services, from apprentice to expert driver (career mode, ADR 0026).                      | P1       | DONE   |
-| PROG-02 | Ranks unlock content, notably **new lines** (in Grenoble: C1 and 18 considered).                                     | P1       | TO DO  |
+| PROG-02 | Ranks unlock content, notably **new lines** (career mode, ADR 0026).                                                 | P1       | DONE   |
 
 ### 4.4 Controls and sound
 
@@ -215,7 +215,11 @@ Chosen in the menu ("Conduire / Carrière / À pied"), played alone; the free dr
   "Parties en cours" lists the services of the chosen driver, one per line, to resume or delete; a new service on
   the line asks before replacing one. The vehicle comes back stopped at the same place and time, with its stops,
   passengers, points and faults; the traffic around differs. The save goes at the terminus.
-- Next: lines and the articulated bus opened by the ranks.
+- The ranks open the lines (`src/common/unlocks.js`): apprentice, line 17 and the standard bus; trainee, the other
+  Proximo lines; qualified, the Chrono lines and the articulated bus; experienced, the trams and their shuttles;
+  expert, the Flexo lines and N62. The menu shows the rank that opens each closed line, and the map does not offer
+  its vehicles.
+- A promotion comes before the terminus report: the portrait with its new sign, and what the rank opens.
 
 ### Pedestrian mode (#205, ADR 0022)
 

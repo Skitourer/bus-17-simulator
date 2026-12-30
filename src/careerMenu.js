@@ -44,6 +44,8 @@ export class CareerMenu {
     this.storage = storage;
     /** the services its drivers left half-way */
     this.games = games;
+    /** called after a change of the career or of its driver, to draw the screen again */
+    this.onChange = () => this.render();
     /** @type {CareerSettings | null} thresholds of the ranks, once the settings are read */
     this.settings = null;
     /** the career when the browser refuses to keep it: it lasts as long as the page @type {Career | null} */
@@ -83,37 +85,64 @@ export class CareerMenu {
     return this.read().current;
   }
 
+  /** Rank of the chosen driver, null before the settings are read or without any driver. */
+  get driverRank() {
+    const career = this.read();
+    const driver = driverOf(career, career.current);
+    return driver && this.settings ? standing(driver.points, this.settings).rank : null;
+  }
+
   /** @param {(career: Career) => Career} update */
-  change(update) {
+  keep(update) {
     const career = update(this.read());
     this.unsaved = saveCareer(this.storage, career) ? null : career;
-    this.render();
   }
 
-  create() {
-    this.change((career) =>
-      addDriver(career, Date.now().toString(36), (n, sex) => t('career.defaultName_' + sex, { n })),
-    );
+  /** @param {(career: Career) => Career} update */
+  change(update) {
+    this.keep(update);
+    this.onChange();
   }
 
-  /** Draw the cards; the first driver is created at once, so that a new player can start without a choice. */
+  /** @param {Career} career */
+  withNewDriver(career) {
+    return addDriver(career, Date.now().toString(36), (n, sex) => t('career.defaultName_' + sex, { n }));
+  }
+
+  /** The first driver is created at once, so that a new player can start without a choice. */
+  prepare() {
+    if (!this.read().drivers.length) this.keep((career) => this.withNewDriver(career));
+  }
+
+  /** Draw the cards. */
   render() {
     if (!this.settings) return;
     const { settings } = this;
-    let career = this.read();
-    if (!career.drivers.length) return this.create();
+    this.prepare();
+    const career = this.read();
     $('driverCards').replaceChildren(
       ...career.drivers.map((driver) => this.card(driver, driver.id === career.current, settings)),
     );
     if (career.drivers.length < settings.maxDrivers) {
       const add = element('button', 'driver-card new', t('career.newDriver'));
-      add.onclick = () => this.create();
+      add.onclick = () => this.change((career) => this.withNewDriver(career));
       $('driverCards').append(add);
     }
     const current = /** @type {Driver} */ (driverOf(career, career.current));
     $('editDriver').textContent = t('career.edit', { name: current.name });
     this.games.render(current.id);
     $('careerNote').textContent = t(this.unsaved ? 'career.notSaved' : 'career.note');
+    const { next } = standing(current.points, settings);
+    $('nextOpens').textContent = next
+      ? t('career.nextOpens', { rank: t(rankKey(next, current)), opens: t('career.opens_' + next) })
+      : t('career.allOpen');
+  }
+
+  /** What a choice closed to the driver says: the rank that opens it. @param {import('./common/career.js').Rank} rank */
+  lockText(rank) {
+    const career = this.read();
+    const driver = driverOf(career, career.current);
+    return driver ? t('career.locked', { rank: t(rankKey(rank, driver)) }) : '';
   }
 
   /** @param {Driver} driver @param {boolean} on @param {CareerSettings} settings */

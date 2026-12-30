@@ -23,6 +23,7 @@ import { dateOfDay } from './hd2d/season.js';
 import { WEATHERS, drawWeather, weatherParam } from './hd2d/weather.js';
 import { menuMusicGain } from './hd2d/sounds.js';
 import { createMusic, playMusic } from './common/music.js';
+import { FIRST_LINE, rankOfBus, rankOfLine, reaches } from './common/unlocks.js';
 import { CareerMenu } from './careerMenu.js';
 import { SavedGamesMenu } from './savedGamesMenu.js';
 import { LANGUAGES, initI18n, keyLabelParams, t } from './i18n/i18n.js';
@@ -75,6 +76,30 @@ const savedGames = new SavedGamesMenu(storage(), (id) => {
   return summary ? [lineBadge(summary)] : [];
 });
 const career = new CareerMenu(storage(), savedGames);
+/** the line and bus of the free drive while the career replaces them by open ones @type {{line: string, bus: string} | null} */
+let freeChoice = null;
+/** Whether the career keeps closed what a rank opens. @param {import('./common/career.js').Rank} needed */
+function isClosed(needed) {
+  const rank = mode === 'career' ? career.driverRank : null;
+  return rank !== null && !reaches(rank, needed);
+}
+
+/** In the career, a line or a bus the driver has not opened yet gives way; the free drive finds its own again. */
+function keepOpenChoice() {
+  if (mode === 'career') career.prepare();
+  const line = isClosed(rankOfLine(sel.line)) ? FIRST_LINE : sel.line,
+    bus = isClosed(rankOfBus(sel.bus)) ? 'std' : sel.bus;
+  if (mode !== 'career' && freeChoice) {
+    Object.assign(seats[0], freeChoice, { dep: '' });
+    freeChoice = null;
+  } else if (line !== sel.line || bus !== sel.bus) {
+    freeChoice ??= { line: sel.line, bus: sel.bus };
+    if (line !== sel.line) sel.dep = '';
+    Object.assign(sel, { line, bus });
+  }
+  if (!lineFiles.has(sel.line)) void readLine(sel.line).then((read) => read && render());
+}
+
 /** Players of the game: one in the career and on foot. */
 const seatCount = () => (mode === 'drive' ? playerCount : 1);
 /** the stop a walker starts at, by line and direction (#205); the first stop when none is kept */
@@ -339,7 +364,8 @@ function renderLine(/** @type {import('./common/types.js').LineSummary} */ summa
   $('lineBest').hidden = !best;
   $('lineBest').textContent = t('menu.bestStars', { stars: starText(best) });
 
-  const driven = drivenLines(records, lineIndex?.lines ?? [], summary.id, drivenShortcuts);
+  const open = (lineIndex?.lines ?? []).filter((l) => !isClosed(rankOfLine(l.id)));
+  const driven = drivenLines(records, open, summary.id, drivenShortcuts);
   $('drivenLines').hidden = !driven.length;
   chips(
     $('drivenChips'),
@@ -375,6 +401,7 @@ function terminiText(summary) {
 
 function render() {
   if (!lineIndex) return;
+  keepOpenChoice();
   const summary = lineIndex.lines.find((l) => l.id === sel.line) ?? lineIndex.lines[0];
   for (const badge of document.querySelectorAll('header .badge')) {
     fillBadge(/** @type {HTMLElement} */ (badge), summary);
@@ -432,11 +459,15 @@ function render() {
   for (const chip of $('busChips').querySelectorAll('[data-bus]')) {
     const button = /** @type {HTMLButtonElement} */ (chip);
     button.classList.toggle('on', button.dataset.bus === sel.bus);
+    button.disabled = isClosed(rankOfBus(button.dataset.bus || 'std'));
     button.onclick = () => {
       sel.bus = button.dataset.bus || 'std';
       render();
     };
   }
+
+  $('articulatedLock').hidden = !isClosed(rankOfBus('art'));
+  $('articulatedLock').textContent = career.lockText(rankOfBus('art'));
 
   goButton.disabled = seats.slice(0, seatCount()).some((seat) => !seat.dep);
   save();
@@ -717,6 +748,8 @@ function showFamily(family) {
 /** @param {import('./common/types.js').LineSummary} line */
 function lineTile(line) {
   const best = bestStarsOfLine(records, line.id);
+  const needed = rankOfLine(line.id);
+  const closed = isClosed(needed);
   const tile = document.createElement('button');
   tile.className = 'line-tile' + (line.id === sel.line ? ' on' : '');
   tile.style.setProperty('--line-color', line.color);
@@ -724,7 +757,8 @@ function lineTile(line) {
   tile.setAttribute(
     'aria-label',
     t('menu.lineLabel', { line: line.id, termini: terminiText(line) }) +
-      (best ? ' · ' + t('menu.bestStars', { stars: `${best}/3` }) : ''),
+      (best ? ' · ' + t('menu.bestStars', { stars: `${best}/3` }) : '') +
+      (closed ? ' · ' + career.lockText(needed) : ''),
   );
   const termini = document.createElement('span');
   termini.className = 'tile-termini';
@@ -734,6 +768,15 @@ function lineTile(line) {
     termini.append(row);
   }
   tile.append(lineBadge(line), termini);
+  if (closed) {
+    const lock = document.createElement('small');
+    lock.className = 'lock';
+    lock.textContent = career.lockText(needed);
+    termini.append(lock);
+    // still reached by the arrow keys, which tell what opens it
+    tile.setAttribute('aria-disabled', 'true');
+    return tile;
+  }
   if (best) {
     const stars = document.createElement('small');
     stars.textContent = starText(best);
@@ -805,7 +848,8 @@ for (const button of document.querySelectorAll('[data-screen]'))
   });
 addEventListener('hashchange', showScreen);
 // back from a game with the page kept by the browser: the driver has new points
-addEventListener('pageshow', (e) => e.persisted && career.render());
+addEventListener('pageshow', (e) => e.persisted && render());
+career.onChange = render;
 addEventListener('keydown', (e) => {
   // Escape in a dialog box closes only the box, natively
   if (

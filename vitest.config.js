@@ -29,6 +29,7 @@ export default defineConfig({
         'src/common/records.js',
         'src/common/career.js',
         'src/common/look.js',
+        'src/common/unlocks.js',
         'src/common/savedGames.js',
         'src/hd2d/savedService.js',
         'src/ui/portrait.js',

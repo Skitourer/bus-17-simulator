@@ -159,7 +159,7 @@ Structure d'un thème (à conserver dans le code) :
 | ------- | ---------------------------------------------------------------------------------------------------------- | -------- | ------- |
 | VEH-01  | Choix entre **bus standard** (12 m) et **bus articulé** (accordéon, ≈ 18 m), idée du fils du propriétaire. | P1       | À FAIRE |
 | PROG-01 | Points cumulés au fil des services, d'apprenti à chauffeur expert (mode carrière, ADR 0026).               | P1       | FAIT    |
-| PROG-02 | Les grades débloquent des contenus, notamment de **nouvelles lignes** (à Grenoble : C1 et 18 envisagées).  | P1       | À FAIRE |
+| PROG-02 | Les grades débloquent des contenus, notamment de **nouvelles lignes** (mode carrière, ADR 0026).           | P1       | FAIT    |
 
 ### 4.4 Commandes et son
 
@@ -217,8 +217,11 @@ Choisi dans le menu (« Conduire / Carrière / À pied »), joué seul ; la cond
   ou à supprimer ; un nouveau service sur la ligne demande avant d'en remplacer un. Le véhicule revient à l'arrêt,
   au même endroit et à la même heure, avec ses arrêts, ses voyageurs, ses points et ses fautes ; la circulation
   autour diffère. La sauvegarde disparaît au terminus.
-- Ensuite : les lignes et le bus articulé ouverts
-  par les grades.
+- Les grades ouvrent les lignes (`src/common/unlocks.js`) : apprenti, la 17 et le bus standard ; stagiaire, les
+  autres lignes Proximo ; titulaire, les lignes Chrono et le bus articulé ; confirmé, les trams et leurs navettes ;
+  expert, les lignes Flexo et la N62. Le menu montre le grade qui ouvre chaque ligne fermée, et la carte ne propose
+  pas ses véhicules.
+- Une promotion s'affiche avant le bilan du terminus : le portrait avec son nouveau signe, et ce que le grade ouvre.
 
 ### Mode piéton (#205, ADR 0022)
 

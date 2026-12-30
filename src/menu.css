@@ -474,6 +474,23 @@ body:has(.picker[open]) {
 .line-tile .badge.long {
   font-size: 17px;
 }
+.line-tile[aria-disabled='true'],
+.chip:disabled {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.line-tile[aria-disabled='true']:hover {
+  border-color: var(--line);
+}
+.line-tile[aria-disabled='true'] .badge {
+  opacity: 0.45;
+}
+#busChips .chip {
+  flex-wrap: wrap;
+}
+.lock {
+  color: var(--yellow);
+}
 .tile-termini {
   flex: 1;
   min-width: 0;

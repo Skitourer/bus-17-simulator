@@ -792,8 +792,71 @@ body.touch .prompt {
   height: 100%;
   background: #ffd34d;
 }
+/* a promotion hides the report until the player goes on */
+#pause:has(#promotion:not([hidden])) > :not(#promotion) {
+  display: none !important;
+}
+#promotion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  font-size: 16px;
+  text-align: center;
+}
+#promotion[hidden] {
+  display: none;
+}
+#promotionPortrait {
+  width: 192px;
+  height: 192px;
+  border-radius: 18px;
+  image-rendering: pixelated;
+}
+#promotionTitle {
+  font-size: 30px;
+}
+#promotionRank {
+  font-size: 26px;
+  color: #ffd34d;
+}
+#promotionLines {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 560px;
+}
+#promotionLines .badge {
+  min-width: 44px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 16px;
+}
+#promotion button {
+  margin-top: 6px;
+}
 /* phone held flat: the points on the left, the record and the career on the right */
 @media (max-height: 480px) {
+  #promotion {
+    display: grid;
+    grid-template-columns: auto minmax(0, 480px);
+    gap: 4px 24px;
+    justify-items: center;
+  }
+  #promotion > * {
+    grid-column: 2;
+  }
+  #promotionPortrait {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    align-self: center;
+  }
+  #promotionLines .badge {
+    padding: 3px 6px;
+    font-size: 14px;
+  }
   #careerPortrait {
     width: 64px;
     height: 64px;
