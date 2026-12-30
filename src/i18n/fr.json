@@ -386,16 +386,17 @@
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
   "news": {
-    "version": "0.12.0",
+    "version": "0.13.0",
     "title": "Nouveautés de la version {version}",
     "versionOnly": "v{version}",
     "details": "v{version} · Tout le détail",
     "items": {
-      "1": "Dans les virages, ton bus se conduit en douceur",
-      "2": "Il ne penche presque plus, même à grande vitesse",
-      "3": "Ton bus peut monter à 70 km/h : gare aux limitations !"
+      "1": "Mode Carrière : gagne des points et monte en grade",
+      "2": "Crée ton conducteur : visage, coiffure, costume, cravate",
+      "3": "Chaque grade t'ouvre de nouvelles lignes",
+      "4": "Quitte ton service en route et reprends-le plus tard"
     },
-    "also": "Et aussi : le tram s'incline en douceur dans les courbes"
+    "also": "Et aussi : le bilan du terminus tient sur ton téléphone"
   },
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
