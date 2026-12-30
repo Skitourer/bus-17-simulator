@@ -30,7 +30,7 @@ line is already kept in the browser (#280).
   views.
 - A service left half-way is a saved game (`bus17.games`, `src/common/savedGames.js`): one per driver and line, with
   the place of the vehicle, the clock, the stops behind, the passengers and the score. The address keeps the
-  service, with `resume`; the game reads the rest. The city is not saved: it follows the clock, and the traffic is
+  service, with `resume` from the first save on, so that a page loaded again goes on; the game reads the rest. The city is not saved: it follows the clock, and the traffic is
   drawn again.
 - A saved game holds the number of stops of its route: when the data changed it, the service starts again, and the
   player is told.

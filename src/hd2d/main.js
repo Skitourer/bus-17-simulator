@@ -1648,8 +1648,6 @@ async function offerTakeOver(take) {
   $('takeOverWarning').textContent = takeOverWarning(take.line);
   box.onclose = () => {
     if (box.returnValue === 'take') {
-      // a vehicle of the same line starts a new game in the place of this one
-      if (take.line !== P.line) saveCareerGame();
       location.href =
         'hd2d.html?' +
         takeOverQuery(
@@ -1664,9 +1662,12 @@ async function offerTakeOver(take) {
   box.showModal();
 }
 
-/** What becomes of the current service, and of the one saved on the line taken over. @param {string} line */
+/**
+ * What becomes of the current service, saved now unless a vehicle of its line takes its place, and of the one
+ * saved on the line taken over. @param {string} line
+ */
 function takeOverWarning(line) {
-  if (!P.career || line === P.line) return t('takeOver.warning');
+  if (!P.career || line === P.line || !saveCareerGame()) return t('takeOver.warning');
   const replaced = gameOf(readGames(storage()), { driver: P.career, line });
   return replaced ? t('career.takeOverReplaces', { line }) : t('career.takeOverSaved');
 }
@@ -4634,7 +4635,20 @@ function saveCareerGame() {
     counted: recordAllowed({ debug: debugUsed, autopilot: P.auto, jumped: player.jumped }),
     ...savedService(player),
   };
-  return saveGames(storage(), withGame(readGames(storage()), game));
+  const saved = saveGames(storage(), withGame(readGames(storage()), game));
+  if (saved) resumeOnReload(true);
+  return saved;
+}
+
+/**
+ * Whether loading the page again goes on with the saved game: a phone often reloads a tab left in the
+ * background, which must not start the service again. @param {boolean} on
+ */
+function resumeOnReload(on) {
+  const url = new URL(location.href);
+  if (on) url.searchParams.set('resume', '');
+  else url.searchParams.delete('resume');
+  history.replaceState(history.state, '', url);
 }
 
 /** Back to the menu; a service of the career is saved first, or the player told that it cannot be. */
@@ -4654,7 +4668,10 @@ function quitGame() {
 function offerNextService() {
   player.finished = true;
   player.finalPoints = playerPoints();
-  if (P.career) saveGames(storage(), withoutGame(readGames(storage()), { driver: P.career, line: P.line }));
+  if (P.career) {
+    saveGames(storage(), withoutGame(readGames(storage()), { driver: P.career, line: P.line }));
+    resumeOnReload(false);
+  }
   const now = player.time(clock.t);
   const next = nextService(player.line, player.seat.route, timetableDay, now, S.terminus.returnGap);
   $('pauseTitle').textContent = t('game.terminusPoints', { points: player.finalPoints });

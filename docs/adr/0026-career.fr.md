@@ -30,7 +30,7 @@ record de chaque ligne est déjà gardé dans le navigateur (#280).
   intérieures.
 - Un service quitté en route est une partie sauvegardée (`bus17.games`, `src/common/savedGames.js`) : une par
   conducteur et par ligne, avec la place du véhicule, l'heure, les arrêts passés, les voyageurs et le score.
-  L'adresse garde le service, avec `resume` ; le jeu lit le reste. La ville n'est pas sauvegardée : elle suit
+  L'adresse garde le service, avec `resume` dès la première sauvegarde, pour qu'une page rechargée le reprenne ; le jeu lit le reste. La ville n'est pas sauvegardée : elle suit
   l'horloge, et la circulation est tirée à nouveau.
 - Une partie retient le nombre d'arrêts de son parcours : quand les données l'ont changé, le service repart du
   début, et le joueur en est averti.
