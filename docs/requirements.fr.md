@@ -155,11 +155,11 @@ Structure d'un thème (à conserver dans le code) :
 
 ### 4.3 Véhicules et progression
 
-| ID      | Exigence                                                                                                    | Priorité | Statut    |
-| ------- | ----------------------------------------------------------------------------------------------------------- | -------- | --------- |
-| VEH-01  | Choix entre **bus standard** (12 m) et **bus articulé** (accordéon, ≈ 18 m), idée du fils du propriétaire.  | P1       | À FAIRE   |
-| PROG-01 | Points cumulés au fil des services, de chauffeur débutant à très expérimenté. Échelle de grades à proposer. | P1       | À DÉCIDER |
-| PROG-02 | Les grades débloquent des contenus, notamment de **nouvelles lignes** (à Grenoble : C1 et 18 envisagées).   | P1       | À FAIRE   |
+| ID      | Exigence                                                                                                   | Priorité | Statut  |
+| ------- | ---------------------------------------------------------------------------------------------------------- | -------- | ------- |
+| VEH-01  | Choix entre **bus standard** (12 m) et **bus articulé** (accordéon, ≈ 18 m), idée du fils du propriétaire. | P1       | À FAIRE |
+| PROG-01 | Points cumulés au fil des services, d'apprenti à chauffeur expert (mode carrière, ADR 0026).               | P1       | FAIT    |
+| PROG-02 | Les grades débloquent des contenus, notamment de **nouvelles lignes** (à Grenoble : C1 et 18 envisagées).  | P1       | À FAIRE |
 
 ### 4.4 Commandes et son
 
@@ -195,9 +195,23 @@ Structure d'un thème (à conserver dans le code) :
 | Passagers          | Confort, réclamations si freinage brusque  | Bonus, combos                         |
 | Durée d'une partie | Un service complet (20 à 40 min)           | 3 à 5 min                             |
 
+### Mode carrière (ADR 0026)
+
+Choisi dans le menu (« Conduire / Carrière / À pied »), joué seul ; la conduite libre garde toutes les lignes ouvertes.
+
+- Plusieurs conducteurs sur le même appareil, sans mot de passe : « Qui conduit ? » montre une carte par
+  conducteur (nom, couleur, grade, points), `career.maxDrivers` au plus. Le premier est créé tout de suite avec
+  un nom provisoire ; changer son nom et sa couleur est facultatif. Supprimer un conducteur demande confirmation.
+- Chaque service conduit jusqu'au terminus ajoute ses points (`score`) au conducteur, qui n'en perd jamais. Comme
+  pour les records, le mode debug, le pilote automatique et les sauts de debug ne rapportent rien.
+- Grades : apprenti, stagiaire, titulaire, confirmé, expert ; les points de chacun sont dans `game.json`
+  (`career`). Le bilan du terminus montre le total, le grade et le chemin vers le suivant.
+- Ensuite : l'apparence du conducteur, la sauvegarde en cours de service, les lignes et le bus articulé ouverts
+  par les grades.
+
 ### Mode piéton (#205, ADR 0022)
 
-Choisi dans le menu (« Conduire / À pied »), joué seul. Première version, une promenade libre sans score :
+Choisi dans le menu (« À pied »), joué seul. Première version, une promenade libre sans score :
 
 - Le piéton apparaît près de l'arrêt choisi dans le menu (« Arrêt de départ », n'importe quel arrêt de la
   ligne et du sens, le premier par défaut, gardé par ligne et par sens), un peu avant l'heure de passage du

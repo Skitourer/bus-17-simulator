@@ -18,6 +18,8 @@ sur téléphone tenu à l'horizontale.
 ## Fonctionnalités
 
 - Choisir une ligne dans une fenêtre dédiée (onglets par famille, recherche par numéro, terminus ou commune), un sens, un jour et un départ de l'horaire réel, puis desservir les arrêts à l'heure.
+- Mode carrière (choisir « Carrière » dans le menu) : plusieurs conducteurs sur le même appareil, sans mot de
+  passe ; chaque service terminé rapporte des points et le conducteur monte en grade (ADR 0026).
 - Mode piéton (choisir « À pied » dans le menu) : se promener librement dans la ville depuis l'arrêt du
   départ choisi, dirigé comme dans un jeu d'action (la souris tourne, les flèches font avancer et faire
   des pas de côté, Maj fait courir ; sticks de la manette ; un stick et une zone pour regarder sur

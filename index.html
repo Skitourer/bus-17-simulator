@@ -57,6 +57,12 @@
         <div class="chips" id="modeChips"></div>
         <p class="note" id="modeNote"></p>
       </section>
+      <section class="group" id="driverGroup" hidden>
+        <h2 data-i18n="career.who"></h2>
+        <div class="driver-cards" id="driverCards"></div>
+        <button class="menu-button back" id="editDriver" aria-haspopup="dialog"></button>
+        <p class="note" id="careerNote"></p>
+      </section>
       <section class="group">
         <h2 data-i18n="menu.players"></h2>
         <div class="chips" id="playerChips"></div>
@@ -170,6 +176,28 @@
         <div class="line-tiles" id="lineTiles" role="tabpanel" aria-labelledby="pickerTitle"></div>
         <p class="empty" id="noLine" role="status"></p>
       </div>
+    </dialog>
+
+    <dialog class="driver-editor" id="driverEditor" aria-labelledby="editorTitle">
+      <form method="dialog" id="driverForm">
+        <h2 id="editorTitle" data-i18n="career.editTitle"></h2>
+        <label for="driverName" data-i18n="career.name"></label>
+        <input id="driverName" autocomplete="off" spellcheck="false" enterkeyhint="done" />
+        <span data-i18n="career.colourTitle"></span>
+        <div class="swatches" id="driverColours"></div>
+        <div class="row" id="editorButtons">
+          <button class="go" data-i18n="career.save"></button>
+          <button class="menu-button" type="button" id="closeEditor" data-i18n="career.cancel"></button>
+          <button class="menu-button" type="button" id="deleteDriver" data-i18n="career.delete"></button>
+        </div>
+        <div id="deleteConfirm" hidden>
+          <p class="warn" id="deleteQuestion"></p>
+          <div class="row">
+            <button class="menu-button" type="button" id="keepDriver" data-i18n="career.keep"></button>
+            <button class="menu-button" type="button" id="confirmDelete" data-i18n="career.delete"></button>
+          </div>
+        </div>
+      </form>
     </dialog>
 
     <main class="card" id="screen-settings" hidden>

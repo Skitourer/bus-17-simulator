@@ -578,6 +578,56 @@
       "doc": "Share of the most points from which a service wins three stars. First proposal: a margin of 10 % of the most, e.g. on 20 stops one missed stop, or five stops a minute off, or two red lights."
     }
   },
+  "career": {
+    "maxDrivers": {
+      "value": 6,
+      "unit": "drivers",
+      "min": 1,
+      "max": 20,
+      "integer": true,
+      "doc": "Career mode (ADR 0026): most drivers kept on one device."
+    },
+    "nameLength": {
+      "value": 20,
+      "unit": "characters",
+      "min": 1,
+      "max": 60,
+      "integer": true,
+      "doc": "Longest name a driver may be given; longer ones do not fit its card on a phone."
+    },
+    "trainee": {
+      "value": 2000,
+      "unit": "points",
+      "min": 1,
+      "max": 1000000,
+      "integer": true,
+      "doc": "Points from which a driver has the second rank. The points of the services add up; a whole service of line 17 earns at most 3150. From the ranks of the older prototype."
+    },
+    "qualified": {
+      "value": 6000,
+      "unit": "points",
+      "min": 1,
+      "max": 1000000,
+      "integer": true,
+      "doc": "Points from which a driver has the third rank."
+    },
+    "experienced": {
+      "value": 15000,
+      "unit": "points",
+      "min": 1,
+      "max": 1000000,
+      "integer": true,
+      "doc": "Points from which a driver has the fourth rank."
+    },
+    "expert": {
+      "value": 30000,
+      "unit": "points",
+      "min": 1,
+      "max": 1000000,
+      "integer": true,
+      "doc": "Points from which a driver has the last rank."
+    }
+  },
   "busLimits": {
     "urban": {
       "value": 50,

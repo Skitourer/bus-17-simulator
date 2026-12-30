@@ -15,6 +15,7 @@ import { MAX_PLAYERS, toSec } from './service.js';
  */
 
 /** @typedef {{time: string, route: number}} Departure */
+/** @typedef {'drive' | 'career' | 'walk'} GameMode the modes of the menu */
 
 /**
  * Departures a player other than the first may take: within `window` seconds of the first player's
@@ -52,9 +53,10 @@ export function keptDeparture(offered, own, time) {
 /**
  * Address of the game: the shared service and game dates, then the line, route, departure and vehicle of
  * each player in order, as `seatsParam` of service.js reads them back.
- * @param {{day: string, date: string, weather?: string, mode?: string, stop?: string, time?: string}} shared
+ * @param {{day: string, date: string, weather?: string, mode?: string, stop?: string, time?: string,
+ *   career?: string}} shared
  * weather '' or none: drawn for the date (#78); mode 'walk' for the pedestrian mode (#205), anything else
- * drives; on foot, the start stop and the game clock "HH:MM:SS" at the start (a driven game would be moved
+ * drives; `career`, id of the driver whose career the service counts for (ADR 0026), '' or none otherwise; on foot, the start stop and the game clock "HH:MM:SS" at the start (a driven game would be moved
  * to that stop and time)
  * @param {readonly {line: string, route: number, dep: string, bus: string}[]} seats
  * @param {(line: string) => boolean} isTram whether a line is a tram line, driven with its tram (#139)
@@ -68,6 +70,7 @@ export function gameQuery(shared, seats, isTram) {
       q.append('day', shared.day);
       q.append('date', shared.date);
       if (shared.weather) q.append('weather', shared.weather);
+      if (shared.career) q.append('career', shared.career);
       // only the pedestrian mode is written: the address of a driven game stays as it was
       if (shared.mode === 'walk') {
         q.append('mode', 'walk');
@@ -87,7 +90,7 @@ export function gameQuery(shared, seats, isTram) {
  * line and direction ("line:direction", #205).
  * @param {unknown} raw parsed JSON
  * @returns {{count: number, seats: MenuSeat[], season: string, customDate: string, weather: string,
- *   mode: 'drive' | 'walk', startStops: Record<string, string>}}
+ *   mode: GameMode, startStops: Record<string, string>}}
  */
 export function parseMenuState(raw) {
   const data = typeof raw === 'object' && raw !== null ? /** @type {Record<string, unknown>} */ (raw) : {};
@@ -114,8 +117,8 @@ export function parseMenuState(raw) {
     season: typeof data.season === 'string' ? data.season : '',
     customDate: typeof data.customDate === 'string' && /^\d{8}$/.test(data.customDate) ? data.customDate : '',
     weather: typeof data.weather === 'string' ? data.weather : '',
-    // driving a vehicle, or walking in the city (#205)
-    mode: data.mode === 'walk' ? 'walk' : 'drive',
+    // driving a vehicle, driving for the career of a driver (ADR 0026), or walking in the city (#205)
+    mode: data.mode === 'walk' || data.mode === 'career' ? data.mode : 'drive',
     startStops: stringRecord(data.startStops),
   };
 }

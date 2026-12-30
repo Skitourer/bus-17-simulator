@@ -241,10 +241,14 @@ export function readParams() {
   const q = new URLSearchParams(location.search);
   // the pedestrian mode (#205) is played alone: one seat, the first one
   const walking = q.get('mode') === 'walk';
-  const players = walking ? seatsParam(q).slice(0, 1) : seatsParam(q);
+  // so is the career (ADR 0026)
+  const career = walking ? '' : q.get('career') || '';
+  const players = walking || career ? seatsParam(q).slice(0, 1) : seatsParam(q);
   return {
     /** @type {'drive' | 'walk'} driving a vehicle, or walking in the city as a pedestrian (#205) */
     mode: walking ? 'walk' : 'drive',
+    // id of the driver whose career the service counts for, '' outside the career mode
+    career,
     // the first player's seat, the only one of a solo game
     line: players[0].line,
     route: players[0].route,
