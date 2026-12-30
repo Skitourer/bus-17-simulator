@@ -28,6 +28,12 @@ line is already kept in the browser (#280).
 - The windows of the vehicles are painted on their body, so the driver at the wheel is two flat pictures just
   outside the glass, one from the front and one from its left (`driverWindow.js`). They face away from the inside
   views.
+- A service left half-way is a saved game (`bus17.games`, `src/common/savedGames.js`): one per driver and line, with
+  the place of the vehicle, the clock, the stops behind, the passengers and the score. The address keeps the
+  service, with `resume` from the first save on, so that a page loaded again goes on; the game reads the rest. The city is not saved: it follows the clock, and the traffic is
+  drawn again.
+- A saved game holds the number of stops of its route: when the data changed it, the service starts again, and the
+  player is told.
 
 ## Consequences
 
@@ -41,5 +47,7 @@ line is already kept in the browser (#280).
 
 - Accounts on a server: passwords, hosting and personal data for a family game.
 - Ranks that close lines in the free drive too: it would take away what players already have.
+- Several saves per line, or the whole city in the save: a list to manage and a heavy file, for a service of 20 to
+  40 minutes.
 - Windows cut out of the vehicles, with a driver in the cab: every body to draw again, for a detail seen from afar.
 - One career per browser: the owner asked for several players on one device.

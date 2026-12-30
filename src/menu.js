@@ -24,6 +24,7 @@ import { WEATHERS, drawWeather, weatherParam } from './hd2d/weather.js';
 import { menuMusicGain } from './hd2d/sounds.js';
 import { createMusic, playMusic } from './common/music.js';
 import { CareerMenu } from './careerMenu.js';
+import { SavedGamesMenu } from './savedGamesMenu.js';
 import { LANGUAGES, initI18n, keyLabelParams, t } from './i18n/i18n.js';
 import { releaseNotesUrl } from './hd2d/news.js';
 import {
@@ -69,7 +70,11 @@ let playerCount = touchOnly ? 1 : menuState.count;
 /** driving a vehicle, for the career of a driver or not (ADR 0026), or walking in the city (#205) */
 let mode = menuState.mode;
 /** the drivers of the career mode */
-const career = new CareerMenu(storage());
+const savedGames = new SavedGamesMenu(storage(), (id) => {
+  const summary = lineIndex?.lines.find((l) => l.id === id);
+  return summary ? [lineBadge(summary)] : [];
+});
+const career = new CareerMenu(storage(), savedGames);
 /** Players of the game: one in the career and on foot. */
 const seatCount = () => (mode === 'drive' ? playerCount : 1);
 /** the stop a walker starts at, by line and direction (#205); the first stop when none is kept */
@@ -583,7 +588,11 @@ $('goBtn').onclick = () => {
     seats.slice(0, seatCount()),
     (id) => lineFiles.get(id)?.mode === 'tram',
   );
-  location.href = 'hd2d.html?' + q;
+  const start = () => {
+    location.href = 'hd2d.html?' + q;
+  };
+  if (mode === 'career') savedGames.startNew(career.driver, sel.line, start);
+  else start();
 };
 
 /**
@@ -780,6 +789,7 @@ function showScreen() {
   // the back button of a phone leaves the screen under the picker
   picker.close();
   career.editor.close();
+  savedGames.box.close();
   for (const screen of SCREENS) $('screen-' + screen).hidden = screen !== name;
   // keyboard players land on the first button of the screen
   const first = /** @type {HTMLElement | null} */ (

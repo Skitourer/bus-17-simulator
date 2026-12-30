@@ -39,9 +39,11 @@ function element(tag, className, text = '') {
 const number = (value) => value.toLocaleString(document.documentElement.lang);
 
 export class CareerMenu {
-  /** @param {Storage | null} storage */
-  constructor(storage) {
+  /** @param {Storage | null} storage @param {import('./savedGamesMenu.js').SavedGamesMenu} games */
+  constructor(storage, games) {
     this.storage = storage;
+    /** the services its drivers left half-way */
+    this.games = games;
     /** @type {CareerSettings | null} thresholds of the ranks, once the settings are read */
     this.settings = null;
     /** the career when the browser refuses to keep it: it lasts as long as the page @type {Career | null} */
@@ -63,6 +65,7 @@ export class CareerMenu {
     $('deleteDriver').onclick = () => this.askDelete(true);
     $('keepDriver').onclick = () => this.askDelete(false);
     $('confirmDelete').onclick = () => {
+      this.games.forget(this.driver);
       this.change((career) => removeDriver(career, career.current));
       this.editor.close();
     };
@@ -109,6 +112,7 @@ export class CareerMenu {
     }
     const current = /** @type {Driver} */ (driverOf(career, career.current));
     $('editDriver').textContent = t('career.edit', { name: current.name });
+    this.games.render(current.id);
     $('careerNote').textContent = t(this.unsaved ? 'career.notSaved' : 'career.note');
   }
 

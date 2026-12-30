@@ -28,6 +28,12 @@ record de chaque ligne est déjà gardé dans le navigateur (#280).
 - Les vitres des véhicules sont peintes sur leur caisse : le conducteur au volant est donc fait de deux images
   plates juste devant la vitre, une de face et une de sa gauche (`driverWindow.js`). Elles tournent le dos aux vues
   intérieures.
+- Un service quitté en route est une partie sauvegardée (`bus17.games`, `src/common/savedGames.js`) : une par
+  conducteur et par ligne, avec la place du véhicule, l'heure, les arrêts passés, les voyageurs et le score.
+  L'adresse garde le service, avec `resume` dès la première sauvegarde, pour qu'une page rechargée le reprenne ; le jeu lit le reste. La ville n'est pas sauvegardée : elle suit
+  l'horloge, et la circulation est tirée à nouveau.
+- Une partie retient le nombre d'arrêts de son parcours : quand les données l'ont changé, le service repart du
+  début, et le joueur en est averti.
 
 ## Conséquences
 
@@ -42,6 +48,8 @@ record de chaque ligne est déjà gardé dans le navigateur (#280).
 
 - Des comptes sur un serveur : mots de passe, hébergement et données personnelles pour un jeu familial.
 - Des grades qui ferment aussi des lignes en conduite libre : cela retirerait ce que les joueurs ont déjà.
+- Plusieurs sauvegardes par ligne, ou toute la ville dans la sauvegarde : une liste à gérer et un fichier lourd,
+  pour un service de 20 à 40 minutes.
 - Découper les vitres des véhicules et asseoir un conducteur dans la cabine : toutes les caisses à redessiner, pour
   un détail vu de loin.
 - Une seule carrière par navigateur : le propriétaire a demandé plusieurs joueurs sur un appareil.

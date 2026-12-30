@@ -212,7 +212,12 @@ Choisi dans le menu (« Conduire / Carrière / À pied »), joué seul ; la cond
   pour les records, le mode debug, le pilote automatique et les sauts de debug ne rapportent rien.
 - Grades : apprenti, stagiaire, titulaire, confirmé, expert ; les points de chacun sont dans `game.json`
   (`career`). Le bilan du terminus montre le total, le grade et le chemin vers le suivant.
-- Ensuite : la sauvegarde en cours de service, les lignes et le bus articulé ouverts
+- Un service peut être quitté en route : « Sauvegarder et quitter » sur l'écran de pause, et une sauvegarde après
+  chaque arrêt desservi. « Parties en cours » montre les services du conducteur choisi, un par ligne, à reprendre
+  ou à supprimer ; un nouveau service sur la ligne demande avant d'en remplacer un. Le véhicule revient à l'arrêt,
+  au même endroit et à la même heure, avec ses arrêts, ses voyageurs, ses points et ses fautes ; la circulation
+  autour diffère. La sauvegarde disparaît au terminus.
+- Ensuite : les lignes et le bus articulé ouverts
   par les grades.
 
 ### Mode piéton (#205, ADR 0022)
