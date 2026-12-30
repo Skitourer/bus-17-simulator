@@ -155,11 +155,11 @@ Structure of a theme (to be kept in the code):
 
 ### 4.3 Vehicles and progression
 
-| ID      | Requirement                                                                                                          | Priority | Status    |
-| ------- | -------------------------------------------------------------------------------------------------------------------- | -------- | --------- |
-| VEH-01  | Choice between a **standard bus** (12 m) and an **articulated bus** (accordion, ≈ 18 m), an idea of the owner's son. | P1       | TO DO     |
-| PROG-01 | Points accumulated over the services, from beginner to very experienced driver. Rank scale to be proposed.           | P1       | TO DECIDE |
-| PROG-02 | Ranks unlock content, notably **new lines** (in Grenoble: C1 and 18 considered).                                     | P1       | TO DO     |
+| ID      | Requirement                                                                                                          | Priority | Status |
+| ------- | -------------------------------------------------------------------------------------------------------------------- | -------- | ------ |
+| VEH-01  | Choice between a **standard bus** (12 m) and an **articulated bus** (accordion, ≈ 18 m), an idea of the owner's son. | P1       | TO DO  |
+| PROG-01 | Points accumulated over the services, from apprentice to expert driver (career mode, ADR 0026).                      | P1       | DONE   |
+| PROG-02 | Ranks unlock content, notably **new lines** (in Grenoble: C1 and 18 considered).                                     | P1       | TO DO  |
 
 ### 4.4 Controls and sound
 
@@ -195,9 +195,22 @@ Structure of a theme (to be kept in the code):
 | Passengers       | Comfort, complaints on harsh braking    | Bonuses, combos                      |
 | Length of a game | A full service (20 to 40 min)           | 3 to 5 min                           |
 
+### Career mode (ADR 0026)
+
+Chosen in the menu ("Conduire / Carrière / À pied"), played alone; the free drive keeps every line open.
+
+- Several drivers on the same device, without a password: "Qui conduit ?" shows a card per driver (name,
+  colour, rank, points), up to `career.maxDrivers`. The first one is created at once with a provisional name;
+  changing its name and colour is optional. Deleting a driver asks first.
+- Each service driven to its terminus adds its points (`score`) to the driver, who never loses any. As for the
+  records, the debug mode, the autopilot and the debug jumps earn nothing.
+- Ranks: apprentice, trainee, qualified, experienced, expert; the points of each are in `game.json` (`career`).
+  The terminus report shows the total, the rank and the way to the next one.
+- Next: the look of the driver, saving a service half-way, lines and the articulated bus opened by the ranks.
+
 ### Pedestrian mode (#205, ADR 0022)
 
-Chosen in the menu ("Conduire / À pied"), played alone. First version, a free walk with no score:
+Chosen in the menu ("À pied"), played alone. First version, a free walk with no score:
 
 - The walker appears near the stop chosen in the menu ("Arrêt de départ", any stop of the line and
   direction, the first one by default, kept per line and direction), a little before the time the chosen

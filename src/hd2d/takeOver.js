@@ -85,7 +85,7 @@ export function alongStops(s, from, to) {
 
 /**
  * The query of hd2d.html that resumes the game in a vehicle taken over, at the time of the game `now`.
- * @param {TakeOver} take @param {{day: string, date: string}} shared @param {string} bus the bus of the
+ * @param {TakeOver} take @param {{day: string, date: string, career?: string}} shared @param {string} bus the bus of the
  * player, kept when the vehicle is a bus @param {number} now game time (s since midnight)
  */
 export function takeOverQuery(take, shared, bus, now) {

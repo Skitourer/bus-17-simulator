@@ -155,6 +155,7 @@ describe('readParams', () => {
     });
     expect(readParams()).toEqual({
       mode: 'drive',
+      career: '',
       line: 'N62',
       route: 3,
       date: '20261224',
@@ -188,6 +189,15 @@ describe('readParams', () => {
       expect(readParams().fast).toBe(fast);
     }
     expect(readParams().patrol).toBe(false);
+  });
+
+  it('reads the driver of a career, played alone on the first seat (ADR 0026)', () => {
+    vi.stubGlobal('location', { search: '?career=a&line=17&dep=07:32&line=A' });
+    const params = readParams();
+    expect(params).toMatchObject({ mode: 'drive', career: 'a' });
+    expect(params.players.map((seat) => seat.line)).toEqual(['17']);
+    vi.stubGlobal('location', { search: '?career=a&mode=walk&line=17' });
+    expect(readParams().career).toBe('');
   });
 
   it('reads the pedestrian mode, played alone on the first seat (#205)', () => {

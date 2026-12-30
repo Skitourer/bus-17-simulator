@@ -286,4 +286,4 @@ approved. An approval covers the proposed action only.
 - **Ports**: 8017 (local static server).
 - **Glossary**: line (ligne) · direction (sens) · stop (arrêt) · service (a departure of
   the timetable) · route / track (tracé) · SAE (on-board passenger information panel) ·
-  HD-2D (low-res 3D world with 2D sprites).
+  HD-2D (low-res 3D world with 2D sprites) · driver (conducteur, a player of the career) · rank (grade).

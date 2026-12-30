@@ -23,6 +23,7 @@ import { dateOfDay } from './hd2d/season.js';
 import { WEATHERS, drawWeather, weatherParam } from './hd2d/weather.js';
 import { menuMusicGain } from './hd2d/sounds.js';
 import { createMusic, playMusic } from './common/music.js';
+import { CareerMenu } from './careerMenu.js';
 import { LANGUAGES, initI18n, keyLabelParams, t } from './i18n/i18n.js';
 import { releaseNotesUrl } from './hd2d/news.js';
 import {
@@ -65,10 +66,12 @@ const seats = menuState.seats;
  */
 const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 let playerCount = touchOnly ? 1 : menuState.count;
-/** driving a vehicle, or walking in the city as a pedestrian (#205), played alone */
+/** driving a vehicle, for the career of a driver or not (ADR 0026), or walking in the city (#205) */
 let mode = menuState.mode;
-/** Players of the game: one on foot. */
-const seatCount = () => (mode === 'walk' ? 1 : playerCount);
+/** the drivers of the career mode */
+const career = new CareerMenu(storage());
+/** Players of the game: one in the career and on foot. */
+const seatCount = () => (mode === 'drive' ? playerCount : 1);
 /** the stop a walker starts at, by line and direction (#205); the first stop when none is kept */
 const startStops = menuState.startStops;
 document.body.classList.toggle('touch-only', touchOnly);
@@ -238,29 +241,37 @@ function fixSeats() {
   }
 }
 
-/** Driving or walking (#205): on foot, one player and no bus to choose. */
+/** Driving, the career (ADR 0026) or walking (#205): one player but for a free drive, no bus on foot. */
 function renderMode() {
   chips(
     $('modeChips'),
-    /** @type {{value: 'drive' | 'walk', label: string}[]} */ ([
+    /** @type {{value: import('./common/seats.js').GameMode, label: string}[]} */ ([
       { value: 'drive', label: t('menu.modeDrive') },
+      { value: 'career', label: t('menu.modeCareer') },
       { value: 'walk', label: t('menu.modeWalk') },
     ]),
     mode,
     (chosen) => {
       mode = chosen;
-      if (mode === 'walk') showSeat(0);
+      if (mode !== 'drive') showSeat(0);
       render();
     },
   );
-  $('modeNote').textContent = t(mode === 'walk' ? 'menu.modeWalkNote' : 'menu.modeDriveNote');
+  const notes = {
+    drive: 'menu.modeDriveNote',
+    career: 'menu.modeCareerNote',
+    walk: 'menu.modeWalkNote',
+  };
+  $('modeNote').textContent = t(notes[mode]);
+  $('driverGroup').hidden = mode !== 'career';
+  if (mode === 'career') career.render();
 }
 
 /** Number of players, then a tab per player when there are several (#51). */
 function renderPlayers() {
   $('playerChips')
     .closest('section')
-    ?.toggleAttribute('hidden', touchOnly || mode === 'walk');
+    ?.toggleAttribute('hidden', touchOnly || mode !== 'drive');
   chips(
     $('playerChips'),
     Array.from({ length: MAX_PLAYERS }, (_, k) => ({ value: k + 1, label: String(k + 1) })),
@@ -568,7 +579,7 @@ function walkStart() {
 
 $('goBtn').onclick = () => {
   const q = gameQuery(
-    { ...shared, mode, ...walkStart() },
+    { ...shared, mode, ...walkStart(), career: mode === 'career' ? career.driver : '' },
     seats.slice(0, seatCount()),
     (id) => lineFiles.get(id)?.mode === 'tram',
   );
@@ -768,6 +779,7 @@ function showScreen() {
   const name = SCREENS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'title';
   // the back button of a phone leaves the screen under the picker
   picker.close();
+  career.editor.close();
   for (const screen of SCREENS) $('screen-' + screen).hidden = screen !== name;
   // keyboard players land on the first button of the screen
   const first = /** @type {HTMLElement | null} */ (
@@ -782,9 +794,18 @@ for (const button of document.querySelectorAll('[data-screen]'))
     location.hash = name === 'title' ? '' : name;
   });
 addEventListener('hashchange', showScreen);
+// back from a game with the page kept by the browser: the driver has new points
+addEventListener('pageshow', (e) => e.persisted && career.render());
 addEventListener('keydown', (e) => {
-  // Escape in the line picker closes only the picker, natively
-  if (e.code === 'Escape' && !picker.open && !listening && !listeningPad && location.hash) location.hash = '';
+  // Escape in a dialog box closes only the box, natively
+  if (
+    e.code === 'Escape' &&
+    !document.querySelector('dialog[open]') &&
+    !listening &&
+    !listeningPad &&
+    location.hash
+  )
+    location.hash = '';
 });
 
 // ------------------------------------------------------------------ settings
@@ -1098,6 +1119,7 @@ async function start() {
     drivenShortcuts = settings.gameplay.drivenLineShortcuts;
     startLead = settings.gameplay.serviceLeadTime;
     audioSettings = settings.audio;
+    career.settings = settings.career;
     playMenuMusic();
     const res = await fetch('data/grenoble/lines/index.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

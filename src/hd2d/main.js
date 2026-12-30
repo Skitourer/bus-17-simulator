@@ -110,6 +110,7 @@ import { PatrolLog, patrolText, sensorReadings, spotEye } from './patrol.js';
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { nextService, terminusChoice } from '../common/nextService.js';
 import { gameQuery } from '../common/seats.js';
+import { addService, driverOf, readCareer, saveCareer, standing } from '../common/career.js';
 import { alongStops, busRearAxle, nearestVehicle, takeOverQuery, timeParam } from './takeOver.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
@@ -1611,7 +1612,12 @@ async function offerTakeOver(take) {
     if (box.returnValue === 'take') {
       location.href =
         'hd2d.html?' +
-        takeOverQuery(take, { day: timetableDay, date: P.date }, takeOverBus, player.time(clock.t));
+        takeOverQuery(
+          take,
+          { day: timetableDay, date: P.date, career: P.career },
+          takeOverBus,
+          player.time(clock.t),
+        );
     } else paused = wasPaused;
   };
   box.returnValue = '';
@@ -4572,7 +4578,8 @@ function offerNextService() {
     ? () => {
         const seat = { line: player.line.id, route: next.route, dep: next.time, bus: P.bus };
         location.href =
-          'hd2d.html?' + gameQuery({ day: timetableDay, date: P.date }, [seat], () => player.isTram);
+          'hd2d.html?' +
+          gameQuery({ day: timetableDay, date: P.date, career: P.career }, [seat], () => player.isTram);
       }
     : null;
   go.onclick = accept;
@@ -4631,7 +4638,39 @@ function showReport(earned) {
             points: kept.previous.points,
             stars: starText(kept.previous.stars),
           });
+  if (P.career) showCareer(earned, allowed);
   $('report').hidden = false;
+}
+
+/**
+ * Add the points of a finished service to the career of its driver (ADR 0026), and show the total, the rank
+ * and the way to the next one.
+ * @param {number} earned points of the service @param {boolean} allowed as for the records (#280)
+ */
+function showCareer(earned, allowed) {
+  const before = readCareer(storage());
+  const driver = driverOf(before, P.career);
+  // deleted from the menu in another tab
+  if (!driver) return;
+  const after = addService(before, driver.id, allowed ? earned : 0);
+  const saved = !allowed || saveCareer(storage(), after);
+  const total = allowed ? driver.points + earned : driver.points;
+  const { rank, next, missing, share } = standing(total, S.career);
+  const number = (/** @type {number} */ value) => value.toLocaleString(document.documentElement.lang);
+  $('careerPoints').textContent = !allowed
+    ? t('career.notCounted')
+    : !saved
+      ? t('career.notSaved')
+      : t('career.earned', { name: driver.name, points: number(earned), total: number(total) });
+  const promoted = rank !== standing(driver.points, S.career).rank;
+  const name = t('career.rank_' + rank);
+  $('careerRank').textContent = promoted ? t('career.promoted', { rank: name }) : name;
+  $('careerRank').classList.toggle('promoted', promoted);
+  $('careerBar').style.width = `${share * 100}%`;
+  $('careerNext').textContent = next
+    ? t('career.missing', { missing: number(missing), rank: t('career.rank_' + next) })
+    : '';
+  $('reportCareer').hidden = false;
 }
 
 /** Table of the players of a split-screen game on the pause screen, best first (#51). */
