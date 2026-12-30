@@ -34,6 +34,12 @@ record de chaque ligne est déjà gardé dans le navigateur (#280).
   l'horloge, et la circulation est tirée à nouveau.
 - Une partie retient le nombre d'arrêts de son parcours : quand les données l'ont changé, le service repart du
   début, et le joueur en est averti.
+- Ce qu'un grade ouvre est une règle du code par famille de ligne (`src/common/unlocks.js`), pas un réglage par
+  ligne : une ligne ajoutée au réseau trouve son grade par son numéro. Le menu et la carte l'appliquent ; une
+  adresse écrite à la main n'est pas vérifiée, car personne d'autre ne joue avec cette carrière.
+- Une partie sauvegardée sur une ligne ou un bus encore fermé ne peut dater que d'avant leur fermeture par les
+  grades, car le menu et la carte n'en commencent aucune : elle reste dans la liste et se reprend, pour que personne
+  ne perde un service commencé.
 
 ## Conséquences
 

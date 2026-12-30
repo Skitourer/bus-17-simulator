@@ -34,6 +34,11 @@ line is already kept in the browser (#280).
   drawn again.
 - A saved game holds the number of stops of its route: when the data changed it, the service starts again, and the
   player is told.
+- What a rank opens is a rule of the code by family of line (`src/common/unlocks.js`), not a setting per line: a
+  line added to the network finds its rank by its number. The menu and the map apply it; an address written by hand
+  is not checked, as nobody else plays with this career.
+- A game saved on a line or a bus still closed can only date from before the ranks closed them, as the menu and the
+  map start none: it stays in the list and can be resumed, so that nobody loses a service begun.
 
 ## Consequences
 

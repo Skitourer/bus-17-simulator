@@ -48,6 +48,7 @@ import {
   saveRecords,
   starText,
 } from '../common/records.js';
+import { openedLines, rankOfBus, rankOfLine, reaches } from '../common/unlocks.js';
 import { gameOf, readGames, saveGames, withGame, withoutGame } from '../common/savedGames.js';
 import { resumeService, resumedPlan, savedService } from './savedService.js';
 import { FreeFly, findStop, stepStop, turboDrive } from './debug.js';
@@ -1639,6 +1640,13 @@ function pickOnMap(x, y, perPixel) {
 async function offerTakeOver(take) {
   const box = /** @type {HTMLDialogElement} */ ($('takeOverBox'));
   if (box.open) return;
+  // the map does not open the lines the ranks still close (ADR 0026)
+  const driver = driverOf(readCareer(storage()), P.career);
+  const needed = rankOfLine(take.line);
+  if (driver && !reaches(standing(driver.points, S.career).rank, needed)) {
+    toast(t('career.closedLine', { line: take.line, rank: t(rankKey(needed, driver)) }), 'info');
+    return;
+  }
   const wasPaused = paused;
   paused = true;
   const data = take.line === player.line.id ? player.line : await fetchLine(take.line);
@@ -4697,7 +4705,17 @@ function offerNextService() {
   $('resume').hidden = true;
   gameOver = true;
   setPause(true);
-  (next ? go : $('quit')).focus();
+  const focusChoice = () => (next ? go : $('quit')).focus();
+  if ($('promotion').hidden) return focusChoice();
+  const goOn = () => {
+    $('promotion').hidden = true;
+    terminusScreen = { accept };
+    focusChoice();
+  };
+  // the gamepad accepts the promotion first, then the next service
+  terminusScreen = { accept: goOn };
+  $('promotionGo').onclick = goOn;
+  $('promotionGo').focus();
 }
 
 /**
@@ -4783,6 +4801,34 @@ function showCareer(earned, allowed) {
     ? t('career.missing', { missing: number(missing), rank: t(rankKey(next, driver)) })
     : '';
   $('reportCareer').hidden = false;
+  if (promoted) showPromotion(driver, standing(driver.points, S.career).rank, rank);
+}
+
+/**
+ * The promotion of a driver, over the report until the player goes on: its portrait with the new sign of its
+ * rank, and what the rank opens (ADR 0026).
+ * @param {import('../common/career.js').Driver} driver @param {import('../common/career.js').Rank} before
+ * @param {import('../common/career.js').Rank} rank
+ */
+function showPromotion(driver, before, rank) {
+  const portrait = /** @type {HTMLCanvasElement} */ ($('promotionPortrait'));
+  portrait.style.background = driver.colour;
+  drawPortrait(portrait, driver.look, RANKS.indexOf(rank));
+  $('promotionRank').textContent = t(rankKey(rank, driver));
+  $('promotionSign').textContent = t('career.sign_' + rank);
+  $('promotionLines').replaceChildren(
+    ...openedLines(player.lineIndex.lines, before, rank).map((line) => {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      showLineNumber(badge, line.id);
+      badge.style.background = line.color;
+      badge.style.color = line.text_color;
+      return badge;
+    }),
+  );
+  const needed = rankOfBus('art');
+  $('promotionBus').hidden = reaches(before, needed) || !reaches(rank, needed);
+  $('promotion').hidden = false;
 }
 
 /** Table of the players of a split-screen game on the pause screen, best first (#51). */
