@@ -290,16 +290,16 @@
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
   "news": {
-    "version": "0.11.0",
+    "version": "0.12.0",
     "title": "Nouveautés de la version {version}",
     "versionOnly": "v{version}",
     "details": "v{version} · Tout le détail",
     "items": {
-      "1": "À pied, ton personnage marche et court pour de vrai",
-      "2": "Passants et voyageurs s'animent et se voient de tous côtés",
-      "3": "À bord, les passagers et le conducteur sont vraiment assis"
+      "1": "Dans les virages, ton bus se conduit en douceur",
+      "2": "Il ne penche presque plus, même à grande vitesse",
+      "3": "Ton bus peut monter à 70 km/h : gare aux limitations !"
     },
-    "also": "Et aussi : à l'arrêt, les gens regardent la route"
+    "also": "Et aussi : le tram s'incline en douceur dans les courbes"
   },
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
