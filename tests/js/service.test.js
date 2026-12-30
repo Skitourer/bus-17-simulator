@@ -156,6 +156,7 @@ describe('readParams', () => {
     expect(readParams()).toEqual({
       mode: 'drive',
       career: '',
+      resume: false,
       line: 'N62',
       route: 3,
       date: '20261224',
@@ -196,6 +197,11 @@ describe('readParams', () => {
     const params = readParams();
     expect(params).toMatchObject({ mode: 'drive', career: 'a' });
     expect(params.players.map((seat) => seat.line)).toEqual(['17']);
+    expect(params.resume).toBe(false);
+    vi.stubGlobal('location', { search: '?career=a&line=17&resume' });
+    expect(readParams().resume).toBe(true);
+    vi.stubGlobal('location', { search: '?line=17&resume' });
+    expect(readParams().resume).toBe(false);
     vi.stubGlobal('location', { search: '?career=a&mode=walk&line=17' });
     expect(readParams().career).toBe('');
   });

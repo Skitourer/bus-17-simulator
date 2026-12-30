@@ -249,6 +249,8 @@ export function readParams() {
     mode: walking ? 'walk' : 'drive',
     // id of the driver whose career the service counts for, '' outside the career mode
     career,
+    // the service of the career goes on from its saved game
+    resume: career !== '' && q.has('resume'),
     // the first player's seat, the only one of a solo game
     line: players[0].line,
     route: players[0].route,

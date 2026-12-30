@@ -48,6 +48,8 @@ import {
   saveRecords,
   starText,
 } from '../common/records.js';
+import { gameOf, readGames, saveGames, withGame, withoutGame } from '../common/savedGames.js';
+import { resumeService, resumedPlan, savedService } from './savedService.js';
 import { FreeFly, findStop, stepStop, turboDrive } from './debug.js';
 import { StopService, drawService, serviceSeed } from './stops.js';
 import { Crowd } from './crowd.js';
@@ -477,6 +479,10 @@ const clock = new ServiceClock(players.map((one) => one.seat.dep).sort()[0], S.g
 // a vehicle taken over mid-route goes on at the time of the game it was taken in (#218)
 const takenAt = timeParam(new URLSearchParams(location.search).get('time'));
 if (takenAt !== null && players.length === 1) clock.t = takenAt;
+/** the saved game of the career the player goes on with, null for a service from its start (ADR 0026) */
+let resumed = P.resume ? gameOf(readGames(storage()), { driver: P.career, line: P.line }) : null;
+if (resumed && (resumed.route !== P.route || resumed.dep !== P.dep || resumed.bus !== P.bus)) resumed = null;
+if (resumed) clock.t = resumed.time;
 // every player leaves at once, its own clock showing its departure (#51): nobody waits at a terminus
 for (const one of players) one.clockOffset = one.departure - clock.t0;
 /** date of the game "YYYYMMDD" (#55), from the URL or the service @type {string} */
@@ -722,6 +728,16 @@ function placeOnRoute(s) {
 function placeTram(front) {
   /** @type {RailDrive} */ (player.rail).placeAt(front);
   afterTramMove();
+}
+
+/** Put the vehicle back where a saved game left it, stopped. @param {import('../common/savedGames.js').SavedGame['place']} place */
+function placeSaved(place) {
+  if (player.isTram) return placeTram(place.front);
+  player.drive.place(place.x, place.y, place.h);
+  if (player.drive.trailer && place.trailer) player.drive.trailer.commit({ ...place.trailer });
+  player.busZ = place.z;
+  player.progress = place.progress;
+  player.camYaw = place.h;
 }
 
 /** Progress of the tram while it stands behind its first stop, null past it. */
@@ -1335,7 +1351,14 @@ async function load() {
     // the time the chosen service is due at the start stop, not its departure from the first one
     const stop = player.track.stops[walkStartStop(walker)];
     toast(t('toast.walkStart', { stop: stop.name, time: hm(clock.sched(stop)), terminus }), 'info');
+  } else if (resumed) {
+    const stop = player.track.stops[player.service.next];
+    // saved between the last stop and the closing of the doors: the service only has to end
+    if (stop) toast(t('career.resumed', { stop: stop.name }), 'info');
+    else announceNextStop();
   } else toast(t('toast.serviceStart', { time: P.dep, stop: terminus }), 'info');
+  if (P.resume && !resumed) toast(t('career.cannotResume'), 'bad');
+  if (P.career && !gameOver) $('quit').textContent = t('career.saveAndQuit');
   if (weather !== 'dry') toast(t(`toast.weather_${weather}`), 'info');
 }
 
@@ -1622,8 +1645,11 @@ async function offerTakeOver(take) {
   const route = data?.routes[take.route];
   const terminus = route?.stops[route.stops.length - 1]?.name ?? route?.headsign ?? '';
   $('takeOverText').textContent = t('takeOver.question', { line: take.line, time: hm(take.dep), terminus });
+  $('takeOverWarning').textContent = takeOverWarning(take.line);
   box.onclose = () => {
     if (box.returnValue === 'take') {
+      // a vehicle of the same line starts a new game in the place of this one
+      if (take.line !== P.line) saveCareerGame();
       location.href =
         'hd2d.html?' +
         takeOverQuery(
@@ -1636,6 +1662,13 @@ async function offerTakeOver(take) {
   };
   box.returnValue = '';
   box.showModal();
+}
+
+/** What becomes of the current service, and of the one saved on the line taken over. @param {string} line */
+function takeOverWarning(line) {
+  if (!P.career || line === P.line) return t('takeOver.warning');
+  const replaced = gameOf(readGames(storage()), { driver: P.career, line });
+  return replaced ? t('career.takeOverReplaces', { line }) : t('career.takeOverSaved');
 }
 
 /** A line file, or null when it cannot be read. @param {string} id */
@@ -1651,6 +1684,11 @@ async function fetchLine(id) {
  */
 function startService(one, k) {
   const debugStart = k === 0;
+  // the route may have changed with the data since the game was saved
+  if (resumed && resumed.stopCount !== one.track.stops.length) {
+    resumed = null;
+    clock.t = clock.t0 - S.gameplay.serviceLeadTime;
+  }
   const s = debugStart ? P.s : null;
   // the players on the same route who leave earlier stand ahead at the terminus: it waits behind them,
   // before the start of the route if need be (the route goes on straight)
@@ -1663,7 +1701,8 @@ function startService(one, k) {
     )
     .reduce((room, other) => room + other.length + S.fleet.gap, 0);
   const approach = S.gameplay.startApproach;
-  if (s !== null) placeOnRoute(s);
+  if (resumed) placeSaved(resumed.place);
+  else if (s !== null) placeOnRoute(s);
   else if (one.isTram) {
     // the whole tram on its track, the track ending a tram length behind the place of its front at the earliest
     const front = one.tramStopList[0].front;
@@ -1677,7 +1716,8 @@ function startService(one, k) {
   // as many people as the hour and the day bring when the vehicle reaches each stop, on its timetable
   const dayType = dayTypeOn(one.line.calendar, timetableDay);
   const demand = one.track.stops.map((stop) => demandFactor(S.demand, dayType, one.sched(stop)));
-  const plan = drawService(one.track.stops.length, seed, S.gameplay, S.passengers, one.isTram, demand);
+  const drawn = drawService(one.track.stops.length, seed, S.gameplay, S.passengers, one.isTram, demand);
+  const plan = resumed ? resumedPlan(drawn, resumed) : drawn;
   one.announced = -1;
   // people get off and on through every door of a tram, through the front door of a bus
   one.service = new StopService(
@@ -1708,6 +1748,7 @@ function startService(one, k) {
   if (debugStart && debug && P.stress > 0)
     stress = new StressTest(scene, one.track, laneAt, (x, y) => hf.h(x, y), P.stress, S);
   one.service.reset(one.progress);
+  if (resumed) resumeService(one, resumed);
   if (debugStart && P.stop) {
     const i = findStop(one.track.stops, P.stop);
     if (i >= 0) placeAtStop(i);
@@ -3003,6 +3044,7 @@ function followService(dt) {
     const st = player.track.stops[event.index];
     const gap = stopGap(event.index, player.time(clock.t) - player.sched(st));
     recordStop(player.record, event.type, gap, S.gameplay.onTimeTolerance, S.score.maxMinutesOff * 60);
+    if (event.type === 'served') saveCareerGame();
   }
 }
 
@@ -4530,6 +4572,8 @@ function hearVehicles(ridden) {
 
 /** the players of a split-screen game all reached their terminus (#51) */
 let gameOver = false;
+/** the browser refused to save the service of the career: the player may leave without it */
+let quitUnsaved = false;
 
 /** @param {boolean} p */
 function setPause(p) {
@@ -4571,12 +4615,46 @@ function finishService() {
 }
 
 /**
+ * Keep the service of the career as it is now, in the place of the one its driver had on the line (ADR 0026):
+ * after each stop served, and when the player leaves. False when the browser refuses.
+ */
+function saveCareerGame() {
+  // nothing to keep outside the career, or for a driver deleted from the menu in another tab
+  if (!P.career || !driverOf(readCareer(storage()), P.career)) return true;
+  const game = {
+    driver: P.career,
+    line: P.line,
+    route: P.route,
+    dep: P.dep,
+    bus: P.bus,
+    day: timetableDay,
+    date: P.date,
+    weather: P.weather,
+    time: player.time(clock.t),
+    counted: recordAllowed({ debug: debugUsed, autopilot: P.auto, jumped: player.jumped }),
+    ...savedService(player),
+  };
+  return saveGames(storage(), withGame(readGames(storage()), game));
+}
+
+/** Back to the menu; a service of the career is saved first, or the player told that it cannot be. */
+function quitGame() {
+  if (gameOver || quitUnsaved || saveCareerGame()) location.href = 'index.html';
+  else {
+    quitUnsaved = true;
+    $('pauseTitle').textContent = t('career.saveFailed');
+    $('quit').textContent = t('career.quitAnyway');
+  }
+}
+
+/**
  * A solo game at its terminus (#232): its points, then the next service of the other direction from there
  * with the same vehicle, or back to the menu when none is left that day.
  */
 function offerNextService() {
   player.finished = true;
   player.finalPoints = playerPoints();
+  if (P.career) saveGames(storage(), withoutGame(readGames(storage()), { driver: P.career, line: P.line }));
   const now = player.time(clock.t);
   const next = nextService(player.line, player.seat.route, timetableDay, now, S.terminus.returnGap);
   $('pauseTitle').textContent = t('game.terminusPoints', { points: player.finalPoints });
@@ -4769,7 +4847,7 @@ function runAction(action, repeat) {
   else if (action === 'map') minimap.cycleSize();
   else if (action === 'pause') setPause(!paused);
   else if (action === 'menu') {
-    if (paused) location.href = 'index.html';
+    if (paused) quitGame();
     else setPause(true);
   } else if (action === 'camera' && player.isWalker) {
     if (aboard()) insideRide = !insideRide;
@@ -4906,9 +4984,7 @@ canvas.addEventListener(
   { passive: false },
 );
 $('resume').onclick = () => setPause(false);
-$('quit').onclick = () => {
-  location.href = 'index.html';
-};
+$('quit').onclick = quitGame;
 window.addEventListener('error', (e) => {
   document.body.dataset.error = String(e.message);
 });

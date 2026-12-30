@@ -22,7 +22,8 @@ held in landscape.
   back to neutral for a tram, buttons for the doors, horn, view and map, and a lighter preset for a smooth
   frame rate (#281, #286, #287, #299).
 - Career mode (choose "Carrière" in the menu): several drivers on the same device, without a password, each
-  with its own look, seen at the wheel; each finished service earns points and the driver climbs the ranks (ADR 0026).
+  with its own look, seen at the wheel; each finished service earns points and the driver climbs the ranks; a service
+  can be saved half-way and resumed (ADR 0026).
 - Pedestrian mode (choose "À pied" in the menu): walk freely in the city from the stop of the chosen
   departure, steered as in an action game (the mouse turns, the arrows walk and step aside, Shift runs;
   gamepad sticks; a stick and a look zone on a phone); the cars brake for you, a bus or a tram pushes you

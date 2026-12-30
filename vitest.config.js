@@ -29,6 +29,8 @@ export default defineConfig({
         'src/common/records.js',
         'src/common/career.js',
         'src/common/look.js',
+        'src/common/savedGames.js',
+        'src/hd2d/savedService.js',
         'src/ui/portrait.js',
         'src/i18n/i18n.js',
         'src/world/track.js',

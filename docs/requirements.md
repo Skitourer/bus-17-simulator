@@ -211,7 +211,11 @@ Chosen in the menu ("Conduire / Carrière / À pied"), played alone; the free dr
   records, the debug mode, the autopilot and the debug jumps earn nothing.
 - Ranks: apprentice, trainee, qualified, experienced, expert; the points of each are in `game.json` (`career`).
   The terminus report shows the total, the rank and the way to the next one.
-- Next: saving a service half-way, lines and the articulated bus opened by the ranks.
+- A service can be left half-way: "Sauvegarder et quitter" on the pause screen, and a save after each stop served.
+  "Parties en cours" lists the services of the chosen driver, one per line, to resume or delete; a new service on
+  the line asks before replacing one. The vehicle comes back stopped at the same place and time, with its stops,
+  passengers, points and faults; the traffic around differs. The save goes at the terminus.
+- Next: lines and the articulated bus opened by the ranks.
 
 ### Pedestrian mode (#205, ADR 0022)
 

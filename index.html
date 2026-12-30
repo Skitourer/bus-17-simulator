@@ -62,6 +62,10 @@
         <div class="driver-cards" id="driverCards"></div>
         <button class="menu-button back" id="editDriver" aria-haspopup="dialog"></button>
         <p class="note" id="careerNote"></p>
+        <div id="savedGames" hidden>
+          <h3 data-i18n="career.savedGames"></h3>
+          <ul id="savedGameList"></ul>
+        </div>
       </section>
       <section class="group">
         <h2 data-i18n="menu.players"></h2>
@@ -201,6 +205,13 @@
           </div>
         </div>
       </form>
+    </dialog>
+
+    <dialog class="driver-editor" id="gameBox" aria-labelledby="gameQuestion">
+      <div class="game-question">
+        <p id="gameQuestion"></p>
+        <div class="row" id="gameAnswers"></div>
+      </div>
     </dialog>
 
     <main class="card" id="screen-settings" hidden>
