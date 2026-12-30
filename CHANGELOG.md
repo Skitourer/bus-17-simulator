@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.13.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.12.0...v0.13.0) (2026-12-30)
+
+
+### Features
+
+* career mode, with several drivers, points and ranks ([#442](https://github.com/Skitourer/bus-17-simulator/issues/442)) ([96b8e78](https://github.com/Skitourer/bus-17-simulator/commit/96b8e78c8da9a23235ea0329293e9384b33a0f74))
+* choose the look of your driver, seen at the wheel in career mode ([#444](https://github.com/Skitourer/bus-17-simulator/issues/444)) ([2dec21a](https://github.com/Skitourer/bus-17-simulator/commit/2dec21aef6fe04043b427e551adeeb3f4d98576b))
+* open the lines and the articulated bus with the ranks of the career ([#446](https://github.com/Skitourer/bus-17-simulator/issues/446)) ([3890c4a](https://github.com/Skitourer/bus-17-simulator/commit/3890c4a13170ab520a419010e68e7a06d087c08d))
+* save a career service half-way and resume it later ([#445](https://github.com/Skitourer/bus-17-simulator/issues/445)) ([da90ac8](https://github.com/Skitourer/bus-17-simulator/commit/da90ac82c5bbaf66d1729a43adcc2757b5681a09))
+
+
+### Documentation
+
+* **news:** what is new in 0.13.0 ([#447](https://github.com/Skitourer/bus-17-simulator/issues/447)) ([e43cadd](https://github.com/Skitourer/bus-17-simulator/commit/e43cadd151c966d127ea849a7e7ce2947fdc66bb))
+
 ## [0.12.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.11.0...v0.12.0) (2026-12-30)
 
 
