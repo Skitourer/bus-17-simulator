@@ -201,12 +201,18 @@ Choisi dans le menu (« Conduire / Carrière / À pied »), joué seul ; la cond
 
 - Plusieurs conducteurs sur le même appareil, sans mot de passe : « Qui conduit ? » montre une carte par
   conducteur (nom, couleur, grade, points), `career.maxDrivers` au plus. Le premier est créé tout de suite avec
-  un nom provisoire ; changer son nom et sa couleur est facultatif. Supprimer un conducteur demande confirmation.
+  un nom provisoire ; le modifier est facultatif. Supprimer un conducteur demande confirmation.
+- Chaque conducteur a une apparence, tirée au hasard au début, puis modifiée dans « Ton profil » ou tirée à nouveau :
+  sexe, peau, coupe et couleur des cheveux, pilosité, chemise, costume, cravate, fond du portrait. Tout est ouvert à
+  tous. Le portrait figure sur la carte et dans le bilan du terminus ; le conducteur est assis au volant, vu de
+  l'extérieur à travers les vitres.
+- Un signe sur le costume suit le grade : un badge, un galon argent, deux galons or, trois avec une pince à cravate,
+  quatre avec une casquette que l'on peut enlever.
 - Chaque service conduit jusqu'au terminus ajoute ses points (`score`) au conducteur, qui n'en perd jamais. Comme
   pour les records, le mode debug, le pilote automatique et les sauts de debug ne rapportent rien.
 - Grades : apprenti, stagiaire, titulaire, confirmé, expert ; les points de chacun sont dans `game.json`
   (`career`). Le bilan du terminus montre le total, le grade et le chemin vers le suivant.
-- Ensuite : l'apparence du conducteur, la sauvegarde en cours de service, les lignes et le bus articulé ouverts
+- Ensuite : la sauvegarde en cours de service, les lignes et le bus articulé ouverts
   par les grades.
 
 ### Mode piéton (#205, ADR 0022)

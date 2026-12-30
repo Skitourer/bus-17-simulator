@@ -21,6 +21,13 @@ record de chaque ligne est déjà gardé dans le navigateur (#280).
 - Les points sont ceux du bilan du terminus (`score`), aux mêmes conditions que les records. Ils ne baissent
   jamais : un mauvais service coûte du temps, pas un grade.
 - Les seuils des grades sont dans `game.json` (`career`), repris de l'ancien prototype.
+- L'apparence d'un conducteur est une série de choix (`src/common/look.js`) gardée avec lui. Deux dessins en
+  viennent, calculés pixel par pixel, sans fichier image : le portrait du menu et du bilan
+  (`src/ui/portrait.js`) et le personnage animé de la foule, en costume (`driverSprite`, ADR 0022). Un conducteur
+  gardé sans apparence en reçoit une tirée de son identifiant, toujours la même.
+- Les vitres des véhicules sont peintes sur leur caisse : le conducteur au volant est donc fait de deux images
+  plates juste devant la vitre, une de face et une de sa gauche (`driverWindow.js`). Elles tournent le dos aux vues
+  intérieures.
 
 ## Conséquences
 
@@ -29,9 +36,12 @@ record de chaque ligne est déjà gardé dans le navigateur (#280).
   supprime. Le menu le dit.
 - Toute personne qui utilise l'appareil peut jouer avec n'importe quel conducteur, ou en supprimer un après une
   confirmation : accepté par le propriétaire.
+- Le conducteur au volant ne bouge pas, et ne se voit pas du côté droit du véhicule.
 
 ## Solutions écartées
 
 - Des comptes sur un serveur : mots de passe, hébergement et données personnelles pour un jeu familial.
 - Des grades qui ferment aussi des lignes en conduite libre : cela retirerait ce que les joueurs ont déjà.
+- Découper les vitres des véhicules et asseoir un conducteur dans la cabine : toutes les caisses à redessiner, pour
+  un détail vu de loin.
 - Une seule carrière par navigateur : le propriétaire a demandé plusieurs joueurs sur un appareil.

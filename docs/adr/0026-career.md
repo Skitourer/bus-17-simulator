@@ -21,6 +21,13 @@ line is already kept in the browser (#280).
 - The points are those of the terminus report (`score`), under the same conditions as the records. They never
   go down, so a bad service costs time, not a rank.
 - The thresholds of the ranks are in `game.json` (`career`), from the older prototype.
+- The look of a driver is a set of choices (`src/common/look.js`) kept with it. Two drawings come from it, both
+  computed pixel by pixel, without an image file: the portrait of the menu and the report (`src/ui/portrait.js`)
+  and the walking sprite of the crowd with a suit (`driverSprite`, ADR 0022). A driver kept without a look gets one
+  drawn from its id, always the same.
+- The windows of the vehicles are painted on their body, so the driver at the wheel is two flat pictures just
+  outside the glass, one from the front and one from its left (`driverWindow.js`). They face away from the inside
+  views.
 
 ## Consequences
 
@@ -28,9 +35,11 @@ line is already kept in the browser (#280).
 - The career stays on its device: another browser starts from zero, and clearing the data of the site deletes
   it. The menu says so.
 - Anyone using the device can play as any driver, or delete one after a confirmation: accepted by the owner.
+- The driver at the wheel does not move, and does not show from the right side of the vehicle.
 
 ## Rejected alternatives
 
 - Accounts on a server: passwords, hosting and personal data for a family game.
 - Ranks that close lines in the free drive too: it would take away what players already have.
+- Windows cut out of the vehicles, with a driver in the cab: every body to draw again, for a detail seen from afar.
 - One career per browser: the owner asked for several players on one device.

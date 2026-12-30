@@ -466,6 +466,22 @@ export function tramHeadlampGeometry(car, length) {
   return lamps.translate(length, 0, 0);
 }
 
+/**
+ * Where the driver shows on the windows that `face` and `side` paint (ADR 0026), in the frame of the front
+ * module: just outside the glass, in the middle of the cab.
+ * @param {Settings['tramCar']} car @param {number} length length of the front module (m)
+ * @returns {import('./driverWindow.js').DriverWindows}
+ */
+export function tramDriverWindows(car, length) {
+  const rows = Math.round(car.bodyHeight * car.texturePixelsPerMetre);
+  /** @param {number} row of the side texture */
+  const y = (row) => 0.3 + (car.bodyHeight - 0.3) * (1 - row / rows);
+  return {
+    front: [length + 0.02, y(35 / 2), 0],
+    left: [length - 1.8, y(17), -car.bodyWidth / 2 - 0.02],
+  };
+}
+
 /** @type {THREE.SpriteMaterial | null} glow of a flashing headlight, shared by every tram and bus */
 let haloMaterial = null;
 

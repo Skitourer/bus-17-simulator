@@ -8,11 +8,13 @@ import {
   changeDriver,
   cleanName,
   driverOf,
+  rankKey,
   readCareer,
   removeDriver,
   saveCareer,
   standing,
 } from '../../src/common/career.js';
+import { lookOf } from '../../src/common/look.js';
 import { gameQuery, parseMenuState } from '../../src/common/seats.js';
 
 const P = {
@@ -25,6 +27,7 @@ const P = {
 };
 const NONE = { drivers: [], current: '' };
 const nameOf = (/** @type {number} */ n) => `Driver ${n}`;
+const look = lookOf('someone else');
 const two = addDriver(addDriver(NONE, 'a', nameOf), 'b', nameOf);
 
 /** A storage in memory. @param {Record<string, string>} [items] */
@@ -60,9 +63,9 @@ describe('drivers of the career', () => {
   });
 
   it('renames a driver, and keeps its name when the new one is empty', () => {
-    const renamed = changeDriver(two, 'a', { name: '  Ada   L. ', colour: DRIVER_COLOURS[4] });
-    expect(driverOf(renamed, 'a')).toMatchObject({ name: 'Ada L.', colour: DRIVER_COLOURS[4] });
-    expect(driverOf(changeDriver(two, 'a', { name: '  ', colour: DRIVER_COLOURS[4] }), 'a')?.name).toBe(
+    const renamed = changeDriver(two, 'a', { name: '  Ada   L. ', colour: DRIVER_COLOURS[4], look });
+    expect(driverOf(renamed, 'a')).toMatchObject({ name: 'Ada L.', colour: DRIVER_COLOURS[4], look });
+    expect(driverOf(changeDriver(two, 'a', { name: '  ', colour: DRIVER_COLOURS[4], look }), 'a')?.name).toBe(
       'Driver 1',
     );
     expect(cleanName('  ')).toBe('');
@@ -98,6 +101,12 @@ describe('the career in the browser', () => {
     expect(readCareer(storage)).toEqual({ drivers: [b], current: 'b' });
   });
 
+  it('completes a driver kept without its look, the same way each time', () => {
+    const [{ look: _, ...bare }] = two.drivers;
+    const storage = memory({ [CAREER_KEY]: JSON.stringify({ drivers: [bare], current: 'a' }) });
+    expect(readCareer(storage).drivers).toEqual([two.drivers[0]]);
+  });
+
   it('tells when the browser refuses to keep it', () => {
     expect(saveCareer(null, two)).toBe(false);
     const full = {
@@ -106,6 +115,15 @@ describe('the career in the browser', () => {
       },
     };
     expect(saveCareer(full, two)).toBe(false);
+  });
+});
+
+describe('rankKey', () => {
+  it('names a rank for a woman or a man', () => {
+    const driver = two.drivers[0];
+    expect(rankKey('expert', { ...driver, look: { ...look, sex: 'female' } })).toBe(
+      'career.rank_expert_female',
+    );
   });
 });
 

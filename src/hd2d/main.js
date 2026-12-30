@@ -32,7 +32,7 @@ import { dayOfYear, seasonLook } from './season.js';
 import { DECK_DEPTH, Ground } from './ground.js';
 import { buildWorld } from './world.js';
 import { BuiltUpStreets } from './lamps.js';
-import { busHeadlampGeometry, makeBus, makeHeadlamps, setBusLights } from './bus3d.js';
+import { busDriverWindows, busHeadlampGeometry, makeBus, makeHeadlamps, setBusLights } from './bus3d.js';
 import { busGeometry } from './trailer.js';
 import { obstacles } from './drive.js';
 import { Post } from './post.js';
@@ -110,7 +110,9 @@ import { PatrolLog, patrolText, sensorReadings, spotEye } from './patrol.js';
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { nextService, terminusChoice } from '../common/nextService.js';
 import { gameQuery } from '../common/seats.js';
-import { addService, driverOf, readCareer, saveCareer, standing } from '../common/career.js';
+import { RANKS, addService, driverOf, rankKey, readCareer, saveCareer, standing } from '../common/career.js';
+import { drawPortrait } from '../ui/portrait.js';
+import { showDriver } from './driverWindow.js';
 import { alongStops, busRearAxle, nearestVehicle, takeOverQuery, timeParam } from './takeOver.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
@@ -180,7 +182,7 @@ import {
 import { LoadProgress } from './loading.js';
 import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { showLoadingNews } from './loadingNews.js';
-import { makeTram, tramHeadlampGeometry } from './tram3d.js';
+import { makeTram, tramDriverWindows, tramHeadlampGeometry } from './tram3d.js';
 import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
 import { ParkedCars } from './roadside.js';
 import { cameraUnderBridge, coversNear, railwayDecks } from './underBridge.js';
@@ -1536,6 +1538,18 @@ function addVehicle(one) {
     scene.add(...one.tramLook.others);
   } else one.bus = makeBus(one.shape, S.lights, S.camera, S.indicators, one.line.id);
   scene.add(one.bus.group);
+  const driver = driverOf(readCareer(storage()), P.career);
+  if (driver)
+    one.bus.body.add(
+      showDriver(
+        driver.look,
+        RANKS.indexOf(standing(driver.points, S.career).rank),
+        one.tramShape
+          ? tramDriverWindows(S.tramCar, one.tramShape.tram.modules[0])
+          : busDriverWindows(one.shape),
+        S.passengers.height,
+      ),
+    );
   one.headlights = [-1, 1].map((sign) => {
     const light = new THREE.SpotLight('#fff4dc', 0, S.lights.headlightDistance, S.lights.headlightAngle, 0.5);
     const side = sign * (one.shape.bodyWidth / 2 - 0.35);
@@ -4663,12 +4677,15 @@ function showCareer(earned, allowed) {
       ? t('career.notSaved')
       : t('career.earned', { name: driver.name, points: number(earned), total: number(total) });
   const promoted = rank !== standing(driver.points, S.career).rank;
-  const name = t('career.rank_' + rank);
+  const name = t(rankKey(rank, driver));
+  const portrait = /** @type {HTMLCanvasElement} */ ($('careerPortrait'));
+  portrait.style.background = driver.colour;
+  drawPortrait(portrait, driver.look, RANKS.indexOf(rank));
   $('careerRank').textContent = promoted ? t('career.promoted', { rank: name }) : name;
   $('careerRank').classList.toggle('promoted', promoted);
   $('careerBar').style.width = `${share * 100}%`;
   $('careerNext').textContent = next
-    ? t('career.missing', { missing: number(missing), rank: t('career.rank_' + next) })
+    ? t('career.missing', { missing: number(missing), rank: t(rankKey(next, driver)) })
     : '';
   $('reportCareer').hidden = false;
 }
