@@ -85,6 +85,7 @@ import { missionOf } from '../common/missions.js';
 import { keepMissionRecord, readMissionRecords, saveMissionRecords } from '../common/missionRecords.js';
 import { Mission, arrowTo, timeLeft } from './mission.js';
 import { Repair } from './repair.js';
+import { Police, patrol, policeDistance } from './police.js';
 import { MissionHud, roadDistance } from './missionHud.js';
 import { RouteFinder, headingAlong } from './routeFinder.js';
 import { WayStrip } from './chevrons.js';
@@ -686,6 +687,7 @@ let insideCar = false;
  * The mission of the arcade mode under way (ADR 0027).
  * @typedef {object} MissionGame
  * @property {string} id of its plan @property {Mission} rules
+ * @property {Police} police
  * @property {boolean} atBus whether the player got there
  * @property {{x: number, y: number, z: number, h: number, line: string}} bus the one that has broken down, at its middle
  * @property {RouteFinder} finder @property {WayStrip} strip @property {MissionHud} hud
@@ -2488,7 +2490,7 @@ function carInReach() {
   if (!walk || !mayTakeCar()) return null;
   const { x, y, z } = walk;
   const reach = S.arcade.reach;
-  const sameLevel = traffic.vehicles.filter((v) => traffic.sameLevel(v, z));
+  const sameLevel = traffic.vehicles.filter((v) => !v.police && traffic.sameLevel(v, z));
   const driven = nearestDriven(sameLevel, S.traffic, x, y, S.arcade.trafficReach);
   // an empty car further than the driven one gives way to it
   const moved = movedCars.nearest(x, y, z, Math.min(reach, driven?.distance ?? reach));
@@ -2499,8 +2501,14 @@ function carInReach() {
   return driven && { kind: 'driven', car: driven.car };
 }
 
+/** Whether the police keeps the car of the player where it is. */
+function heldByPolice() {
+  return missionGame !== null && missionGame.police.held > 0;
+}
+
 /** What the action key does about cars now: take the one in reach, or get out of the one that stands. */
 function carAction() {
+  if (carDriven && heldByPolice()) return null;
   if (carDriven) return canLeaveCar(carDriven) ? 'leaveCar' : null;
   return carInReach() ? 'takeCar' : null;
 }
@@ -2512,6 +2520,8 @@ function canLeaveCar(car) {
 
 /** The action key in the arcade mode: false when there is no car to take or to leave. */
 function useCar() {
+  // nobody leaves a fine by getting out
+  if (carDriven && heldByPolice()) return true;
   if (carDriven) {
     if (canLeaveCar(carDriven)) leaveCar(carDriven);
     else toast(t('toast.carTooFast'), 'bad');
@@ -2625,18 +2635,25 @@ function stepCar(dt) {
     ? released
     : combineInput(combineInput(player.keys, player.padInput), touch?.input() ?? null);
   // a car that broke down rolls to a stop, whatever its driver does
-  const asked = car.broken ? released : pedals;
+  const fined = heldByPolice();
+  const slow = Math.abs(car.drive.v) * 3.6 < S.arcade.exitSpeed;
+  // the brake pedal would drive a car that stands backwards: `hold` below keeps it still
+  const asked = fined
+    ? { ...released, down: car.drive.v > 0 && !slow ? 1 : 0 }
+    : car.broken
+      ? released
+      : pedals;
   const slope = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ h) =>
     slopeAlong((px, py) => hf.surface(px, py, car.z), x, y, h, car.z, S.traffic.carLength, S.drive);
   player.throttle = Number(asked.up);
-  car.backing = Boolean(asked.down);
+  car.backing = !fined && Boolean(asked.down);
   if (car.drive.update(asked, dt, { slope }, carWalls(car)) === 'bump') bumpCar(car);
-  if (car.broken && Math.abs(car.drive.v) * 3.6 < S.arcade.exitSpeed) car.drive.hold();
+  if ((car.broken || fined) && Math.abs(car.drive.v) * 3.6 < S.arcade.exitSpeed) car.drive.hold();
   const { x, y } = car.drive.center;
   car.z = hf.surface(x, y, car.z);
   carryWalker(car);
   // a car may go anywhere: it is only put back when it cannot move
-  const pushing = Boolean(pedals.up) || (Boolean(pedals.down) && !car.drive.braking);
+  const pushing = !fined && (Boolean(pedals.up) || (Boolean(pedals.down) && !car.drive.braking));
   showReplace(player.stuck.update(dt, { x, y, pushing, doorsClosed: true, onRoad: true, routeDistance: 0 }));
 }
 
@@ -2824,6 +2841,7 @@ async function prepareMission({ id, broken }, network, get) {
   missionGame = {
     id,
     rules: newMission(),
+    police: new Police(S.arcade.police),
     atBus: false,
     bus,
     finder,
@@ -2898,24 +2916,45 @@ function stepMission(dt) {
     game.hud.moveCursor(rules.repair.cursor);
     return;
   }
+  if (rules.running) stepPolice(game.police, dt);
   game.wait -= dt;
   if (game.wait > 0) return;
   game.wait = S.arcade.mission.refresh;
   const from = game.finder.join(x, y, carDriven ? carDriven.drive.h : null);
   game.left = from?.distance ?? Math.hypot(bus.x - x, bus.y - y);
-  if (from)
-    game.strip.show(game.finder.wayAhead(from), player.busZ, (px, py, zRef) => hf.surface(px, py, zRef));
+  const way = from && game.finder.wayAhead(from);
+  if (way) game.strip.show(way, player.busZ, (px, py, zRef) => hf.surface(px, py, zRef));
   else game.strip.hide();
+  const ahead = way?.x.length ? { x: way.x[way.x.length - 1], y: way.y[way.y.length - 1] } : bus;
+  patrol(traffic.vehicles, { x, y }, ahead, S.arcade.police);
+}
+
+/** The police watches the car of the player at the red lights. @param {Police} police @param {number} dt */
+function stepPolice(police, dt) {
+  if (!carDriven) {
+    player.redLights.last = null;
+    return police.rest();
+  }
+  const { drive, z } = carDriven;
+  const nose = drive.point(S.traffic.carLength / 2 + CAR_BODY.wheelbase / 2);
+  const ranRed = player.redLights.step(nose.x, nose.y, drive.h, drive.v) >= 0;
+  // not from a bridge over the street
+  const around = traffic.vehicles.filter((v) => traffic.sameLevel(v, z));
+  if (police.update(dt, policeDistance(around, drive.center), ranRed)) toast(t('mission.fined'), 'bad');
 }
 
 /** The panel of the mission, refreshed with the rest of the HUD. @param {MissionGame} game */
-function showMission({ rules, hud, left, atBus }) {
+function showMission({ rules, police, hud, left, atBus }) {
   departuresBoard?.hide();
   hud.showTime(rules.left, rules.hurried);
   if (atBus) hud.showRepairGoal();
   else hud.showDistance(left ? roadDistance(left) : '');
   hud.showCar(carDriven ? rules.health(carDriven) : null);
-  hud.showHint(rules.running ? missionHint() : '');
+  if (rules.running && carDriven && police.held > 0)
+    hud.showHint(t('mission.held', { seconds: Math.ceil(police.held) }), 'fine');
+  else if (rules.running && carDriven && !carDriven.broken && police.near)
+    hud.showHint(t('mission.policeNear'), 'police');
+  else hud.showHint(rules.running ? missionHint() : '');
   hud.showPanel(rules, padInUse());
 }
 
@@ -3005,7 +3044,7 @@ function endMission(game) {
 }
 
 /** The stars of a mission won, what they come from, and the record, kept in the browser. @param {MissionGame} game */
-function showMissionReport({ rules, id }) {
+function showMissionReport({ rules, police, id }) {
   const kept = keepMissionRecord(readMissionRecords(storage()), id, { left: rules.left, stars: rules.stars });
   const allowed = recordAllowed({ debug: debugUsed, autopilot: false, jumped: player.jumped });
   if (allowed) saveMissionRecords(storage(), kept.records);
@@ -3017,6 +3056,7 @@ function showMissionReport({ rules, id }) {
     [t('mission.resultBumps'), String(rules.bumps)],
     [t('mission.resultPassengers'), t(`mission.passengers_${rules.stars}`)],
   ];
+  if (police.fines) rows.splice(2, 0, [t('mission.resultFines'), String(police.fines)]);
   if (rules.broken) rows.splice(2, 0, [t('mission.resultCars'), String(rules.broken)]);
   const beaten = allowed && kept.beaten;
   if (allowed)
@@ -3057,6 +3097,7 @@ function restartMission() {
   });
   // the call was heard at the first try
   game.rules = newMission();
+  game.police = new Police(S.arcade.police);
   game.rules.answer();
   game.wait = 0;
   game.atBus = false;
@@ -4338,6 +4379,7 @@ function renderView(dt, rect) {
     (bus) => greetingFlash(busKey(bus)),
   );
   drawWalkers(cx, cy);
+  trafficLook.flashing = !heldByPolice() ? -1 : (clock.t * S.arcade.police.flashRate) % 1 < 0.5 ? 0 : 1;
   trafficLook.draw(
     arcade ? [...traffic.vehicles, ...playerCars()] : traffic.vehicles,
     cx,

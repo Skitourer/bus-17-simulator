@@ -13951,6 +13951,65 @@
         "doc": "Arcade mode, repair: time lost at each miss."
       }
     },
+    "police": {
+      "cars": {
+        "value": 1,
+        "unit": "count",
+        "min": 0,
+        "max": 10,
+        "integer": true,
+        "doc": "Arcade mode, police: police cars kept in the traffic around the player during a mission."
+      },
+      "hideReach": {
+        "value": 120,
+        "unit": "m",
+        "min": 20,
+        "max": 400,
+        "doc": "Arcade mode, police: a car of the traffic becomes a police car at least this far from the player, as far as new cars appear (traffic.spawnMinDistance)."
+      },
+      "farReach": {
+        "value": 180,
+        "unit": "m",
+        "min": 50,
+        "max": 400,
+        "doc": "Arcade mode, police: beyond this distance a police car becomes a car like the others, for another one nearer to take over."
+      },
+      "alertReach": {
+        "value": 80,
+        "unit": "m",
+        "min": 20,
+        "max": 400,
+        "doc": "Arcade mode, police: the player at the wheel is told of a police car within this distance."
+      },
+      "fineReach": {
+        "value": 60,
+        "unit": "m",
+        "min": 5,
+        "max": 200,
+        "doc": "Arcade mode, police: a red light run within this distance of a police car is fined; at most alertReach."
+      },
+      "notice": {
+        "value": 1,
+        "unit": "s",
+        "min": 0,
+        "max": 10,
+        "doc": "Arcade mode, police: no fine before the player has been told of the police for this long."
+      },
+      "stopTime": {
+        "value": 15,
+        "unit": "s",
+        "min": 0,
+        "max": 120,
+        "doc": "Arcade mode, police: time a fined player stands still; the time of the mission goes on."
+      },
+      "flashRate": {
+        "value": 2,
+        "unit": "Hz",
+        "min": 0.2,
+        "max": 5,
+        "doc": "Arcade mode, police: flashes per second of the blue lights of the police car that fines the player."
+      }
+    },
     "route": {
       "reach": {
         "value": 60,

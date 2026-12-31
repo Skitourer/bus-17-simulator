@@ -49,6 +49,7 @@ import { clearsTracks, crossingZones, holdBeforeTracks, mergeZones } from './tra
  * @property {'left' | 'right' | null} [signal] indicator on (#119)
  * @property {'left' | 'right' | null} [turned] side of the turn it has just taken
  * @property {number} [ridden] distance a bike has covered (m), for its pedals
+ * @property {boolean} [police] a police car, during a mission of the arcade mode (ADR 0027)
  * @property {boolean} [braking] slowing down or standing: its brake lights are on (#87)
  */
 

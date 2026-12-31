@@ -42,11 +42,13 @@ and a driver.
 - The rules of a mission hold the whole game as one state (called, running, repairing, repaired, late). The player stands
   still for the call and the repair, and the action key does the one thing to do: one button on every device. The results
   are kept apart from the records of the lines and from the career.
+- The police cars are cars of the traffic with a mark, changed out of sight: they obey the lights and the other drivers
+  like the rest, and need no driving of their own. They do not chase the player.
 - The touch controls change during the game: the stick on foot, the steering slider and the pedals at the wheel.
 
 ## Consequences
 
-- The next steps (police, other characters) build on this state.
+- The next steps (other characters) build on this state.
 - A person on a sidewalk stops before the car but does not jump aside: a car driven there passes through people,
   with no effect.
 - The engine and the horn are those of the bus for now.
