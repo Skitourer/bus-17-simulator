@@ -13875,6 +13875,13 @@
         "min": 0,
         "max": 3,
         "doc": "Arcade mode, mission: distance between the broken-down bus and the right edge of its road."
+      },
+      "faceReach": {
+        "value": 20,
+        "unit": "m",
+        "min": 2,
+        "max": 100,
+        "doc": "Arcade mode, mission: the player starts facing the point of the way this far."
       }
     },
     "route": {

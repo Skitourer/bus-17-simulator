@@ -84,7 +84,7 @@ import { OVERALL, PeoplePool, peopleSheet, personCell, walkerSheet } from './peo
 import { missionOf } from '../common/missions.js';
 import { Mission, arrowTo, timeLeft } from './mission.js';
 import { MissionHud, roadDistance } from './missionHud.js';
-import { RouteFinder } from './routeFinder.js';
+import { RouteFinder, headingAlong } from './routeFinder.js';
 import { WayStrip } from './chevrons.js';
 import { Smoke } from './smoke.js';
 import { WalkerMotion } from './walkerMotion.js';
@@ -2327,7 +2327,20 @@ function startWalk(one) {
   walk.place(x, y, place.h, hf.surface(x, y, hf.h(x, y)));
   walkerMotion.reset(walk.h);
   if (walkerBlocked(walk)(walk.x, walk.y, walk.z)) replaceWalker(walk, false);
+  if (missionGame) faceTheWay(walk, missionGame.finder);
   one.busZ = walk.z;
+}
+
+/**
+ * The player of a mission starts with the chevrons in view, whichever way its stop faces.
+ * @param {import('./walk.js').Walk} walk @param {RouteFinder} finder
+ */
+function faceTheWay(walk, finder) {
+  const from = finder.join(walk.x, walk.y, null);
+  const h = from && headingAlong(finder.wayAhead(from), walk.x, walk.y, S.arcade.mission.faceReach);
+  if (h === null) return;
+  walk.place(walk.x, walk.y, h, walk.z);
+  walkerMotion.reset(h);
 }
 
 /**
@@ -2944,6 +2957,7 @@ function restartMission() {
     if (aboard()) leaveVehicle();
     ride.reset();
     movedCars.cars.length = 0;
+    for (const key of parkedAround.putBack()) world.redrawParkedCars(key);
     evicted.people.length = 0;
     if (carDriven) {
       carDriven = null;

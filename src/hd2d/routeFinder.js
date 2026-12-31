@@ -208,6 +208,18 @@ export class RouteFinder {
   }
 }
 
+/**
+ * Heading from (x, y) to the first point of the way at least `reach` m away, or to its last point: the way may start
+ * beside the player and turn at once. Null without a way.
+ * @param {WayAhead} way @param {number} x @param {number} y @param {number} reach
+ */
+export function headingAlong(way, x, y, reach) {
+  if (!way.x.length) return null;
+  const far = way.x.findIndex((px, k) => Math.hypot(px - x, way.y[k] - y) >= reach);
+  const k = far < 0 ? way.x.length - 1 : far;
+  return Math.atan2(way.y[k] - y, way.x[k] - x);
+}
+
 /** Moving average over `reach` values on each side, fewer near the ends. @param {number[]} values @param {number} reach */
 function smooth(values, reach) {
   return values.map((_, k) => {

@@ -2084,17 +2084,25 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
   };
   /** the parked cars drawn, by tile @type {Map<string, THREE.Object3D>} */
   const parkedMeshes = new Map();
+  /** the signs and the parked cars drawn, by tile @type {Map<string, THREE.Group>} */
+  const roadsides = new Map();
+  /** The parked cars of a tile, added to its group. @param {string} key @param {THREE.Group} group */
+  const drawParkedCars = (key, group) => {
+    parkedMeshes.delete(key);
+    if (!data.roadside) return;
+    const cars = parkedCarMeshes(hf, parkedCars(data.roadside, ix, key), settings.traffic, street.kerbHeight);
+    if (!cars) return;
+    group.add(cars);
+    parkedMeshes.set(key, cars);
+  };
   /** The road signs and the parked cars of a tile (#80). @param {string} key */
   const roadsideOf = (key) => {
     const group = new THREE.Group();
     if (!data.roadside) return group;
     const signs = signMesh(hf, roadSigns(data.roadside, ix, key), data.roadside.names, settings.roadside);
-    const cars = parkedCarMeshes(hf, parkedCars(data.roadside, ix, key), settings.traffic, street.kerbHeight);
     if (signs) group.add(signs);
-    if (cars) {
-      group.add(cars);
-      parkedMeshes.set(key, cars);
-    }
+    drawParkedCars(key, group);
+    roadsides.set(key, group);
     return group;
   };
   const wire = new ContactWire(hf, data.tiles, settings.trams);
@@ -2223,6 +2231,20 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
     tiles: tileSet,
     /** Stop drawing a parked car driven away (arcade mode). @param {{x: number, y: number}} car */
     hideParkedCar: (car) => [...parkedMeshes.values()].some((group) => hideParkedCar(group, car)),
+    /** Draw the parked cars of a tile again, once those taken are back; a tile not drawn yet will show them. @param {string} key */
+    redrawParkedCars(key) {
+      const group = roadsides.get(key);
+      if (!group) return;
+      const old = parkedMeshes.get(key);
+      if (old) {
+        group.remove(old);
+        for (const mesh of /** @type {THREE.InstancedMesh[]} */ (old.children)) {
+          mesh.geometry.dispose();
+          mesh.dispose();
+        }
+      }
+      drawParkedCars(key, group);
+    },
     /** height of the contact wire of the trams above the rails @param {number} x @param {number} y */
     wireAt: (x, y) => wire.height(x, y),
     /**
@@ -2266,6 +2288,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       index.remove(key);
       data.tiles.delete(key);
       parkedMeshes.delete(key);
+      roadsides.delete(key);
     },
   };
 }

@@ -71,6 +71,22 @@ describe('ParkedCars', () => {
     expect(parkedCars(data, GRID, '1_0')).toEqual([{ x: 30, y: 20, h: 0 }]);
   });
 
+  it('puts the cars taken back in their places, once', () => {
+    const flat = [100, 200, 0, 300, 200, 0];
+    const data = { ...DATA, cars: { '1_0': flat, '2_0': DATA.cars['2_0'] } };
+    const parked = new ParkedCars(data, GRID, SETTINGS.traffic);
+    for (const x of [10, 30]) {
+      const found = parked.nearest(x, 20, 1);
+      if (!found) throw new Error('no car');
+      parked.take(found.car);
+    }
+    expect(parkedCars(data, GRID, '1_0')).toEqual([]);
+    expect(parked.putBack()).toEqual(['1_0']);
+    expect(data.cars['1_0']).toEqual(flat);
+    expect(parked.hit(10, 20, 0) && parked.hit(30, 20, 0)).toBe(true);
+    expect(parked.putBack()).toEqual([]);
+  });
+
   it('stops nothing without the data', () => {
     expect(new ParkedCars(null, GRID, SETTINGS.traffic).hit(10, 20, 1)).toBe(false);
   });

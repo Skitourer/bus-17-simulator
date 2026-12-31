@@ -1897,6 +1897,7 @@
   "arcade.mission.getOutReach": "Mode arcade, mission : à cette distance du bus, le jeu dit au conducteur de s'arrêter et de descendre.",
   "arcade.mission.hintReach": "Mode arcade, mission : la voiture garée indiquée au joueur à pied est à cette distance au plus.",
   "arcade.mission.refresh": "Mode arcade, mission : temps entre deux mises à jour du chemin, de la distance et des indications.",
+  "arcade.mission.faceReach": "Mode arcade, mission : le joueur part tourné vers le point du chemin situé à cette distance.",
   "arcade.mission.kerbGap": "Mode arcade, mission : distance entre le bus en panne et le bord droit de sa route.",
   "arcade.route.reach": "Mode arcade : distance maximale de la rue où commence le chemin montré au sol.",
   "arcade.route.offRoadCost": "Mode arcade : temps compté pour chaque mètre entre le joueur et la rue où commence son chemin : plus il est grand, plus cette rue est proche.",

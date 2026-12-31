@@ -88,6 +88,8 @@ export class ParkedCars {
     this.size = car;
     /** @type {Map<string, Map<string, ParkedCar[]>>} cars of each cell, by tile */
     this.tiles = new Map();
+    /** @type {Map<string, number[]>} the cars of a tile as they were before the first one was taken */
+    this.whole = new Map();
   }
 
   /** The cells of a tile. @param {string} key "i_j" */
@@ -177,6 +179,20 @@ export class ParkedCars {
   forget(key, car) {
     if (!this.data) return;
     const k = parkedCars(this.data, this.grid, key).findIndex((one) => one.x === car.x && one.y === car.y);
-    if (k >= 0) this.data.cars[key] = this.data.cars[key].filter((_, i) => Math.floor(i / 3) !== k);
+    if (k < 0) return;
+    const flat = this.data.cars[key];
+    if (!this.whole.has(key)) this.whole.set(key, flat);
+    this.data.cars[key] = flat.filter((_, i) => Math.floor(i / 3) !== k);
+  }
+
+  /** Every car taken is back in its place (a mission played again). @returns {string[]} the tiles to draw again */
+  putBack() {
+    const keys = [...this.whole.keys()];
+    for (const [key, flat] of this.whole) {
+      if (this.data) this.data.cars[key] = flat;
+      this.tiles.delete(key);
+    }
+    this.whole.clear();
+    return keys;
   }
 }

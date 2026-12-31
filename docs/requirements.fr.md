@@ -321,12 +321,13 @@ La deuxième étape est la première mission, « Le bus 17 fait la sieste » (`s
 - Le joueur a 3 min 30 pour rejoindre le bus à pied, par tous les moyens. Le chrono s'arrête avec la pause et passe au
   rouge pour les 30 dernières secondes.
 - Des chevrons verts au sol montrent le chemin le plus rapide par les rues, sens uniques compris, et suivent le joueur
-  quelle que soit la rue qu'il prend (`src/hd2d/routeFinder.js`, `arcade.route`). La carte marque le bus.
+  quelle que soit la rue qu'il prend (`src/hd2d/routeFinder.js`, `arcade.route`). Il part tourné vers eux. La carte marque
+  le bus.
 - À pied, la voiture garée la plus proche est indiquée avec sa distance et une flèche.
 - Chaque voiture supporte 5 chocs, montrés par une jauge. Au cinquième, elle fume, s'arrête et ne se reprend plus : le
   joueur trouve une autre voiture, dont la jauge est pleine.
 - À la fin, le temps restant et les voitures cassées, ou la distance qui restait ; « Rejouer » recommence aussitôt, sans
-  recharger la ville.
+  recharger la ville, avec les voitures garées remises à leur place.
 
 Étapes suivantes : l'appel radio, la réparation, les étoiles et le record de la mission, puis la police aux feux rouges et d'autres personnages. Les étoiles de l'arcade seront à part des points de
 carrière.

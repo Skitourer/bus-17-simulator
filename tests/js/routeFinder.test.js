@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
-import { RouteFinder } from '../../src/hd2d/routeFinder.js';
+import { RouteFinder, headingAlong } from '../../src/hd2d/routeFinder.js';
 import { RoadNetwork } from '../../src/hd2d/traffic.js';
 import { SETTINGS as S } from './fixtures.js';
 
@@ -104,6 +104,15 @@ describe('RouteFinder', () => {
     expect(way.left[0] - /** @type {number} */ (way.left.at(-1))).toBeLessThanOrEqual(30);
     const steps = way.x.slice(1).map((x, k) => Math.hypot(x - way.x[k], way.y[k + 1] - way.y[k]));
     expect(Math.max(...steps)).toBeLessThan(3.5);
+  });
+
+  it('tells which way to face, past the first points beside the player', () => {
+    const way = { x: [0, 0, -30], y: [2, 10, 10], left: [48, 40, 10] };
+    expect(headingAlong(way, 0, 0, 5)).toBeCloseTo(Math.PI / 2);
+    expect(headingAlong(way, 0, 10, 15)).toBeCloseTo(Math.PI);
+    // the end of the way when it is nearer than that
+    expect(headingAlong(way, 0, 10, 100)).toBeCloseTo(Math.PI);
+    expect(headingAlong({ x: [], y: [], left: [] }, 0, 0, 5)).toBeNull();
   });
 
   it('finds no way from a street apart, nor off the roads', () => {

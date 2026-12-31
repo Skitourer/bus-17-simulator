@@ -309,12 +309,13 @@ The second step is the first mission, "Le bus 17 fait la sieste" (`src/common/mi
 - The player has 3 min 30 to reach the bus on foot, by any means. The time stops with the pause and turns red for the last
   30 s.
 - Green chevrons on the ground show the quickest way by the streets, one-way streets included, and follow the player
-  whichever street it takes (`src/hd2d/routeFinder.js`, `arcade.route`). The minimap marks the bus.
+  whichever street it takes (`src/hd2d/routeFinder.js`, `arcade.route`). The player starts facing them. The minimap marks
+  the bus.
 - On foot, the nearest parked car is told with its distance and an arrow.
 - Each car takes 5 bumps, shown by a gauge. At the fifth one it smokes, stops, and cannot be taken again: the player
   finds another car, which starts with a full gauge.
 - At the end, the time left and the cars broken, or how far the bus still was; "Rejouer" starts again at once, without
-  loading the city.
+  loading the city, with the parked cars back in their places.
 
 Next steps: the radio call, the repair, the stars and the record of the mission, then the
 police at red lights and other characters. The stars of the arcade will be apart from the career points.
