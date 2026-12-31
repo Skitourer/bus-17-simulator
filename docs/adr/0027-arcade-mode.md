@@ -39,11 +39,14 @@ and a driver.
   address, a start of its own, a broken-down bus that is an obstacle like a car left, but never towed. The way there is
   worked out once, backwards from the bus over the lanes of the traffic (about 0.1 s for the whole city), so that it is
   read at once from any street, four times a second. A new try puts the player back at the start without loading again.
+- The rules of a mission hold the whole game as one state (called, running, repairing, repaired, late). The player stands
+  still for the call and the repair, and the action key does the one thing to do: one button on every device. The results
+  are kept apart from the records of the lines and from the career.
 - The touch controls change during the game: the stick on foot, the steering slider and the pedals at the wheel.
 
 ## Consequences
 
-- The next steps (repair, stars, police) build on this state.
+- The next steps (police, other characters) build on this state.
 - A person on a sidewalk stops before the car but does not jump aside: a car driven there passes through people,
   with no effect.
 - The engine and the horn are those of the bus for now.

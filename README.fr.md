@@ -28,7 +28,7 @@ sur téléphone tenu à l'horizontale.
 - Sur téléphone, un joueur conduit au doigt : glissière de direction et pédales pour un bus, manipulateur
   qui revient au neutre pour un tram, boutons des portes, du klaxon, de la vue et de la carte, et un
   préréglage allégé pour garder un jeu fluide (#281, #286, #287, #299).
-- Mode arcade (choisir « Arcade » dans le menu), marcher ou courir en ville, prendre n'importe quelle voiture et rejoindre un
+- Mode arcade (choisir « Arcade » dans le menu), marcher ou courir en ville, prendre n'importe quelle voiture et réparer un
   bus 17 en panne avant la fin du chrono, sans casser la voiture ; ou se balader librement (ADR 0027).
 - Écran partagé de 1 à 4 joueurs (choisir leur nombre en haut du menu) : le premier joueur conduit sur
   ZQSD, le second sur les flèches, les autres à la manette. Chacun entend son véhicule du côté de sa vue,

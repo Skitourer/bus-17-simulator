@@ -13882,6 +13882,73 @@
         "min": 2,
         "max": 100,
         "doc": "Arcade mode, mission: the player starts facing the point of the way this far."
+      },
+      "secondStarTime": {
+        "value": 20,
+        "unit": "s",
+        "min": 0,
+        "max": 1800,
+        "doc": "Arcade mode, mission: time left at the end of the repair for the second star."
+      },
+      "thirdStarTime": {
+        "value": 45,
+        "unit": "s",
+        "min": 0,
+        "max": 1800,
+        "doc": "Arcade mode, mission: time left at the end of the repair for the third star; at least secondStarTime."
+      },
+      "thirdStarBumps": {
+        "value": 2,
+        "unit": "count",
+        "min": 0,
+        "max": 100,
+        "integer": true,
+        "doc": "Arcade mode, mission: most bumps, of all the cars together, for the third star."
+      }
+    },
+    "repair": {
+      "cables": {
+        "value": 3,
+        "unit": "count",
+        "min": 1,
+        "max": 10,
+        "integer": true,
+        "doc": "Arcade mode, repair: cables to plug in."
+      },
+      "sweepTime": {
+        "value": 1.5,
+        "unit": "s",
+        "min": 0.3,
+        "max": 10,
+        "doc": "Arcade mode, repair: time of the cursor from one end of the bar to the other, for the first cable."
+      },
+      "faster": {
+        "value": 0.85,
+        "unit": "ratio",
+        "min": 0.3,
+        "max": 1,
+        "doc": "Arcade mode, repair: that time is multiplied by this after each cable plugged in."
+      },
+      "green": {
+        "value": 0.2,
+        "unit": "ratio",
+        "min": 0.02,
+        "max": 0.6,
+        "doc": "Arcade mode, repair: width of the green zone, as a share of the bar. The cursor takes 0.22 s to cross it for the third cable, about the reaction time of a player who sees it come."
+      },
+      "amber": {
+        "value": 0.18,
+        "unit": "ratio",
+        "min": 0,
+        "max": 0.4,
+        "doc": "Arcade mode, repair: width of the amber zone on each side of the green one, as a share of the bar; a miss like the red."
+      },
+      "missPenalty": {
+        "value": 5,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, repair: time lost at each miss."
       }
     },
     "route": {

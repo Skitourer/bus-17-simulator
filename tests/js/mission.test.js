@@ -4,36 +4,89 @@ import { describe, expect, it } from 'vitest';
 import { ARCADE_PLACES } from '../../src/common/arcadeStart.js';
 import { MISSIONS, missionOf } from '../../src/common/missions.js';
 import { Mission, arrowTo, timeLeft } from '../../src/hd2d/mission.js';
+import { Repair } from '../../src/hd2d/repair.js';
 import { puffsAt } from '../../src/hd2d/smoke.js';
 import { SETTINGS as S } from './fixtures.js';
 
 const P = { ...S.arcade.mission, time: 100, hurry: 30, bumps: 3 };
 
+const REPAIR = {
+  ...S.arcade.repair,
+  cables: 2,
+  sweepTime: 2,
+  faster: 1,
+  green: 0.2,
+  amber: 0.1,
+  missPenalty: 5,
+};
+/** A mission whose call is heard. @param {Partial<typeof P>} [changes] */
+function started(changes) {
+  const mission = new Mission({ ...P, ...changes }, new Repair(REPAIR, () => 0.5));
+  mission.answer();
+  return mission;
+}
+/** Every cable plugged in, a second each. @param {Mission} mission */
+function repairAll(mission) {
+  for (let k = 0; k < REPAIR.cables; k++) {
+    mission.update(1, true);
+    expect(mission.plug()).toBe(true);
+  }
+}
+
 describe('Mission', () => {
+  it('starts the time once the call is heard', () => {
+    const mission = new Mission(P, new Repair(REPAIR, () => 0.5));
+    expect([mission.update(10, false), mission.left, mission.holding]).toEqual([false, 100, true]);
+    mission.answer();
+    mission.update(10, false);
+    expect([mission.left, mission.holding, mission.running]).toEqual([90, false, true]);
+  });
+
   it('ends late when the time is over, and only once', () => {
-    const mission = new Mission(P);
+    const mission = started();
     expect(mission.update(69, false)).toBe(false);
     expect(mission.hurried).toBe(false);
     expect(mission.update(1, false)).toBe(false);
     expect(mission.hurried).toBe(true);
     expect(mission.update(31, false)).toBe(true);
-    expect([mission.state, mission.left]).toEqual(['late', 0]);
+    expect([mission.state, mission.left, mission.stars]).toEqual(['late', 0, 0]);
     expect(mission.update(1, true)).toBe(false);
     expect(mission.state).toBe('late');
   });
 
-  it('is won at the bus, even on the last step, and keeps the time left', () => {
-    const early = new Mission(P);
-    early.update(60, false);
-    expect(early.update(0.5, true)).toBe(true);
-    expect([early.state, early.left]).toEqual(['reached', 39.5]);
-    const last = new Mission(P);
-    last.update(200, true);
-    expect(last.state).toBe('reached');
+  it('is won once every cable is plugged in, and keeps the time left', () => {
+    const mission = started();
+    mission.update(60, false);
+    expect(mission.plug()).toBe(false);
+    repairAll(mission);
+    expect([mission.state, mission.left, mission.holding]).toEqual(['repaired', 38, false]);
+    expect([mission.update(50, true), mission.left]).toEqual([false, 38]);
+  });
+
+  it('loses time at each miss, and may be late for that', () => {
+    const mission = started();
+    mission.update(94.5, false);
+    mission.update(0.1, true);
+    expect([mission.plug(), mission.state]).toEqual([false, 'repairing']);
+    expect(mission.left).toBeCloseTo(0.4);
+    expect([mission.plug(), mission.state, mission.left]).toEqual([false, 'late', 0]);
+  });
+
+  it('gives a star for the repair, one for the time, one for more time without bumps', () => {
+    const stars = { secondStarTime: 20, thirdStarTime: 45, thirdStarBumps: 1 };
+    /** @param {number} left when the repair is over @param {number} bumps */
+    const won = (left, bumps) => {
+      const mission = started(stars);
+      for (let k = 0; k < bumps; k++) mission.bump({ bumps: 0 });
+      mission.update(100 - left - REPAIR.cables, false);
+      repairAll(mission);
+      return mission.stars;
+    };
+    expect([won(19, 0), won(20, 5), won(44, 0), won(45, 1), won(45, 2)]).toEqual([1, 2, 2, 3, 2]);
   });
 
   it('breaks a car after its bumps, each car with its own', () => {
-    const mission = new Mission(P);
+    const mission = started();
     const first = { bumps: 0 },
       second = { bumps: 0 };
     expect([mission.bump(first), mission.bump(first)]).toEqual([false, false]);
@@ -42,11 +95,12 @@ describe('Mission', () => {
     expect([mission.health(first), mission.broken]).toEqual([0, 1]);
     // what hits a wreck changes nothing
     expect(mission.bump(first)).toBe(false);
-    expect(mission.broken).toBe(1);
+    mission.bump(second);
+    expect([mission.broken, mission.bumps]).toEqual([1, 4]);
   });
 
-  it('counts no bump once it has ended', () => {
-    const mission = new Mission(P);
+  it('counts no bump once the player is at the bus', () => {
+    const mission = started();
     mission.update(1, true);
     const car = { bumps: P.bumps - 1 };
     expect(mission.bump(car)).toBe(false);

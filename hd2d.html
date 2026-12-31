@@ -92,6 +92,22 @@
           <div class="pips" data-hud="missionPips" role="img"></div>
         </div>
       </section>
+      <!-- the call that starts the mission, then the repair that ends it: one button for both, the action key -->
+      <section class="missionPanel call" data-hud="missionCall" hidden>
+        <canvas data-hud="missionCaller" aria-hidden="true"></canvas>
+        <div>
+          <b data-i18n="mission.nadia"></b>
+          <p data-hud="missionMessage"></p>
+          <button data-hud="missionAnswer"></button>
+        </div>
+      </section>
+      <section class="missionPanel repair" data-hud="missionRepair" hidden>
+        <b data-hud="missionCables"></b>
+        <div class="cables" data-hud="missionCableBars"></div>
+        <div class="bar" data-hud="missionBar"><span data-hud="missionCursor"></span></div>
+        <p data-hud="missionHelp"></p>
+        <button data-hud="missionPlug"></button>
+      </section>
       <!-- what the pedestrian can do here (#205): board, get off, request the stop -->
       <div class="prompt" data-hud="prompt" hidden></div>
       <div class="toasts" data-hud="toasts"></div>
@@ -230,6 +246,7 @@
         <p id="reportStars"></p>
         <table id="reportLines"></table>
         <p id="reportRecord"></p>
+        <p id="missionClue" hidden></p>
         <div id="reportCareer" hidden>
           <canvas id="careerPortrait" aria-hidden="true"></canvas>
           <p id="careerPoints"></p>
