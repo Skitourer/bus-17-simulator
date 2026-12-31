@@ -1182,7 +1182,9 @@ async function load() {
   // one frame to draw the bar before the long build below
   await new Promise((r) => setTimeout(r, 30));
   // the date only sets the light and the season; the timetable stays the one of the chosen day (#70)
-  gameDate = P.date ? alignDate(P.date, weekdaysOn(first.line.calendar, serviceDay)) : serviceDay;
+  // the arcade mode keeps the date as it is: the player sees no timetable the date should agree with
+  if (P.mode === 'arcade') gameDate = P.date || serviceDay;
+  else gameDate = P.date ? alignDate(P.date, weekdaysOn(first.line.calendar, serviceDay)) : serviceDay;
   setWeather(gameWeather(P.weather, gameDate, S.weather));
   const season = snowySeason(seasonLook(dayOfYear(gameDate), S.seasons), weather, S.weather);
   const streets = new BuiltUpStreets(roads, S.lights.lampReach);

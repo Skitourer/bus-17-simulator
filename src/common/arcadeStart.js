@@ -4,8 +4,9 @@
  * moments of the day, in place of the line, direction and departure of a service. Pure logic, no DOM.
  */
 import { departuresOf } from './lines.js';
-import { toSec } from './service.js';
+import { activeServices, dayTypeDates, toSec, weekdaysOn } from './service.js';
 import { passingTimes } from './walkStart.js';
+import { dateOfDay } from '../hd2d/season.js';
 
 /**
  * The places, each known to the game by a stop and a line that calls there; parked cars stand within 65 m of
@@ -39,6 +40,40 @@ export function arcadeChoice(kept) {
     place: ARCADE_PLACES.find((one) => one.stop === kept.place) ?? ARCADE_PLACES[0],
     moment: ARCADE_MOMENTS.find((one) => one.id === kept.moment) ?? ARCADE_MOMENTS[0],
   };
+}
+
+/** Local midnight of a date "YYYYMMDD". @param {string} ymd */
+const localDay = (ymd) => new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
+
+/**
+ * Date of an arcade game, never moved to a day of the timetable: the date of the player, the middle of a
+ * season of this year, or the date the player typed.
+ * @param {string} season '' for today, a season, or 'custom' @param {string} customDate "YYYYMMDD" or ''
+ * @param {Date} now local date of the player
+ * @param {Record<string, {day: number}>} seasonKeys day of the year of the middle of each season
+ * @returns {string} "YYYYMMDD"
+ */
+export function arcadeDate(season, customDate, now, seasonKeys) {
+  if (season === 'custom' && customDate) return customDate;
+  if (Object.hasOwn(seasonKeys, season)) return dateOfDay(now.getFullYear(), seasonKeys[season].day);
+  const two = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}`;
+}
+
+/**
+ * Service date whose timetable runs in the city on the date of an arcade game: that date when the calendar
+ * covers it, else the nearest service date of the same kind of day, as the timetables only cover a few weeks.
+ * @param {import('./types.js').Calendar} calendar @param {string} date "YYYYMMDD"
+ * @returns {string} "YYYYMMDD", or '' when the calendar has no day type
+ */
+export function arcadeServiceDay(calendar, date) {
+  if (activeServices(calendar, date).length) return date;
+  const asked = localDay(date);
+  const mondayFirst = (asked.getDay() + 6) % 7;
+  const gap = (/** @type {string} */ ymd) => Math.abs(localDay(ymd).getTime() - asked.getTime());
+  const days = dayTypeDates(calendar, asked).map((one) => one.date);
+  const sameKind = days.filter((ymd) => weekdaysOn(calendar, ymd)[mondayFirst] === '1');
+  return (sameKind.length ? sameKind : days).sort((a, b) => gap(a) - gap(b))[0] ?? '';
 }
 
 /**

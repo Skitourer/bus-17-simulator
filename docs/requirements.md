@@ -280,6 +280,8 @@ Chosen in the menu ("Arcade"), played alone, without violence. Built in steps; t
 
 - The menu asks for no line, direction nor departure: a well-known place of the city, a moment of the day, the
   season and the weather (`src/common/arcadeStart.js`). Parked cars stand near every place.
+- The game takes the real date of the player, the middle of a season or the date chosen, never moved; the buses follow
+  the timetable of that date, or of the same kind of day when the timetables do not cover it.
 - The player starts on foot there, with everything the pedestrian mode offers.
 - Beside a parked car, "Prendre la voiture" (space, gamepad doors button, "Conduire" on a phone) takes the wheel. No
   car with someone in it can be taken.

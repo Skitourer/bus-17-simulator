@@ -17,7 +17,14 @@ import { departuresNear, gameQuery, keptDeparture, parseMenuState, startsOnFoot 
 import { departuresOf, directionsOf, lineFamily, routeNote, showLineNumber } from './common/lines.js';
 import { drivenLines, gridMove, linesByFamily, searchLines } from './common/linePicker.js';
 import { directionStops, keptStop, passingTimes, startClock, startStopKey } from './common/walkStart.js';
-import { ARCADE_MOMENTS, ARCADE_PLACES, arcadeChoice, arcadeService } from './common/arcadeStart.js';
+import {
+  ARCADE_MOMENTS,
+  ARCADE_PLACES,
+  arcadeChoice,
+  arcadeDate,
+  arcadeService,
+  arcadeServiceDay,
+} from './common/arcadeStart.js';
 import { loadSettings } from './settings/settings.js';
 import { bestStarsOfLine, readRecords, recordKey, starText } from './common/records.js';
 import { dateOfDay } from './hd2d/season.js';
@@ -220,7 +227,10 @@ async function readLine(id) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     lineFiles.set(id, await res.json());
   } catch (e) {
-    $('dirChips').replaceChildren(emptyNote(t('menu.loadError', { error: String(e) })));
+    const message = t('menu.loadError', { error: String(e) });
+    $('dirChips').replaceChildren(emptyNote(message));
+    // the arcade mode hides the directions: its error shows under the places
+    if (id === arcade.place.line) $('placeNote').textContent = message;
     return false;
   }
   return true;
@@ -520,13 +530,15 @@ function renderArcade(goButton) {
     },
   );
   save();
+  $('placeNote').textContent = t('menu.placeNote');
+  // the date is the player's own, and the timetable follows it without a word to the other modes
+  shared.date = arcadeDate(shared.season, shared.customDate, new Date(), seasons.keys);
+  renderSeasonChoice();
+  renderWeather();
   const id = arcade.place.line;
   const line = lineFiles.get(id);
   if (!line) return void readLine(id).then((read) => read && render());
-  renderDay(
-    line,
-    line.routes.map((_, k) => k),
-  );
+  shared.day = arcadeServiceDay(line.calendar, shared.date);
   goButton.disabled = !arcadeSeat();
 }
 
@@ -710,6 +722,11 @@ function renderSeason(line) {
   else if (SEASONS.includes(shared.season))
     wanted = dateOfDay(year, seasons.keys[/** @type {keyof typeof seasons.keys} */ (shared.season)].day);
   shared.date = alignDate(wanted, weekdaysOn(line.calendar, serviceDay));
+  renderSeasonChoice();
+}
+
+/** The seasons and the date field, with the date of the game under them. */
+function renderSeasonChoice() {
   chips(
     $('seasonChips'),
     [

@@ -1,7 +1,13 @@
 // @ts-check
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ARCADE_PLACES, arcadeChoice, arcadeService } from '../../src/common/arcadeStart.js';
+import {
+  ARCADE_PLACES,
+  arcadeChoice,
+  arcadeDate,
+  arcadeService,
+  arcadeServiceDay,
+} from '../../src/common/arcadeStart.js';
 import { parseMenuState } from '../../src/common/seats.js';
 import { dayTypeDates } from '../../src/common/service.js';
 
@@ -25,6 +31,40 @@ describe('the start of the arcade mode', () => {
 
   it('has no service on a day without any', () => {
     expect(arcadeService(lineData('17'), 'Saint-Laurent', '19990101', '08:00:00')).toBeNull();
+  });
+
+  it('takes the date of the player, a season or a typed date, as they are', () => {
+    const keys = { winter: { day: 15 }, summer: { day: 196 } };
+    const now = new Date(2026, 11, 31, 23, 30);
+    expect(arcadeDate('', '20260704', now, keys)).toBe('20261231');
+    expect(arcadeDate('summer', '', now, keys)).toBe('20260715');
+    expect(arcadeDate('custom', '20260705', now, keys)).toBe('20260705');
+    expect(arcadeDate('custom', '', now, keys)).toBe('20261231');
+  });
+
+  it('follows the timetable of the date, or of the same kind of day once the timetables are over', () => {
+    const calendar = {
+      'LVH-Semaine': { days: '1111100', start: '20261124', end: '20261218' },
+      'LVI-Semaine': { days: '1111100', start: '20261221', end: '20261224' },
+      'SAH-Samedi': { days: '0000010', start: '20261128', end: '20261226' },
+      'DFH-Dimanche': { days: '0000001', start: '20261129', end: '20261227' },
+    };
+    expect(arcadeServiceDay(calendar, '20261202')).toBe('20261202');
+    // a Thursday, a Saturday and a Sunday after the end
+    expect(arcadeServiceDay(calendar, '20261231')).toBe('20261224');
+    expect(arcadeServiceDay(calendar, '20270102')).toBe('20261226');
+    expect(arcadeServiceDay(calendar, '20270103')).toBe('20261227');
+    // no Sunday service: another day rather than none
+    expect(arcadeServiceDay({ 'LVH-Semaine': calendar['LVH-Semaine'] }, '20270103')).toBe('20261218');
+    expect(arcadeServiceDay({}, '20270103')).toBe('');
+  });
+
+  it('starts at every place on a day after the end of the timetables', () => {
+    for (const { stop, line: id } of ARCADE_PLACES) {
+      const line = lineData(id);
+      const day = arcadeServiceDay(line.calendar, '20291231');
+      expect(arcadeService(line, stop, day, '08:00:00'), stop).not.toBeNull();
+    }
   });
 
   it('keeps the choice of the menu, and falls back on the first place in the morning', () => {
