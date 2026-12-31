@@ -387,6 +387,10 @@ body {
 .seat[data-vehicle='walk'] .sae :is(.saeBoard, [data-hud='saeOnBoard']) {
   display: none;
 }
+/* the arcade mode has no line of its own: the badge shows the one ridden */
+.seat.arcade:not(.riding) .syn .badge {
+  display: none;
+}
 /* at the wheel of a car (arcade mode, ADR 0027): its speed alone */
 .seat[data-vehicle='walk'].driving .speed {
   display: block;

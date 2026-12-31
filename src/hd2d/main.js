@@ -1318,11 +1318,15 @@ async function load() {
   if (P.map) minimap.zoomBy(P.map);
   forEachPlayer((one) => {
     if (!one.isWalker) buildSynoptic();
-    one.hud.svc.textContent = t('game.serviceInfo', {
-      date: dateLabel(gameDate, document.documentElement.lang),
-      day: dayLabel(dayTypeOn(first.line.calendar, serviceDay)),
-      time: one.seat.dep,
-    });
+    const date = dateLabel(gameDate, document.documentElement.lang);
+    one.frame.classList.toggle('arcade', arcade);
+    if (arcade) one.hud.svc.textContent = t('game.arcadeInfo', { date });
+    else
+      one.hud.svc.textContent = t('game.serviceInfo', {
+        date,
+        day: dayLabel(dayTypeOn(first.line.calendar, serviceDay)),
+        time: one.seat.dep,
+      });
   });
   updateDaylight();
   forEachPlayer((one, k) => (one.isWalker ? startWalk(one) : startService(one, k)));

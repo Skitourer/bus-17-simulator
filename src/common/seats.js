@@ -93,7 +93,8 @@ export function gameQuery(shared, seats, isTram) {
  * line and direction ("line:direction", #205).
  * @param {unknown} raw parsed JSON
  * @returns {{count: number, seats: MenuSeat[], season: string, customDate: string, weather: string,
- *   mode: GameMode, startStops: Record<string, string>}}
+ *   mode: GameMode, startStops: Record<string, string>,
+ *   arcade: Record<string, string>}} `arcade`: the place and the moment of the arcade mode, checked by `arcadeChoice`
  */
 export function parseMenuState(raw) {
   const data = typeof raw === 'object' && raw !== null ? /** @type {Record<string, unknown>} */ (raw) : {};
@@ -123,6 +124,7 @@ export function parseMenuState(raw) {
     // driving a vehicle, driving for the career of a driver (ADR 0026), or walking in the city (#205)
     mode: data.mode === 'walk' || data.mode === 'career' || data.mode === 'arcade' ? data.mode : 'drive',
     startStops: stringRecord(data.startStops),
+    arcade: stringRecord(data.arcade),
   };
 }
 

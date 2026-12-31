@@ -12,7 +12,8 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
 ## Décision
 
 - L'arcade est un mode du menu, joué seul, qui commence à un arrêt comme le mode piéton (`mode=arcade` dans
-  l'adresse, avec le même arrêt et la même heure).
+  l'adresse, avec le même arrêt et la même heure). Son menu propose quelques lieux et moments au lieu d'un service ; il
+  trouve seul la ligne et le départ dont le jeu a besoin pour placer le début.
 - Le joueur reste du début à la fin le piéton de l'ADR 0022. Être au volant est un état, comme voyager en bus : la
   voiture est un `Drive` (le modèle bicyclette du bus) avec la carrosserie d'une voiture et ses propres valeurs
   (`arcade` dans `game.json`), et le piéton est emporté en son milieu. Les tuiles, la carte, les lignes autour et

@@ -278,7 +278,9 @@ Chosen in the menu ("À pied"), played alone. First version, a free walk with no
 
 Chosen in the menu ("Arcade"), played alone, without violence. Built in steps; the first one is a free roam:
 
-- The player starts on foot at the stop chosen in the menu, with everything the pedestrian mode offers.
+- The menu asks for no line, direction nor departure: a well-known place of the city, a moment of the day, the
+  season and the weather (`src/common/arcadeStart.js`). Parked cars stand near every place.
+- The player starts on foot there, with everything the pedestrian mode offers.
 - Beside a parked car, "Prendre la voiture" (space, gamepad doors button, "Conduire" on a phone) takes the wheel. No
   car with someone in it can be taken.
 - The car drives like a small car (`arcade.drive`): livelier than the bus, same keys, gamepad triggers, or touch
