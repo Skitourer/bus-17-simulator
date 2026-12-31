@@ -2476,11 +2476,8 @@ function takeCar(found) {
   const drive = new Drive(carParams, CAR_BODY);
   drive.placeCentre(car.x, car.y, car.h);
   const z = hf.surface(car.x, car.y, /** @type {{z?: number}} */ (car).z ?? hf.h(car.x, car.y));
-  if (found.kind === 'driven') {
-    // the car goes on at the speed it had
-    drive.v = found.car.v;
-    evictDriver(found.car, z);
-  }
+  // even taken while moving, the car starts at a standstill: it is the player who drives off
+  if (found.kind === 'driven') evictDriver(found.car, z);
   carDriven = { drive, z, colour: carColour(found), backing: false, yaw: car.h, viewZ: z, idle: 0 };
   carryWalker(carDriven);
   restCarView();

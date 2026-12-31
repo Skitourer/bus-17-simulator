@@ -20,7 +20,7 @@ and a driver.
   the street lights, which follow the pedestrian, need no change.
 - Any car can be taken, parked (ADR 0025) or in the traffic, even moving; the nearest one is. The owner asked for it on
   2026-12-31, after a first version limited to the parked cars. A parked car taken leaves the drawing of its tile; a
-  car of the traffic leaves the simulation and goes on at its speed. A car left stays in the city as an obstacle and
+  car of the traffic leaves the simulation and stops at once, so that the player drives off. A car left stays in the city as an obstacle and
   can be taken again; the oldest ones disappear beyond `arcade.keptCars`.
 - Nobody is hurt or pulled out: the driver of a car taken is next to it at once, walks to the nearest sidewalk (the
   traffic brakes for them) and grumbles there, jumping under a bubble (`src/hd2d/evicted.js`, `arcade.evicted`).
