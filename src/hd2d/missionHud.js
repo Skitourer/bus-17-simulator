@@ -111,8 +111,9 @@ export class MissionHud {
     this.hud.missionPips.setAttribute('aria-label', t('mission.carHealth', { health, of: pips.length }));
   }
 
-  /** @param {string} text '' for none */
-  showHint(text) {
+  /** @param {string} text '' for none @param {'' | 'police' | 'fine'} [kind] a word of the police stands out */
+  showHint(text, kind = '') {
+    this.hud.missionHint.dataset.kind = kind;
     this.hud.missionHint.hidden = !text;
     if (text) this.hud.missionHint.textContent = text;
   }

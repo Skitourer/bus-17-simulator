@@ -315,6 +315,10 @@ The second step is the first mission, "Le bus 17 fait la sieste" (`src/common/mi
 - On foot, the nearest parked car is told with its distance and an arrow.
 - Each car takes 5 bumps, shown by a gauge. At the fifth one it smokes, stops, and cannot be taken again: the player
   finds another car, which starts with a full gauge.
+- The police (`src/hd2d/police.js`, `arcade.police`): one car of the traffic around the player is a police car. The player
+  is told when it is within 80 m; a red light run within 60 m of it costs a fine: the car stands still for 15 s while
+  the time goes on. No fine without the warning first, nor close to the bus,
+  where the player is told to stop; no police in the free roam. Police cars cannot be taken.
 - At the bus, the repair (`src/hd2d/repair.js`, `arcade.repair`): a cursor goes back and forth over a bar, and one button
   plugs a cable in when it is in the green. Three cables, each faster than the last; a miss costs 5 s.
 - One star for the repair in time, two with 20 s left, three with 45 s left and at most 2 bumps. The report shows them with
@@ -323,7 +327,7 @@ The second step is the first mission, "Le bus 17 fait la sieste" (`src/common/mi
 - Late, the report tells how far the bus still was, or the cables plugged in. "Rejouer" starts again at once, without
   loading the city, with the parked cars back in their places.
 
-Next steps: the police at red lights, then other characters. The stars of the arcade are apart from the career points.
+Next step: other characters. The stars of the arcade are apart from the career points.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
 

@@ -60,7 +60,7 @@ function material(colour, glow) {
 /**
  * What the drawing reads of a vehicle of the traffic, or of a car of the arcade mode (`parked`: left empty).
  * @typedef {Pick<import('./traffic.js').Vehicle, 'x' | 'y' | 'h' | 'z' | 'length' | 'width' | 'variant' | 'id'>
- *   & Partial<Pick<import('./traffic.js').Vehicle, 'bike' | 'ridden' | 'braking' | 'signal'>> & {parked?: boolean}} DrawnVehicle
+ *   & Partial<Pick<import('./traffic.js').Vehicle, 'bike' | 'ridden' | 'braking' | 'signal' | 'police'>> & {parked?: boolean}} DrawnVehicle
  */
 
 export class TrafficLook {
@@ -118,6 +118,19 @@ export class TrafficLook {
       right: pool(corners(1), indicatorMaterial(indicators)),
     };
     for (const side of Object.values(this.signals)) side.mesh.castShadow = false;
+    // a police car of the arcade mode: a white car with a blue band on each side and two blue lamps on the roof
+    /** @param {number} z @param {number} grow over the lamp that is off (m) */
+    const roofLamp = (z, grow) => boxes([0.3 + grow, 0.16 + grow, 0.5 + grow, -L * 0.06, 1.6, z * 0.36]);
+    this.police = {
+      band: pool(boxes([L * 0.8, 0.2, W + 0.04, 0, 0.62, 0]), material('#1f4fb4')),
+      left: pool(roofLamp(-1, 0), material('#2a5fd0')),
+      right: pool(roofLamp(1, 0), material('#2a5fd0')),
+    };
+    const flash = new THREE.MeshBasicMaterial({ color: new THREE.Color('#4d9bff').multiplyScalar(2) });
+    this.flashes = [pool(roofLamp(-1, 0.06), flash), pool(roofLamp(1, 0.06), flash)];
+    for (const part of [...Object.values(this.police), ...this.flashes]) part.mesh.castShadow = false;
+    /** the lamps that flash now: none, or the left or right ones by turns @type {-1 | 0 | 1} */
+    this.flashing = -1;
     this.cyclists = new PeoplePool(cyclistSheet(), capacity, riderHeight);
     scene.add(this.cyclists.mesh);
     // light of the headlights on the road, shown at night only
@@ -172,7 +185,8 @@ export class TrafficLook {
     let cars = 0,
       beams = 0,
       bikes = 0,
-      braking = 0;
+      braking = 0,
+      police = 0;
     const lit = { left: 0, right: 0 };
     for (const { v } of near) {
       // on the slope of the road under the wheels (#93)
@@ -190,7 +204,13 @@ export class TrafficLook {
         // each car blinks with its own phase
         if (v.signal && blinkOn(time, this.indicators, v.id * 0.37))
           this.signals[v.signal].set(lit[v.signal]++, v.x, v.y, z, v.h, pitch, roll);
-        this.cars.body.mesh.setColorAt(cars, this.colour.set(CAR_COLOURS[v.variant % CAR_COLOURS.length]));
+        const colour = v.police ? '#ffffff' : CAR_COLOURS[v.variant % CAR_COLOURS.length];
+        this.cars.body.mesh.setColorAt(cars, this.colour.set(colour));
+        if (v.police) {
+          for (const part of [...Object.values(this.police), ...this.flashes])
+            part.set(police, v.x, v.y, z, v.h, pitch, roll);
+          police++;
+        }
         cars++;
       }
     }
@@ -200,6 +220,8 @@ export class TrafficLook {
     this.signals.left.show(lit.left);
     this.signals.right.show(lit.right);
     this.cyclists.show(bikes);
+    for (const part of Object.values(this.police)) part.show(police);
+    this.flashes.forEach((lamp, side) => lamp.show(side === this.flashing ? police : 0));
     const { instanceColor } = this.cars.body.mesh;
     if (instanceColor) instanceColor.needsUpdate = true;
     this.shown = cars + bikes;
