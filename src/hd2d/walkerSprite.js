@@ -2,7 +2,8 @@
 /**
  * The pixel-art people (#205): the pedestrian of the player and everybody else, seen from 8 sides, standing,
  * walking, running and seated. Every picture is computed from one jointed body, so that the clothes and the
- * steps match from every side; no image file. Pure: the sheets are made in `people.js`.
+ * steps match from every side; no image file. `bikeSprite.js` draws the cyclists the same way. Pure: the sheets
+ * are made in `people.js`.
  */
 import { VIEWS } from './walkerMotion.js';
 
@@ -15,15 +16,21 @@ import { VIEWS } from './walkerMotion.js';
  */
 /** @typedef {[number, number, number]} Vector forward, left, up, in pixels of the sprite */
 /** @typedef {{skin: string, hair: string, top: string, legs: string}} Clothes CSS colours "#rrggbb" */
-/** @typedef {'pack' | 'shoes' | 'eyes' | 'shirt' | 'tie' | 'braid' | 'cap'} FixedPaint those the clothes may leave out */
+/** @typedef {'helmet' | 'tyre' | 'rim' | 'spoke' | 'metal' | 'black' | 'frame' | 'guard' | 'box' | 'child' | 'lamp' | 'rearLamp'} BikePaint see `bikeSprite.js` */
+/** @typedef {'pack' | 'shoes' | 'eyes' | 'shirt' | 'tie' | 'braid' | 'cap' | BikePaint} FixedPaint those the clothes may leave out */
 /** @typedef {keyof Clothes | FixedPaint} Paint */
 /**
- * A rounded limb between two joints; `paint` may depend on the place on it, from the middle of the limb.
- * @typedef {{from: Vector, to: Vector, radius: number, paint: Paint | ((at: Vector) => Paint)}} Limb
+ * A rounded limb between two joints; `paint` may depend on the place on it, from the middle of the limb;
+ * `thin`, without the dark line round it, which would hide the tubes of a bike.
+ * @typedef {{from: Vector, to: Vector, radius: number, paint: Paint | ((at: Vector) => Paint), thin?: boolean}} Limb
+ */
+/**
+ * Size of a picture (px); `foot`, how far the middle of the feet or of the wheels is above its bottom.
+ * @typedef {{width: number, height: number, foot: number}} Frame
  */
 
 /** One picture, in pixels: the person is `BODY` high, its feet at the bottom centre. */
-export const PICTURE = { width: 40, height: 52 };
+export const PICTURE = { width: 40, height: 52, foot: 2 };
 /** Height of the standing person (px); the rest is the room for the hair and the strides. */
 export const BODY = 48;
 
@@ -49,6 +56,18 @@ const FIXED = {
   tie: '#c0303a',
   braid: '#e8b93a',
   cap: '#1d2740',
+  helmet: '#f2f2f2',
+  tyre: '#1b1c20',
+  rim: '#b9bec6',
+  spoke: '#7d828b',
+  metal: '#c3c8d0',
+  black: '#26282e',
+  frame: '#f7c600',
+  guard: '#26282e',
+  box: '#8a5a34',
+  child: '#33a457',
+  lamp: '#fff4c8',
+  rearLamp: '#e02626',
 };
 
 /** Standing still; the other poses change some of these. */
@@ -231,7 +250,7 @@ const jacket =
   };
 
 /** The head with its haircut, its beard and the cap over it. @param {Outfit} outfit @returns {(at: Vector) => Paint} */
-const headOf = (outfit) => (at) => {
+export const headOf = (outfit) => (at) => {
   const [x, y, z] = at;
   if (outfit.cap && z > 1.4) return 'braid';
   if (outfit.beard && x > 0.4 && z < -2) return 'hair';
@@ -247,18 +266,50 @@ function head([x, y, z]) {
   return x > 2.5 && z > -1 && z < 0.9 && Math.abs(y) > 1 && Math.abs(y) < 2.2 ? 'eyes' : 'skin';
 }
 
-/** Every paint, by its number in a shape. @type {Paint[]} */
-const PAINTS = ['skin', 'hair', 'top', 'legs', 'pack', 'shoes', 'eyes', 'shirt', 'tie', 'braid', 'cap'];
+/** Every paint, by its number in a shape. */
+const PAINTS = [
+  ...[
+    'skin',
+    'hair',
+    'top',
+    'legs',
+    'pack',
+    'shoes',
+    'eyes',
+    'shirt',
+    'tie',
+    'braid',
+    'cap',
+    'helmet',
+    'tyre',
+  ],
+  ...['rim', 'spoke', 'metal', 'black', 'frame', 'guard', 'box', 'child', 'lamp', 'rearLamp'],
+];
 /** Tones of a paint in a shape: the shades, then the dark line. */
 const TONES = [...SHADES, STYLE.line];
+/**
+ * The lamps shine at night: the `opacity` of their pixels, 0 to 255, tells them from the others, and `people.js`
+ * lights itself those `under` this one, 0 to 1.
+ */
+export const LAMPS = {
+  paints: [PAINTS.indexOf('lamp'), PAINTS.indexOf('rearLamp')],
+  opacity: 204,
+  under: 0.9,
+};
 
 /**
  * The shape of a person, to be coloured by `paintShape`: for each pixel from the top left corner 0 when empty,
  * else 1 + its paint times the number of tones + its tone. One shape serves everybody of the same outfit.
  * @param {Pose} pose @param {number} phase 0 to 1 @param {number} view 0 to VIEWS - 1 @param {Outfit} [outfit]
  */
-export function drawShape(pose, phase, view, outfit = {}) {
-  const { width, height } = PICTURE;
+export const drawShape = (pose, phase, view, outfit = {}) =>
+  drawLimbs(body(pose, phase, outfit), view, PICTURE);
+
+/**
+ * The shape of any jointed body, as `drawShape`.
+ * @param {Limb[]} limbs @param {number} view 0 to VIEWS - 1 @param {Frame} frame
+ */
+export function drawLimbs(limbs, view, { width, height, foot }) {
   const turn = (view * 2 * Math.PI) / VIEWS;
   const c = Math.cos(turn),
     s = Math.sin(turn),
@@ -276,9 +327,10 @@ export function drawShape(pose, phase, view, outfit = {}) {
   };
   const depths = new Float32Array(width * height).fill(Infinity);
   const shape = new Uint8Array(width * height);
+  const thinPixels = new Uint8Array(width * height);
   // the foot behind, seen from above, must not go under the ground
-  const bottom = height - 2;
-  for (const { from, to, radius, paint } of body(pose, phase, outfit)) {
+  const bottom = height - foot;
+  for (const { from, to, radius, paint, thin } of limbs) {
     const a = project(from),
       b = project(to);
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -302,23 +354,24 @@ export function drawShape(pose, phase, view, outfit = {}) {
         const k = py * width + px;
         if (depth >= depths[k]) continue;
         depths[k] = depth;
+        thinPixels[k] = thin ? 1 : 0;
         const light = (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / radius;
         const name = typeof paint === 'string' ? paint : paint(toBody(nx, ny, nz));
         const tone = light < -0.1 ? 0 : light < 0.75 ? 1 : 2;
-        shape[k] = 1 + PAINTS.indexOf(name) * TONES.length + tone;
+        shape[k] = 1 + PAINTS.indexOf(/** @type {string} */ (name)) * TONES.length + tone;
       }
   }
-  return outlined(shape, depths);
+  return outlined(shape, depths, thinPixels, width);
 }
 
 /**
  * The shape with a dark line round the person and where a limb passes in front of another.
- * @param {Uint8Array} shape @param {Float32Array} depths
+ * @param {Uint8Array} shape @param {Float32Array} depths @param {Uint8Array} thin pixels without that line
+ * @param {number} width of the picture
  */
-function outlined(shape, depths) {
-  const { width } = PICTURE;
+function outlined(shape, depths, thin, width) {
   return shape.map((code, k) => {
-    if (!code) return 0;
+    if (!code || thin[k]) return code;
     const x = k % width;
     const neighbours = [
       x > 0 ? depths[k - 1] : Infinity,
@@ -340,6 +393,7 @@ function outlined(shape, depths) {
  * @param {Clothes & Partial<Record<FixedPaint, string>>} clothes
  */
 export function paletteOf(clothes) {
+  /** @type {Record<string, string>} */
   const colours = { ...FIXED, ...clothes };
   const shades = PAINTS.flatMap((paint) =>
     TONES.flatMap((tone) =>
@@ -355,7 +409,7 @@ export function paintShape(shape, palette) {
   shape.forEach((code, k) => {
     if (!code) return;
     for (let c = 0; c < 3; c++) pixels[k * 4 + c] = palette[code * 3 + c];
-    pixels[k * 4 + 3] = 255;
+    pixels[k * 4 + 3] = LAMPS.paints.includes(Math.floor((code - 1) / TONES.length)) ? LAMPS.opacity : 255;
   });
   return pixels;
 }

@@ -10769,6 +10769,13 @@
       "max": 3,
       "doc": "Distance of the bikes from the right edge of the road."
     },
+    "bikeTurn": {
+      "value": 5,
+      "unit": "m",
+      "min": 2,
+      "max": 10,
+      "doc": "Distance a bike covers in one turn of its pedals: about 53 turns a minute at 16 km/h."
+    },
     "passWidth": {
       "value": 3,
       "unit": "m",
