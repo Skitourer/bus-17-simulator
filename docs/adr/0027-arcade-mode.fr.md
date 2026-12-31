@@ -24,6 +24,10 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
 - Les bâtiments, l'eau, les véhicules, les hautes marches et le bord d'un pont arrêtent la voiture. La circulation,
   les bus, les trams et les gens qui traversent l'attendent comme le bus d'un joueur, et une voiture poussée
   longtemps cède la place.
+- Une voiture laissée en travers n'est pas un fantôme : la circulation, les bus et les trams s'arrêtent devant elle, dans
+  quelque sens qu'elle soit. Quand elle les a fait attendre `arcade.towDelay` secondes en tout, la fourrière l'emporte
+  (elle disparaît et le joueur en est averti), pour qu'aucune ligne ne reste bloquée. Une voiture laissée à côté de la
+  voie reste là.
 - Les commandes tactiles changent en cours de partie : le stick à pied, la glissière de direction et les pédales au
   volant.
 
@@ -40,5 +44,7 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
 - Remplacer le piéton par un conducteur en cours de partie : le code d'un conducteur attend un tracé, un service,
   des arrêts et un pupitre voyageurs, qu'une voiture n'a pas.
 - Prendre les voitures de la circulation : il faudrait en faire sortir quelqu'un.
+- Laisser les bus traverser une voiture laissée sur la route, ou la contourner : le premier se voit, le second demande
+  un chemin que la flotte, qui suit son tracé, n'a pas.
 - Cacher toutes les voitures garées près du joueur pour les dessiner une par une : plus d'appels de dessin dans
   chaque rue.

@@ -13621,6 +13621,34 @@
         "max": 3,
         "doc": "Arcade car: time constant of that return."
       }
+    },
+    "towDelay": {
+      "value": 20,
+      "unit": "s",
+      "min": 2,
+      "max": 300,
+      "doc": "Arcade mode: a car left in the way is towed once it has kept vehicles waiting this long in all."
+    },
+    "towReach": {
+      "value": 5,
+      "unit": "m",
+      "min": 1,
+      "max": 20,
+      "doc": "Arcade mode: a car or a bike that stands less than this behind a car left by the player waits for it (they stop about traffic.minGap before it)."
+    },
+    "waitSpeed": {
+      "value": 0.5,
+      "unit": "m/s",
+      "min": 0.05,
+      "max": 3,
+      "doc": "Arcade mode: below this speed, a vehicle counts as standing."
+    },
+    "towSide": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Arcade mode: a car left by the player is in the way of a vehicle that would pass this close beside it, as the traffic itself judges."
     }
   }
 }

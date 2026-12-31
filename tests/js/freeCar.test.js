@@ -1,7 +1,7 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import { Drive } from '../../src/hd2d/drive.js';
-import { MovedCars, carBody, exitSpots, settleLook } from '../../src/hd2d/freeCar.js';
+import { MovedCars, carBody, exitSpots, settleLook, waitsBehind } from '../../src/hd2d/freeCar.js';
 import { outlineDistance } from '../../src/hd2d/roadside.js';
 import { SETTINGS as S } from './fixtures.js';
 
@@ -84,10 +84,37 @@ describe('MovedCars', () => {
     expect(cars.hit(0, 0, 0, 0)).toBe(false);
   });
 
+  it('tows a car that kept vehicles waiting long enough, and only that one', () => {
+    const cars = new MovedCars(SIZE, 3, 2);
+    const [inTheWay, aside] = [at(0), at(20)];
+    cars.leave(inTheWay);
+    cars.leave(aside);
+    const blocks = (/** @type {object} */ car) => car === inTheWay;
+    expect(cars.tow(6, blocks, 10)).toEqual([]);
+    expect(cars.tow(100, () => false, 10)).toEqual([]);
+    expect(cars.tow(6, blocks, 10)).toEqual([inTheWay]);
+    expect(cars.cars).toEqual([aside]);
+  });
+
   it('gives the nearest car and gives up the oldest one', () => {
     const cars = new MovedCars(SIZE, 2, 2);
     for (const x of [0, 20, 26]) cars.leave(at(x));
     expect(cars.cars.map((car) => car.x)).toEqual([20, 26]);
     expect(cars.nearest(23.5, 0, 0, 5)?.car.x).toBe(26);
+  });
+});
+
+describe('waitsBehind', () => {
+  const car = { x: 0, y: 0, h: Math.PI / 2, z: 0, colour: 0 };
+  /** A car heading east, its nose 2 m before the car left across the lane. */
+  const waiting = { x: -W / 2 - 2 - L / 2, y: 0, h: 0, v: 0, length: L, width: W };
+
+  it('sees a vehicle that stands before a car left across its lane', () => {
+    expect(waitsBehind(waiting, car, SIZE, S.arcade)).toBe(true);
+  });
+
+  it('leaves out one that drives, stands far, has passed it, or has it beside its lane', () => {
+    for (const other of [{ v: 5 }, { x: -30 }, { x: 5 }, { y: 4 }])
+      expect(waitsBehind({ ...waiting, ...other }, car, SIZE, S.arcade)).toBe(false);
   });
 });

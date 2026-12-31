@@ -23,6 +23,9 @@ and a driver.
 - The cars of the player are drawn with those of the traffic: same look, headlights at night, brake lights.
 - Buildings, water, vehicles, high steps and the edge of a bridge stop the car. The traffic, the buses, the trams
   and the people who cross wait for it as for a player's bus, and a car pushed for long gives way.
+- A car left in the way is no ghost: the traffic, the buses and the trams stop before it, whichever way it stands. Once
+  it has kept them waiting for `arcade.towDelay` seconds in all, it is towed away (it disappears and the player is
+  told), so that no line stays blocked. A car left beside the lane stays.
 - The touch controls change during the game: the stick on foot, the steering slider and the pedals at the wheel.
 
 ## Consequences
@@ -38,4 +41,6 @@ and a driver.
 - Replacing the pedestrian by a driver during the game: the code of a driver expects a route, a service, stops and
   a passenger panel, which a car has not.
 - Taking the cars of the traffic: someone would have to be thrown out of them.
+- Letting the buses pass through a car left on the road, or go round it: the first one shows, and the second one asks
+  for a path that the fleet, which follows its route, does not have.
 - Hiding every parked car near the player to draw them one by one: more draw calls in every street.

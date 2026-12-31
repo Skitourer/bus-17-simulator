@@ -458,6 +458,7 @@
     "carTooFast": "Arrête la voiture pour en sortir",
     "noRoomToLeave": "Pas de place pour sortir ici : avance un peu",
     "carReplaced": "Voiture replacée sur la route",
+    "carTowed": "Ta voiture bloquait la route : la fourrière l'a emportée",
     "noFreeRoad": "Pas de place libre sur la route ici",
     "pushedByBus": "Attention, le bus t'a bousculé !",
     "pushedByTram": "Attention, le tram t'a bousculé !",

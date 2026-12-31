@@ -8,7 +8,11 @@ import { outlineDistance } from './roadside.js';
 
 /** @typedef {import('../settings/settings.js').Settings} Settings */
 /** @typedef {import('./roadside.js').ParkedCar} ParkedCar */
-/** @typedef {ParkedCar & {z: number, colour: number}} MovedCar a car left by the player: its height (m) and colour */
+/**
+ * A car left by the player: its height (m), its colour, how long it has kept vehicles waiting (s).
+ * @typedef {ParkedCar & {z: number, colour: number, blocking?: number}} MovedCar
+ */
+/** @typedef {Pose & {z?: number, v: number, length: number, width: number}} RoadUser a vehicle of the traffic, at its middle */
 /** @typedef {{x: number, y: number, h: number}} Pose */
 
 /**
@@ -57,6 +61,26 @@ export function settleLook(yaw, idle, moving, dt, p) {
   return wrapped * Math.exp(-dt / p.lookReturnTime);
 }
 
+/**
+ * Whether a vehicle stands just behind a car left in its way, less than `reach` m from it.
+ * @param {RoadUser} vehicle @param {MovedCar} car @param {{carLength: number, carWidth: number}} size
+ * @param {{towReach: number, towSide: number, waitSpeed: number}} p
+ */
+export function waitsBehind(vehicle, car, size, p) {
+  if (vehicle.v > p.waitSpeed) return false;
+  const c = Math.cos(vehicle.h),
+    s = Math.sin(vehicle.h);
+  const dx = car.x - vehicle.x,
+    dy = car.y - vehicle.y;
+  if (dx * c + dy * s <= 0) return false;
+  // a car parked beside the lane is no obstacle: the vehicle waits there for something else
+  const turn = car.h - vehicle.h;
+  const across = Math.abs(Math.sin(turn)) * size.carLength + Math.abs(Math.cos(turn)) * size.carWidth;
+  if (Math.abs(dy * c - dx * s) > (across + vehicle.width) / 2 + p.towSide) return false;
+  const nose = { x: vehicle.x + (c * vehicle.length) / 2, y: vehicle.y + (s * vehicle.length) / 2 };
+  return outlineDistance(car, size, nose.x, nose.y) < p.towReach;
+}
+
 /** The cars the player left on its way, the oldest given up when there are too many. */
 export class MovedCars {
   /**
@@ -80,6 +104,18 @@ export class MovedCars {
   /** @param {MovedCar} car */
   take(car) {
     this.cars = this.cars.filter((one) => one !== car);
+  }
+
+  /**
+   * Tow away the cars that keep vehicles waiting for `delay` s in all: nothing stays blocked for ever.
+   * @param {number} dt @param {(car: MovedCar) => boolean} blocks whether a vehicle waits for the car now
+   * @param {number} delay s @returns {MovedCar[]} the cars towed now
+   */
+  tow(dt, blocks, delay) {
+    for (const car of this.cars) if (blocks(car)) car.blocking = (car.blocking ?? 0) + dt;
+    const towed = this.cars.filter((car) => (car.blocking ?? 0) >= delay);
+    if (towed.length) this.cars = this.cars.filter((car) => !towed.includes(car));
+    return towed;
   }
 
   /**

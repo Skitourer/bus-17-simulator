@@ -295,7 +295,8 @@ Choisi dans le menu (« Arcade »), joué seul, sans violence. Construit par ét
   la vue, qui revient.
 - Les bâtiments, l'eau, les véhicules et le bord d'un pont l'arrêtent. La circulation, les bus et les trams attendent
   derrière elle.
-- À l'arrêt, « Sortir » pose le joueur à côté de la voiture, qui reste là et se reprend.
+- À l'arrêt, « Sortir » pose le joueur à côté de la voiture, qui reste là et se reprend. Laissée
+  en travers de la circulation, d'un bus ou d'un tram, elle part à la fourrière après 20 s d'attente (`arcade.towDelay`).
 - R replace une voiture coincée sur la route la plus proche (« Replacer » apparaît sur téléphone quand il le faut).
 
 Étapes suivantes : la première mission du réparateur (appel radio, chrono, chocs qui cassent la voiture, réparation,

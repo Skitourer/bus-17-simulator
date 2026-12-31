@@ -35,7 +35,7 @@ import { BuiltUpStreets } from './lamps.js';
 import { busDriverWindows, busHeadlampGeometry, makeBus, makeHeadlamps, setBusLights } from './bus3d.js';
 import { busGeometry } from './trailer.js';
 import { Drive, obstacles } from './drive.js';
-import { MovedCars, carBody, exitSpots, settleLook } from './freeCar.js';
+import { MovedCars, carBody, exitSpots, settleLook, waitsBehind } from './freeCar.js';
 import { Post } from './post.js';
 import { splitRender, splitScreen, viewAt } from './split.js';
 import { TouchControls } from './touchControls.js';
@@ -2406,13 +2406,13 @@ function takeCar({ car, moved }) {
 function leaveCar(car) {
   const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
   const left = { ...car.drive.center, h: car.drive.h, z: car.z, colour: car.colour };
-  movedCars.leave(left);
+  // the spots are clear of the car itself, so it can join the others once the player is out
   const spot = exitSpots(left, S.traffic, S.arcade.exitClearance).find((p) => standsFree(p.x, p.y, car.z));
   if (!spot) {
-    movedCars.take(left);
     toast(t('toast.noRoomToLeave'), 'bad');
     return;
   }
+  movedCars.leave(left);
   carDriven = null;
   walk.place(spot.x, spot.y, car.drive.h, hf.surface(spot.x, spot.y, car.z));
   walkerMotion.reset(walk.h);
@@ -2541,6 +2541,37 @@ function carCamera(dt, car) {
   viewYaw = settleLook(viewYaw, car.idle, Math.abs(v) > 1, dt, C);
   const { x, y } = car.drive.center;
   viewFromBehind({ x, y, z: car.viewZ }, car.yaw + viewYaw, C.distance * player.zoom, C, S.walk.camera);
+}
+
+/**
+ * A car of the player for the buses and the trams; one that stands blocks them whichever way it heads.
+ * @param {{x: number, y: number, h: number, z: number}} car @param {boolean} stands
+ * @returns {import('./fleet.js').FleetPlayer}
+ */
+function carPlace({ x, y, h, z }, stands) {
+  const { carLength: length, carWidth: width } = S.traffic;
+  const place = { x, y, h, length };
+  return stands ? { ...place, standing: { width, z, levelGap: S.roadside.levelGap } } : place;
+}
+
+/**
+ * The cars left in the way of the traffic, a bus or a tram are towed after a while.
+ * @param {import('./fleet.js').FleetPlayer[]} places of the cars left, in order @param {number} dt
+ */
+function towCars(places, dt) {
+  const placeOf = new Map(movedCars.cars.map((car, k) => [car, places[k]]));
+  const towed = movedCars.tow(
+    dt,
+    (car) => {
+      const place = placeOf.get(car);
+      if (place && (fleet.heldBy.has(place) || trams.heldBy.has(place))) return true;
+      return traffic.vehicles.some(
+        (v) => !v.gone && traffic.sameLevel(v, car.z) && waitsBehind(v, car, S.traffic, S.arcade),
+      );
+    },
+    S.arcade.towDelay,
+  );
+  if (towed.length) toast(t('toast.carTowed'), 'info');
 }
 
 /** The speed of the car, in the panel of the vehicles. @param {PlayerCar} car */
@@ -3080,8 +3111,12 @@ function update(dt) {
   const places = drivers.map((one) =>
     one.rail ? tramPlace(one) : { ...one.drive.center, h: one.drive.h, length: one.length },
   );
-  if (carDriven)
-    places.push({ ...carDriven.drive.center, h: carDriven.drive.h, length: S.traffic.carLength });
+  const leftPlaces = movedCars.cars.map((car) => carPlace(car, true));
+  if (carDriven) {
+    const { center, h, v } = carDriven.drive;
+    places.push(carPlace({ ...center, h, z: carDriven.z }, Math.abs(v) < S.arcade.waitSpeed));
+  }
+  places.push(...leftPlaces);
   fleet.update(clock.t, dt, places);
   blocks?.update(blockTrams(), dt);
   trams.update(clock.t, dt, places);
@@ -3099,6 +3134,7 @@ function update(dt) {
   traffic.update(dt, centres, [...busDiscs, ...walkers.obstacles(), ...walkerObstacles()]);
   if (walker) pushWalker(walker);
   if (carDriven) pushTrafficByCar(carDriven, dt);
+  if (leftPlaces.length) towCars(leftPlaces, dt);
   forEachPlayer((one) => !one.isWalker && pushTraffic(dt));
   walkers.update(dt, centres, {
     vehicleComing: (x, y, impatient) =>

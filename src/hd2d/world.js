@@ -2285,6 +2285,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       tileSet.remove(key);
       index.remove(key);
       data.tiles.delete(key);
+      parkedMeshes.delete(key);
     },
   };
 }

@@ -284,7 +284,8 @@ Chosen in the menu ("Arcade"), played alone, without violence. Built in steps; t
 - The car drives like a small car (`arcade.drive`): livelier than the bus, same keys, gamepad triggers, or touch
   slider and pedals. The camera stays behind it; the mouse or the right stick turns the view, which comes back.
 - Buildings, water, vehicles and the edge of a bridge stop it. The traffic, the buses and the trams wait behind it.
-- Once stopped, "Sortir" puts the player beside the car, which stays there and can be taken again.
+- Once stopped, "Sortir" puts the player beside the car, which stays there and can be taken again. A car
+  left in the way of the traffic, a bus or a tram is towed after 20 s of waiting (`arcade.towDelay`).
 - R puts a car that is stuck on the nearest road ("Replacer" shows on a phone when it is needed).
 
 Next steps: the repairer's first mission (radio call, timer, bumps that break the car, repair, results), then the
