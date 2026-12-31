@@ -71,6 +71,13 @@ describe('settleLook', () => {
 describe('MovedCars', () => {
   const at = (/** @type {number} */ x, z = 0) => ({ x, y: 0, h: 0, z, colour: 3 });
 
+  it('keeps a car that broke down as an obstacle, which nobody takes again', () => {
+    const cars = new MovedCars(SIZE, 3, 2);
+    cars.leave({ ...at(0), broken: true });
+    expect(cars.hit(0, 0, 0, 0)).toBe(true);
+    expect(cars.nearest(0, 1, 0, 5)).toBeNull();
+  });
+
   it('stops what comes near on its level, until it is taken again', () => {
     const cars = new MovedCars(SIZE, 3, 2);
     const car = at(0);

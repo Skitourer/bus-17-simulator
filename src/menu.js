@@ -24,7 +24,10 @@ import {
   arcadeDate,
   arcadeService,
   arcadeServiceDay,
+  arcadeStartPlace,
+  FREE_ROAM,
 } from './common/arcadeStart.js';
+import { MISSIONS } from './common/missions.js';
 import { loadSettings } from './settings/settings.js';
 import { bestStarsOfLine, readRecords, recordKey, starText } from './common/records.js';
 import { dateOfDay } from './hd2d/season.js';
@@ -112,7 +115,7 @@ function keepOpenChoice() {
 const seatCount = () => (mode === 'drive' ? playerCount : 1);
 /** the stop a walker starts at, by line and direction (#205); the first stop when none is kept */
 const startStops = menuState.startStops;
-/** the place and the moment of the arcade mode (ADR 0027) */
+/** the game, the place and the moment of the arcade mode (ADR 0027) */
 let arcade = arcadeChoice(menuState.arcade);
 document.body.classList.toggle('touch-only', touchOnly);
 /** the player whose choices the screen shows */
@@ -135,7 +138,11 @@ const save = () => {
         count: playerCount,
         seats: kept,
         startStops,
-        arcade: { place: arcade.place.stop, moment: arcade.moment.id },
+        arcade: {
+          mission: arcade.mission?.id ?? FREE_ROAM,
+          place: arcade.place.stop,
+          moment: arcade.moment.id,
+        },
       }),
     );
   } catch (e) {
@@ -229,8 +236,8 @@ async function readLine(id) {
   } catch (e) {
     const message = t('menu.loadError', { error: String(e) });
     $('dirChips').replaceChildren(emptyNote(message));
-    // the arcade mode hides the directions: its error shows under the places
-    if (id === arcade.place.line) $('placeNote').textContent = message;
+    // the arcade mode hides the directions: its error shows under its games
+    if (id === arcadeStartPlace(arcade).line) $('arcadeNote').textContent = message;
     return false;
   }
   return true;
@@ -497,7 +504,9 @@ function showGroups() {
   const show = (/** @type {string} */ id, /** @type {boolean} */ shown) =>
     $(id).closest('.group')?.toggleAttribute('hidden', !shown);
   for (const id of ['lineCard', 'dirChips', 'dayChips', 'deps']) show(id, !arcadeMode);
-  for (const id of ['placeChips', 'momentChips']) show(id, arcadeMode);
+  for (const id of ['arcadeChips', 'momentChips']) show(id, arcadeMode);
+  // a mission has a start of its own
+  show('placeChips', arcadeMode && !arcade.mission);
   if (arcadeMode) for (const id of ['startStop', 'busChips']) show(id, false);
   if (arcadeMode) show('seasonChips', true);
   $('helpArcade').hidden = !arcadeMode;
@@ -505,8 +514,20 @@ function showGroups() {
   $('goBtn').textContent = t(arcadeMode ? 'menu.startArcade' : 'menu.start');
 }
 
-/** The arcade mode (ADR 0027): a place of the city, a moment, the season and the weather. @param {HTMLButtonElement} goButton */
+/** The arcade mode (ADR 0027): a mission or a free roam from a place of the city, a moment, the season and the weather. @param {HTMLButtonElement} goButton */
 function renderArcade(goButton) {
+  chips(
+    $('arcadeChips'),
+    [
+      ...MISSIONS.map((mission) => ({ value: mission, label: t(`menu.mission_${mission.id}`) })),
+      { value: null, label: t('menu.freeRoam') },
+    ],
+    arcade.mission,
+    (mission) => {
+      arcade = { ...arcade, mission };
+      render();
+    },
+  );
   chips(
     $('placeChips'),
     ARCADE_PLACES.map((place) => ({ value: place, label: place.stop })),
@@ -530,21 +551,31 @@ function renderArcade(goButton) {
     },
   );
   save();
+  $('arcadeNote').textContent = arcadeGameNote();
   $('placeNote').textContent = t('menu.placeNote');
   // the date is the player's own, and the timetable follows it without a word to the other modes
   shared.date = arcadeDate(shared.season, shared.customDate, new Date(), seasons.keys);
   renderSeasonChoice();
   renderWeather();
-  const id = arcade.place.line;
+  const id = arcadeStartPlace(arcade).line;
   const line = lineFiles.get(id);
   if (!line) return void readLine(id).then((read) => read && render());
   shared.day = arcadeServiceDay(line.calendar, shared.date);
   goButton.disabled = !arcadeSeat();
 }
 
+/** What the player does in the arcade game chosen. */
+function arcadeGameNote() {
+  const { mission } = arcade;
+  if (!mission) return t('menu.freeRoamNote');
+  const { line, stop } = mission.broken;
+  return t('menu.missionNote', { line, stop, start: mission.start.stop });
+}
+
 /** The seat of an arcade game: the line, route and departure that place its start, null while unknown. */
 function arcadeSeat() {
-  const { place, moment } = arcade;
+  const { moment } = arcade;
+  const place = arcadeStartPlace(arcade);
   const line = lineFiles.get(place.line);
   const service = line && shared.day ? arcadeService(line, place.stop, shared.day, moment.time) : null;
   return service && { line: place.line, ...service, bus: 'std' };
@@ -685,7 +716,12 @@ function renderStartStop(line, routes) {
 
 /** The start stop and the game clock of a walk: a little before the chosen service is due there. */
 function walkStart() {
-  if (mode === 'arcade') return { stop: arcade.place.stop, time: arcade.moment.time };
+  if (mode === 'arcade')
+    return {
+      stop: arcadeStartPlace(arcade).stop,
+      time: arcade.moment.time,
+      mission: arcade.mission?.id,
+    };
   const line = lineFiles.get(sel.line);
   if (!startsOnFoot(mode) || !line) return {};
   const stop = startStop(line, seatRoutes(sel, line));

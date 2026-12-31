@@ -195,6 +195,13 @@ export class Ride {
     this.deadlines = new Map();
   }
 
+  /** The pedestrian is back on foot somewhere else, whatever it rode. */
+  reset() {
+    this.phase = 'walking';
+    this.service = this.door = this.at = this.last = null;
+    this.requested = -1;
+  }
+
   /**
    * One step of the ride at the game time `now`; holds or releases the vehicle waited for.
    * @param {number} now game time (s since midnight) @param {RideInput} input

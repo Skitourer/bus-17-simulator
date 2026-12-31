@@ -327,6 +327,8 @@ describe('getting off on foot', () => {
     const pos = { x: 1000 - 8.5, y: -1.2 };
     expect(ride.update(there.t + 0.1, { pos, ...out }, fleets, always)).toEqual(['alight']);
     expect(ride.at?.x).toBeCloseTo(991);
+    ride.reset();
+    expect([ride.phase, ride.service, ride.at]).toEqual(['walking', null, null]);
   });
 });
 

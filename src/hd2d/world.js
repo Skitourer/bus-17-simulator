@@ -33,6 +33,7 @@ import {
 import { coveredSegments, headwallShown, roofHeights, tunnelTriangles } from './tunnel.js';
 import { dashPattern, dashSegments, shortPieces } from './markings.js';
 import { BillboardPool } from './instances.js';
+import { chevronStrip, STRIP } from './chevrons.js';
 import { TileSet } from './tileset.js';
 import { PlaceGrid, placesAlong } from './lamps.js';
 import { mountainColour } from './season.js';
@@ -888,44 +889,23 @@ function routeStrip(hf, track, guide) {
       ny = -Math.cos(h);
     const cx = guide.x[i],
       cy = guide.y[i];
-    const lx = cx - nx * 0.9,
-      ly = cy - ny * 0.9,
-      rx = cx + nx * 0.9,
-      ry = cy + ny * 0.9;
+    const lx = cx - nx * STRIP.half,
+      ly = cy - ny * STRIP.half,
+      rx = cx + nx * STRIP.half,
+      ry = cy + ny * STRIP.half;
     const z = hf.routeHeight(track, i * track.step);
-    P.push(lx, hf.surface(lx, ly, z) + 0.32, -ly, rx, hf.surface(rx, ry, z) + 0.32, -ry);
-    U.push(0, (i * track.step) / 3, 1, (i * track.step) / 3);
+    P.push(lx, hf.surface(lx, ly, z) + STRIP.lift, -ly, rx, hf.surface(rx, ry, z) + STRIP.lift, -ry);
+    U.push(0, (i * track.step) / STRIP.chevron, 1, (i * track.step) / STRIP.chevron);
     if (i > 0) {
       const q = (i / 2 - 1) * 2;
       I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
     }
   }
-  const { c, g } = canvas(16, 16);
-  g.fillStyle = '#33a457';
-  for (let y = 0; y < 8; y++) {
-    g.fillRect(y, 15 - y - 4, 2, 2);
-    g.fillRect(14 - y, 15 - y - 4, 2, 2);
-  } // chevron ^
-  const tex = NEAREST(new THREE.CanvasTexture(c));
-  tex.wrapT = THREE.RepeatWrapping;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
   geo.setIndex(I);
-  const m = new THREE.Mesh(
-    geo,
-    new THREE.MeshBasicMaterial({
-      map: tex,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -20,
-    }),
-  );
-  m.renderOrder = 6;
-  return m;
+  return chevronStrip(geo);
 }
 
 /**
@@ -2104,17 +2084,25 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
   };
   /** the parked cars drawn, by tile @type {Map<string, THREE.Object3D>} */
   const parkedMeshes = new Map();
+  /** the signs and the parked cars drawn, by tile @type {Map<string, THREE.Group>} */
+  const roadsides = new Map();
+  /** The parked cars of a tile, added to its group. @param {string} key @param {THREE.Group} group */
+  const drawParkedCars = (key, group) => {
+    parkedMeshes.delete(key);
+    if (!data.roadside) return;
+    const cars = parkedCarMeshes(hf, parkedCars(data.roadside, ix, key), settings.traffic, street.kerbHeight);
+    if (!cars) return;
+    group.add(cars);
+    parkedMeshes.set(key, cars);
+  };
   /** The road signs and the parked cars of a tile (#80). @param {string} key */
   const roadsideOf = (key) => {
     const group = new THREE.Group();
     if (!data.roadside) return group;
     const signs = signMesh(hf, roadSigns(data.roadside, ix, key), data.roadside.names, settings.roadside);
-    const cars = parkedCarMeshes(hf, parkedCars(data.roadside, ix, key), settings.traffic, street.kerbHeight);
     if (signs) group.add(signs);
-    if (cars) {
-      group.add(cars);
-      parkedMeshes.set(key, cars);
-    }
+    drawParkedCars(key, group);
+    roadsides.set(key, group);
     return group;
   };
   const wire = new ContactWire(hf, data.tiles, settings.trams);
@@ -2243,6 +2231,20 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
     tiles: tileSet,
     /** Stop drawing a parked car driven away (arcade mode). @param {{x: number, y: number}} car */
     hideParkedCar: (car) => [...parkedMeshes.values()].some((group) => hideParkedCar(group, car)),
+    /** Draw the parked cars of a tile again, once those taken are back; a tile not drawn yet will show them. @param {string} key */
+    redrawParkedCars(key) {
+      const group = roadsides.get(key);
+      if (!group) return;
+      const old = parkedMeshes.get(key);
+      if (old) {
+        group.remove(old);
+        for (const mesh of /** @type {THREE.InstancedMesh[]} */ (old.children)) {
+          mesh.geometry.dispose();
+          mesh.dispose();
+        }
+      }
+      drawParkedCars(key, group);
+    },
     /** height of the contact wire of the trams above the rails @param {number} x @param {number} y */
     wireAt: (x, y) => wire.height(x, y),
     /**
@@ -2286,6 +2288,7 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       index.remove(key);
       data.tiles.delete(key);
       parkedMeshes.delete(key);
+      roadsides.delete(key);
     },
   };
 }

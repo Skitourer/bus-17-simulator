@@ -80,12 +80,16 @@ function sheetOf(people, across, frame = PICTURE) {
 /** The colours of the person of a look. @param {number} look */
 const clothesOf = (look) => personClothes(look + 1);
 
-/** The sheet of the player's pedestrian, with its backpack. @param {number} look */
-export function walkerSheet(look) {
-  return sheetOf(
-    [{ shapes: shapesOf(WALKER_POSES, { pack: true }), palette: paletteOf(clothesOf(look)) }],
-    1,
-  );
+/** The orange overall of the repairer of the arcade mode (ADR 0027), so that it stands out in the streets. */
+export const OVERALL = { top: '#f07a1c', legs: '#e06a10' };
+
+/**
+ * The sheet of the player's pedestrian, with its backpack.
+ * @param {number} look @param {Partial<import('./walkerSprite.js').Clothes>} [clothes] worn instead of those of the look
+ */
+export function walkerSheet(look, clothes) {
+  const palette = paletteOf({ ...clothesOf(look), ...clothes });
+  return sheetOf([{ shapes: shapesOf(WALKER_POSES, { pack: true }), palette }], 1);
 }
 
 /** The sheets made so far, by number of looks: one for the streets, the stops and every vehicle. @type {Map<number, Sheet>} */

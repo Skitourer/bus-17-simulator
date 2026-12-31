@@ -4,6 +4,7 @@
  * moments of the day, in place of the line, direction and departure of a service. Pure logic, no DOM.
  */
 import { departuresOf } from './lines.js';
+import { MISSIONS, missionOf } from './missions.js';
 import { activeServices, dayTypeDates, toSec, weekdaysOn } from './service.js';
 import { passingTimes } from './walkStart.js';
 import { dateOfDay } from '../hd2d/season.js';
@@ -31,12 +32,22 @@ export const ARCADE_MOMENTS = Object.freeze(
   ]),
 );
 
+/** Kept in the menu in place of a mission by a player who chose the free roam. */
+export const FREE_ROAM = 'free';
+
+/** Where an arcade game starts: at the place of its mission, or the one chosen. @param {ReturnType<typeof arcadeChoice>} choice */
+export function arcadeStartPlace({ mission, place }) {
+  return mission?.start ?? place;
+}
+
 /**
- * The place and the moment kept in the menu, or the first place in the morning.
+ * The game, the place and the moment kept in the menu, or the first mission, the first place, in the morning;
+ * `mission` is null for a free roam.
  * @param {Record<string, string>} kept
  */
 export function arcadeChoice(kept) {
   return {
+    mission: kept.mission === FREE_ROAM ? null : (missionOf(kept.mission) ?? MISSIONS[0]),
     place: ARCADE_PLACES.find((one) => one.stop === kept.place) ?? ARCADE_PLACES[0],
     moment: ARCADE_MOMENTS.find((one) => one.id === kept.moment) ?? ARCADE_MOMENTS[0],
   };

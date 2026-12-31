@@ -129,9 +129,9 @@ export function laneSpot(lanes, x, y, reach, params) {
 
 /**
  * Distance along a lane of its centre-line point nearest (x, y), or null when farther than `reach`.
- * @param {GuidanceLane} lane @param {number} x @param {number} y @param {number} reach
+ * @param {Pick<GuidanceLane, 'pts' | 'cum'>} lane @param {number} x @param {number} y @param {number} reach
  */
-function nearestAlong(lane, x, y, reach) {
+export function nearestAlong(lane, x, y, reach) {
   const { pts, cum } = lane;
   let best = reach,
     along = null;

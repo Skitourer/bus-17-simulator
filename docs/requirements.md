@@ -280,7 +280,8 @@ Chosen in the menu ("À pied"), played alone. First version, a free walk with no
 
 ### Arcade mode, "Grenoble en panne !" (ADR 0027)
 
-Chosen in the menu ("Arcade"), played alone, without violence. Built in steps; the first one is a free roam:
+Chosen in the menu ("Arcade"), played alone, without violence. The player chooses a mission or a free roam. Built in steps;
+the first one is the free roam:
 
 - The menu asks for no line, direction nor departure: a well-known place of the city, a moment of the day, the
   season and the weather (`src/common/arcadeStart.js`). Parked cars stand near every place.
@@ -301,7 +302,22 @@ Chosen in the menu ("Arcade"), played alone, without violence. Built in steps; t
   left in the way of the traffic, a bus or a tram is towed after 20 s of waiting (`arcade.towDelay`).
 - R puts a car that is stuck on the nearest road ("Replacer" shows on a phone when it is needed).
 
-Next steps: the repairer's first mission (radio call, timer, bumps that break the car, repair, results), then the
+The second step is the first mission, "Le bus 17 fait la sieste" (`src/common/missions.js`, `arcade.mission`):
+
+- The repairer, in an orange overall, starts at the stop Gares; a bus 17 has broken down at Notre-Dame – Musée and smokes,
+  1.5 km away along the quays. It stands in the street: the traffic and the buses wait behind it.
+- The player has 3 min 30 to reach the bus on foot, by any means. The time stops with the pause and turns red for the last
+  30 s.
+- Green chevrons on the ground show the quickest way by the streets, one-way streets included, and follow the player
+  whichever street it takes (`src/hd2d/routeFinder.js`, `arcade.route`). The player starts facing them. The minimap marks
+  the bus.
+- On foot, the nearest parked car is told with its distance and an arrow.
+- Each car takes 5 bumps, shown by a gauge. At the fifth one it smokes, stops, and cannot be taken again: the player
+  finds another car, which starts with a full gauge.
+- At the end, the time left and the cars broken, or how far the bus still was; "Rejouer" starts again at once, without
+  loading the city, with the parked cars back in their places.
+
+Next steps: the radio call, the repair, the stars and the record of the mission, then the
 police at red lights and other characters. The stars of the arcade will be apart from the career points.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)

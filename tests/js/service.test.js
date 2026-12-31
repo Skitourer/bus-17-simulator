@@ -155,6 +155,7 @@ describe('readParams', () => {
     });
     expect(readParams()).toEqual({
       mode: 'drive',
+      mission: '',
       career: '',
       resume: false,
       line: 'N62',
@@ -177,6 +178,13 @@ describe('readParams', () => {
       eye: null,
       weather: 'rain',
     });
+  });
+
+  it('reads the mission of the arcade mode, and of no other mode (ADR 0027)', () => {
+    vi.stubGlobal('location', { search: '?mode=arcade&mission=nap' });
+    expect(readParams().mission).toBe('nap');
+    vi.stubGlobal('location', { search: '?mode=walk&mission=nap' });
+    expect(readParams().mission).toBe('');
   });
 
   it('reads the speed of a patrol, from 1 to 16 simulation steps per clock step (#224)', () => {

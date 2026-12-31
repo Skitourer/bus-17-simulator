@@ -86,6 +86,9 @@ describe('gameQuery, pedestrian mode (#205)', () => {
     const start = { mode: 'arcade', stop: 'Gares', time: '07:51:00' };
     const q = new URLSearchParams(gameQuery({ day: '20261218', date: '', ...start }, seat, () => false));
     expect([q.get('mode'), q.get('stop'), q.get('time')]).toEqual(['arcade', 'Gares', '07:51:00']);
+    expect(q.has('mission')).toBe(false);
+    const mission = gameQuery({ day: '20261218', date: '', ...start, mission: 'nap' }, seat, () => false);
+    expect(new URLSearchParams(mission).get('mission')).toBe('nap');
   });
 
   it('writes the start stop and the game clock on foot only', () => {
