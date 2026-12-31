@@ -20,8 +20,8 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
   l'éclairage public, qui suivent le piéton, ne changent pas.
 - Toutes les voitures se prennent, garées (ADR 0025) ou dans la circulation, même en marche ; c'est la plus proche qui
   est prise. Le propriétaire l'a demandé le 2026-12-31, après une première version limitée aux voitures garées. Une
-  voiture garée prise quitte le dessin de sa tuile ; une voiture de la circulation quitte la simulation et continue à
-  sa vitesse. Une voiture laissée reste en ville comme obstacle et se reprend ; les plus anciennes disparaissent
+  voiture garée prise quitte le dessin de sa tuile ; une voiture de la circulation quitte la simulation et
+  s'arrête aussitôt : c'est le joueur qui démarre. Une voiture laissée reste en ville comme obstacle et se reprend ; les plus anciennes disparaissent
   au-delà de `arcade.keptCars`.
 - Personne n'est blessé ni sorti de force : le conducteur d'une voiture prise se retrouve aussitôt à côté d'elle, marche
   jusqu'au trottoir le plus proche (la circulation freine pour lui) et y râle en sautant sous une bulle
