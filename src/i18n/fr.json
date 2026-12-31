@@ -392,17 +392,17 @@
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
   "news": {
-    "version": "0.13.0",
+    "version": "0.14.0",
     "title": "Nouveautés de la version {version}",
     "versionOnly": "v{version}",
     "details": "v{version} · Tout le détail",
     "items": {
-      "1": "Mode Carrière : gagne des points et monte en grade",
-      "2": "Crée ton conducteur : visage, coiffure, costume, cravate",
-      "3": "Chaque grade t'ouvre de nouvelles lignes",
-      "4": "Quitte ton service en route et reprends-le plus tard"
+      "1": "Mode Arcade : prends une voiture garée et conduis-la",
+      "2": "Roule où tu veux en ville, jusqu'à 70 km/h",
+      "3": "Laisse ta voiture où tu veux, puis reprends-la",
+      "4": "Gare-toi bien, sinon la fourrière l'emporte !"
     },
-    "also": "Et aussi : le bilan du terminus tient sur ton téléphone"
+    "also": "Et bientôt : les premières missions du mode Arcade"
   },
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
