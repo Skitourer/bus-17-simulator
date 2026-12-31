@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.13.0...v0.14.0) (2026-12-31)
+
+
+### Features
+
+* arcade mode, take a parked car and drive it in the city ([#448](https://github.com/Skitourer/bus-17-simulator/issues/448)) ([4bd1070](https://github.com/Skitourer/bus-17-simulator/commit/4bd107077b00179df72d2395138751068d15228e))
+
+
+### Documentation
+
+* **news:** what is new in 0.14.0 ([#450](https://github.com/Skitourer/bus-17-simulator/issues/450)) ([af16afb](https://github.com/Skitourer/bus-17-simulator/commit/af16afb0a53b557738e30c9d53f879ef8e0f8e67))
+
 ## [0.13.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.12.0...v0.13.0) (2026-12-30)
 
 
