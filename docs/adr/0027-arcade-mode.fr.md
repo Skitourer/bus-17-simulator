@@ -45,12 +45,15 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
   chemin est calculé une fois, à rebours depuis le bus sur les voies de la circulation (environ 0,1 s pour toute la
   ville) : il se lit ensuite aussitôt depuis n'importe quelle rue, quatre fois par seconde. Un nouvel essai remet le
   joueur au départ sans rien recharger.
+- Les règles d'une mission tiennent toute la partie dans un seul état (appelé, en route, en réparation, réparé, en retard).
+  Le joueur reste sur place pendant l'appel et la réparation, et la touche d'action fait la seule chose à faire : un seul
+  bouton sur tous les appareils. Les résultats sont gardés à part des records des lignes et de la carrière.
 - Les commandes tactiles changent en cours de partie : le stick à pied, la glissière de direction et les pédales au
   volant.
 
 ## Conséquences
 
-- Les étapes suivantes (réparation, étoiles, police) s'appuient sur cet état.
+- Les étapes suivantes (police, autres personnages) s'appuient sur cet état.
 - Une personne sur un trottoir s'arrête devant la voiture mais ne s'écarte pas d'un bond : une voiture qui y roule
   passe à travers les gens, sans effet.
 - Le moteur et le klaxon sont ceux du bus pour l'instant.

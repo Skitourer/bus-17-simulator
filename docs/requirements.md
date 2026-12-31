@@ -306,7 +306,8 @@ The second step is the first mission, "Le bus 17 fait la sieste" (`src/common/mi
 
 - The repairer, in an orange overall, starts at the stop Gares; a bus 17 has broken down at Notre-Dame – Musée and smokes,
   1.5 km away along the quays. It stands in the street: the traffic and the buses wait behind it.
-- The player has 3 min 30 to reach the bus on foot, by any means. The time stops with the pause and turns red for the last
+- Nadia, of the control room, calls on the radio; the time starts when the player answers (not again after "Rejouer").
+- The player has 3 min 30 to reach the bus and repair it. The time stops with the pause and turns red for the last
   30 s.
 - Green chevrons on the ground show the quickest way by the streets, one-way streets included, and follow the player
   whichever street it takes (`src/hd2d/routeFinder.js`, `arcade.route`). The player starts facing them. The minimap marks
@@ -314,11 +315,15 @@ The second step is the first mission, "Le bus 17 fait la sieste" (`src/common/mi
 - On foot, the nearest parked car is told with its distance and an arrow.
 - Each car takes 5 bumps, shown by a gauge. At the fifth one it smokes, stops, and cannot be taken again: the player
   finds another car, which starts with a full gauge.
-- At the end, the time left and the cars broken, or how far the bus still was; "Rejouer" starts again at once, without
+- At the bus, the repair (`src/hd2d/repair.js`, `arcade.repair`): a cursor goes back and forth over a bar, and one button
+  plugs a cable in when it is in the green. Three cables, each faster than the last; a miss costs 5 s.
+- One star for the repair in time, two with 20 s left, three with 45 s left and at most 2 bumps. The report shows them with
+  the time left, the bumps, the mood of the passengers, the record and a clue. The most time left and the most stars are
+  kept in the browser (`src/common/missionRecords.js`) and shown in the menu; never after a use of the debug mode.
+- Late, the report tells how far the bus still was, or the cables plugged in. "Rejouer" starts again at once, without
   loading the city, with the parked cars back in their places.
 
-Next steps: the radio call, the repair, the stars and the record of the mission, then the
-police at red lights and other characters. The stars of the arcade will be apart from the career points.
+Next steps: the police at red lights, then other characters. The stars of the arcade are apart from the career points.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
 

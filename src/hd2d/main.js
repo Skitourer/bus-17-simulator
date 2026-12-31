@@ -82,7 +82,9 @@ import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { OVERALL, PeoplePool, peopleSheet, personCell, walkerSheet } from './people.js';
 import { missionOf } from '../common/missions.js';
+import { keepMissionRecord, readMissionRecords, saveMissionRecords } from '../common/missionRecords.js';
 import { Mission, arrowTo, timeLeft } from './mission.js';
+import { Repair } from './repair.js';
 import { MissionHud, roadDistance } from './missionHud.js';
 import { RouteFinder, headingAlong } from './routeFinder.js';
 import { WayStrip } from './chevrons.js';
@@ -683,7 +685,8 @@ let insideCar = false;
 /**
  * The mission of the arcade mode under way (ADR 0027).
  * @typedef {object} MissionGame
- * @property {Mission} rules
+ * @property {string} id of its plan @property {Mission} rules
+ * @property {boolean} atBus whether the player got there
  * @property {{x: number, y: number, z: number, h: number, line: string}} bus the one that has broken down, at its middle
  * @property {RouteFinder} finder @property {WayStrip} strip @property {MissionHud} hud
  * @property {number} wait time before the way and the hints are worked out again (s)
@@ -1433,9 +1436,10 @@ async function load() {
     $('quit').textContent = t('game.backToMenu');
     // the time the chosen service is due at the start stop, not its departure from the first one
     const stop = player.track.stops[walkStartStop(walker)];
-    if (missionGame) toast(t('mission.start', { line: missionGame.bus.line }), 'info');
-    else if (arcade) toast(t('toast.arcadeStart', { stop: stop.name }), 'info');
-    else toast(t('toast.walkStart', { stop: stop.name, time: hm(clock.sched(stop)), terminus }), 'info');
+    // the call of a mission says what to do
+    if (arcade && !missionGame) toast(t('toast.arcadeStart', { stop: stop.name }), 'info');
+    else if (!arcade)
+      toast(t('toast.walkStart', { stop: stop.name, time: hm(clock.sched(stop)), terminus }), 'info');
   } else if (resumed) {
     const stop = player.track.stops[player.service.next];
     // saved between the last stop and the closing of the doors: the service only has to end
@@ -2396,9 +2400,10 @@ function stepWalker(dt) {
   if (atWheel()) return stepCar(dt);
   const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
   const still = { up: 0, down: 0, left: 0, right: 0 };
+  const held = missionAction() !== null;
   // behind the vehicle, the walker is out of sight: it stays where it is
   const asked =
-    flying || (aboard() && !insideRide)
+    flying || held || (aboard() && !insideRide)
       ? still
       : combineInput(combineInput(player.keys, player.padInput), touch?.walkInput() ?? null);
   const input = { ...asked, run: runHeld || padRun || arcadeRun() };
@@ -2799,7 +2804,7 @@ function playerCars() {
  * @param {import('../common/missions.js').MissionPlan} plan @param {RoadNetwork} network
  * @param {(file: string) => Promise<any>} get reads a data file
  */
-async function prepareMission({ broken }, network, get) {
+async function prepareMission({ id, broken }, network, get) {
   const M = S.arcade.mission;
   /** @type {import('../common/types.js').LineData} */
   const line = await get(`lines/${encodeURIComponent(broken.line)}.json`);
@@ -2817,7 +2822,9 @@ async function prepareMission({ broken }, network, get) {
   const one = /** @type {Player} */ (walker);
   one.frame.classList.add('onMission');
   missionGame = {
-    rules: new Mission(M),
+    id,
+    rules: newMission(),
+    atBus: false,
     bus,
     finder,
     strip: new WayStrip(scene, Math.ceil(ahead / step) + 1),
@@ -2825,6 +2832,7 @@ async function prepareMission({ broken }, network, get) {
       one.hud,
       { line: line.id, colour: line.color, text: line.text_color, stop: stop.name },
       M.bumps,
+      { call: t(`mission.call_${id}`, { line: line.id }), act: actInMission },
     ),
     wait: 0,
     left: 0,
@@ -2865,7 +2873,7 @@ function strandedBus({ x, y, z, h }) {
 function smokePlaces() {
   if (!missionGame) return [];
   const { bus } = missionGame;
-  const repaired = missionGame.rules.state === 'reached';
+  const repaired = missionGame.rules.state === 'repaired';
   const cars = movedCars.cars.filter((car) => car.broken);
   const all = cars.map((car) => ({ x: car.x, y: car.y, h: car.h, z: car.z }));
   if (carDriven?.broken) all.push({ ...carDriven.drive.center, h: carDriven.drive.h, z: carDriven.z });
@@ -2880,10 +2888,16 @@ function smokePlaces() {
 function stepMission(dt) {
   const game = /** @type {MissionGame} */ (missionGame);
   const { rules, bus } = game;
-  if (!rules.running) return;
+  document.body.classList.toggle('missionHeld', rules.holding);
   const { x, y } = player.drive.center;
   const there = !inVehicle() && outlineDistance(bus, BUS_SIZE, x, y) <= S.arcade.mission.arriveReach;
   if (rules.update(dt, there)) return endMission(game);
+  if (rules.state === 'repairing') {
+    if (!game.atBus) startRepair(game);
+    game.atBus = true;
+    game.hud.moveCursor(rules.repair.cursor);
+    return;
+  }
   game.wait -= dt;
   if (game.wait > 0) return;
   game.wait = S.arcade.mission.refresh;
@@ -2895,12 +2909,14 @@ function stepMission(dt) {
 }
 
 /** The panel of the mission, refreshed with the rest of the HUD. @param {MissionGame} game */
-function showMission({ rules, hud, left }) {
+function showMission({ rules, hud, left, atBus }) {
   departuresBoard?.hide();
   hud.showTime(rules.left, rules.hurried);
-  hud.showDistance(left ? roadDistance(left) : '');
+  if (atBus) hud.showRepairGoal();
+  else hud.showDistance(left ? roadDistance(left) : '');
   hud.showCar(carDriven ? rules.health(carDriven) : null);
   hud.showHint(rules.running ? missionHint() : '');
+  hud.showPanel(rules, padInUse());
 }
 
 /** What the player should do now, '' when the way on the ground says it all. */
@@ -2928,16 +2944,55 @@ function walkerViewHeading() {
   return /** @type {import('./walk.js').Walk} */ (player.walk).h + viewYaw;
 }
 
-/** The bus is reached, or its passengers have left: the result, then another try or the menu. @param {MissionGame} game */
+/** A mission about to start. */
+function newMission() {
+  return new Mission(S.arcade.mission, new Repair(S.arcade.repair, Math.random));
+}
+
+/** What the action key does while the player stands still in a mission, null when it moves. */
+function missionAction() {
+  if (!missionGame?.rules.holding) return null;
+  return missionGame.rules.state === 'called' ? 'answer' : 'plug';
+}
+
+/** The action key, or the button of the panel: the call is heard, or a cable is plugged in. */
+function actInMission() {
+  const game = missionGame;
+  if (!game || paused) return;
+  const { rules } = game;
+  if (rules.state === 'called') rules.answer();
+  else if (rules.state === 'repairing') {
+    if (rules.plug()) sound().bell();
+    else toast(t('mission.missed', { seconds: S.arcade.repair.missPenalty }), 'bad');
+    if (!rules.holding) return endMission(game);
+  }
+  showMission(game);
+}
+
+/** The player gets to work: it stands still, turned to the engine that smokes. @param {MissionGame} game */
+function startRepair({ strip, bus }) {
+  strip.hide();
+  const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
+  const engine = framePoint({ ...bus, pitch: 0, roll: 0 }, -S.bus.bodyLength / 2, 0, 0);
+  walk.place(walk.x, walk.y, Math.atan2(engine.y - walk.y, engine.x - walk.x), walk.z);
+  walkerMotion.reset(walk.h);
+  viewYaw = 0;
+}
+
+/** The bus is repaired, or its passengers have left: the result, then another try or the menu. @param {MissionGame} game */
 function endMission(game) {
-  const reached = game.rules.state === 'reached';
-  game.strip.hide();
-  $('pauseTitle').textContent = t(reached ? 'mission.reached' : 'mission.late', { line: game.bus.line });
-  const result = $('nextService');
-  result.textContent = reached
-    ? t('mission.reachedDetail', { time: timeLeft(game.rules.left), cars: game.rules.broken })
-    : t('mission.lateDetail', { distance: roadDistance(game.left) });
-  result.hidden = false;
+  const { rules, bus, strip } = game;
+  strip.hide();
+  showMission(game);
+  $('pauseTitle').textContent = t(rules.stars ? 'mission.repaired' : 'mission.late', { line: bus.line });
+  if (rules.stars) showMissionReport(game);
+  else {
+    const { plugged, p } = rules.repair;
+    $('nextService').textContent = game.atBus
+      ? t('mission.lateRepair', { done: plugged, of: p.cables })
+      : t('mission.lateDetail', { distance: roadDistance(game.left) });
+    $('nextService').hidden = false;
+  }
   const again = $('nextGo');
   again.textContent = t('mission.again');
   again.hidden = false;
@@ -2947,6 +3002,39 @@ function endMission(game) {
   gameOver = true;
   setPause(true);
   again.focus();
+}
+
+/** The stars of a mission won, what they come from, and the record, kept in the browser. @param {MissionGame} game */
+function showMissionReport({ rules, id }) {
+  const kept = keepMissionRecord(readMissionRecords(storage()), id, { left: rules.left, stars: rules.stars });
+  const allowed = recordAllowed({ debug: debugUsed, autopilot: false, jumped: player.jumped });
+  if (allowed) saveMissionRecords(storage(), kept.records);
+  const time = timeLeft(rules.left);
+  const before = kept.previous && timeLeft(kept.previous.left);
+  /** @type {[string, string][]} */
+  const rows = [
+    [t('mission.resultTime'), time],
+    [t('mission.resultBumps'), String(rules.bumps)],
+    [t('mission.resultPassengers'), t(`mission.passengers_${rules.stars}`)],
+  ];
+  if (rules.broken) rows.splice(2, 0, [t('mission.resultCars'), String(rules.broken)]);
+  const beaten = allowed && kept.beaten;
+  if (allowed)
+    rows.push([t('mission.resultRecord'), !before ? time : beaten ? `${before} → ${time}` : before]);
+  $('reportLines').replaceChildren(
+    ...rows.map((cells) => {
+      const row = document.createElement('tr');
+      for (const text of cells) row.insertCell().textContent = text;
+      return row;
+    }),
+  );
+  if (beaten) $('reportLines').lastElementChild?.classList.add('won');
+  $('reportStars').textContent = starText(rules.stars);
+  $('reportStars').className = 'big';
+  $('reportRecord').textContent = allowed ? '' : t('game.reportNoRecord');
+  $('missionClue').textContent = t(`mission.clue_${id}`);
+  $('missionClue').hidden = false;
+  $('report').hidden = false;
 }
 
 /** The mission again from its start, without loading the city again. */
@@ -2967,12 +3055,15 @@ function restartMission() {
     viewYaw = 0;
     player.lookPitch = restPitch(eyeView(), S.walk.camera);
   });
-  game.rules = new Mission(S.arcade.mission);
+  // the call was heard at the first try
+  game.rules = newMission();
+  game.rules.answer();
   game.wait = 0;
+  game.atBus = false;
   terminusScreen = null;
   gameOver = false;
   $('pauseTitle').textContent = t('game.pause');
-  $('nextService').hidden = $('nextGo').hidden = true;
+  $('nextService').hidden = $('nextGo').hidden = $('report').hidden = true;
   $('resume').hidden = false;
   world.tiles.update(viewers(), Infinity);
   setPause(false);
@@ -3210,8 +3301,10 @@ function showRideAction(at) {
     onTram &&
     at.vehicle.dwelling &&
     stopAt(at.direction, at.vehicle.s, S.ride.stopTolerance) >= 0;
-  const what =
-    ride.phase === 'waiting'
+  const inMission = missionAction();
+  const what = inMission
+    ? inMission
+    : ride.phase === 'waiting'
       ? 'board'
       : aboard() && atPlatform
         ? 'alight'
@@ -3220,13 +3313,15 @@ function showRideAction(at) {
           : carAction();
   const pad = padInUse();
   const prompt = player.hud.prompt;
-  prompt.hidden = what === null;
+  // the panels of a mission have their own button
+  prompt.hidden = what === null || inMission !== null;
   if (what) prompt.textContent = t(`ride.${what}${pad ? 'Pad' : ''}`);
   if (!touch) return;
   const action = /** @type {HTMLElement} */ (document.querySelector('#touch [data-action=action]'));
   const request = /** @type {HTMLElement} */ (document.querySelector('#touch [data-action=stopRequest]'));
   action.hidden = what === null || what === 'request';
   if (what && !action.hidden) action.textContent = t(`touch.${what}`);
+  action.classList.toggle('now', inMission !== null);
   request.hidden = !aboard() || onTram;
   request.classList.toggle('lit', ride.phase === 'stopRequested');
 }
@@ -5645,6 +5740,10 @@ function showRanking() {
  */
 function runAction(action, repeat) {
   if (player.isWalker && !(atWheel() ? CAR_ACTIONS : WALK_ACTIONS).includes(action)) return false;
+  if (action === 'doors' && missionAction()) {
+    if (!repeat) actInMission();
+    return true;
+  }
   if (arcade && action === 'doors' && (repeat || useCar())) return true;
   // the pedestrian's action boards, or gets off a tram; the stop request rings on board a bus (#205)
   if (player.isWalker && (action === 'doors' || action === 'stopRequest')) {

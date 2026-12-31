@@ -28,6 +28,8 @@ import {
   FREE_ROAM,
 } from './common/arcadeStart.js';
 import { MISSIONS } from './common/missions.js';
+import { readMissionRecords } from './common/missionRecords.js';
+import { timeLeft } from './hd2d/mission.js';
 import { loadSettings } from './settings/settings.js';
 import { bestStarsOfLine, readRecords, recordKey, starText } from './common/records.js';
 import { dateOfDay } from './hd2d/season.js';
@@ -569,7 +571,10 @@ function arcadeGameNote() {
   const { mission } = arcade;
   if (!mission) return t('menu.freeRoamNote');
   const { line, stop } = mission.broken;
-  return t('menu.missionNote', { line, stop, start: mission.start.stop });
+  const note = t('menu.missionNote', { line, stop, start: mission.start.stop });
+  const best = readMissionRecords(storage())[mission.id];
+  if (!best) return note;
+  return `${note} ${t('menu.missionRecord', { stars: starText(best.stars), time: timeLeft(best.left) })}`;
 }
 
 /** The seat of an arcade game: the line, route and departure that place its start, null while unknown. */

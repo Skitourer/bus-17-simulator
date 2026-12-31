@@ -318,7 +318,9 @@ La deuxième étape est la première mission, « Le bus 17 fait la sieste » (`s
 
 - Le réparateur, en combinaison orange, part de l'arrêt Gares ; un bus 17 est tombé en panne à Notre-Dame – Musée et fume,
   à 1,5 km par les quais. Il est arrêté dans la rue : la circulation et les bus attendent derrière lui.
-- Le joueur a 3 min 30 pour rejoindre le bus à pied, par tous les moyens. Le chrono s'arrête avec la pause et passe au
+- Nadia, du centre de contrôle, appelle à la radio ; le chrono part quand le joueur répond (pas de nouvel appel après
+  « Rejouer »).
+- Le joueur a 3 min 30 pour rejoindre le bus et le réparer. Le chrono s'arrête avec la pause et passe au
   rouge pour les 30 dernières secondes.
 - Des chevrons verts au sol montrent le chemin le plus rapide par les rues, sens uniques compris, et suivent le joueur
   quelle que soit la rue qu'il prend (`src/hd2d/routeFinder.js`, `arcade.route`). Il part tourné vers eux. La carte marque
@@ -326,10 +328,16 @@ La deuxième étape est la première mission, « Le bus 17 fait la sieste » (`s
 - À pied, la voiture garée la plus proche est indiquée avec sa distance et une flèche.
 - Chaque voiture supporte 5 chocs, montrés par une jauge. Au cinquième, elle fume, s'arrête et ne se reprend plus : le
   joueur trouve une autre voiture, dont la jauge est pleine.
-- À la fin, le temps restant et les voitures cassées, ou la distance qui restait ; « Rejouer » recommence aussitôt, sans
+- Au bus, la réparation (`src/hd2d/repair.js`, `arcade.repair`) : un curseur va et vient sur une barre, et un seul bouton
+  rebranche un câble quand il est dans le vert. Trois câbles, chacun plus rapide que le précédent ; un raté coûte 5 s.
+- Une étoile pour la réparation à temps, deux avec 20 s restantes, trois avec 45 s restantes et 2 chocs au plus. Le bilan les
+  montre avec le temps restant, les chocs, l'humeur des passagers, le record et un indice. Le meilleur temps restant et le
+  plus d'étoiles sont gardés dans le navigateur (`src/common/missionRecords.js`) et montrés dans le menu ; jamais après
+  un passage en mode debug.
+- Trop tard, le bilan donne la distance qui restait, ou les câbles rebranchés. « Rejouer » recommence aussitôt, sans
   recharger la ville, avec les voitures garées remises à leur place.
 
-Étapes suivantes : l'appel radio, la réparation, les étoiles et le record de la mission, puis la police aux feux rouges et d'autres personnages. Les étoiles de l'arcade seront à part des points de
+Étapes suivantes : la police aux feux rouges, puis d'autres personnages. Les étoiles de l'arcade sont à part des points de
 carrière.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)

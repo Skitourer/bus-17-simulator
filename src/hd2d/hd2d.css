@@ -490,6 +490,99 @@ body {
 .mission .pips span.lost {
   background: #3a444d;
 }
+/* the radio call and the repair, at the bottom left, clear of the minimap; on a phone the big action button on the right takes the place of theirs */
+.missionPanel {
+  position: absolute;
+  left: 16px;
+  bottom: 56px;
+  box-sizing: border-box;
+  width: min(620px, 92cqw);
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 18px;
+  font-size: 17px;
+}
+.missionPanel[hidden],
+body.touch .missionPanel button {
+  display: none;
+}
+.missionPanel p {
+  margin: 6px 0 0;
+}
+.missionPanel button {
+  margin-top: 12px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.missionPanel.call {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.missionPanel.call[hidden] {
+  display: none;
+}
+.missionPanel.call canvas {
+  flex: none;
+  width: 112px;
+  height: 112px;
+  border-radius: 12px;
+  background: #33506b;
+  image-rendering: pixelated;
+}
+.missionPanel.call b {
+  color: var(--yellow);
+  font-size: 15px;
+}
+.missionPanel .cables {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+.missionPanel .cables span {
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  background: #3a444d;
+}
+.missionPanel .cables span.done {
+  background: var(--green);
+}
+/* red, amber, green, amber, red: the edges come from the green zone of the cable */
+.missionPanel .bar {
+  position: relative;
+  height: 42px;
+  border-radius: 10px;
+  background: linear-gradient(
+    90deg,
+    #8d2a22 var(--amber-from),
+    #c98a24 var(--amber-from) var(--green-from),
+    var(--green) var(--green-from) var(--green-to),
+    #c98a24 var(--green-to) var(--amber-to),
+    #8d2a22 var(--amber-to)
+  );
+}
+.missionPanel .bar span {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 8px;
+  margin-left: -4px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 3px #14191e;
+}
+.missionPanel.repair p {
+  color: var(--muted);
+  font-size: 14px;
+}
 /* the messages under the panels of the mission */
 body:not(.compact) .seat.onMission .toasts {
   top: 104px;
@@ -843,6 +936,16 @@ body.touch .prompt {
 }
 #reportStars {
   font-size: 22px;
+  color: #ffd34d;
+}
+/* the stars alone, after a mission of the arcade mode */
+#reportStars.big {
+  font-size: 40px;
+  letter-spacing: 6px;
+}
+#missionClue {
+  font-size: 16px;
+  font-weight: 600;
   color: #ffd34d;
 }
 #reportLines {
@@ -1440,6 +1543,7 @@ body.touch .prompt {
 body.compact .syn,
 body.compact .sae,
 body.compact .mission,
+body.compact .missionPanel,
 body.compact .departures,
 body.compact .prompt,
 body.compact .speed,
@@ -1570,6 +1674,12 @@ body.compact .mission .hint {
   grid-area: 2 / 1 / auto / span 2;
   justify-self: start;
 }
+/* on the left of the action button */
+body.compact .missionPanel {
+  left: 8px;
+  bottom: 8px;
+  width: min(620px, 68cqw / var(--hud-scale, 1));
+}
 body.compact .departures .stop {
   font-size: 16px;
   margin: 0 0 4px;
@@ -1682,4 +1792,14 @@ body.compact .offroute {
 /* the stop request of a passenger (#205), lit red like the lamp of the panel once asked */
 #touch button.lit {
   background: #c0262e;
+}
+/* the one thing to do now: answer the call, plug a cable in (arcade mode, ADR 0027) */
+#touch button.now:not(.pressed) {
+  background: rgba(51, 164, 87, 0.94);
+  border-color: #fff;
+  font-size: 15px;
+}
+/* the player stands still meanwhile */
+body.missionHeld #touch :is([data-zone='stick'], [data-action='camera']) {
+  display: none;
 }
