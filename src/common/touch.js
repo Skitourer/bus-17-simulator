@@ -23,6 +23,7 @@
  * @property {number} stickWidth share of the screen width taken at most by the walking stick area, from the left
  * @property {number} stickHeight share of the screen height taken by the walking stick area, from the bottom
  * @property {number} stickTravel px the finger slides from where it came down to walk at full speed
+ * @property {number} stickRun share of that travel from which the player of the arcade mode runs
  * @property {number} stickDeadZone share of the stick travel ignored around where the finger came down
  * @property {number} stickCurve exponent of the stick response (1 linear, above 1 finer near the centre)
  * @property {number} actionSize side of the action button of the pedestrian, as a share of the screen height

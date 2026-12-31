@@ -1,4 +1,4 @@
-# ADR 0027: Arcade mode, on foot and at the wheel of the parked cars
+# ADR 0027: Arcade mode, on foot and at the wheel of the cars
 
 _[Français](0027-arcade-mode.fr.md)_ · Status: accepted · Date: 2026-12-31
 
@@ -18,9 +18,17 @@ and a driver.
   car is a `Drive` (the bicycle model of the bus) with the body of a car and values of its own
   (`arcade` in `game.json`), and the pedestrian is carried at its middle. The tiles, the map, the lines around and
   the street lights, which follow the pedestrian, need no change.
-- Only the parked cars (ADR 0025) can be taken, never one with someone in it. A car taken leaves the parked cars and
-  the drawing of its tile. A car left stays in the city as an obstacle and can be taken again; the oldest ones
-  disappear beyond `arcade.keptCars`.
+- Any car can be taken, parked (ADR 0025) or in the traffic, even moving; the nearest one is. The owner asked for it on
+  2026-12-31, after a first version limited to the parked cars. A parked car taken leaves the drawing of its tile; a
+  car of the traffic leaves the simulation and goes on at its speed. A car left stays in the city as an obstacle and
+  can be taken again; the oldest ones disappear beyond `arcade.keptCars`.
+- Nobody is hurt or pulled out: the driver of a car taken is next to it at once, walks to the nearest sidewalk (the
+  traffic brakes for them) and grumbles there, jumping under a bubble (`src/hd2d/evicted.js`, `arcade.evicted`).
+- The player runs at twice the jog of the pedestrian mode, without tiring: the run key, forward tapped twice and held,
+  the stick of a gamepad pushed fully, or the thumb slid beyond the circle of the touch stick (`src/common/run.js`,
+  `arcade.run`).
+- The car is seen from behind or from its driver's seat (C, "Vue" on a phone). The inside is one model for every car,
+  drawn over the world as the inside of the bus is; the bonnet is the one of the car itself (`src/hd2d/carInside.js`).
 - The cars of the player are drawn with those of the traffic: same look, headlights at night, brake lights.
 - Buildings, water, vehicles, high steps and the edge of a bridge stop the car. The traffic, the buses, the trams
   and the people who cross wait for it as for a player's bus, and a car pushed for long gives way.
@@ -35,13 +43,14 @@ and a driver.
 - A person on a sidewalk stops before the car but does not jump aside: a car driven there passes through people,
   with no effect.
 - The engine and the horn are those of the bus for now.
+- The mirrors of the inside show nothing, and the seat view has no wipers.
 - The cars moved are forgotten when the page is loaded again.
 
 ## Rejected alternatives
 
 - Replacing the pedestrian by a driver during the game: the code of a driver expects a route, a service, stops and
   a passenger panel, which a car has not.
-- Taking the cars of the traffic: someone would have to be thrown out of them.
+- A breath gauge that limits the run: one more thing to watch in the city, for no gain before the timed missions.
 - Letting the buses pass through a car left on the road, or go round it: the first one shows, and the second one asks
   for a path that the fleet, which follows its route, does not have.
 - Hiding every parked car near the player to draw them one by one: more draw calls in every street.

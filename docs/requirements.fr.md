@@ -292,8 +292,14 @@ Choisi dans le menu (« Arcade »), joué seul, sans violence. Construit par ét
 - Le jeu prend la vraie date du joueur, le milieu d'une saison ou la date choisie, jamais déplacée ; les bus suivent
   les horaires de cette date, ou du même genre de jour quand les horaires ne la couvrent pas.
 - Le joueur commence là, à pied, avec tout ce qu'offre le mode piéton.
-- À côté d'une voiture garée, « Prendre la voiture » (espace, bouton des portes de la manette, « Conduire » sur
-  téléphone) met au volant. Une voiture occupée ne se prend pas.
+- Le joueur court à environ 20 km/h : Maj, deux appuis sur avancer en tenant le second, stick de la manette poussé à
+  fond ou cliqué, ou pouce glissé au-delà du cercle du stick sur téléphone (`arcade.run`).
+- À côté de n'importe quelle voiture, garée, arrêtée ou en marche, « Prendre la voiture » (espace, bouton des portes de
+  la manette, « Conduire » sur téléphone) met au volant. Une voiture s'arrête devant un joueur qui lui barre la route.
+  Le conducteur d'une voiture prise marche jusqu'au trottoir et y râle sous une bulle (`arcade.evicted`) ; personne n'est
+  blessé.
+- C (« Vue » sur téléphone) passe de la vue derrière la voiture à la place du conducteur, et revient ; le choix est
+  gardé pour la voiture suivante de la partie (`arcade.inside`).
 - La voiture se conduit comme une petite voiture (`arcade.drive`) : plus vive que le bus, mêmes touches, gâchettes de
   la manette, ou glissière et pédales tactiles. La caméra reste derrière elle ; la souris ou le stick droit tournent
   la vue, qui revient.

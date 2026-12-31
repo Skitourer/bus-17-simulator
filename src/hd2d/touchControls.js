@@ -16,6 +16,7 @@ import {
   touchLayout,
   walkLayout,
 } from '../common/touch.js';
+import { runsFromSlide } from '../common/run.js';
 
 /** @typedef {import('../common/touch.js').TouchZone | import('../common/touch.js').WalkZone} TouchZone */
 /** @typedef {import('../common/touch.js').TouchButton} TouchButton */
@@ -39,6 +40,8 @@ export class TouchControls {
     this.onAction = onAction;
     this.vehicle = vehicle;
     root.dataset.vehicle = vehicle;
+    /** the walking stick pushed beyond its circle runs (arcade mode, ADR 0027) */
+    this.canRun = false;
     /** how far the fingers on the look zone slid since the last frame read it (px) */
     this.looked = { x: 0, y: 0 };
     /** fingers down on a control, by pointer id, in the order they came down @type {Map<number, {zone: TouchZone, x0: number, y0: number, dx: number, dy: number}>} */
@@ -232,6 +235,12 @@ export class TouchControls {
     };
   }
 
+  /** Whether the thumb on the walking stick asks to run. */
+  walkRuns() {
+    const thumb = [...this.fingers.values()].filter((f) => f.zone === 'stick').at(-1);
+    return this.canRun && thumb !== undefined && runsFromSlide(thumb.dx, thumb.dy, this.p);
+  }
+
   /** How far the fingers slid on the look zone since the last call (px, right and down > 0). */
   takeLook() {
     const looked = this.looked;
@@ -268,7 +277,9 @@ export class TouchControls {
     const stick = /** @type {HTMLElement | null} */ (this.root.querySelector('[data-zone=stick] .knob'));
     if (stick) {
       const length = thumb ? Math.hypot(thumb.dx, thumb.dy) : 0;
-      const k = length > this.p.stickTravel ? this.p.stickTravel / length : 1;
+      const farthest = this.p.stickTravel * (this.canRun ? this.p.stickRun : 1);
+      const k = length > farthest ? farthest / length : 1;
+      stick.parentElement?.classList.toggle('running', this.walkRuns());
       stick.style.transform = thumb ? `translate(${thumb.dx * k}px, ${thumb.dy * k}px)` : '';
     }
     const handle = /** @type {HTMLElement | null} */ (this.root.querySelector('[data-zone=lever] .knob'));

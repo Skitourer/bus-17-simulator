@@ -1284,6 +1284,11 @@ body.touch .prompt {
   border: 2px solid rgba(255, 255, 255, 0.6);
   background: rgba(21, 24, 28, 0.35);
 }
+/* pushed beyond its circle, the player of the arcade mode runs */
+#touch .stick.running .knob {
+  border-color: #fff;
+  background: rgba(51, 164, 87, 0.75);
+}
 #touch .pedal,
 #touch .lever,
 #touch button {
