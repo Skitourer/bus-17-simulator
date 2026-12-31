@@ -35,11 +35,15 @@ and a driver.
 - A car left in the way is no ghost: the traffic, the buses and the trams stop before it, whichever way it stands. Once
   it has kept them waiting for `arcade.towDelay` seconds in all, it is towed away (it disappears and the player is
   told), so that no line stays blocked. A car left beside the lane stays.
+- A mission (`src/common/missions.js`) is the free roam with rules on top (`src/hd2d/mission.js`): `mission=nap` in the
+  address, a start of its own, a broken-down bus that is an obstacle like a car left, but never towed. The way there is
+  worked out once, backwards from the bus over the lanes of the traffic (about 0.1 s for the whole city), so that it is
+  read at once from any street, four times a second. A new try puts the player back at the start without loading again.
 - The touch controls change during the game: the stick on foot, the steering slider and the pedals at the wheel.
 
 ## Consequences
 
-- The next steps (timer, bumps, repair, police) build on this state.
+- The next steps (repair, stars, police) build on this state.
 - A person on a sidewalk stops before the car but does not jump aside: a car driven there passes through people,
   with no effect.
 - The engine and the horn are those of the bus for now.
@@ -48,6 +52,8 @@ and a driver.
 
 ## Rejected alternatives
 
+- Searching the way from the player each time (A*): the same search many times over, and a way that flickers between two
+  streets of about the same length.
 - Replacing the pedestrian by a driver during the game: the code of a driver expects a route, a service, stops and
   a passenger panel, which a car has not.
 - A breath gauge that limits the run: one more thing to watch in the city, for no gain before the timed missions.

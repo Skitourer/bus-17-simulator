@@ -40,12 +40,17 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
   quelque sens qu'elle soit. Quand elle les a fait attendre `arcade.towDelay` secondes en tout, la fourrière l'emporte
   (elle disparaît et le joueur en est averti), pour qu'aucune ligne ne reste bloquée. Une voiture laissée à côté de la
   voie reste là.
+- Une mission (`src/common/missions.js`) est la balade libre avec des règles en plus (`src/hd2d/mission.js`) : `mission=nap`
+  dans l'adresse, un départ à elle, un bus en panne qui fait obstacle comme une voiture laissée, mais jamais emporté. Le
+  chemin est calculé une fois, à rebours depuis le bus sur les voies de la circulation (environ 0,1 s pour toute la
+  ville) : il se lit ensuite aussitôt depuis n'importe quelle rue, quatre fois par seconde. Un nouvel essai remet le
+  joueur au départ sans rien recharger.
 - Les commandes tactiles changent en cours de partie : le stick à pied, la glissière de direction et les pédales au
   volant.
 
 ## Conséquences
 
-- Les étapes suivantes (chrono, chocs, réparation, police) s'appuient sur cet état.
+- Les étapes suivantes (réparation, étoiles, police) s'appuient sur cet état.
 - Une personne sur un trottoir s'arrête devant la voiture mais ne s'écarte pas d'un bond : une voiture qui y roule
   passe à travers les gens, sans effet.
 - Le moteur et le klaxon sont ceux du bus pour l'instant.
@@ -54,6 +59,8 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
 
 ## Solutions écartées
 
+- Chercher le chemin depuis le joueur à chaque fois (A*) : la même recherche refaite sans cesse, et un chemin qui hésite
+  entre deux rues de longueur proche.
 - Remplacer le piéton par un conducteur en cours de partie : le code d'un conducteur attend un tracé, un service,
   des arrêts et un pupitre voyageurs, qu'une voiture n'a pas.
 - Une jauge de souffle qui limite la course : une chose de plus à surveiller en ville, sans intérêt avant les missions

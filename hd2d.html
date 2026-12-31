@@ -72,6 +72,27 @@
 
       <div class="offroute" data-hud="offroute" hidden data-i18n="game.offRoute"></div>
       <!-- what the pedestrian can do here (#205): board, get off, request the stop -->
+      <!-- a mission of the arcade mode (ADR 0027): its goal, the time left, the car, what to do now -->
+      <section class="mission" data-hud="mission" hidden>
+        <div class="goal">
+          <div class="badge" data-hud="missionBadge"></div>
+          <div>
+            <b data-hud="missionTitle"></b>
+            <span data-hud="missionPlace"></span>
+          </div>
+        </div>
+        <div class="middle">
+          <div class="time" data-hud="missionClock">
+            <b data-hud="missionTime"></b>
+            <span data-i18n="mission.timeLeft"></span>
+          </div>
+          <div class="hint" data-hud="missionHint" hidden></div>
+        </div>
+        <div class="car" data-hud="missionCar" hidden>
+          <span data-i18n="mission.car"></span>
+          <div class="pips" data-hud="missionPips" role="img"></div>
+        </div>
+      </section>
       <div class="prompt" data-hud="prompt" hidden></div>
       <div class="toasts" data-hud="toasts"></div>
       <div class="result" data-hud="result" hidden></div>

@@ -9,8 +9,9 @@ import { outlineDistance } from './roadside.js';
 /** @typedef {import('../settings/settings.js').Settings} Settings */
 /** @typedef {import('./roadside.js').ParkedCar} ParkedCar */
 /**
- * A car left by the player: its height (m), its colour, how long it has kept vehicles waiting (s).
- * @typedef {ParkedCar & {z: number, colour: number, blocking?: number}} MovedCar
+ * A car left by the player: its height (m), its colour, how long it has kept vehicles waiting (s), the bumps it took
+ * in a mission, and whether they broke it down.
+ * @typedef {ParkedCar & {z: number, colour: number, blocking?: number, bumps?: number, broken?: boolean}} MovedCar
  */
 /** @typedef {Pose & {z?: number, v: number, length: number, width: number}} RoadUser a vehicle of the traffic, at its middle */
 /** @typedef {{x: number, y: number, h: number}} Pose */
@@ -136,13 +137,14 @@ export class MovedCars {
   }
 
   /**
-   * The nearest car whose body is within `reach` m of (x, y), at the height z.
+   * The nearest car whose body is within `reach` m of (x, y), at the height z; one that broke down drives no more.
    * @param {number} x @param {number} y @param {number} z @param {number} reach
    * @returns {{car: MovedCar, distance: number} | null}
    */
   nearest(x, y, z, reach) {
     let best = null;
     for (const car of this.cars) {
+      if (car.broken) continue;
       const distance = outlineDistance(car, this.size, x, y);
       if (Math.abs(car.z - z) < this.levelGap && distance <= (best?.distance ?? reach))
         best = { car, distance };

@@ -57,9 +57,9 @@ export function keptDeparture(offered, own, time) {
  * Address of the game: the shared service and game dates, then the line, route, departure and vehicle of
  * each player in order, as `seatsParam` of service.js reads them back.
  * @param {{day: string, date: string, weather?: string, mode?: string, stop?: string, time?: string,
- *   career?: string}} shared
+ *   career?: string, mission?: string}} shared
  * weather '' or none: drawn for the date (#78); mode 'walk' for the pedestrian mode (#205), 'arcade' (ADR 0027), anything else
- * drives; `career`, id of the driver whose career the service counts for (ADR 0026), '' or none otherwise; on foot, the start stop and the game clock "HH:MM:SS" at the start (a driven game would be moved
+ * drives; `mission`, id of the mission of an arcade game; `career`, id of the driver whose career the service counts for (ADR 0026), '' or none otherwise; on foot, the start stop and the game clock "HH:MM:SS" at the start (a driven game would be moved
  * to that stop and time)
  * @param {readonly {line: string, route: number, dep: string, bus: string}[]} seats
  * @param {(line: string) => boolean} isTram whether a line is a tram line, driven with its tram (#139)
@@ -79,6 +79,7 @@ export function gameQuery(shared, seats, isTram) {
         q.append('mode', shared.mode);
         if (shared.stop) q.append('stop', shared.stop);
         if (shared.time) q.append('time', shared.time);
+        if (shared.mission) q.append('mission', shared.mission);
       }
     }
     q.append('dep', seat.dep);
@@ -94,7 +95,7 @@ export function gameQuery(shared, seats, isTram) {
  * @param {unknown} raw parsed JSON
  * @returns {{count: number, seats: MenuSeat[], season: string, customDate: string, weather: string,
  *   mode: GameMode, startStops: Record<string, string>,
- *   arcade: Record<string, string>}} `arcade`: the place and the moment of the arcade mode, checked by `arcadeChoice`
+ *   arcade: Record<string, string>}} `arcade`: the game, the place and the moment of the arcade mode, checked by `arcadeChoice`
  */
 export function parseMenuState(raw) {
   const data = typeof raw === 'object' && raw !== null ? /** @type {Record<string, unknown>} */ (raw) : {};

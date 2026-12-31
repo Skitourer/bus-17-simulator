@@ -250,6 +250,8 @@ export function readParams() {
     /** @type {'drive' | 'walk' | 'arcade'} driving a vehicle, walking in the city as a pedestrian (#205), or
      * walking and driving the parked cars (ADR 0027) */
     mode: walking ? asked : 'drive',
+    // id of the mission of the arcade mode, '' for a free roam (missions.js)
+    mission: asked === 'arcade' ? q.get('mission') || '' : '',
     // id of the driver whose career the service counts for, '' outside the career mode
     career,
     // the service of the career goes on from its saved game

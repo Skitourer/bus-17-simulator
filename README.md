@@ -28,8 +28,8 @@ held in landscape.
   departure, steered as in an action game (the mouse turns, the arrows walk and step aside, Shift runs;
   gamepad sticks; a stick and a look zone on a phone); the cars brake for you, a bus or a tram pushes you
   aside (#205).
-- Arcade mode (choose "Arcade" in the menu), first step: walk or run in the city, take any car, drive it anywhere and
-  leave it anywhere (ADR 0027).
+- Arcade mode (choose "Arcade" in the menu), walk or run in the city, take any car, and reach a broken-down bus 17 before the
+  time is over, without breaking the car; or roam freely (ADR 0027).
 - Split screen for 1 to 4 players (choose their number at the top of the menu): the first player drives on
   ZQSD, the second on the arrows, the others with a gamepad. Each player hears its own vehicle on the side
   of its view, and the map shows every player.

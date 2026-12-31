@@ -60,7 +60,7 @@ import { Fleet, projectOnTrack } from './fleet.js';
 import { motionOf } from './fleetMotion.js';
 import { daySchedule, linesThrough, mapColours, networkBuses } from './lineNetwork.js';
 import { OtherBuses } from './otherBuses.js';
-import { RoadNetwork, Traffic, groundPose, nearestTo } from './traffic.js';
+import { RoadNetwork, Traffic, groundPose, nearestTo, polylinePoint } from './traffic.js';
 import { TrafficLook } from './traffic3d.js';
 import { RedLightWatch, SignalMap, routeStopLines, stopLineAhead } from './signals.js';
 import { autopilotSpeed, bendSpeed } from './autopilot.js';
@@ -80,7 +80,13 @@ import { TramSignalLook } from './tramSignals3d.js';
 import { addBufferStops } from './bufferStops3d.js';
 import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
-import { PeoplePool, peopleSheet, personCell, walkerSheet } from './people.js';
+import { OVERALL, PeoplePool, peopleSheet, personCell, walkerSheet } from './people.js';
+import { missionOf } from '../common/missions.js';
+import { Mission, arrowTo, timeLeft } from './mission.js';
+import { MissionHud, roadDistance } from './missionHud.js';
+import { RouteFinder } from './routeFinder.js';
+import { WayStrip } from './chevrons.js';
+import { Smoke } from './smoke.js';
 import { WalkerMotion } from './walkerMotion.js';
 import {
   SegmentGrid,
@@ -193,7 +199,7 @@ import { showLoadingBus, showLoadingTram } from './loadingBus.js';
 import { showLoadingNews } from './loadingNews.js';
 import { makeTram, tramDriverWindows, tramHeadlampGeometry } from './tram3d.js';
 import { cameraInTunnel, daylightShare, tunnelShade } from './tunnel.js';
-import { ParkedCars, placeNumber } from './roadside.js';
+import { ParkedCars, outlineDistance, placeNumber } from './roadside.js';
 import { cameraUnderBridge, coversNear, railwayDecks } from './underBridge.js';
 import {
   cabinBoxes,
@@ -242,6 +248,8 @@ const players = P.players.map((seat) => new Player(S, seat, P.mode !== 'drive'))
 const walker = players.find((one) => one.isWalker) ?? null;
 /** the arcade mode (ADR 0027): the pedestrian may take the cars and drive them */
 const arcade = P.mode === 'arcade';
+/** what the player of the arcade mode has to do, null in a free roam */
+const missionPlan = arcade ? missionOf(P.mission) : null;
 /** how the pedestrian walks: the one of the arcade mode runs faster */
 const walkParams = arcade
   ? {
@@ -661,6 +669,8 @@ let parkedAround;
  * @property {number} yaw heading the camera follows, a little late (rad)
  * @property {number} viewZ height the camera follows (m)
  * @property {number} idle time since the player last looked around (s)
+ * @property {number} bumps those it took in a mission
+ * @property {boolean} broken it broke down after too many of them
  */
 /** the car the pedestrian drives, null on foot */
 let carDriven = /** @type {PlayerCar | null} */ (null);
@@ -670,6 +680,18 @@ const movedCars = new MovedCars(S.traffic, S.arcade.keptCars, S.roadside.levelGa
 let carParams = { ...S.drive, ...S.arcade.drive };
 /** the car is seen from its driver's seat (C), rather than from behind */
 let insideCar = false;
+/**
+ * The mission of the arcade mode under way (ADR 0027).
+ * @typedef {object} MissionGame
+ * @property {Mission} rules
+ * @property {{x: number, y: number, z: number, h: number, line: string}} bus the one that has broken down, at its middle
+ * @property {RouteFinder} finder @property {WayStrip} strip @property {MissionHud} hud
+ * @property {number} wait time before the way and the hints are worked out again (s)
+ * @property {number} left distance to the bus by the streets (m)
+ */
+let missionGame = /** @type {MissionGame | null} */ (null);
+/** the smoke of what has broken down, only in a mission @type {Smoke | null} */
+let smoke = null;
 /** the inside of the car, made at its first view @type {CarInside | null} */
 let carInside = null;
 /** the drivers whose car the player took, at the roadside */
@@ -717,7 +739,8 @@ function placeMessages(hud) {
         bottom: box.bottom - origin.top,
       }));
   const header = /** @type {HTMLElement} */ (seat.querySelector('.syn'));
-  const panels = [hud.sae, hud.departures, hud.mirrorC, header];
+  const goal = /** @type {HTMLElement} */ (seat.querySelector('.mission .goal'));
+  const panels = [hud.sae, hud.departures, hud.mirrorC, header, goal, hud.missionHint];
   const mirror = shown(hud.mirrorL)[0] ?? null;
   const warning = messagesCorner(shown(...panels), mirror, S.touch.gap);
   const list = messagesCorner(shown(...panels, hud.offroute), mirror, S.touch.gap);
@@ -728,7 +751,7 @@ function placeMessages(hud) {
 // a panel that shows, hides or grows moves the messages, even one already on screen
 for (const { hud } of players) {
   const observer = new ResizeObserver(() => placeMessages(hud));
-  for (const panel of [hud.sae, hud.departures, hud.offroute, hud.mirrorL, hud.mirrorC])
+  for (const panel of [hud.sae, hud.departures, hud.offroute, hud.mirrorL, hud.mirrorC, hud.missionHint])
     observer.observe(panel);
 }
 
@@ -1280,8 +1303,13 @@ async function load() {
   walkerSprites = new PeoplePool(peopleSheet(looks), S.budget.capacity, height);
   scene.add(walkerSprites.mesh);
   if (arcade) grumbles = grumblePool(scene, S.arcade.evicted.most);
+  if (missionPlan) await prepareMission(missionPlan, network, get);
   if (walker) {
-    ownSprite = new PeoplePool(walkerSheet(S.walk.look % looks), 1, height);
+    ownSprite = new PeoplePool(
+      walkerSheet(S.walk.look % looks, missionPlan ? OVERALL : undefined),
+      1,
+      height,
+    );
     scene.add(ownSprite.mesh);
   }
   trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators, height);
@@ -1344,6 +1372,7 @@ async function load() {
     : [first.line.id];
   minimap.setColours(mapColours(lineIds, S.minimap));
   if (P.map) minimap.zoomBy(P.map);
+  minimap.marks = missionMarks();
   forEachPlayer((one) => {
     if (!one.isWalker) buildSynoptic();
     const date = dateLabel(gameDate, document.documentElement.lang);
@@ -1404,7 +1433,8 @@ async function load() {
     $('quit').textContent = t('game.backToMenu');
     // the time the chosen service is due at the start stop, not its departure from the first one
     const stop = player.track.stops[walkStartStop(walker)];
-    if (arcade) toast(t('toast.arcadeStart', { stop: stop.name }), 'info');
+    if (missionGame) toast(t('mission.start', { line: missionGame.bus.line }), 'info');
+    else if (arcade) toast(t('toast.arcadeStart', { stop: stop.name }), 'info');
     else toast(t('toast.walkStart', { stop: stop.name, time: hm(clock.sched(stop)), terminus }), 'info');
   } else if (resumed) {
     const stop = player.track.stops[player.service.next];
@@ -1981,6 +2011,10 @@ function trafficObstacles() {
     discs(carWidth, at.x, at.y, h, carLength, Math.max(0, v), true, carDriven.z);
   }
   for (const car of movedCars.cars) discs(carWidth, car.x, car.y, car.h, carLength, 0, false, car.z);
+  if (missionGame) {
+    const { x, y, z, h } = missionGame.bus;
+    discs(S.bus.bodyWidth, x, y, h, S.bus.bodyLength, 0, false, z);
+  }
   const centres = players.map((one) => one.drive.center);
   const near = (/** @type {{x: number, y: number}} */ b) =>
     nearestTo(centres, b.x, b.y) < S.traffic.despawnRadius;
@@ -2322,7 +2356,13 @@ function vehicleAround(x, y, z, r) {
     [0, r],
     [0, -r],
   ])
-    if (fleet.hit(x + dx, y + dy) || tramAt(x + dx, y + dy) || traffic.hit(x + dx, y + dy, z)) return true;
+    if (
+      fleet.hit(x + dx, y + dy) ||
+      tramAt(x + dx, y + dy) ||
+      traffic.hit(x + dx, y + dy, z) ||
+      brokenBusAt(x + dx, y + dy, z)
+    )
+      return true;
   return parkedAt(x, y, z, r);
 }
 
@@ -2478,7 +2518,9 @@ function takeCar(found) {
   const z = hf.surface(car.x, car.y, /** @type {{z?: number}} */ (car).z ?? hf.h(car.x, car.y));
   // even taken while moving, the car starts at a standstill: it is the player who drives off
   if (found.kind === 'driven') evictDriver(found.car, z);
-  carDriven = { drive, z, colour: carColour(found), backing: false, yaw: car.h, viewZ: z, idle: 0 };
+  const bumps = found.kind === 'moved' ? (found.car.bumps ?? 0) : 0;
+  const state = { backing: false, yaw: car.h, viewZ: z, idle: 0, bumps, broken: false };
+  carDriven = { drive, z, colour: carColour(found), ...state };
   carryWalker(carDriven);
   restCarView();
   changeSeat('car');
@@ -2504,7 +2546,8 @@ function evictDriver(car, z) {
 /** The pedestrian gets out beside its car, which stays there; told when there is no room. @param {PlayerCar} car */
 function leaveCar(car) {
   const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
-  const left = { ...car.drive.center, h: car.drive.h, z: car.z, colour: car.colour };
+  const { z, colour, bumps, broken } = car;
+  const left = { ...car.drive.center, h: car.drive.h, z, colour, bumps, broken };
   // the spots are clear of the car itself, so it can join the others once the player is out
   const spot = exitSpots(left, S.traffic, S.arcade.exitClearance).find((p) => standsFree(p.x, p.y, car.z));
   if (!spot) {
@@ -2551,6 +2594,7 @@ function carWalls(car) {
     fleet.hit(x, y) ||
     tramAt(x, y) ||
     traffic.hit(x, y, car.z) ||
+    brokenBusAt(x, y, car.z) ||
     Math.abs(hf.surface(x, y, car.z) - car.z) > S.arcade.maxStep;
   return obstacles({ hit: wall }, hf, () => car.z, ghost);
 }
@@ -2559,20 +2603,29 @@ function carWalls(car) {
 function stepCar(dt) {
   const car = /** @type {PlayerCar} */ (carDriven);
   const released = { up: 0, down: 0, left: 0, right: 0 };
-  const asked = flying
+  const pedals = flying
     ? released
     : combineInput(combineInput(player.keys, player.padInput), touch?.input() ?? null);
+  // a car that broke down rolls to a stop, whatever its driver does
+  const asked = car.broken ? released : pedals;
   const slope = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ h) =>
     slopeAlong((px, py) => hf.surface(px, py, car.z), x, y, h, car.z, S.traffic.carLength, S.drive);
   player.throttle = Number(asked.up);
   car.backing = Boolean(asked.down);
-  if (car.drive.update(asked, dt, { slope }, carWalls(car)) === 'bump') toast(t('toast.bump'), 'bad');
+  if (car.drive.update(asked, dt, { slope }, carWalls(car)) === 'bump') bumpCar(car);
+  if (car.broken && Math.abs(car.drive.v) * 3.6 < S.arcade.exitSpeed) car.drive.hold();
   const { x, y } = car.drive.center;
   car.z = hf.surface(x, y, car.z);
   carryWalker(car);
   // a car may go anywhere: it is only put back when it cannot move
-  const pushing = Boolean(asked.up) || (car.backing && !car.drive.braking);
+  const pushing = Boolean(pedals.up) || (Boolean(pedals.down) && !car.drive.braking);
   showReplace(player.stuck.update(dt, { x, y, pushing, doorsClosed: true, onRoad: true, routeDistance: 0 }));
+}
+
+/** The car hit something; in a mission, it breaks down in the end. @param {PlayerCar} car */
+function bumpCar(car) {
+  car.broken = car.broken || Boolean(missionGame?.rules.bump(car));
+  toast(car.broken ? t('mission.carBroken', { bumps: S.arcade.mission.bumps }) : t('toast.bump'), 'bad');
 }
 
 /** The pedestrian at the middle of its car: the city lives around it. @param {PlayerCar} car */
@@ -2725,6 +2778,190 @@ function playerCars() {
   const { x, y } = drive.center;
   const driven = { x, y, z, h: drive.h, length, width, variant: colour, id: -1, braking: drive.braking };
   return [{ ...driven, parked: false }, ...cars];
+}
+
+// ------------------------------------------------------------------ the missions of the arcade mode (ADR 0027)
+/**
+ * The bus broken down at its stop, against the right edge of its road, and the way there from everywhere.
+ * @param {import('../common/missions.js').MissionPlan} plan @param {RoadNetwork} network
+ * @param {(file: string) => Promise<any>} get reads a data file
+ */
+async function prepareMission({ broken }, network, get) {
+  const M = S.arcade.mission;
+  /** @type {import('../common/types.js').LineData} */
+  const line = await get(`lines/${encodeURIComponent(broken.line)}.json`);
+  const track = new Track(line.routes[broken.route], line.step);
+  const stop = track.stops[findStop(track.stops, broken.stop)];
+  const middle = track.pos(stop.s + S.bus.frontDoorSetback - S.bus.bodyLength / 2);
+  const sizes = { ...pickSizes, bodyWidth: S.traffic.carWidth };
+  const finder = new RouteFinder(network, middle, S.arcade.route, sizes);
+  if (!finder.end) throw new Error(`no street at ${broken.stop}`);
+  const lane = network.lanes[finder.end.lane];
+  const aside = Math.max(0, lane.width / 2 - S.bus.bodyWidth / 2 - M.kerbGap);
+  const { x, y, h } = polylinePoint(lane.pts, lane.cum, finder.end.along, aside);
+  const bus = { x, y, h, z: hf.surface(x, y, hf.h(x, y)), line: broken.line };
+  const { ahead, step } = S.arcade.route;
+  const one = /** @type {Player} */ (walker);
+  one.frame.classList.add('onMission');
+  missionGame = {
+    rules: new Mission(M),
+    bus,
+    finder,
+    strip: new WayStrip(scene, Math.ceil(ahead / step) + 1),
+    hud: new MissionHud(
+      one.hud,
+      { line: line.id, colour: line.color, text: line.text_color, stop: stop.name },
+      M.bumps,
+    ),
+    wait: 0,
+    left: 0,
+  };
+  // the bus, and every car the player may have broken
+  smoke = new Smoke(scene, S.arcade.smoke, 2 + S.arcade.keptCars);
+}
+
+/** The place to reach on the minimap. */
+function missionMarks() {
+  return missionGame ? [missionGame.bus] : [];
+}
+
+/** The outline of a bus, for the distance to it. */
+const BUS_SIZE = { carLength: S.bus.bodyLength, carWidth: S.bus.bodyWidth };
+
+/** Whether the bus of the mission covers (x, y) at the height z. @param {number} x @param {number} y @param {number} z */
+function brokenBusAt(x, y, z) {
+  const bus = missionGame?.bus;
+  return Boolean(
+    bus && Math.abs(bus.z - z) < S.roadside.levelGap && outlineDistance(bus, BUS_SIZE, x, y) <= 0,
+  );
+}
+
+/** The bus of the mission for the other buses and the trams: they wait behind it. @param {MissionGame['bus']} bus */
+function brokenBusPlace({ x, y, z, h }) {
+  const standing = { width: S.bus.bodyWidth, z, levelGap: S.roadside.levelGap };
+  return { x, y, h, length: S.bus.bodyLength, standing };
+}
+
+/** The bus of the mission as those of the fleet are drawn. @param {MissionGame['bus']} bus @returns {import('./fleet.js').FleetBus} */
+function strandedBus({ x, y, z, h }) {
+  const still = { s: 0, v: 0, acceleration: 0, dwelling: false, stop: 0, stood: 0, yielding: null };
+  return { ...still, dir: fleetLines.length, dep: -1, braking: false, x, y, z, h };
+}
+
+/** Where smoke comes out: the engine at the back of the bus, the bonnet of each car broken down. */
+function smokePlaces() {
+  if (!missionGame) return [];
+  const { bus } = missionGame;
+  const repaired = missionGame.rules.state === 'reached';
+  const cars = movedCars.cars.filter((car) => car.broken);
+  const all = cars.map((car) => ({ x: car.x, y: car.y, h: car.h, z: car.z }));
+  if (carDriven?.broken) all.push({ ...carDriven.drive.center, h: carDriven.drive.h, z: carDriven.z });
+  const bonnet = S.traffic.carLength / 2 - 0.7;
+  const places = all.map((car) => framePoint({ ...car, pitch: 0, roll: 0 }, bonnet, 1, 0));
+  if (!repaired)
+    places.push(framePoint({ ...bus, pitch: 0, roll: 0 }, 0.6 - S.bus.bodyLength / 2, S.bus.bodyHeight, 0));
+  return places;
+}
+
+/** One step of the mission: the time, the bus reached on foot, the way there. @param {number} dt */
+function stepMission(dt) {
+  const game = /** @type {MissionGame} */ (missionGame);
+  const { rules, bus } = game;
+  if (!rules.running) return;
+  const { x, y } = player.drive.center;
+  const there = !inVehicle() && outlineDistance(bus, BUS_SIZE, x, y) <= S.arcade.mission.arriveReach;
+  if (rules.update(dt, there)) return endMission(game);
+  game.wait -= dt;
+  if (game.wait > 0) return;
+  game.wait = S.arcade.mission.refresh;
+  const from = game.finder.join(x, y, carDriven ? carDriven.drive.h : null);
+  game.left = from?.distance ?? Math.hypot(bus.x - x, bus.y - y);
+  if (from)
+    game.strip.show(game.finder.wayAhead(from), player.busZ, (px, py, zRef) => hf.surface(px, py, zRef));
+  else game.strip.hide();
+}
+
+/** The panel of the mission, refreshed with the rest of the HUD. @param {MissionGame} game */
+function showMission({ rules, hud, left }) {
+  departuresBoard?.hide();
+  hud.showTime(rules.left, rules.hurried);
+  hud.showDistance(left ? roadDistance(left) : '');
+  hud.showCar(carDriven ? rules.health(carDriven) : null);
+  hud.showHint(rules.running ? missionHint() : '');
+}
+
+/** What the player should do now, '' when the way on the ground says it all. */
+function missionHint() {
+  const M = S.arcade.mission;
+  const { bus } = /** @type {MissionGame} */ (missionGame);
+  const { x, y } = player.drive.center;
+  const toBus = outlineDistance(bus, BUS_SIZE, x, y);
+  if (carDriven) {
+    if (carDriven.broken) return t('mission.leaveBroken');
+    return toBus < M.getOutReach ? t('mission.getOut') : '';
+  }
+  if (inVehicle()) return '';
+  const look = walkerViewHeading();
+  /** @param {string} key @param {{x: number, y: number}} to @param {number} distance */
+  const towards = (key, to, distance) =>
+    t(key, { distance: Math.round(distance), arrow: arrowTo(to.x - x, to.y - y, look) });
+  if (toBus < M.getOutReach) return towards('mission.busNear', bus, toBus);
+  const car = parkedAround.nearest(x, y, M.hintReach);
+  return car && !carInReach() ? towards('mission.freeCar', car.car, car.distance) : '';
+}
+
+/** The way the camera of the pedestrian looks (rad). */
+function walkerViewHeading() {
+  return /** @type {import('./walk.js').Walk} */ (player.walk).h + viewYaw;
+}
+
+/** The bus is reached, or its passengers have left: the result, then another try or the menu. @param {MissionGame} game */
+function endMission(game) {
+  const reached = game.rules.state === 'reached';
+  game.strip.hide();
+  $('pauseTitle').textContent = t(reached ? 'mission.reached' : 'mission.late', { line: game.bus.line });
+  const result = $('nextService');
+  result.textContent = reached
+    ? t('mission.reachedDetail', { time: timeLeft(game.rules.left), cars: game.rules.broken })
+    : t('mission.lateDetail', { distance: roadDistance(game.left) });
+  result.hidden = false;
+  const again = $('nextGo');
+  again.textContent = t('mission.again');
+  again.hidden = false;
+  again.onclick = restartMission;
+  terminusScreen = { accept: restartMission };
+  $('resume').hidden = true;
+  gameOver = true;
+  setPause(true);
+  again.focus();
+}
+
+/** The mission again from its start, without loading the city again. */
+function restartMission() {
+  const game = missionGame;
+  if (!game || !walker) return;
+  withPlayer(players.indexOf(walker), () => {
+    if (aboard()) leaveVehicle();
+    ride.reset();
+    movedCars.cars.length = 0;
+    evicted.people.length = 0;
+    if (carDriven) {
+      carDriven = null;
+      changeSeat('walk');
+    }
+    startWalk(player);
+    viewYaw = 0;
+    player.lookPitch = restPitch(eyeView(), S.walk.camera);
+  });
+  game.rules = new Mission(S.arcade.mission);
+  game.wait = 0;
+  terminusScreen = null;
+  gameOver = false;
+  $('pauseTitle').textContent = t('game.pause');
+  $('nextService').hidden = $('nextGo').hidden = true;
+  $('resume').hidden = false;
+  world.tiles.update(viewers(), Infinity);
+  setPause(false);
 }
 
 // ------------------------------------------------------------------ riding as a passenger (#205, ride.js)
@@ -3054,6 +3291,7 @@ function vehicleBoxes(x, y, z) {
           box: { ...middle, h: pose.h, halfLength: length / 2, halfWidth: TRAM_SHAPE.bodyWidth / 2 },
         });
       });
+  if (missionGame && near(missionGame.bus)) out.push({ kind: 'bus', box: { ...missionGame.bus, ...bus } });
   for (const v of traffic.vehicles)
     if (!v.gone && near(v) && traffic.sameLevel(v, z))
       out.push({
@@ -3222,6 +3460,7 @@ function walkerHud() {
   const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
   departuresBoard ??= new DeparturesBoard(player.hud.departures);
   passengerHud();
+  if (missionGame) return showMission(missionGame);
   const group = inVehicle()
     ? null
     : groupAt(departureDirections, stopBoards, walk.x, walk.y, S.walk.stopReach);
@@ -3250,6 +3489,7 @@ function update(dt) {
     places.push(carPlace({ ...center, h, z: carDriven.z }, Math.abs(v) < S.arcade.waitSpeed));
   }
   places.push(...leftPlaces);
+  if (missionGame) places.push(brokenBusPlace(missionGame.bus));
   fleet.update(clock.t, dt, places);
   blocks?.update(blockTrams(), dt);
   trams.update(clock.t, dt, places);
@@ -3283,6 +3523,7 @@ function update(dt) {
     blocked: (x, y) => busDiscs.some((o) => Math.hypot(o.x - x, o.y - y) < o.r),
   });
   forEachPlayer((one) => !one.isWalker && followService(dt));
+  if (missionGame && walker) withPlayer(players.indexOf(walker), () => stepMission(dt));
   if (patrolLog && !walker) withPlayer(0, patrolSense);
 }
 
@@ -3976,13 +4217,15 @@ function renderView(dt, rect) {
     cy,
     (tram) => greetingFlash(tramKey(tram)),
   );
+  // the bus that broke down is drawn with the others, as one more line
+  const stranded = missionGame ? [strandedBus(missionGame.bus)] : [];
   otherBuses.draw(
-    fleet.buses,
-    fleetLines,
+    [...fleet.buses, ...stranded],
+    missionGame ? [...fleetLines, missionGame.bus.line] : fleetLines,
     cx,
     cy,
     (x, y, zRef) => hf.surface(x, y, zRef),
-    fleetBusHeight,
+    (bus) => (bus === stranded[0] ? bus.z : fleetBusHeight(bus)),
     (bus) => greetingFlash(busKey(bus)),
   );
   drawWalkers(cx, cy);
@@ -3993,6 +4236,7 @@ function renderView(dt, rect) {
     (x, y, zRef) => hf.surface(x, y, zRef ?? hf.h(x, y)),
     clock.t,
   );
+  smoke?.draw(smokePlaces(), clock.t);
   stress?.draw(cx, cy);
   lightView();
   followPrecipitation(inside !== null || room !== null || seat !== null, rect.h);
@@ -4775,7 +5019,7 @@ function setFlying(on) {
 function showDebug(on) {
   $('debug').hidden = !on;
   if (on) void loadReportMarks();
-  else minimap.marks = [];
+  else minimap.marks = missionMarks();
   toast(t(on ? 'debug.on' : 'debug.off'), 'info');
 }
 

@@ -13817,6 +13817,155 @@
         "max": 1,
         "doc": "Arcade car, view from inside: light of the inside at night, as a share of its colours."
       }
+    },
+    "mission": {
+      "time": {
+        "value": 210,
+        "unit": "s",
+        "min": 30,
+        "max": 1800,
+        "doc": "Arcade mode, mission of the repairer: time to reach the broken-down bus. Measured without traffic nor lights: 107 s of driving at 70 km/h, 126 s at 50 km/h, after about 30 s on foot."
+      },
+      "hurry": {
+        "value": 30,
+        "unit": "s",
+        "min": 0,
+        "max": 120,
+        "doc": "Arcade mode, mission: the time left turns red below this."
+      },
+      "bumps": {
+        "value": 5,
+        "unit": "count",
+        "min": 1,
+        "max": 20,
+        "integer": true,
+        "doc": "Arcade mode, mission: a car breaks down at this many bumps."
+      },
+      "arriveReach": {
+        "value": 3,
+        "unit": "m",
+        "min": 1,
+        "max": 20,
+        "doc": "Arcade mode, mission: the bus is reached on foot this close to its body."
+      },
+      "getOutReach": {
+        "value": 30,
+        "unit": "m",
+        "min": 5,
+        "max": 100,
+        "doc": "Arcade mode, mission: a driver this close to the bus is told to stop and get out."
+      },
+      "hintReach": {
+        "value": 150,
+        "unit": "m",
+        "min": 20,
+        "max": 400,
+        "doc": "Arcade mode, mission: the nearest parked car shown to the player on foot is within this distance."
+      },
+      "refresh": {
+        "value": 0.25,
+        "unit": "s",
+        "min": 0.05,
+        "max": 2,
+        "doc": "Arcade mode, mission: time between two updates of the way, the distance and the hints."
+      },
+      "kerbGap": {
+        "value": 0.4,
+        "unit": "m",
+        "min": 0,
+        "max": 3,
+        "doc": "Arcade mode, mission: distance between the broken-down bus and the right edge of its road."
+      }
+    },
+    "route": {
+      "reach": {
+        "value": 60,
+        "unit": "m",
+        "min": 10,
+        "max": 200,
+        "doc": "Arcade mode: farthest street the way shown on the ground can start from."
+      },
+      "offRoadCost": {
+        "value": 0.3,
+        "unit": "s/m",
+        "min": 0.05,
+        "max": 5,
+        "doc": "Arcade mode: time counted for each metre between the player and the street its way starts on: the higher, the nearer that street."
+      },
+      "uTurnCost": {
+        "value": 20,
+        "unit": "s",
+        "min": 0,
+        "max": 120,
+        "doc": "Arcade mode: time counted for turning round, so that the way goes on ahead of the car when the detour is short."
+      },
+      "step": {
+        "value": 1.5,
+        "unit": "m",
+        "min": 0.5,
+        "max": 5,
+        "doc": "Arcade mode: distance between two points of the way drawn on the ground."
+      },
+      "ahead": {
+        "value": 160,
+        "unit": "m",
+        "min": 20,
+        "max": 600,
+        "doc": "Arcade mode: length of the way drawn ahead of the player."
+      },
+      "smoothing": {
+        "value": 3,
+        "unit": "count",
+        "min": 0,
+        "max": 10,
+        "integer": true,
+        "doc": "Arcade mode: points on each side of a point of the way that round its corners."
+      }
+    },
+    "smoke": {
+      "puffs": {
+        "value": 16,
+        "unit": "count",
+        "min": 1,
+        "max": 60,
+        "integer": true,
+        "doc": "Arcade mode: puffs of smoke in the air over a broken-down car or bus."
+      },
+      "life": {
+        "value": 2.6,
+        "unit": "s",
+        "min": 0.3,
+        "max": 10,
+        "doc": "Arcade mode: time a puff of smoke lasts."
+      },
+      "rise": {
+        "value": 3.6,
+        "unit": "m",
+        "min": 0.5,
+        "max": 15,
+        "doc": "Arcade mode: height a puff of smoke climbs before it is gone."
+      },
+      "drift": {
+        "value": 1.1,
+        "unit": "m",
+        "min": 0,
+        "max": 10,
+        "doc": "Arcade mode: distance the wind carries a puff of smoke, to the east."
+      },
+      "startSize": {
+        "value": 0.45,
+        "unit": "m",
+        "min": 0.1,
+        "max": 3,
+        "doc": "Arcade mode: width of a puff of smoke when it comes out."
+      },
+      "endSize": {
+        "value": 1.9,
+        "unit": "m",
+        "min": 0.1,
+        "max": 8,
+        "doc": "Arcade mode: width of a puff of smoke when it is gone."
+      }
     }
   }
 }

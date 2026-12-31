@@ -7,6 +7,8 @@ import {
   arcadeDate,
   arcadeService,
   arcadeServiceDay,
+  arcadeStartPlace,
+  FREE_ROAM,
 } from '../../src/common/arcadeStart.js';
 import { parseMenuState } from '../../src/common/seats.js';
 import { dayTypeDates } from '../../src/common/service.js';
@@ -72,5 +74,14 @@ describe('the start of the arcade mode', () => {
     expect(arcadeChoice(kept)).toMatchObject({ place: { line: '17' }, moment: { time: '22:00:00' } });
     const fallback = arcadeChoice(parseMenuState({ arcade: { place: 'Paris', moment: 3 } }).arcade);
     expect([fallback.place.stop, fallback.moment.id]).toEqual(['Gares', 'morning']);
+  });
+
+  it('starts a mission at its own place, and a free roam at the one chosen', () => {
+    const mission = arcadeChoice({ place: 'Victor Hugo' });
+    expect(mission.mission?.id).toBe('nap');
+    expect(arcadeStartPlace(mission)).toEqual({ stop: 'Gares', line: 'C1' });
+    const roam = arcadeChoice({ mission: FREE_ROAM, place: 'Victor Hugo' });
+    expect(roam.mission).toBeNull();
+    expect(arcadeStartPlace(roam).stop).toBe('Victor Hugo');
   });
 });

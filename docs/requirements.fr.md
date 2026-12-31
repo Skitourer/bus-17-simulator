@@ -289,7 +289,8 @@ Choisi dans le menu (« À pied »), joué seul. Première version, une promenad
 
 ### Mode arcade, « Grenoble en panne ! » (ADR 0027)
 
-Choisi dans le menu (« Arcade »), joué seul, sans violence. Construit par étapes ; la première est une balade libre :
+Choisi dans le menu (« Arcade »), joué seul, sans violence. Le joueur choisit une mission ou une balade libre. Construit par
+étapes ; la première est la balade libre :
 
 - Le menu ne demande ni ligne, ni sens, ni départ : un lieu connu de la ville, un moment de la journée, la saison et
   la météo (`src/common/arcadeStart.js`). Des voitures sont garées près de chaque lieu.
@@ -313,8 +314,21 @@ Choisi dans le menu (« Arcade »), joué seul, sans violence. Construit par ét
   en travers de la circulation, d'un bus ou d'un tram, elle part à la fourrière après 20 s d'attente (`arcade.towDelay`).
 - R replace une voiture coincée sur la route la plus proche (« Replacer » apparaît sur téléphone quand il le faut).
 
-Étapes suivantes : la première mission du réparateur (appel radio, chrono, chocs qui cassent la voiture, réparation,
-bilan), puis la police aux feux rouges et d'autres personnages. Les étoiles de l'arcade seront à part des points de
+La deuxième étape est la première mission, « Le bus 17 fait la sieste » (`src/common/missions.js`, `arcade.mission`) :
+
+- Le réparateur, en combinaison orange, part de l'arrêt Gares ; un bus 17 est tombé en panne à Notre-Dame – Musée et fume,
+  à 1,5 km par les quais. Il est arrêté dans la rue : la circulation et les bus attendent derrière lui.
+- Le joueur a 3 min 30 pour rejoindre le bus à pied, par tous les moyens. Le chrono s'arrête avec la pause et passe au
+  rouge pour les 30 dernières secondes.
+- Des chevrons verts au sol montrent le chemin le plus rapide par les rues, sens uniques compris, et suivent le joueur
+  quelle que soit la rue qu'il prend (`src/hd2d/routeFinder.js`, `arcade.route`). La carte marque le bus.
+- À pied, la voiture garée la plus proche est indiquée avec sa distance et une flèche.
+- Chaque voiture supporte 5 chocs, montrés par une jauge. Au cinquième, elle fume, s'arrête et ne se reprend plus : le
+  joueur trouve une autre voiture, dont la jauge est pleine.
+- À la fin, le temps restant et les voitures cassées, ou la distance qui restait ; « Rejouer » recommence aussitôt, sans
+  recharger la ville.
+
+Étapes suivantes : l'appel radio, la réparation, les étoiles et le record de la mission, puis la police aux feux rouges et d'autres personnages. Les étoiles de l'arcade seront à part des points de
 carrière.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)
