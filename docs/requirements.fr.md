@@ -330,8 +330,8 @@ La deuxième étape est la première mission, « Le bus 17 fait la sieste » (`s
   joueur trouve une autre voiture, dont la jauge est pleine.
 - La police (`src/hd2d/police.js`, `arcade.police`) : une voiture de la circulation autour du joueur est une voiture de
   police. Le joueur est prévenu quand elle est à moins de 80 m ; un feu rouge grillé à moins de 60 m d'elle vaut une
-  amende : la voiture reste à l'arrêt 15 s et le chrono continue. Pas d'amende sans avertissement, et pas de police en
-  balade libre. Les voitures de police ne se prennent pas.
+  amende : la voiture reste à l'arrêt 15 s et le chrono continue. Pas d'amende sans avertissement, ni tout près du bus, où
+  le jeu dit de s'arrêter ; pas de police en balade libre. Les voitures de police ne se prennent pas.
 - Au bus, la réparation (`src/hd2d/repair.js`, `arcade.repair`) : un curseur va et vient sur une barre, et un seul bouton
   rebranche un câble quand il est dans le vert. Trois câbles, chacun plus rapide que le précédent ; un raté coûte 5 s.
 - Une étoile pour la réparation à temps, deux avec 20 s restantes, trois avec 45 s restantes et 2 chocs au plus. Le bilan les

@@ -2938,9 +2938,12 @@ function stepPolice(police, dt) {
   const { drive, z } = carDriven;
   const nose = drive.point(S.traffic.carLength / 2 + CAR_BODY.wheelbase / 2);
   const ranRed = player.redLights.step(nose.x, nose.y, drive.h, drive.v) >= 0;
+  // the car is told something else to do (stop at the bus, leave the wreck): no warning, so no fine either
+  const busy = missionHint() !== '';
   // not from a bridge over the street
   const around = traffic.vehicles.filter((v) => traffic.sameLevel(v, z));
-  if (police.update(dt, policeDistance(around, drive.center), ranRed)) toast(t('mission.fined'), 'bad');
+  if (police.update(dt, busy ? Infinity : policeDistance(around, drive.center), ranRed))
+    toast(t('mission.fined'), 'bad');
 }
 
 /** The panel of the mission, refreshed with the rest of the HUD. @param {MissionGame} game */
@@ -2952,8 +2955,7 @@ function showMission({ rules, police, hud, left, atBus }) {
   hud.showCar(carDriven ? rules.health(carDriven) : null);
   if (rules.running && carDriven && police.held > 0)
     hud.showHint(t('mission.held', { seconds: Math.ceil(police.held) }), 'fine');
-  else if (rules.running && carDriven && !carDriven.broken && police.near)
-    hud.showHint(t('mission.policeNear'), 'police');
+  else if (rules.running && police.near) hud.showHint(t('mission.policeNear'), 'police');
   else hud.showHint(rules.running ? missionHint() : '');
   hud.showPanel(rules, padInUse());
 }

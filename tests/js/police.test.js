@@ -62,6 +62,14 @@ describe('Police', () => {
     expect(police.update(0.1, 40, true)).toBe(false);
   });
 
+  it('goes on holding a fined player with no police to tell about', () => {
+    const police = new Police(P);
+    police.update(1, 10, false);
+    police.update(0.1, 10, true);
+    expect(police.update(5, Infinity, true)).toBe(false);
+    expect([police.near, police.held, police.fines]).toEqual([false, 10, 1]);
+  });
+
   it('holds the player for a while, without a second fine meanwhile', () => {
     const police = new Police(P);
     police.update(1, 10, false);

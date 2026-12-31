@@ -317,7 +317,8 @@ The second step is the first mission, "Le bus 17 fait la sieste" (`src/common/mi
   finds another car, which starts with a full gauge.
 - The police (`src/hd2d/police.js`, `arcade.police`): one car of the traffic around the player is a police car. The player
   is told when it is within 80 m; a red light run within 60 m of it costs a fine: the car stands still for 15 s while
-  the time goes on. No fine without the warning first, and no police in the free roam. Police cars cannot be taken.
+  the time goes on. No fine without the warning first, nor close to the bus,
+  where the player is told to stop; no police in the free roam. Police cars cannot be taken.
 - At the bus, the repair (`src/hd2d/repair.js`, `arcade.repair`): a cursor goes back and forth over a bar, and one button
   plugs a cable in when it is in the green. Three cables, each faster than the last; a miss costs 5 s.
 - One star for the repair in time, two with 20 s left, three with 45 s left and at most 2 bumps. The report shows them with
