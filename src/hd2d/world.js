@@ -12,7 +12,7 @@ import { ContactWire } from './contactWire.js';
 import { tramway, worldPoints } from './tramway.js';
 import { railway } from './railway.js';
 import { parkedCars, roadSigns } from './roadside.js';
-import { parkedCarMeshes, signMesh } from './roadside3d.js';
+import { hideParkedCar, parkedCarMeshes, signMesh } from './roadside3d.js';
 import { nearLines, nearestTrackHeight, samplesOf } from './railwayGeometry.js';
 import { shelterProbes } from './kerb.js';
 import { platformShelters } from './platformShelters.js';
@@ -2102,6 +2102,8 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
       }),
     );
   };
+  /** the parked cars drawn, by tile @type {Map<string, THREE.Object3D>} */
+  const parkedMeshes = new Map();
   /** The road signs and the parked cars of a tile (#80). @param {string} key */
   const roadsideOf = (key) => {
     const group = new THREE.Group();
@@ -2109,7 +2111,10 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
     const signs = signMesh(hf, roadSigns(data.roadside, ix, key), data.roadside.names, settings.roadside);
     const cars = parkedCarMeshes(hf, parkedCars(data.roadside, ix, key), settings.traffic, street.kerbHeight);
     if (signs) group.add(signs);
-    if (cars) group.add(cars);
+    if (cars) {
+      group.add(cars);
+      parkedMeshes.set(key, cars);
+    }
     return group;
   };
   const wire = new ContactWire(hf, data.tiles, settings.trams);
@@ -2236,6 +2241,8 @@ export function buildWorld(scene, hf, data, tracks, settings, season) {
     water: water.material,
     shelters: blocked.map((b) => !b),
     tiles: tileSet,
+    /** Stop drawing a parked car driven away (arcade mode). @param {{x: number, y: number}} car */
+    hideParkedCar: (car) => [...parkedMeshes.values()].some((group) => hideParkedCar(group, car)),
     /** height of the contact wire of the trams above the rails @param {number} x @param {number} y */
     wireAt: (x, y) => wire.height(x, y),
     /**

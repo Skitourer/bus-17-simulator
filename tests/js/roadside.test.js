@@ -52,6 +52,25 @@ describe('ParkedCars', () => {
     expect(cars.hit(499.5, 100 + L / 2 + 0.1, 0)).toBe(false);
   });
 
+  it('gives the nearest car in reach', () => {
+    expect(cars.nearest(10, 20 + W / 2 + 1, 1.5)).toEqual({
+      car: { x: 10, y: 20, h: 0 },
+      distance: expect.closeTo(1),
+    });
+    expect(cars.nearest(10, 20 + W / 2 + 2, 1.5)).toBeNull();
+  });
+
+  it('forgets a car driven away, in its tile too', () => {
+    const data = { ...DATA, cars: { '1_0': [100, 200, 0, 300, 200, 0] } };
+    const parked = new ParkedCars(data, GRID, SETTINGS.traffic);
+    const found = parked.nearest(10, 20, 1);
+    if (!found) throw new Error('no car');
+    parked.take(found.car);
+    expect(parked.hit(10, 20, 0)).toBe(false);
+    expect(parked.hit(30, 20, 0)).toBe(true);
+    expect(parkedCars(data, GRID, '1_0')).toEqual([{ x: 30, y: 20, h: 0 }]);
+  });
+
   it('stops nothing without the data', () => {
     expect(new ParkedCars(null, GRID, SETTINGS.traffic).hit(10, 20, 1)).toBe(false);
   });

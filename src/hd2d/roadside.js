@@ -60,6 +60,19 @@ export function placeNumber(x, y) {
   return Math.abs(Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(y * 10), 19349663));
 }
 
+/**
+ * Distance from (x, y) to the outline of a car (m), negative inside it.
+ * @param {ParkedCar} car @param {{carLength: number, carWidth: number}} size @param {number} x @param {number} y
+ */
+export function outlineDistance(car, size, x, y) {
+  const c = Math.cos(car.h),
+    s = Math.sin(car.h);
+  const along = Math.abs((x - car.x) * c + (y - car.y) * s) - size.carLength / 2,
+    across = Math.abs((y - car.y) * c - (x - car.x) * s) - size.carWidth / 2;
+  const inside = Math.max(along, across);
+  return inside <= 0 ? inside : Math.hypot(Math.max(0, along), Math.max(0, across));
+}
+
 /** Side of the cells that hold the cars of a tile (m): an index, not a tunable value. */
 const CELL = 20;
 
@@ -72,8 +85,7 @@ export class ParkedCars {
   constructor(data, grid, car) {
     this.data = data;
     this.grid = grid;
-    this.halfLength = car.carLength / 2;
-    this.halfWidth = car.carWidth / 2;
+    this.size = car;
     /** @type {Map<string, Map<string, ParkedCar[]>>} cars of each cell, by tile */
     this.tiles = new Map();
   }
@@ -99,9 +111,18 @@ export class ParkedCars {
    * @param {number} x @param {number} y @param {number} margin
    */
   hit(x, y, margin) {
-    if (!this.data) return false;
+    for (const car of this.around(x, y, margin)) if (this.touches(car, x, y, margin)) return true;
+    return false;
+  }
+
+  /**
+   * The parked cars that may come within `margin` m of (x, y), and a few more around.
+   * @param {number} x @param {number} y @param {number} margin @returns {Generator<ParkedCar>}
+   */
+  *around(x, y, margin) {
+    if (!this.data) return;
     const { x0, y0, size } = this.grid;
-    const reach = this.halfLength + this.halfWidth + Math.max(0, margin);
+    const reach = (this.size.carLength + this.size.carWidth) / 2 + Math.max(0, margin);
     const i0 = Math.floor((x - reach) / CELL),
       i1 = Math.floor((x + reach) / CELL),
       j0 = Math.floor((y - reach) / CELL),
@@ -110,20 +131,52 @@ export class ParkedCars {
       for (let tj = Math.floor((y - reach - y0) / size); tj <= Math.floor((y + reach - y0) / size); tj++) {
         const cells = this.cellsOf(ti + '_' + tj);
         if (!cells.size) continue;
-        for (let i = i0; i <= i1; i++)
-          for (let j = j0; j <= j1; j++)
-            for (const car of cells.get(i + '_' + j) ?? []) if (this.touches(car, x, y, margin)) return true;
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) yield* cells.get(i + '_' + j) ?? [];
       }
-    return false;
   }
 
   /** @param {ParkedCar} car @param {number} x @param {number} y @param {number} margin */
   touches(car, x, y, margin) {
-    const c = Math.cos(car.h),
-      s = Math.sin(car.h);
-    const along = Math.abs((x - car.x) * c + (y - car.y) * s) - this.halfLength,
-      across = Math.abs((y - car.y) * c - (x - car.x) * s) - this.halfWidth;
-    if (margin <= 0) return Math.max(along, across) < margin;
-    return Math.hypot(Math.max(0, along), Math.max(0, across)) < margin;
+    return outlineDistance(car, this.size, x, y) < margin;
+  }
+
+  /**
+   * The nearest parked car whose body is within `reach` m of (x, y).
+   * @param {number} x @param {number} y @param {number} reach
+   * @returns {{car: ParkedCar, distance: number} | null}
+   */
+  nearest(x, y, reach) {
+    /** @type {{car: ParkedCar, distance: number} | null} */
+    let best = null;
+    for (const car of this.around(x, y, reach)) {
+      const distance = outlineDistance(car, this.size, x, y);
+      if (distance <= (best?.distance ?? reach)) best = { car, distance };
+    }
+    return best;
+  }
+
+  /**
+   * A parked car driven away (arcade mode): it stops nothing any more, and its tile no longer holds it when
+   * it is drawn again.
+   * @param {ParkedCar} car as given by `nearest`
+   */
+  take(car) {
+    for (const [key, cells] of this.tiles)
+      for (const [cell, list] of cells) {
+        if (!list.includes(car)) continue;
+        cells.set(
+          cell,
+          list.filter((one) => one !== car),
+        );
+        this.forget(key, car);
+        return;
+      }
+  }
+
+  /** @param {string} key tile @param {ParkedCar} car */
+  forget(key, car) {
+    if (!this.data) return;
+    const k = parkedCars(this.data, this.grid, key).findIndex((one) => one.x === car.x && one.y === car.y);
+    if (k >= 0) this.data.cars[key] = this.data.cars[key].filter((_, i) => Math.floor(i / 3) !== k);
   }
 }

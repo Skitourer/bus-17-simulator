@@ -387,6 +387,13 @@ body {
 .seat[data-vehicle='walk'] .sae :is(.saeBoard, [data-hud='saeOnBoard']) {
   display: none;
 }
+/* at the wheel of a car (arcade mode, ADR 0027): its speed alone */
+.seat[data-vehicle='walk'].driving .speed {
+  display: block;
+}
+.seat[data-vehicle='walk'].driving .speed :is(.doors, .blinkers, [data-hud='slope']) {
+  display: none;
+}
 /* the action at hand for the pedestrian, at the bottom middle, above the help bar */
 .prompt {
   position: absolute;
@@ -1247,7 +1254,8 @@ body.touch .prompt {
 #touch[data-vehicle='bus'] .tram,
 #touch[data-vehicle='tram'] .bus,
 #touch[data-vehicle='walk'] :is(.bus, .tram, .drive),
-#touch:not([data-vehicle='walk']) .walk {
+#touch:not([data-vehicle='walk'], [data-vehicle='car']) .walk,
+#touch[data-vehicle='car'] :is(.tram, .walk:not([data-action='action']), .drive:not([data-action='horn'])) {
   display: none;
 }
 /* the walking stick (#205): its knob follows the thumb from the middle of the area */

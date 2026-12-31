@@ -82,6 +82,12 @@ describe('gameQuery, pedestrian mode (#205)', () => {
     expect(seatsParam(q)).toEqual([{ line: 'A', route: 0, dep: '07:32', bus: 'tram' }]);
   });
 
+  it('writes the arcade mode, which starts on foot too (ADR 0027)', () => {
+    const start = { mode: 'arcade', stop: 'Gares', time: '07:51:00' };
+    const q = new URLSearchParams(gameQuery({ day: '20261218', date: '', ...start }, seat, () => false));
+    expect([q.get('mode'), q.get('stop'), q.get('time')]).toEqual(['arcade', 'Gares', '07:51:00']);
+  });
+
   it('writes the start stop and the game clock on foot only', () => {
     const start = { stop: "Grand'place", time: '07:51:00' };
     const q = new URLSearchParams(
@@ -103,6 +109,7 @@ describe('gameQuery, pedestrian mode (#205)', () => {
 describe('parseMenuState (#51)', () => {
   it('keeps the mode chosen in the menu, driving by default (#205)', () => {
     expect(parseMenuState({ mode: 'walk' }).mode).toBe('walk');
+    expect(parseMenuState({ mode: 'arcade' }).mode).toBe('arcade');
     expect(parseMenuState({ mode: 'swim' }).mode).toBe('drive');
     expect(parseMenuState(null).mode).toBe('drive');
   });

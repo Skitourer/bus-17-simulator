@@ -58,6 +58,12 @@ function material(colour, glow) {
   return m;
 }
 
+/**
+ * What the drawing reads of a vehicle of the traffic, or of a car of the arcade mode (`parked`: left empty).
+ * @typedef {Pick<import('./traffic.js').Vehicle, 'x' | 'y' | 'h' | 'z' | 'length' | 'width' | 'variant' | 'id'>
+ *   & Partial<Pick<import('./traffic.js').Vehicle, 'bike' | 'braking' | 'signal'>> & {parked?: boolean}} DrawnVehicle
+ */
+
 export class TrafficLook {
   /**
    * @param {THREE.Scene} scene @param {import('../settings/settings.js').Settings['traffic']} p
@@ -161,7 +167,7 @@ export class TrafficLook {
 
   /**
    * Draw the vehicles nearest to the camera.
-   * @param {import('./traffic.js').Vehicle[]} vehicles @param {number} x @param {number} y camera (m)
+   * @param {readonly DrawnVehicle[]} vehicles @param {number} x @param {number} y camera (m)
    * @param {(x: number, y: number, zRef: number | undefined) => number} heightAt drivable surface height near
    * the height of a vehicle's road (`zRef`, unknown without heights)
    * @param {number} time game time (s), for the blinking of the turn signals
@@ -172,7 +178,10 @@ export class TrafficLook {
       .filter((item) => item.d <= this.p.drawDistance)
       .sort((a, b) => a.d - b.d)
       .slice(0, this.cars.body.capacity);
+    // the cars that stand empty are drawn last: no light on the road before them
+    near.sort((a, b) => Number(a.v.parked ?? false) - Number(b.v.parked ?? false));
     let cars = 0,
+      beams = 0,
       bikes = 0,
       braking = 0;
     const lit = { left: 0, right: 0 };
@@ -190,7 +199,7 @@ export class TrafficLook {
         bikes++;
       } else {
         for (const part of Object.values(this.cars)) part.set(cars, v.x, v.y, z, v.h, pitch, roll);
-        this.beam.set(cars, v.x, v.y, z, v.h, pitch, roll);
+        if (!v.parked) this.beam.set(beams++, v.x, v.y, z, v.h, pitch, roll);
         if (v.braking) this.brakes.set(braking++, v.x, v.y, z, v.h, pitch, roll);
         // each car blinks with its own phase
         if (v.signal && blinkOn(time, this.indicators, v.id * 0.37))
@@ -200,7 +209,7 @@ export class TrafficLook {
       }
     }
     for (const part of Object.values(this.cars)) part.show(cars);
-    this.beam.show(this.beamMaterial.visible ? cars : 0);
+    this.beam.show(this.beamMaterial.visible ? beams : 0);
     this.brakes.show(braking);
     this.signals.left.show(lit.left);
     this.signals.right.show(lit.right);

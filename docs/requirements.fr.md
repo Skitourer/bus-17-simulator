@@ -283,6 +283,25 @@ Choisi dans le menu (« À pied »), joué seul. Première version, une promenad
   heure, arrêt) ; ils gardent leur place entre deux arrêts, certains descendent et montent à chaque arrêt, et
   personne ne se tient là où est le joueur. L'habitacle est éclairé la nuit (`ride.inside`).
 
+### Mode arcade, « Grenoble en panne ! » (ADR 0027)
+
+Choisi dans le menu (« Arcade »), joué seul, sans violence. Construit par étapes ; la première est une balade libre :
+
+- Le joueur commence à pied à l'arrêt choisi dans le menu, avec tout ce qu'offre le mode piéton.
+- À côté d'une voiture garée, « Prendre la voiture » (espace, bouton des portes de la manette, « Conduire » sur
+  téléphone) met au volant. Une voiture occupée ne se prend pas.
+- La voiture se conduit comme une petite voiture (`arcade.drive`) : plus vive que le bus, mêmes touches, gâchettes de
+  la manette, ou glissière et pédales tactiles. La caméra reste derrière elle ; la souris ou le stick droit tournent
+  la vue, qui revient.
+- Les bâtiments, l'eau, les véhicules et le bord d'un pont l'arrêtent. La circulation, les bus et les trams attendent
+  derrière elle.
+- À l'arrêt, « Sortir » pose le joueur à côté de la voiture, qui reste là et se reprend.
+- R replace une voiture coincée sur la route la plus proche (« Replacer » apparaît sur téléphone quand il le faut).
+
+Étapes suivantes : la première mission du réparateur (appel radio, chrono, chocs qui cassent la voiture, réparation,
+bilan), puis la police aux feux rouges et d'autres personnages. Les étoiles de l'arcade seront à part des points de
+carrière.
+
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)
 
 1. **Chrono et checkpoints** façon OutRun : chaque arrêt bien desservi rajoute des secondes.

@@ -240,13 +240,16 @@ export function seatsParam(q) {
 export function readParams() {
   const q = new URLSearchParams(location.search);
   // the pedestrian mode (#205) is played alone: one seat, the first one
-  const walking = q.get('mode') === 'walk';
+  const asked = q.get('mode');
+  // the arcade mode (ADR 0027) starts on foot too
+  const walking = asked === 'walk' || asked === 'arcade';
   // so is the career (ADR 0026)
   const career = walking ? '' : q.get('career') || '';
   const players = walking || career ? seatsParam(q).slice(0, 1) : seatsParam(q);
   return {
-    /** @type {'drive' | 'walk'} driving a vehicle, or walking in the city as a pedestrian (#205) */
-    mode: walking ? 'walk' : 'drive',
+    /** @type {'drive' | 'walk' | 'arcade'} driving a vehicle, walking in the city as a pedestrian (#205), or
+     * walking and driving the parked cars (ADR 0027) */
+    mode: walking ? asked : 'drive',
     // id of the driver whose career the service counts for, '' outside the career mode
     career,
     // the service of the career goes on from its saved game
