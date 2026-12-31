@@ -35,7 +35,7 @@ import { BuiltUpStreets } from './lamps.js';
 import { busDriverWindows, busHeadlampGeometry, makeBus, makeHeadlamps, setBusLights } from './bus3d.js';
 import { busGeometry } from './trailer.js';
 import { Drive, obstacles } from './drive.js';
-import { MovedCars, carBody, exitSpots, settleLook, waitsBehind } from './freeCar.js';
+import { MovedCars, carBody, exitSpots, nearestDriven, settleLook, waitsBehind } from './freeCar.js';
 import { Post } from './post.js';
 import { splitRender, splitScreen, viewAt } from './split.js';
 import { TouchControls } from './touchControls.js';
@@ -60,7 +60,7 @@ import { Fleet, projectOnTrack } from './fleet.js';
 import { motionOf } from './fleetMotion.js';
 import { daySchedule, linesThrough, mapColours, networkBuses } from './lineNetwork.js';
 import { OtherBuses } from './otherBuses.js';
-import { RoadNetwork, Traffic, nearestTo } from './traffic.js';
+import { RoadNetwork, Traffic, groundPose, nearestTo } from './traffic.js';
 import { TrafficLook } from './traffic3d.js';
 import { RedLightWatch, SignalMap, routeStopLines, stopLineAhead } from './signals.js';
 import { autopilotSpeed, bendSpeed } from './autopilot.js';
@@ -107,6 +107,11 @@ import { linesNear, NearbyLines } from './nearbyLines.js';
 import { Mirrors } from './mirrors.js';
 import { Player } from './player.js';
 import { INTERIOR_LAYER } from './interior.js';
+import { framePoint } from './ridePlan.js';
+import { DoubleTap } from '../common/run.js';
+import { CarInside } from './carInside.js';
+import { EvictedDrivers, wayOut } from './evicted.js';
+import { grumblePool } from './grumble3d.js';
 import { compactCabView, eyePosition, lookTarget, showsInsideMirror, steeringWheelAngle } from './views.js';
 import { REPORT_KINDS, eyeOf, keepReport, localReports, sendReport } from './reports.js';
 import { PatrolLog, patrolText, sensorReadings, spotEye } from './patrol.js';
@@ -235,8 +240,17 @@ const players = P.players.map((seat) => new Player(S, seat, P.mode !== 'drive'))
  * sound, the take-over of a vehicle, the end of a service and the patrol
  */
 const walker = players.find((one) => one.isWalker) ?? null;
-/** the arcade mode (ADR 0027): the pedestrian may take the parked cars and drive them */
+/** the arcade mode (ADR 0027): the pedestrian may take the cars and drive them */
 const arcade = P.mode === 'arcade';
+/** how the pedestrian walks: the one of the arcade mode runs faster */
+const walkParams = arcade
+  ? {
+      ...S.walk,
+      runSpeed: S.arcade.run.speed,
+      sprite: { ...S.walk.sprite, runCycle: S.arcade.run.cycle },
+    }
+  : S.walk;
+if (walker?.walk) walker.walk.p = walkParams;
 /** the players who drive a vehicle: all of them, or none in the pedestrian mode */
 const drivers = players.filter((one) => !one.isWalker);
 /** touch controls for a single player (#281): split screens need keyboards or gamepads */
@@ -250,6 +264,7 @@ const touch =
         touchAction,
       )
     : null;
+if (touch) touch.canRun = arcade;
 // three or four views draw the city three or four times: a nearer horizon, mirrors drawn less often (#51)
 const { mirrorInterval, ...viewRange } = splitRender(S.render, S.splitScreen, players.length);
 Object.assign(S.render, viewRange);
@@ -598,6 +613,8 @@ const mouseLook = new MouseLook(canvas);
 let runHeld = false;
 /** the pedestrian runs, from the press of the left stick until the stick rests (#205) */
 let padRun = false;
+/** forward tapped twice and held runs too in the arcade mode */
+const forwardTap = new DoubleTap(S.arcade.run.doubleTap);
 /** game time of the last warning of the pedestrian pushed by a vehicle (s) */
 let pushedAt = -Infinity;
 /** @type {PeoplePool} */
@@ -605,7 +622,7 @@ let walkerSprites;
 /** the animated sprite of the pedestrian of the player, none when driving (#205) @type {PeoplePool | null} */
 let ownSprite = null;
 /** how the pedestrian of the player moves its body */
-const walkerMotion = new WalkerMotion(S.walk);
+const walkerMotion = new WalkerMotion(walkParams);
 /** the bus and tram directions of the fleets, for the boards of the stops (#205) @type {import('./stopDepartures.js').DepartureDirection[]} */
 let departureDirections = [];
 /** the stops the pedestrian reads a board at, one per pole or platform edge @type {import('./stopDepartures.js').StopGroup[]} */
@@ -651,6 +668,14 @@ let carDriven = /** @type {PlayerCar | null} */ (null);
 const movedCars = new MovedCars(S.traffic, S.arcade.keptCars, S.roadside.levelGap);
 /** a car drives like a bus but for the values of its own @type {typeof S.drive} */
 let carParams = { ...S.drive, ...S.arcade.drive };
+/** the car is seen from its driver's seat (C), rather than from behind */
+let insideCar = false;
+/** the inside of the car, made at its first view @type {CarInside | null} */
+let carInside = null;
+/** the drivers whose car the player took, at the roadside */
+const evicted = new EvictedDrivers(S.arcade.evicted, S.pedestrians.speed, S.pedestrians.obstacleRadius);
+/** the bubbles over them, only in the arcade mode @type {ReturnType<typeof grumblePool> | null} */
+let grumbles = null;
 const CAR_BODY = /** @type {typeof S.bus} */ ({ ...S.bus, ...carBody(S.traffic) });
 /** called with the game canvas right after the next frame is drawn, for a report screenshot (#193) @type {((canvas: HTMLCanvasElement) => void) | null} */
 let shotRequest = null;
@@ -1254,6 +1279,7 @@ async function load() {
   const { looks, height } = S.passengers;
   walkerSprites = new PeoplePool(peopleSheet(looks), S.budget.capacity, height);
   scene.add(walkerSprites.mesh);
+  if (arcade) grumbles = grumblePool(scene, S.arcade.evicted.most);
   if (walker) {
     ownSprite = new PeoplePool(walkerSheet(S.walk.look % looks), 1, height);
     scene.add(ownSprite.mesh);
@@ -1415,7 +1441,13 @@ function playerCabin() {
   /** @type {{x: number, y: number, h: number, length: number}[]} */
   let bodies;
   let { bodyWidth, bodyHeight } = player.shape;
-  if (player.isWalker) {
+  if (carDriven) {
+    const { carLength: length, carWidth } = S.traffic;
+    const { center, h } = carDriven.drive;
+    const back = { x: center.x - (Math.cos(h) * length) / 2, y: center.y - (Math.sin(h) * length) / 2 };
+    bodies = [{ ...back, h, length }];
+    bodyWidth = carWidth;
+  } else if (player.isWalker) {
     bodies = rideInside?.dryBodies() ?? [];
     ({ bodyWidth, bodyHeight } = ride.service?.fleet === 1 ? TRAM_SHAPE : S.bus);
   } else if (player.rail) {
@@ -2183,17 +2215,32 @@ function busWaiting(x, y) {
  * @param {number} x @param {number} y camera (m)
  */
 function drawWalkers(x, y) {
-  const near = walkers.people
+  drawGrumbles();
+  const near = [...walkers.people, ...evicted.people.map((q) => ({ ...q, hop: evicted.hop(q) }))]
     .map((q) => ({ q, d: Math.hypot(q.x - x, q.y - y) }))
     .filter((item) => item.d <= S.pedestrians.drawDistance)
     .sort((a, b) => a.d - b.d)
     .slice(0, walkerSprites.capacity);
   near.forEach(({ q }, i) => {
     const cell = personCell(q.look, q.moving ? 'walk' : 'stand', q.walked / S.walk.sprite.walkCycle);
-    walkerSprites.set(i, q.x, q.y, hf.surface(q.x, q.y, hf.h(q.x, q.y)), q.h, cell);
+    // a driver whose car was taken jumps with anger, on the level of the road it left
+    const own = 'hop' in q ? q : { z: hf.h(q.x, q.y), hop: 0 };
+    walkerSprites.set(i, q.x, q.y, hf.surface(q.x, q.y, own.z) + own.hop, q.h, cell);
   });
   walkerSprites.show(near.length);
   drawOwnWalker();
+}
+
+/** The bubbles of the drivers who grumble for their car, over their heads. */
+function drawGrumbles() {
+  if (!grumbles) return;
+  const width = S.arcade.evicted.bubbleWidth;
+  const angry = evicted.people.filter((one) => evicted.grumbles(one));
+  angry.forEach((one, i) => {
+    const z = hf.surface(one.x, one.y, one.z) + S.passengers.height + evicted.hop(one);
+    grumbles?.set(i, one.x, one.y, z, width, (width * 28) / 48, 0);
+  });
+  grumbles.show(angry.length);
 }
 
 /** The pedestrian of the player (#205), not drawn while it rides a vehicle or when the player looks through its eyes. */
@@ -2301,7 +2348,7 @@ function stepWalker(dt) {
     flying || (aboard() && !insideRide)
       ? still
       : combineInput(combineInput(player.keys, player.padInput), touch?.walkInput() ?? null);
-  const input = { ...asked, run: runHeld || padRun };
+  const input = { ...asked, run: runHeld || padRun || arcadeRun() };
   if (aboard()) {
     rideAsked.out = rideInside?.step(input, dt) ?? false;
     return;
@@ -2309,6 +2356,13 @@ function stepWalker(dt) {
   walk.update(input, dt, (x, y, zRef) => hf.surface(x, y, zRef), walkerBlocked(walk));
   walkerMotion.update(walk, dt);
   player.busZ = walk.z;
+}
+
+/** The other ways to run in the arcade mode: a double tap forward, a stick pushed as far as it goes. */
+function arcadeRun() {
+  if (!arcade) return false;
+  const pushed = Number(player.padInput?.up ?? 0) >= S.arcade.run.padPush;
+  return forwardTap.running || pushed || (touch?.walkRuns() ?? false);
 }
 
 /**
@@ -2324,7 +2378,13 @@ function lookAround(one) {
     [touch?.takeLook() ?? { x: 0, y: 0 }, C.touchSensitivity],
   ])) {
     if (flying || (!moved.x && !moved.y)) continue;
-    const look = lookMove(moved.x, moved.y, one.lookPitch, sensitivity, pitchRange(eyeView(), C));
+    const look = lookMove(
+      moved.x,
+      moved.y,
+      one.lookPitch,
+      sensitivity,
+      pitchRange(eyeView() || seatView(), C),
+    );
     // behind the vehicle ridden, the view turns around it; the vehicle keeps its way
     if (atWheel()) turnCarView(look.turn);
     else if (aboard() && !insideRide) viewYaw += look.turn;
@@ -2344,25 +2404,41 @@ function atWheel() {
   return carDriven !== null;
 }
 
+/** Whether the player sees the road from the driver's seat of its car. */
+function seatView() {
+  return atWheel() && insideCar;
+}
+
+/** The view at the wheel back to rest, straight on. */
+function restCarView() {
+  viewYaw = 0;
+  player.lookPitch = insideCar ? S.arcade.inside.pitch : S.arcade.camera.pitch;
+}
+
 /** Whether nothing keeps the pedestrian from taking a car: on foot, no bus or tram at its door. */
 function mayTakeCar() {
   return arcade && !flying && !atWheel() && ride.phase === 'walking';
 }
 
 /**
- * The car the pedestrian may take where it stands, parked in the city or left by it: the nearest in reach.
- * @returns {{car: import('./freeCar.js').ParkedCar | import('./freeCar.js').MovedCar, moved: boolean} | null}
+ * The car the pedestrian may take: parked in the city, left by it, or in the traffic, even moving: the nearest one.
+ * @returns {{kind: 'moved', car: import('./freeCar.js').MovedCar} | {kind: 'parked', car: import('./freeCar.js').ParkedCar}
+ *   | {kind: 'driven', car: import('./traffic.js').Vehicle} | null}
  */
 function carInReach() {
   const walk = walker?.walk;
   if (!walk || !mayTakeCar()) return null;
   const { x, y, z } = walk;
   const reach = S.arcade.reach;
-  const moved = movedCars.nearest(x, y, z, reach);
-  const parked = parkedAround.nearest(x, y, moved?.distance ?? reach);
+  const sameLevel = traffic.vehicles.filter((v) => traffic.sameLevel(v, z));
+  const driven = nearestDriven(sameLevel, S.traffic, x, y, S.arcade.trafficReach);
+  // an empty car further than the driven one gives way to it
+  const moved = movedCars.nearest(x, y, z, Math.min(reach, driven?.distance ?? reach));
+  const parked = parkedAround.nearest(x, y, Math.min(reach, moved?.distance ?? driven?.distance ?? reach));
   if (parked && Math.abs(hf.h(parked.car.x, parked.car.y) - z) < S.roadside.levelGap)
-    return { car: parked.car, moved: false };
-  return moved && { car: moved.car, moved: true };
+    return { kind: 'parked', car: parked.car };
+  if (moved) return { kind: 'moved', car: moved.car };
+  return driven && { kind: 'driven', car: driven.car };
 }
 
 /** What the action key does about cars now: take the one in reach, or get out of the one that stands. */
@@ -2390,22 +2466,42 @@ function useCar() {
 }
 
 /** The pedestrian takes the wheel. @param {NonNullable<ReturnType<typeof carInReach>>} found */
-function takeCar({ car, moved }) {
-  if (moved) movedCars.take(/** @type {import('./freeCar.js').MovedCar} */ (car));
-  else {
+function takeCar(found) {
+  const { car } = found;
+  if (found.kind === 'moved') movedCars.take(found.car);
+  else if (found.kind === 'parked') {
     parkedAround.take(car);
     world.hideParkedCar(car);
-  }
+  } else traffic.remove(found.car);
   const drive = new Drive(carParams, CAR_BODY);
   drive.placeCentre(car.x, car.y, car.h);
   const z = hf.surface(car.x, car.y, /** @type {{z?: number}} */ (car).z ?? hf.h(car.x, car.y));
-  // a parked car keeps the colour drawn from its place
-  const colour = /** @type {{colour?: number}} */ (car).colour ?? placeNumber(car.x, car.y);
-  carDriven = { drive, z, colour, backing: false, yaw: car.h, viewZ: z, idle: 0 };
+  if (found.kind === 'driven') {
+    // the car goes on at the speed it had
+    drive.v = found.car.v;
+    evictDriver(found.car, z);
+  }
+  carDriven = { drive, z, colour: carColour(found), backing: false, yaw: car.h, viewZ: z, idle: 0 };
   carryWalker(carDriven);
-  viewYaw = 0;
-  player.lookPitch = S.arcade.camera.pitch;
+  restCarView();
   changeSeat('car');
+}
+
+/** The colour of a car taken; a parked car keeps the one drawn from its place. @param {NonNullable<ReturnType<typeof carInReach>>} found */
+function carColour(found) {
+  if (found.kind === 'moved') return found.car.colour;
+  return found.kind === 'driven' ? found.car.variant : placeNumber(found.car.x, found.car.y);
+}
+
+/** The driver of a car taken goes to stand at the roadside, unhappy. @param {import('./traffic.js').Vehicle} car @param {number} z */
+function evictDriver(car, z) {
+  const p = S.arcade.evicted;
+  const doors = exitSpots(car, S.traffic, S.arcade.exitClearance).slice(0, 2);
+  const roadside = walkways
+    .sidewalkSpots(car.x, car.y, p.roadsideReach, p.roadsideStep, S.pedestrians.sidewalkOffset)
+    .filter((spot) => !world.index.hitWithin(spot.x, spot.y, S.walk.radius));
+  evicted.add(wayOut(doors, roadside), z, car.id % S.passengers.looks);
+  toast(t('toast.carBorrowed'), 'info');
 }
 
 /** The pedestrian gets out beside its car, which stays there; told when there is no room. @param {PlayerCar} car */
@@ -2544,9 +2640,43 @@ function carCamera(dt, car) {
   // the kerbs do not shake the view
   car.viewZ += (car.z - car.viewZ) * eased;
   car.idle += dt;
+  if (insideCar) return seatCamera(car, dt);
   viewYaw = settleLook(viewYaw, car.idle, Math.abs(v) > 1, dt, C);
   const { x, y } = car.drive.center;
   viewFromBehind({ x, y, z: car.viewZ }, car.yaw + viewYaw, C.distance * player.zoom, C, S.walk.camera);
+}
+
+/** The car on the slope of the road under its wheels, as it is drawn. @param {PlayerCar} car */
+function carPose(car) {
+  const { x, y } = car.drive.center;
+  const { carLength, carWidth: width, wheelbaseShare } = S.traffic;
+  const at = { x, y, h: car.drive.h, width };
+  return { ...at, ...groundPose(at, carLength * wheelbaseShare, (px, py) => hf.surface(px, py, car.z)) };
+}
+
+/** The camera at the eyes of the driver of the car. @param {PlayerCar} car @param {number} dt */
+function seatCamera(car, dt) {
+  const p = S.arcade.inside;
+  viewYaw = settleLook(viewYaw, car.idle, Math.abs(car.drive.v) > 1, dt, S.arcade.camera);
+  const pose = carPose(car);
+  const eye = framePoint(pose, p.eyeAlong, p.eyeHeight, -p.eyeLeft);
+  const target = lookTarget(eye, pose.h + viewYaw, player.lookPitch - pose.pitch * Math.cos(viewYaw));
+  camera.position.set(eye.x, eye.z, -eye.y);
+  camera.lookAt(target.x, target.z, -target.y);
+}
+
+/** The inside of the car around its driver, null when it is not seen. */
+function carRoom() {
+  if (!carDriven || !insideCar) {
+    carInside?.hide();
+    return null;
+  }
+  const p = S.arcade.inside;
+  const { drive } = carDriven;
+  carInside ??= new CarInside(scene, S.traffic.carWidth);
+  const wheel = steeringWheelAngle(drive.delta, p.steeringRatio);
+  const speed = (Math.abs(drive.v) * 3.6) / S.arcade.drive.maxSpeed;
+  return carInside.show(carPose(carDriven), wheel, speed, (daylight?.night ?? 0) * p.nightLight);
 }
 
 /**
@@ -3137,7 +3267,13 @@ function update(dt) {
     else busRules(dt);
   });
   // the cars brake for the pedestrian as for a person on a crossing (#205)
-  traffic.update(dt, centres, [...busDiscs, ...walkers.obstacles(), ...walkerObstacles()]);
+  traffic.update(dt, centres, [
+    ...busDiscs,
+    ...walkers.obstacles(),
+    ...walkerObstacles(),
+    ...evicted.obstacles(),
+  ]);
+  if (walker) evicted.update(dt, walker.drive.center);
   if (walker) pushWalker(walker);
   if (carDriven) pushTrafficByCar(carDriven, dt);
   if (leftPlaces.length) towCars(leftPlaces, dt);
@@ -3810,12 +3946,13 @@ function renderView(dt, rect) {
   const room = rideInside?.show(!flight && ridesInside(), daylight) ?? null;
   const riddenTram = room && ride.service && ride.service.fleet === 1 ? ride.service.key : null;
   player.frame.classList.toggle('cabin', inside === 'cabin');
+  const seat = flight ? null : carRoom();
   // the pedestrian's camera stands close to it, and to the walls behind it (#205)
   const fov = walkView
       ? eyeView()
         ? S.walk.camera.firstPersonFov
         : atWheel()
-          ? S.arcade.camera.fov
+          ? S.arcade[insideCar ? 'inside' : 'camera'].fov
           : S.walk.camera.fov
       : inside
         ? insideView(inside).fov
@@ -3861,7 +3998,7 @@ function renderView(dt, rect) {
   );
   stress?.draw(cx, cy);
   lightView();
-  followPrecipitation(inside !== null || room !== null, rect.h);
+  followPrecipitation(inside !== null || room !== null || seat !== null, rect.h);
   // sun and shadows centred on the bus
   sun.target.position.set(c.x, z, -c.y);
   sun.position.copy(tmpV.copy(sunDir).multiplyScalar(400).add(sun.target.position));
@@ -3877,8 +4014,9 @@ function renderView(dt, rect) {
   const post = player.post;
   post.mat.uniforms.focus.value = m.focus;
   // no tilt-shift blur from inside the bus
-  post.mat.uniforms.blur.value = inside || room ? 0 : m.blur;
-  if (room) post.render(scene, camera, room, rect, innerHeight, S.ride.inside.near);
+  post.mat.uniforms.blur.value = inside || room || seat ? 0 : m.blur;
+  if (seat) post.render(scene, camera, seat, rect, innerHeight, S.arcade.inside.near);
+  else if (room) post.render(scene, camera, room, rect, innerHeight, S.ride.inside.near);
   else post.render(scene, camera, inside ? player.bus.interior : null, rect, innerHeight);
   if (inside === 'cabin') {
     // smaller mirrors on a phone, clear of the touch controls (#281)
@@ -4820,7 +4958,7 @@ function usePad(before, pad, dt) {
     if (eyeView()) turned.turn(-look.x, dt);
     else if (atWheel()) turnCarView(-look.x * S.walk.turnRate * dt);
     else viewYaw -= look.x * S.walk.turnRate * dt;
-    const range = pitchRange(eyeView(), S.walk.camera);
+    const range = pitchRange(eyeView() || seatView(), S.walk.camera);
     player.lookPitch = lookMove(0, look.y, player.lookPitch, S.walk.turnRate * dt, range).pitch;
   } else if ((look.x || look.y) && !flying) {
     const auto = autoView();
@@ -5281,9 +5419,13 @@ function runAction(action, repeat) {
     if (paused) quitGame();
     else setPause(true);
   } else if (atWheel() && (action === 'camera' || action === 'resetView')) {
-    // a single view at the wheel: both keys bring it back behind the car
-    player.lookPitch = S.arcade.camera.pitch;
-    viewYaw = 0;
+    // from behind or from the driver's seat (C); V brings the view straight again
+    if (action === 'camera') {
+      if (repeat) return true;
+      insideCar = !insideCar;
+      toast(t('toast.camera', { name: t(insideCar ? 'camera.insideCar' : 'camera.behindCar') }));
+    }
+    restCarView();
   } else if (action === 'camera' && player.isWalker) {
     if (aboard()) insideRide = !insideRide;
     else eyeLevel = !eyeLevel;
@@ -5360,6 +5502,7 @@ addEventListener('keydown', (e) => {
   if (reportOpen()) return;
   if (holdDriveKey(e.code, true)) e.preventDefault();
   if (isAction('run', e.code, bindings)) runHeld = true;
+  if (!e.repeat && isAction('accelerate', e.code, bindings)) forwardTap.press(e.timeStamp / 1000);
   if (!running) return;
   for (const action of SEAT_ACTIONS) {
     const k = seatOfKey(seats, action, e.code);
@@ -5377,6 +5520,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => {
   holdDriveKey(e.code, false);
   if (isAction('run', e.code, bindings)) runHeld = false;
+  if (isAction('accelerate', e.code, bindings)) forwardTap.release();
   const k = seatOfKey(seats, 'horn', e.code);
   if (k >= 0) sounds[k].hornStop();
   if (debug) debugKeyUp(e);
@@ -5384,6 +5528,7 @@ addEventListener('keyup', (e) => {
 addEventListener('blur', () => {
   releaseKeys();
   runHeld = false;
+  forwardTap.release();
   for (const one of sounds) one.hornStop();
 });
 // free camera: drag with the left button on the 3D view

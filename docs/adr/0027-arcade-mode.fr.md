@@ -1,4 +1,4 @@
-# ADR 0027 : Mode arcade, à pied et au volant des voitures garées
+# ADR 0027 : Mode arcade, à pied et au volant des voitures
 
 _[English](0027-arcade-mode.md)_ · Statut : acceptée · Date : 2026-12-31
 
@@ -18,9 +18,20 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
   voiture est un `Drive` (le modèle bicyclette du bus) avec la carrosserie d'une voiture et ses propres valeurs
   (`arcade` dans `game.json`), et le piéton est emporté en son milieu. Les tuiles, la carte, les lignes autour et
   l'éclairage public, qui suivent le piéton, ne changent pas.
-- Seules les voitures garées (ADR 0025) se prennent, jamais une voiture occupée. Une voiture prise quitte les
-  voitures garées et le dessin de sa tuile. Une voiture laissée reste en ville comme obstacle et se reprend ; les
-  plus anciennes disparaissent au-delà de `arcade.keptCars`.
+- Toutes les voitures se prennent, garées (ADR 0025) ou dans la circulation, même en marche ; c'est la plus proche qui
+  est prise. Le propriétaire l'a demandé le 2026-12-31, après une première version limitée aux voitures garées. Une
+  voiture garée prise quitte le dessin de sa tuile ; une voiture de la circulation quitte la simulation et continue à
+  sa vitesse. Une voiture laissée reste en ville comme obstacle et se reprend ; les plus anciennes disparaissent
+  au-delà de `arcade.keptCars`.
+- Personne n'est blessé ni sorti de force : le conducteur d'une voiture prise se retrouve aussitôt à côté d'elle, marche
+  jusqu'au trottoir le plus proche (la circulation freine pour lui) et y râle en sautant sous une bulle
+  (`src/hd2d/evicted.js`, `arcade.evicted`).
+- Le joueur court deux fois plus vite que le petit trot du mode piéton, sans se fatiguer : touche de course, deux
+  appuis sur avancer en tenant le second, stick de la manette poussé à fond, ou pouce glissé au-delà du cercle du stick
+  tactile (`src/common/run.js`, `arcade.run`).
+- La voiture se voit de derrière ou depuis la place du conducteur (C, « Vue » sur téléphone). L'habitacle est le même
+  modèle pour toutes les voitures, dessiné par-dessus le monde comme celui du bus ; le capot est celui de la voiture
+  elle-même (`src/hd2d/carInside.js`).
 - Les voitures du joueur sont dessinées avec celles de la circulation : même allure, phares la nuit, feux stop.
 - Les bâtiments, l'eau, les véhicules, les hautes marches et le bord d'un pont arrêtent la voiture. La circulation,
   les bus, les trams et les gens qui traversent l'attendent comme le bus d'un joueur, et une voiture poussée
@@ -38,13 +49,15 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
 - Une personne sur un trottoir s'arrête devant la voiture mais ne s'écarte pas d'un bond : une voiture qui y roule
   passe à travers les gens, sans effet.
 - Le moteur et le klaxon sont ceux du bus pour l'instant.
+- Les rétroviseurs de l'habitacle ne montrent rien, et la vue du conducteur n'a pas d'essuie-glaces.
 - Les voitures déplacées sont oubliées quand la page est rechargée.
 
 ## Solutions écartées
 
 - Remplacer le piéton par un conducteur en cours de partie : le code d'un conducteur attend un tracé, un service,
   des arrêts et un pupitre voyageurs, qu'une voiture n'a pas.
-- Prendre les voitures de la circulation : il faudrait en faire sortir quelqu'un.
+- Une jauge de souffle qui limite la course : une chose de plus à surveiller en ville, sans intérêt avant les missions
+  chronométrées.
 - Laisser les bus traverser une voiture laissée sur la route, ou la contourner : le premier se voit, le second demande
   un chemin que la flotte, qui suit son tracé, n'a pas.
 - Cacher toutes les voitures garées près du joueur pour les dessiner une par une : plus d'appels de dessin dans

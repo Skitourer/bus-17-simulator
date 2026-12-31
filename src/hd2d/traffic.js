@@ -848,6 +848,12 @@ export class Traffic {
     this.despawnGone();
   }
 
+  /** A vehicle leaves the traffic at once: the player took it (ADR 0027). @param {Vehicle} v */
+  remove(v) {
+    v.gone = true;
+    this.despawnGone();
+  }
+
   /** Remove the vehicles removed to unstick the bus. */
   despawnGone() {
     for (const v of this.vehicles) if (v.gone) this.release(v);

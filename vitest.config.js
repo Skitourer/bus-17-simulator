@@ -22,6 +22,8 @@ export default defineConfig({
         'src/common/seats.js',
         'src/common/walkStart.js',
         'src/common/arcadeStart.js',
+        'src/common/run.js',
+        'src/hd2d/evicted.js',
         'src/common/nextService.js',
         'src/hd2d/stopDepartures.js',
         'src/hd2d/score.js',

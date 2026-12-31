@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * The cars the player of the arcade mode drives in the city (ADR 0027): a parked car within reach is taken,
+ * The cars the player of the arcade mode drives in the city (ADR 0027): a car within reach, parked or driven, is taken,
  * driven with the bicycle model of `drive.js`, and left where it stops, where it stays an obstacle and can be
  * taken again. Pure logic, no Three.js: the drawing, the obstacles and the controls are the caller's.
  */
@@ -47,6 +47,23 @@ export function exitSpots(car, size, clear) {
     [-end, 0],
     [end, 0],
   ].map(([along, left]) => ({ x: car.x + c * along - s * left, y: car.y + s * along + c * left }));
+}
+
+/**
+ * The nearest car of the traffic whose body is within `reach` m of (x, y), stopped or moving; never a bike.
+ * @template {{x: number, y: number, h: number, bike: boolean}} V
+ * @param {readonly V[]} vehicles @param {{carLength: number, carWidth: number}} size
+ * @param {number} x @param {number} y @param {number} reach
+ * @returns {{car: V, distance: number} | null}
+ */
+export function nearestDriven(vehicles, size, x, y, reach) {
+  let best = null;
+  for (const car of vehicles) {
+    if (car.bike) continue;
+    const distance = outlineDistance(car, size, x, y);
+    if (distance <= (best?.distance ?? reach)) best = { car, distance };
+  }
+  return best;
 }
 
 /**

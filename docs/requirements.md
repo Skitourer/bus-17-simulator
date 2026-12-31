@@ -283,8 +283,13 @@ Chosen in the menu ("Arcade"), played alone, without violence. Built in steps; t
 - The game takes the real date of the player, the middle of a season or the date chosen, never moved; the buses follow
   the timetable of that date, or of the same kind of day when the timetables do not cover it.
 - The player starts on foot there, with everything the pedestrian mode offers.
-- Beside a parked car, "Prendre la voiture" (space, gamepad doors button, "Conduire" on a phone) takes the wheel. No
-  car with someone in it can be taken.
+- The player runs at about 20 km/h: Shift, forward tapped twice and held, the gamepad stick pushed fully or pressed, or
+  the thumb slid beyond the circle of the stick on a phone (`arcade.run`).
+- Beside any car, parked, stopped or moving, "Prendre la voiture" (space, gamepad doors button, "Conduire" on a phone)
+  takes the wheel. A car stops before a player who stands in its way. The driver of a car taken walks to the sidewalk
+  and grumbles there under a bubble (`arcade.evicted`); nobody is hurt.
+- C ("Vue" on a phone) goes from the view behind the car to the driver's seat and back; the choice is kept for the next
+  car of the game (`arcade.inside`).
 - The car drives like a small car (`arcade.drive`): livelier than the bus, same keys, gamepad triggers, or touch
   slider and pedals. The camera stays behind it; the mouse or the right stick turns the view, which comes back.
 - Buildings, water, vehicles and the edge of a bridge stop it. The traffic, the buses and the trams wait behind it.
