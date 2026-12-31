@@ -274,6 +274,23 @@ Chosen in the menu ("À pied"), played alone. First version, a free walk with no
   they keep their places between two stops, some get off and on at each stop, and nobody stands where the
   player is. The room is lit at night (`ride.inside`).
 
+### Arcade mode, "Grenoble en panne !" (ADR 0027)
+
+Chosen in the menu ("Arcade"), played alone, without violence. Built in steps; the first one is a free roam:
+
+- The player starts on foot at the stop chosen in the menu, with everything the pedestrian mode offers.
+- Beside a parked car, "Prendre la voiture" (space, gamepad doors button, "Conduire" on a phone) takes the wheel. No
+  car with someone in it can be taken.
+- The car drives like a small car (`arcade.drive`): livelier than the bus, same keys, gamepad triggers, or touch
+  slider and pedals. The camera stays behind it; the mouse or the right stick turns the view, which comes back.
+- Buildings, water, vehicles and the edge of a bridge stop it. The traffic, the buses and the trams wait behind it.
+- Once stopped, "Sortir" puts the player beside the car, which stays there and can be taken again. A car
+  left in the way of the traffic, a bus or a tram is towed after 20 s of waiting (`arcade.towDelay`).
+- R puts a car that is stuck on the nearest road ("Replacer" shows on a phone when it is needed).
+
+Next steps: the repairer's first mission (radio call, timer, bumps that break the car, repair, results), then the
+police at red lights and other characters. The stars of the arcade will be apart from the career points.
+
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
 
 1. **Timer and checkpoints** OutRun-style: each stop served well adds seconds.

@@ -5,7 +5,8 @@
  * several fingers at once. Shown on touch screens only: from the start when the main pointer is coarse,
  * else from the first touch; the page then gets the `touch` class, which lays the HUD out around them.
  * The HUD is also scaled down, and made compact, on short screens, touch or not. On foot (#205), a walking
- * stick on the left and a zone to look around from on the right take the place of the driving controls.
+ * stick on the left and a zone to look around from on the right take the place of the driving controls; in
+ * the arcade mode (ADR 0027), the player goes from one to the other.
  */
 import {
   hudScale,
@@ -19,6 +20,7 @@ import {
 /** @typedef {import('../common/touch.js').TouchZone | import('../common/touch.js').WalkZone} TouchZone */
 /** @typedef {import('../common/touch.js').TouchButton} TouchButton */
 /** @typedef {import('../common/touch.js').Rect} Rect */
+/** @typedef {'bus' | 'tram' | 'walk' | 'car'} TouchVehicle */
 
 export class TouchControls {
   /**
@@ -26,7 +28,7 @@ export class TouchControls {
    * button per action
    * @param {import('../common/touch.js').TouchSettings} p
    * @param {import('../common/lever.js').LeverSettings} leverSettings neutral notch of the tram lever
-   * @param {'bus' | 'tram' | 'walk'} vehicle what the player drives, or 'walk' for the pedestrian
+   * @param {TouchVehicle} vehicle what the player drives, or 'walk' for the pedestrian
    * @param {(action: Exclude<TouchButton, 'fullscreen'>, down: boolean) => void} onAction a button goes
    * down, or up again
    */
@@ -35,8 +37,8 @@ export class TouchControls {
     this.p = p;
     this.leverSettings = leverSettings;
     this.onAction = onAction;
+    this.vehicle = vehicle;
     root.dataset.vehicle = vehicle;
-    this.walking = vehicle === 'walk';
     /** how far the fingers on the look zone slid since the last frame read it (px) */
     this.looked = { x: 0, y: 0 };
     /** fingers down on a control, by pointer id, in the order they came down @type {Map<number, {zone: TouchZone, x0: number, y0: number, dx: number, dy: number}>} */
@@ -79,6 +81,20 @@ export class TouchControls {
     document.body.classList.toggle('compact', !this.root.hidden || innerHeight < this.p.compactHeight);
   }
 
+  /**
+   * The controls of another way to move: the pedestrian takes a car or gets out of it. The fingers still
+   * down on the controls that go away are forgotten.
+   * @param {TouchVehicle} vehicle
+   */
+  setVehicle(vehicle) {
+    this.vehicle = vehicle;
+    this.root.dataset.vehicle = vehicle;
+    this.fingers.clear();
+    this.lastLook.clear();
+    this.redraw();
+    if (!this.root.hidden) this.place();
+  }
+
   /** Show the controls and lay them and the HUD out. */
   show() {
     if (!this.root.hidden) return;
@@ -101,9 +117,12 @@ export class TouchControls {
     }
     const top = header?.getBoundingClientRect().bottom ?? 0;
     /** @type {Record<string, Rect>} */
-    const rects = this.walking
-      ? walkLayout(innerWidth, innerHeight, this.p, { top })
-      : touchLayout(innerWidth, innerHeight, this.p, { top, speed: this.speedSize });
+    const rects =
+      this.vehicle === 'walk'
+        ? walkLayout(innerWidth, innerHeight, this.p, { top })
+        : touchLayout(innerWidth, innerHeight, this.p, { top, speed: this.speedSize });
+    // the driver of a car gets out with the button where a bus has its doors
+    if (this.vehicle === 'car') rects.action = rects.doors;
     this.rects = rects;
     for (const element of this.root.querySelectorAll('[data-zone], [data-action]')) {
       const el = /** @type {HTMLElement} */ (element);

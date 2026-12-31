@@ -15,7 +15,10 @@ import { MAX_PLAYERS, toSec } from './service.js';
  */
 
 /** @typedef {{time: string, route: number}} Departure */
-/** @typedef {'drive' | 'career' | 'walk'} GameMode the modes of the menu */
+/** @typedef {'drive' | 'career' | 'walk' | 'arcade'} GameMode the modes of the menu */
+
+/** Whether a mode starts on foot, at a stop (#205, ADR 0027). @param {string | undefined} mode */
+export const startsOnFoot = (mode) => mode === 'walk' || mode === 'arcade';
 
 /**
  * Departures a player other than the first may take: within `window` seconds of the first player's
@@ -55,7 +58,7 @@ export function keptDeparture(offered, own, time) {
  * each player in order, as `seatsParam` of service.js reads them back.
  * @param {{day: string, date: string, weather?: string, mode?: string, stop?: string, time?: string,
  *   career?: string}} shared
- * weather '' or none: drawn for the date (#78); mode 'walk' for the pedestrian mode (#205), anything else
+ * weather '' or none: drawn for the date (#78); mode 'walk' for the pedestrian mode (#205), 'arcade' (ADR 0027), anything else
  * drives; `career`, id of the driver whose career the service counts for (ADR 0026), '' or none otherwise; on foot, the start stop and the game clock "HH:MM:SS" at the start (a driven game would be moved
  * to that stop and time)
  * @param {readonly {line: string, route: number, dep: string, bus: string}[]} seats
@@ -71,9 +74,9 @@ export function gameQuery(shared, seats, isTram) {
       q.append('date', shared.date);
       if (shared.weather) q.append('weather', shared.weather);
       if (shared.career) q.append('career', shared.career);
-      // only the pedestrian mode is written: the address of a driven game stays as it was
-      if (shared.mode === 'walk') {
-        q.append('mode', 'walk');
+      // only the modes that start on foot are written: the address of a driven game stays as it was
+      if (shared.mode && startsOnFoot(shared.mode)) {
+        q.append('mode', shared.mode);
         if (shared.stop) q.append('stop', shared.stop);
         if (shared.time) q.append('time', shared.time);
       }
@@ -118,7 +121,7 @@ export function parseMenuState(raw) {
     customDate: typeof data.customDate === 'string' && /^\d{8}$/.test(data.customDate) ? data.customDate : '',
     weather: typeof data.weather === 'string' ? data.weather : '',
     // driving a vehicle, driving for the career of a driver (ADR 0026), or walking in the city (#205)
-    mode: data.mode === 'walk' || data.mode === 'career' ? data.mode : 'drive',
+    mode: data.mode === 'walk' || data.mode === 'career' || data.mode === 'arcade' ? data.mode : 'drive',
     startStops: stringRecord(data.startStops),
   };
 }

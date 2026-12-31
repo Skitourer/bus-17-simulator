@@ -201,6 +201,37 @@ describe('Fleet', () => {
     expect(refused.buses).toEqual([]);
   });
 
+  it('waits for a car left standing in its lane, whichever way it heads (ADR 0027)', () => {
+    for (const h of [0, Math.PI / 2, Math.PI]) {
+      const fleet = fleetOf([0]);
+      fleet.update(30, 0.1, [far]);
+      const standing = { width: 1.8, z: 100, levelGap: 3 };
+      const car = { x: fleet.buses[0].s + 60, y: 1, h, length: 4.3, standing };
+      for (let t = 30; t < 90; t += 0.1) fleet.update(t, 0.1, [car]);
+      const half = h === Math.PI / 2 ? 0.9 : 2.15;
+      expect(Math.abs(fleet.buses[0].s + bus.frontDoorSetback - (car.x - half - params.gap))).toBeLessThan(2);
+      expect(fleet.heldBy.has(car)).toBe(true);
+      for (let t = 90; t < 95; t += 0.1) fleet.update(t, 0.1, []);
+      expect(fleet.heldBy.size).toBe(0);
+      expect(fleet.buses[0].x).toBeGreaterThan(car.x);
+    }
+  });
+
+  it('passes a car left beside its lane or on another level', () => {
+    const standing = { width: 1.8, z: 100, levelGap: 3 };
+    for (const other of [
+      { y: 3, standing },
+      { y: 0, standing: { ...standing, z: 110 } },
+    ]) {
+      const fleet = fleetOf([0]);
+      fleet.update(30, 0.1, [far]);
+      const car = { x: fleet.buses[0].s + 60, h: 0, length: 4.3, ...other };
+      for (let t = 30; t < 90; t += 0.1) fleet.update(t, 0.1, [car]);
+      expect(fleet.buses[0].x).toBeGreaterThan(car.x);
+      expect(fleet.heldBy.size).toBe(0);
+    }
+  });
+
   it('never appears on top of a player, whichever it is (#51)', () => {
     const fleet = fleetOf([0]);
     fleet.update(5, 0.1, [far, { x: -5, y: 0, h: 0, length: 12 }]);

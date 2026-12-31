@@ -243,5 +243,24 @@ export function parkedCarMeshes(ground, cars, t, lift) {
     group.add(mesh);
   }
   body.castShadow = true;
+  group.userData.cars = cars;
   return group;
+}
+
+/**
+ * Stop drawing a parked car driven away (arcade mode), in the meshes of its tile.
+ * @param {THREE.Object3D} group from `parkedCarMeshes` @param {{x: number, y: number}} car
+ * @returns {boolean} whether the tile holds it
+ */
+export function hideParkedCar(group, car) {
+  /** @type {import('./roadside.js').ParkedCar[]} */
+  const cars = group.userData.cars;
+  const k = cars.findIndex((one) => one.x === car.x && one.y === car.y);
+  if (k < 0) return false;
+  const nowhere = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (const mesh of /** @type {THREE.InstancedMesh[]} */ (group.children)) {
+    mesh.setMatrixAt(k, nowhere);
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  return true;
 }

@@ -131,7 +131,12 @@ function wrapAngle(a) {
  * along it (m), set by Fleet.crossTracks
  */
 
-/** @typedef {{x: number, y: number, h: number, length: number}} FleetPlayer a player's vehicle */
+/**
+ * A player's vehicle. `standing` for a car that stands (ADR 0027): it blocks the buses whose body would touch it,
+ * whichever way it heads, and not those that pass beside it or on another level.
+ * @typedef {{x: number, y: number, h: number, length: number,
+ *   standing?: {width: number, z: number, levelGap: number}}} FleetPlayer
+ */
 
 export class Fleet {
   /**
@@ -163,6 +168,8 @@ export class Fleet {
      * @type {Map<string, number>}
      */
     this.holds = new Map();
+    /** the players' vehicles that hold a service at the last step: one waits behind, or cannot appear @type {Set<FleetPlayer>} */
+    this.heldBy = new Set();
     /** finds the tram crossings of a route, set by crossTracks @type {((direction: FleetDirection) => number[]) | null} */
     this.crossingZones = null;
     for (const direction of directions) this.prepare(direction);
@@ -238,10 +245,11 @@ export class Fleet {
   update(now, dt, players) {
     /** @type {Map<string, FleetBus>} */
     const next = new Map();
+    this.heldBy.clear();
     this.directions.forEach((direction, dir) => {
       /**
        * Back of what blocks the buses of this direction, along its route (m), and its speed (m/s).
-       * @type {{back: number, v: number}[]}
+       * @type {{back: number, v: number, player?: FleetPlayer}[]}
        */
       const blockers = [];
       players.forEach((player, k) => {
@@ -251,16 +259,22 @@ export class Fleet {
         // along every route at every step, the whole-route searches took most of the time of a split screen
         const last = farFrom[dir];
         const step = direction.track.step;
-        if (last && last.d - Math.hypot(player.x - last.x, player.y - last.y) - step > this.p.laneTolerance)
-          return;
+        // a standing car is measured from the lane of the bus, some metres off the route
+        const reach = player.standing ? this.p.searchWindow / 2 : this.p.laneTolerance;
+        if (last && last.d - Math.hypot(player.x - last.x, player.y - last.y) - step > reach) return;
         farFrom[dir] = null;
         let p = projectOnTrack(direction.track, player.x, player.y, hints[dir], this.p.searchWindow);
         // far from where it was (teleported, or on another street): search the whole route
         if (p.d > this.p.searchWindow / 2) {
           p = projectOnTrack(direction.track, player.x, player.y, 0, 0);
-          if (p.d > this.p.laneTolerance) farFrom[dir] = { x: player.x, y: player.y, d: p.d };
+          if (p.d > reach) farFrom[dir] = { x: player.x, y: player.y, d: p.d };
         }
         hints[dir] = p.s;
+        if (player.standing) {
+          const half = this.standingReach(direction, player, player.standing, p.s);
+          if (half !== null) blockers.push({ back: p.s - half, v: 0, player });
+          return;
+        }
         // a player blocks this direction when driving in its lane, the same way
         if (p.d < this.p.laneTolerance && Math.abs(wrapAngle(player.h - p.h)) < this.p.headingTolerance)
           // the speed of a player is not known: it counts as standing, which never puts a bus on the tracks
@@ -293,9 +307,11 @@ export class Fleet {
         // a bus never appears on top of a player's vehicle: it waits at the depot until there is room
         const onPlayer = players.some(
           (player) =>
+            (!player.standing || blockers.some((b) => b.player === player)) &&
             Math.hypot(pos.x - player.x, pos.y - player.y) <
-            (this.bus.bodyLength + player.length) / 2 + this.p.gap,
+              (this.bus.bodyLength + player.length) / 2 + this.p.gap,
         );
+        if (!previous && onPlayer) this.noteHeld(blockers, centre, this.bus.bodyLength + this.p.gap);
         if (!previous && (onPlayer || this.signals?.appear?.(dir, key, s + setback) === false)) continue;
         let v = previous ? previous.v : this.appearSpeed(direction, dir, key, target, blockers, dt);
         if (previous && dt > 0) v = (s - previous.s) / dt;
@@ -303,6 +319,7 @@ export class Fleet {
         // the doors open once it stands
         const dwelling = held || (target.dwelling && Math.abs(target.s - s) < 1 && v < this.p.doorSpeed);
         const braking = v < this.p.brakeSpeed || (previous !== undefined && v < previous.v - 1e-6);
+        if (!dwelling && v < this.p.brakeSpeed) this.noteHeld(blockers, s + setback, 1.5 * this.p.gap);
         const stood = dwelling ? (previous?.stop === target.stop ? previous.stood + dt : 0) : 0;
         const place = { x: pos.x, y: pos.y, z: pos.z, h: pos.h };
         next.set(key, {
@@ -323,6 +340,31 @@ export class Fleet {
     });
     this.running = next;
     for (const [key, until] of this.holds) if (now >= until || !next.has(key)) this.holds.delete(key);
+  }
+
+  /**
+   * How far a standing car reaches along a route from its middle (m), or null when the bus passes beside it,
+   * over it or under it.
+   * @param {FleetDirection} direction @param {FleetPlayer} car
+   * @param {NonNullable<FleetPlayer['standing']>} standing @param {number} s its place along the route (m)
+   */
+  standingReach(direction, car, standing, s) {
+    const lane = direction.track.pos(s, direction.lane(s));
+    if (Math.abs(lane.z - standing.z) > standing.levelGap) return null;
+    const along = Math.abs(Math.cos(car.h - lane.h)),
+      across = Math.abs(Math.sin(car.h - lane.h));
+    const lateral = Math.abs((car.y - lane.y) * Math.cos(lane.h) - (car.x - lane.x) * Math.sin(lane.h));
+    const width = (across * car.length + along * standing.width + this.bus.bodyWidth) / 2;
+    return lateral < width ? (along * car.length + across * standing.width) / 2 : null;
+  }
+
+  /**
+   * Note the players' vehicles that hold a service at `s`: those less than `reach` m ahead of it.
+   * @param {readonly {back: number, player?: FleetPlayer}[]} blockers @param {number} s @param {number} reach
+   */
+  noteHeld(blockers, s, reach) {
+    for (const { back, player } of blockers)
+      if (player && Math.abs(back - s) < reach) this.heldBy.add(player);
   }
 
   /**

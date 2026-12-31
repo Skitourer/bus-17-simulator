@@ -1,0 +1,50 @@
+# ADR 0027 : Mode arcade, à pied et au volant des voitures garées
+
+_[English](0027-arcade-mode.md)_ · Statut : acceptée · Date : 2026-12-31
+
+## Contexte
+
+Le propriétaire veut un mode arcade, « Grenoble en panne ! » : un réparateur du réseau court jusqu'à une voiture,
+roule jusqu'à un bus ou un tram en panne et le répare, sans violence. Il est construit par étapes. La première est
+la balade libre : marcher, prendre une voiture garée, la conduire, en sortir. Jusqu'ici, le jeu choisissait une
+fois pour toutes, au chargement, entre un piéton et un conducteur.
+
+## Décision
+
+- L'arcade est un mode du menu, joué seul, qui commence à un arrêt comme le mode piéton (`mode=arcade` dans
+  l'adresse, avec le même arrêt et la même heure).
+- Le joueur reste du début à la fin le piéton de l'ADR 0022. Être au volant est un état, comme voyager en bus : la
+  voiture est un `Drive` (le modèle bicyclette du bus) avec la carrosserie d'une voiture et ses propres valeurs
+  (`arcade` dans `game.json`), et le piéton est emporté en son milieu. Les tuiles, la carte, les lignes autour et
+  l'éclairage public, qui suivent le piéton, ne changent pas.
+- Seules les voitures garées (ADR 0025) se prennent, jamais une voiture occupée. Une voiture prise quitte les
+  voitures garées et le dessin de sa tuile. Une voiture laissée reste en ville comme obstacle et se reprend ; les
+  plus anciennes disparaissent au-delà de `arcade.keptCars`.
+- Les voitures du joueur sont dessinées avec celles de la circulation : même allure, phares la nuit, feux stop.
+- Les bâtiments, l'eau, les véhicules, les hautes marches et le bord d'un pont arrêtent la voiture. La circulation,
+  les bus, les trams et les gens qui traversent l'attendent comme le bus d'un joueur, et une voiture poussée
+  longtemps cède la place.
+- Une voiture laissée en travers n'est pas un fantôme : la circulation, les bus et les trams s'arrêtent devant elle, dans
+  quelque sens qu'elle soit. Quand elle les a fait attendre `arcade.towDelay` secondes en tout, la fourrière l'emporte
+  (elle disparaît et le joueur en est averti), pour qu'aucune ligne ne reste bloquée. Une voiture laissée à côté de la
+  voie reste là.
+- Les commandes tactiles changent en cours de partie : le stick à pied, la glissière de direction et les pédales au
+  volant.
+
+## Conséquences
+
+- Les étapes suivantes (chrono, chocs, réparation, police) s'appuient sur cet état.
+- Une personne sur un trottoir s'arrête devant la voiture mais ne s'écarte pas d'un bond : une voiture qui y roule
+  passe à travers les gens, sans effet.
+- Le moteur et le klaxon sont ceux du bus pour l'instant.
+- Les voitures déplacées sont oubliées quand la page est rechargée.
+
+## Solutions écartées
+
+- Remplacer le piéton par un conducteur en cours de partie : le code d'un conducteur attend un tracé, un service,
+  des arrêts et un pupitre voyageurs, qu'une voiture n'a pas.
+- Prendre les voitures de la circulation : il faudrait en faire sortir quelqu'un.
+- Laisser les bus traverser une voiture laissée sur la route, ou la contourner : le premier se voit, le second demande
+  un chemin que la flotte, qui suit son tracé, n'a pas.
+- Cacher toutes les voitures garées près du joueur pour les dessiner une par une : plus d'appels de dessin dans
+  chaque rue.

@@ -13,7 +13,7 @@ import {
   toSec,
   weekdaysOn,
 } from './common/service.js';
-import { departuresNear, gameQuery, keptDeparture, parseMenuState } from './common/seats.js';
+import { departuresNear, gameQuery, keptDeparture, parseMenuState, startsOnFoot } from './common/seats.js';
 import { departuresOf, directionsOf, lineFamily, routeNote, showLineNumber } from './common/lines.js';
 import { drivenLines, gridMove, linesByFamily, searchLines } from './common/linePicker.js';
 import { directionStops, keptStop, passingTimes, startClock, startStopKey } from './common/walkStart.js';
@@ -68,7 +68,7 @@ const seats = menuState.seats;
  */
 const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 let playerCount = touchOnly ? 1 : menuState.count;
-/** driving a vehicle, for the career of a driver or not (ADR 0026), or walking in the city (#205) */
+/** driving a vehicle, for the career of a driver or not (ADR 0026), or on foot (#205), with cars to take (ADR 0027) */
 let mode = menuState.mode;
 /** the drivers of the career mode */
 const savedGames = new SavedGamesMenu(storage(), (id) => {
@@ -279,6 +279,7 @@ function renderMode() {
       { value: 'drive', label: t('menu.modeDrive') },
       { value: 'career', label: t('menu.modeCareer') },
       { value: 'walk', label: t('menu.modeWalk') },
+      { value: 'arcade', label: t('menu.modeArcade') },
     ]),
     mode,
     (chosen) => {
@@ -291,6 +292,7 @@ function renderMode() {
     drive: 'menu.modeDriveNote',
     career: 'menu.modeCareerNote',
     walk: 'menu.modeWalkNote',
+    arcade: 'menu.modeArcadeNote',
   };
   $('modeNote').textContent = t(notes[mode]);
   $('driverGroup').hidden = mode !== 'career';
@@ -455,7 +457,7 @@ function render() {
 
   // a tram line is driven with its tram (#139): no bus to choose
   const tram = line.mode === 'tram';
-  /** @type {HTMLElement} */ ($('busChips').closest('.group')).hidden = tram || mode === 'walk';
+  /** @type {HTMLElement} */ ($('busChips').closest('.group')).hidden = tram || startsOnFoot(mode);
   for (const chip of $('busChips').querySelectorAll('[data-bus]')) {
     const button = /** @type {HTMLButtonElement} */ (chip);
     button.classList.toggle('on', button.dataset.bus === sel.bus);
@@ -524,7 +526,7 @@ function renderWeather() {
  * @param {import('./common/types.js').LineData} line @param {number[]} routes
  */
 function renderDepartures(line, routes) {
-  const walking = mode === 'walk';
+  const walking = startsOnFoot(mode);
   $('departureTitle').textContent = t(walking ? 'menu.passing' : 'menu.departure');
   const offered = offeredDepartures(current, line, routes);
   // on foot, the services as they pass at the start stop, each still known by its departure
@@ -583,7 +585,7 @@ function startStop(line, routes) {
  */
 function renderStartStop(line, routes) {
   const group = /** @type {HTMLElement} */ ($('startStop').closest('.group'));
-  group.hidden = mode !== 'walk';
+  group.hidden = !startsOnFoot(mode);
   if (group.hidden) return;
   const select = /** @type {HTMLSelectElement} */ ($('startStop'));
   const chosen = startStop(line, routes);
@@ -607,7 +609,7 @@ function renderStartStop(line, routes) {
 /** The start stop and the game clock of a walk: a little before the chosen service is due there. */
 function walkStart() {
   const line = lineFiles.get(sel.line);
-  if (mode !== 'walk' || !line) return {};
+  if (!startsOnFoot(mode) || !line) return {};
   const stop = startStop(line, seatRoutes(sel, line));
   const passing = passingTimes(line, [{ time: sel.dep, route: sel.route }], stop)[0];
   return passing ? { stop, time: startClock(passing.at, startLead) } : {};

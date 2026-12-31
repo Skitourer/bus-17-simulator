@@ -13454,5 +13454,201 @@
         "doc": "Pedestrian mode: distance between two points tried along the line from the walker to the camera for a wall."
       }
     }
+  },
+  "arcade": {
+    "reach": {
+      "value": 1.5,
+      "unit": "m",
+      "min": 0.5,
+      "max": 5,
+      "doc": "Arcade mode (ADR 0027): the player on foot may take a parked car whose body is this close."
+    },
+    "exitSpeed": {
+      "value": 5,
+      "unit": "km/h",
+      "min": 0,
+      "max": 20,
+      "doc": "Arcade mode: the player gets out of the car only below this speed."
+    },
+    "exitClearance": {
+      "value": 0.45,
+      "unit": "m",
+      "min": 0.3,
+      "max": 2,
+      "doc": "Arcade mode: the player gets out this far from the body of the car; more than walk.radius, so that it does not stand against it."
+    },
+    "keptCars": {
+      "value": 8,
+      "unit": "count",
+      "min": 1,
+      "max": 30,
+      "integer": true,
+      "doc": "Arcade mode: most cars left by the player that stay in the city; beyond, the oldest one disappears."
+    },
+    "maxStep": {
+      "value": 0.8,
+      "unit": "m",
+      "min": 0.2,
+      "max": 3,
+      "doc": "Arcade mode: a car is stopped by a step higher or deeper than this between its middle and its outline: a terrace wall, the edge of a bridge. A street of 20 % rises by 0.43 m over the same distance."
+    },
+    "replaceReach": {
+      "value": 150,
+      "unit": "m",
+      "min": 20,
+      "max": 500,
+      "doc": "Arcade mode: \"Replace\" puts the car on the nearest lane of a road within this distance."
+    },
+    "drive": {
+      "maxSpeed": {
+        "value": 70,
+        "unit": "km/h",
+        "min": 20,
+        "max": 130,
+        "doc": "Arcade car: top speed forward, the one of the buses on fast roads."
+      },
+      "reverseMaxSpeed": {
+        "value": 20,
+        "unit": "km/h",
+        "min": 3,
+        "max": 40,
+        "doc": "Arcade car: top speed in reverse, quicker than a bus to get out of a parking place."
+      },
+      "acceleration": {
+        "value": 4,
+        "unit": "m/s²",
+        "min": 0.5,
+        "max": 10,
+        "doc": "Arcade car: forward acceleration from a standstill; it falls to zero at the top speed. About 0 to 50 km/h in 5 s, livelier than a small city car."
+      },
+      "reverseAcceleration": {
+        "value": 2.5,
+        "unit": "m/s²",
+        "min": 0.2,
+        "max": 8,
+        "doc": "Arcade car: acceleration in reverse."
+      },
+      "brakingStart": {
+        "value": 6,
+        "unit": "m/s²",
+        "min": 0.5,
+        "max": 12,
+        "doc": "Arcade car: deceleration as soon as the brake is pressed; it grows up to `braking`."
+      },
+      "braking": {
+        "value": 9,
+        "unit": "m/s²",
+        "min": 1,
+        "max": 12,
+        "doc": "Arcade car: strongest deceleration, about that of an emergency stop on a dry road."
+      },
+      "maxSteer": {
+        "value": 0.62,
+        "unit": "rad",
+        "min": 0.2,
+        "max": 1.2,
+        "doc": "Arcade car: largest angle of the front wheels at low speed, about 35° as on a small car."
+      },
+      "maxLateralAcceleration": {
+        "value": 8,
+        "unit": "m/s²",
+        "min": 1,
+        "max": 15,
+        "doc": "Arcade car: sideways acceleration never exceeded in a bend; firmer than the bus, near the grip of a dry road."
+      },
+      "steerRate": {
+        "value": 2.4,
+        "unit": "rad/s",
+        "min": 0.3,
+        "max": 8,
+        "doc": "Arcade car: speed of the front wheels while the wheel is held to a side."
+      },
+      "steerReturnRate": {
+        "value": 3,
+        "unit": "rad/s",
+        "min": 0.3,
+        "max": 8,
+        "doc": "Arcade car: speed at which the front wheels come back straight."
+      }
+    },
+    "camera": {
+      "distance": {
+        "value": 8.5,
+        "unit": "m",
+        "min": 3,
+        "max": 30,
+        "doc": "Arcade car: distance from the camera to the car."
+      },
+      "height": {
+        "value": 1.4,
+        "unit": "m",
+        "min": 0.5,
+        "max": 5,
+        "doc": "Arcade car: the camera looks at this height above the road, in the middle of the car."
+      },
+      "pitch": {
+        "value": 0.24,
+        "unit": "rad",
+        "min": 0,
+        "max": 1.2,
+        "doc": "Arcade car: angle of the camera above the horizon when the player takes the wheel."
+      },
+      "fov": {
+        "value": 60,
+        "unit": "°",
+        "min": 30,
+        "max": 90,
+        "doc": "Arcade car: vertical field of view."
+      },
+      "followTime": {
+        "value": 0.25,
+        "unit": "s",
+        "min": 0.02,
+        "max": 2,
+        "doc": "Arcade car: time constant of the camera that turns to follow the heading of the car."
+      },
+      "lookDelay": {
+        "value": 1.5,
+        "unit": "s",
+        "min": 0,
+        "max": 10,
+        "doc": "Arcade car: the view the player turned comes back behind the car after this time without looking around, while the car drives."
+      },
+      "lookReturnTime": {
+        "value": 0.4,
+        "unit": "s",
+        "min": 0.05,
+        "max": 3,
+        "doc": "Arcade car: time constant of that return."
+      }
+    },
+    "towDelay": {
+      "value": 20,
+      "unit": "s",
+      "min": 2,
+      "max": 300,
+      "doc": "Arcade mode: a car left in the way is towed once it has kept vehicles waiting this long in all."
+    },
+    "towReach": {
+      "value": 5,
+      "unit": "m",
+      "min": 1,
+      "max": 20,
+      "doc": "Arcade mode: a car or a bike that stands less than this behind a car left by the player waits for it (they stop about traffic.minGap before it)."
+    },
+    "waitSpeed": {
+      "value": 0.5,
+      "unit": "m/s",
+      "min": 0.05,
+      "max": 3,
+      "doc": "Arcade mode: below this speed, a vehicle counts as standing."
+    },
+    "towSide": {
+      "value": 0.3,
+      "unit": "m",
+      "min": 0,
+      "max": 2,
+      "doc": "Arcade mode: a car left by the player is in the way of a vehicle that would pass this close beside it, as the traffic itself judges."
+    }
   }
 }
