@@ -12,7 +12,8 @@ and a driver.
 ## Decision
 
 - The arcade is a mode of the menu, played alone, that starts at a stop like the pedestrian mode (`mode=arcade` in
-  the address, with the same stop and time).
+  the address, with the same stop and time). Its menu offers a few places and moments instead of a service; it finds
+  by itself the line and the departure the game needs to place the start.
 - The player stays the pedestrian of ADR 0022 all along. Being at the wheel is a state, as riding a bus is: the
   car is a `Drive` (the bicycle model of the bus) with the body of a car and values of its own
   (`arcade` in `game.json`), and the pedestrian is carried at its middle. The tiles, the map, the lines around and

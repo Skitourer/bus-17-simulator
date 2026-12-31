@@ -287,7 +287,11 @@ Choisi dans le menu (« À pied »), joué seul. Première version, une promenad
 
 Choisi dans le menu (« Arcade »), joué seul, sans violence. Construit par étapes ; la première est une balade libre :
 
-- Le joueur commence à pied à l'arrêt choisi dans le menu, avec tout ce qu'offre le mode piéton.
+- Le menu ne demande ni ligne, ni sens, ni départ : un lieu connu de la ville, un moment de la journée, la saison et
+  la météo (`src/common/arcadeStart.js`). Des voitures sont garées près de chaque lieu.
+- Le jeu prend la vraie date du joueur, le milieu d'une saison ou la date choisie, jamais déplacée ; les bus suivent
+  les horaires de cette date, ou du même genre de jour quand les horaires ne la couvrent pas.
+- Le joueur commence là, à pied, avec tout ce qu'offre le mode piéton.
 - À côté d'une voiture garée, « Prendre la voiture » (espace, bouton des portes de la manette, « Conduire » sur
   téléphone) met au volant. Une voiture occupée ne se prend pas.
 - La voiture se conduit comme une petite voiture (`arcade.drive`) : plus vive que le bus, mêmes touches, gâchettes de

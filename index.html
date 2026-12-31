@@ -106,6 +106,17 @@
         <p class="note" data-i18n="menu.startStopNote"></p>
       </section>
 
+      <!-- the start of the arcade mode (ADR 0027) -->
+      <section class="group" hidden>
+        <h2 data-i18n="menu.place"></h2>
+        <div class="chips" id="placeChips"></div>
+        <p class="note" id="placeNote"></p>
+      </section>
+      <section class="group" hidden>
+        <h2 data-i18n="menu.moment"></h2>
+        <div class="chips" id="momentChips"></div>
+      </section>
+
       <section class="group">
         <h2 data-i18n="menu.bus"></h2>
         <div class="chips" id="busChips">
@@ -162,7 +173,13 @@
 
       <button class="go" id="goBtn" disabled data-i18n="menu.start"></button>
 
-      <section class="group help">
+      <section class="group help" id="helpArcade" hidden>
+        <div class="keyboard" data-i18n-html="menu.helpArcadeWalk"></div>
+        <div class="keyboard" data-i18n-html="menu.helpArcadeCar"></div>
+        <div class="touch" data-i18n="menu.helpArcadeTouch"></div>
+        <div data-i18n="menu.helpArcadeCars"></div>
+      </section>
+      <section class="group help" id="helpService">
         <div class="keyboard" data-i18n-html="menu.helpKeys"></div>
         <div class="touch" data-i18n="menu.helpTouch"></div>
         <div class="keyboard" data-i18n-html="menu.helpCamera"></div>

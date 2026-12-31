@@ -17,6 +17,14 @@ import { departuresNear, gameQuery, keptDeparture, parseMenuState, startsOnFoot 
 import { departuresOf, directionsOf, lineFamily, routeNote, showLineNumber } from './common/lines.js';
 import { drivenLines, gridMove, linesByFamily, searchLines } from './common/linePicker.js';
 import { directionStops, keptStop, passingTimes, startClock, startStopKey } from './common/walkStart.js';
+import {
+  ARCADE_MOMENTS,
+  ARCADE_PLACES,
+  arcadeChoice,
+  arcadeDate,
+  arcadeService,
+  arcadeServiceDay,
+} from './common/arcadeStart.js';
 import { loadSettings } from './settings/settings.js';
 import { bestStarsOfLine, readRecords, recordKey, starText } from './common/records.js';
 import { dateOfDay } from './hd2d/season.js';
@@ -104,6 +112,8 @@ function keepOpenChoice() {
 const seatCount = () => (mode === 'drive' ? playerCount : 1);
 /** the stop a walker starts at, by line and direction (#205); the first stop when none is kept */
 const startStops = menuState.startStops;
+/** the place and the moment of the arcade mode (ADR 0027) */
+let arcade = arcadeChoice(menuState.arcade);
 document.body.classList.toggle('touch-only', touchOnly);
 /** the player whose choices the screen shows */
 let current = 0;
@@ -125,6 +135,7 @@ const save = () => {
         count: playerCount,
         seats: kept,
         startStops,
+        arcade: { place: arcade.place.stop, moment: arcade.moment.id },
       }),
     );
   } catch (e) {
@@ -216,7 +227,10 @@ async function readLine(id) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     lineFiles.set(id, await res.json());
   } catch (e) {
-    $('dirChips').replaceChildren(emptyNote(t('menu.loadError', { error: String(e) })));
+    const message = t('menu.loadError', { error: String(e) });
+    $('dirChips').replaceChildren(emptyNote(message));
+    // the arcade mode hides the directions: its error shows under the places
+    if (id === arcade.place.line) $('placeNote').textContent = message;
     return false;
   }
   return true;
@@ -414,6 +428,8 @@ function render() {
   renderPlayers();
   const goButton = /** @type {HTMLButtonElement} */ ($('goBtn'));
   goButton.disabled = true;
+  showGroups();
+  if (mode === 'arcade') return renderArcade(goButton);
   const line = lineFiles.get(sel.line);
   if (!line) {
     $('dirChips').replaceChildren(emptyNote(t('menu.loading')));
@@ -475,6 +491,65 @@ function render() {
   save();
 }
 
+/** The choices of a service, or those of the arcade mode, which has no line, no direction and no departure. */
+function showGroups() {
+  const arcadeMode = mode === 'arcade';
+  const show = (/** @type {string} */ id, /** @type {boolean} */ shown) =>
+    $(id).closest('.group')?.toggleAttribute('hidden', !shown);
+  for (const id of ['lineCard', 'dirChips', 'dayChips', 'deps']) show(id, !arcadeMode);
+  for (const id of ['placeChips', 'momentChips']) show(id, arcadeMode);
+  if (arcadeMode) for (const id of ['startStop', 'busChips']) show(id, false);
+  if (arcadeMode) show('seasonChips', true);
+  $('helpArcade').hidden = !arcadeMode;
+  $('helpService').hidden = arcadeMode;
+  $('goBtn').textContent = t(arcadeMode ? 'menu.startArcade' : 'menu.start');
+}
+
+/** The arcade mode (ADR 0027): a place of the city, a moment, the season and the weather. @param {HTMLButtonElement} goButton */
+function renderArcade(goButton) {
+  chips(
+    $('placeChips'),
+    ARCADE_PLACES.map((place) => ({ value: place, label: place.stop })),
+    arcade.place,
+    (place) => {
+      arcade = { ...arcade, place };
+      render();
+    },
+  );
+  chips(
+    $('momentChips'),
+    ARCADE_MOMENTS.map((moment) => ({
+      value: moment,
+      label: t(`menu.moment_${moment.id}`),
+      detail: moment.time.slice(0, 5),
+    })),
+    arcade.moment,
+    (moment) => {
+      arcade = { ...arcade, moment };
+      render();
+    },
+  );
+  save();
+  $('placeNote').textContent = t('menu.placeNote');
+  // the date is the player's own, and the timetable follows it without a word to the other modes
+  shared.date = arcadeDate(shared.season, shared.customDate, new Date(), seasons.keys);
+  renderSeasonChoice();
+  renderWeather();
+  const id = arcade.place.line;
+  const line = lineFiles.get(id);
+  if (!line) return void readLine(id).then((read) => read && render());
+  shared.day = arcadeServiceDay(line.calendar, shared.date);
+  goButton.disabled = !arcadeSeat();
+}
+
+/** The seat of an arcade game: the line, route and departure that place its start, null while unknown. */
+function arcadeSeat() {
+  const { place, moment } = arcade;
+  const line = lineFiles.get(place.line);
+  const service = line && shared.day ? arcadeService(line, place.stop, shared.day, moment.time) : null;
+  return service && { line: place.line, ...service, bus: 'std' };
+}
+
 /**
  * Day types of the first player's line, and the date of the game.
  * @param {import('./common/types.js').LineData} line @param {number[]} routes
@@ -518,7 +593,9 @@ function renderWeather() {
   $('weatherNote').textContent =
     shared.weather || !shared.date
       ? ''
-      : t('menu.weatherDrawn', { weather: label(drawWeather(shared.date, weatherSettings)).toLowerCase() });
+      : t(mode === 'arcade' ? 'menu.weatherDrawnArcade' : 'menu.weatherDrawn', {
+          weather: label(drawWeather(shared.date, weatherSettings)).toLowerCase(),
+        });
 }
 
 /**
@@ -608,6 +685,7 @@ function renderStartStop(line, routes) {
 
 /** The start stop and the game clock of a walk: a little before the chosen service is due there. */
 function walkStart() {
+  if (mode === 'arcade') return { stop: arcade.place.stop, time: arcade.moment.time };
   const line = lineFiles.get(sel.line);
   if (!startsOnFoot(mode) || !line) return {};
   const stop = startStop(line, seatRoutes(sel, line));
@@ -616,9 +694,10 @@ function walkStart() {
 }
 
 $('goBtn').onclick = () => {
+  const arcadeStart = mode === 'arcade' ? arcadeSeat() : null;
   const q = gameQuery(
     { ...shared, mode, ...walkStart(), career: mode === 'career' ? career.driver : '' },
-    seats.slice(0, seatCount()),
+    arcadeStart ? [arcadeStart] : seats.slice(0, seatCount()),
     (id) => lineFiles.get(id)?.mode === 'tram',
   );
   const start = () => {
@@ -643,10 +722,15 @@ function renderSeason(line) {
   else if (SEASONS.includes(shared.season))
     wanted = dateOfDay(year, seasons.keys[/** @type {keyof typeof seasons.keys} */ (shared.season)].day);
   shared.date = alignDate(wanted, weekdaysOn(line.calendar, serviceDay));
+  renderSeasonChoice();
+}
+
+/** The seasons and the date field, with the date of the game under them. */
+function renderSeasonChoice() {
   chips(
     $('seasonChips'),
     [
-      { value: '', label: t('menu.seasonService') },
+      { value: '', label: t(mode === 'arcade' ? 'menu.seasonToday' : 'menu.seasonService') },
       ...SEASONS.map((value) => ({ value, label: t('menu.' + value) })),
     ],
     shared.season,
@@ -663,7 +747,7 @@ function renderSeason(line) {
     shared.customDate = input.value.replaceAll('-', '');
     render();
   };
-  $('dateNote').textContent = t('menu.gameDate', {
+  $('dateNote').textContent = t(mode === 'arcade' ? 'menu.arcadeDate' : 'menu.gameDate', {
     date: dateLabel(shared.date, document.documentElement.lang),
   });
 }
