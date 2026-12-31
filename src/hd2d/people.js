@@ -1,18 +1,20 @@
 // @ts-check
 /**
- * Everybody drawn in the game (#205): the sprite sheets of the people, and `PeoplePool`, which draws many of
- * them in one call, each from the side the camera sees. The side is chosen by the graphics card, so the
- * mirrors of the bus show the faces of the passengers whose backs the driver would see.
+ * Everybody drawn in the game (#205): the sprite sheets of the people and of the cyclists, and `PeoplePool`,
+ * which draws many of them in one call, each from the side the camera sees. The side is chosen by the graphics
+ * card, so the mirrors of the bus show the faces of the passengers whose backs the driver would see.
  */
 import * as THREE from 'three';
 import { BILLBOARD_LIGHT } from './instances.js';
 import { personClothes } from './sprites.js';
+import { BIKE_PICTURE, CYCLISTS, PEDALS, drawCyclist } from './bikeSprite.js';
 import { FRAMES, VIEWS } from './walkerMotion.js';
-import { BODY, PICTURE, drawShape, paintShape, paletteOf } from './walkerSprite.js';
+import { BODY, LAMPS, PICTURE, drawShape, paintShape, paletteOf } from './walkerSprite.js';
 
 /** @typedef {import('./walkerSprite.js').Pose} Pose */
 /** @typedef {import('./walkerSprite.js').Outfit} Outfit */
-/** @typedef {{texture: THREE.Texture, columns: number, rows: number}} Sheet rows of pictures, `VIEWS` per band */
+/** @typedef {import('./walkerSprite.js').Frame} Frame */
+/** @typedef {{texture: THREE.Texture, columns: number, rows: number, frame: Frame}} Sheet rows of pictures, `VIEWS` per band */
 /** @typedef {{column: number, row: number}} Cell a picture of a sheet, seen from behind */
 
 /** The pictures of the player's pedestrian, side by side. @type {[Pose, number][]} */
@@ -44,10 +46,11 @@ function shapesOf(poses, outfit) {
 
 /**
  * A sheet of people, `across` side by side then in bands of `VIEWS` rows.
- * @param {{shapes: Uint8Array[][], look: number}[]} people @param {number} across @returns {Sheet}
+ * @param {{shapes: Uint8Array[][], palette: Uint8ClampedArray}[]} people @param {number} across
+ * @param {Frame} [frame] @returns {Sheet}
  */
-function sheetOf(people, across) {
-  const { width, height } = PICTURE;
+function sheetOf(people, across, frame = PICTURE) {
+  const { width, height } = frame;
   const pictures = people[0].shapes[0].length;
   const columns = pictures * across,
     rows = VIEWS * Math.ceil(people.length / across);
@@ -55,8 +58,7 @@ function sheetOf(people, across) {
   canvas.width = width * columns;
   canvas.height = height * rows;
   const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
-  people.forEach(({ shapes, look }, k) => {
-    const palette = paletteOf(personClothes(look + 1));
+  people.forEach(({ shapes, palette }, k) => {
     shapes.forEach((row, view) =>
       row.forEach((shape, picture) =>
         g.putImageData(
@@ -72,12 +74,18 @@ function sheetOf(people, across) {
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
   texture.colorSpace = THREE.SRGBColorSpace;
-  return { texture, columns, rows };
+  return { texture, columns, rows, frame };
 }
+
+/** The colours of the person of a look. @param {number} look */
+const clothesOf = (look) => personClothes(look + 1);
 
 /** The sheet of the player's pedestrian, with its backpack. @param {number} look */
 export function walkerSheet(look) {
-  return sheetOf([{ shapes: shapesOf(WALKER_POSES, { pack: true }), look }], 1);
+  return sheetOf(
+    [{ shapes: shapesOf(WALKER_POSES, { pack: true }), palette: paletteOf(clothesOf(look)) }],
+    1,
+  );
 }
 
 /** The sheets made so far, by number of looks: one for the streets, the stops and every vehicle. @type {Map<number, Sheet>} */
@@ -88,7 +96,10 @@ export function peopleSheet(looks) {
   const known = sheets.get(looks);
   if (known) return known;
   const shapes = [false, true].map((longHair) => shapesOf(PEOPLE_POSES, { longHair }));
-  const people = Array.from({ length: looks }, (_, look) => ({ shapes: shapes[look % 2], look }));
+  const people = Array.from({ length: looks }, (_, look) => ({
+    shapes: shapes[look % 2],
+    palette: paletteOf(clothesOf(look)),
+  }));
   const sheet = sheetOf(people, PEOPLE_SHEET.across);
   sheets.set(looks, sheet);
   return sheet;
@@ -109,14 +120,57 @@ export function personCell(look, pose, phase = 0) {
   };
 }
 
+/** The sheet of the cyclists: people side by side for a texture that fits every phone. */
+const CYCLIST_SHEET = { across: 4 };
+
+/** The sheet of the cyclists on their bikes, dressed as the people. */
+export function cyclistSheet() {
+  const people = CYCLISTS.map((cyclist, look) => ({
+    shapes: Array.from({ length: VIEWS }, (_, view) =>
+      Array.from({ length: PEDALS.frames }, (_, k) => drawCyclist(cyclist, k / PEDALS.frames, view)),
+    ),
+    palette: paletteOf({ ...clothesOf(look), ...cyclist.colours }),
+  }));
+  return sheetOf(people, CYCLIST_SHEET.across, BIKE_PICTURE);
+}
+
+/**
+ * The picture of a cyclist in the sheet of the cyclists.
+ * @param {number} number any whole number, always the same cyclist @param {number} turns turns of the pedals so far
+ * @returns {Cell}
+ */
+export function cyclistCell(number, turns) {
+  const look = number % CYCLISTS.length;
+  const picture = Math.floor((turns - Math.floor(turns)) * PEDALS.frames) % PEDALS.frames;
+  return {
+    column: (look % CYCLIST_SHEET.across) * PEDALS.frames + picture,
+    row: Math.floor(look / CYCLIST_SHEET.across) * VIEWS,
+  };
+}
+
+/**
+ * The wheel of a bike near the camera shows under the point it stands on. So that the road does not hide it, the
+ * depth is that of the road there, on the line of sight: never more than `most` ahead, nor for a view lower
+ * than `lowest` (sine), where the road is almost edge-on.
+ */
+const PULL = { most: 1.7, lowest: 0.1 };
+
+/** Shader lines that bring a picture nearer along the line of sight. @param {number} under depth of the picture under the ground (m) */
+const pullAhead = (under) => `
+          float far = length(mvPosition.xyz);
+          float slope = max(${PULL.lowest.toFixed(2)}, (cameraPosition.y - offset.y) / far);
+          mvPosition.xyz *= 1.0 - min(0.5, min(${PULL.most.toFixed(2)}, ${under.toFixed(3)} / slope) / far);`;
+
 export class PeoplePool {
   /** @param {Sheet} sheet @param {number} capacity most people drawn @param {number} height of a person (m) */
   constructor(sheet, capacity, height) {
-    const { texture, columns, rows } = sheet;
+    const { texture, columns, rows, frame } = sheet;
     this.sheet = sheet;
     const pixel = height / BODY;
-    const quad = new THREE.PlaneGeometry(PICTURE.width * pixel, PICTURE.height * pixel);
-    quad.translate(0, (PICTURE.height * pixel) / 2, 0);
+    const quad = new THREE.PlaneGeometry(frame.width * pixel, frame.height * pixel);
+    // the picture goes under the ground by what a person's has not
+    const under = (frame.foot - PICTURE.foot) * pixel;
+    quad.translate(0, (frame.height * pixel) / 2 - under, 0);
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.index = quad.index;
     geometry.setAttribute('position', quad.attributes.position);
@@ -153,6 +207,7 @@ export class PeoplePool {
           vec3 wp = offset + ahead * vec3(cos(pose.z), 0.0, -sin(pose.z))
             + right * position.x + vec3(0.0, position.y, 0.0);
           vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
+          ${under > 0 ? pullAhead(under) : ''}
           gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
         }`,
@@ -164,7 +219,8 @@ export class PeoplePool {
         void main() {
           vec4 c = texture2D(map, vUv);
           if (c.a < 0.5) discard;
-          gl_FragColor = vec4(c.rgb * light, 1.0);
+          // the lamps of the bikes shine by night
+          gl_FragColor = vec4(c.a < ${LAMPS.under} ? c.rgb : c.rgb * light, 1.0);
           #include <colorspace_fragment>
           #include <fog_fragment>
         }`,

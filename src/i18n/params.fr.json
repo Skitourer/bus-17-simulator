@@ -1474,6 +1474,7 @@
   "traffic.bikeLength": "Longueur d'un vélo.",
   "traffic.bikeWidth": "Largeur d'un vélo avec son cycliste.",
   "traffic.bikeEdge": "Distance des vélos au bord droit de la route.",
+  "traffic.bikeTurn": "Distance parcourue par un vélo en un tour de pédales : environ 53 tours par minute à 16 km/h.",
   "traffic.passWidth": "Les voitures doublent les vélos là où leur moitié de route fait au moins cette largeur ; sinon elles les suivent.",
   "traffic.lookahead": "Distance devant lui à laquelle un véhicule cherche le véhicule qu'il suit et les obstacles.",
   "traffic.probeStep": "Espacement des points du chemin devant vérifiés pour les obstacles.",

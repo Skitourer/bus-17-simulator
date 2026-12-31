@@ -1284,7 +1284,7 @@ async function load() {
     ownSprite = new PeoplePool(walkerSheet(S.walk.look % looks), 1, height);
     scene.add(ownSprite.mesh);
   }
-  trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators);
+  trafficLook = new TrafficLook(scene, S.traffic, S.lights, S.budget.capacity, S.indicators, height);
   signalLook = new SignalLook(scene, signals, (x, y) => hf.h(x, y), S.signals);
   // the signals of every tram route, once each where routes share their tracks (#235)
   const signalHeads = distinctPoles(

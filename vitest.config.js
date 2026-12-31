@@ -108,6 +108,7 @@ export default defineConfig({
         'src/hd2d/walkView.js',
         'src/hd2d/walkerMotion.js',
         'src/hd2d/walkerSprite.js',
+        'src/hd2d/bikeSprite.js',
         'src/hd2d/walkRules.js',
         'src/hd2d/landmarkWalls.js',
         'src/hd2d/shellGeometry.js',

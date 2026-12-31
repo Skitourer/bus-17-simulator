@@ -1,6 +1,6 @@
 # ADR 0007 : modèle de circulation
 
-_[English](0007-traffic.md)_ · Statut : acceptée · Date : 26/11/2026
+_[English](0007-traffic.md)_ · Statut : acceptée · Date : 26/11/2026 · Amendée : 31/12/2026 (cyclistes en sprites)
 
 ## Contexte
 
@@ -33,6 +33,12 @@ dans le navigateur.
   de voie**, plus faible hors des **zones bâties** (drapeau `built_up` de `roads.json` : assez
   de bâtiments ou de surface bâtie près de la route, d'après les emprises BD TOPO), la
   préférence servant de plafond. Vélos et piétons restent dans les zones bâties.
+- Depuis le 31/12/2026, les cyclistes sont des **sprites animés** (propriétaire), dessinés comme les
+  personnes (ADR 0022) par `src/hd2d/bikeSprite.js` (pur) : 12 cyclistes vus de 8 côtés, qui pédalent selon
+  la distance parcourue (`traffic.bikeTurn`), en un seul appel de dessin au lieu de trois. Deux tiers roulent
+  sur les vélos de location jaunes et noirs de l'agglomération, de deux modèles et sans leur marque ; les
+  autres sur un vélo de ville, de course ou cargo. Rejeté : des vélos de location seulement, moins variés
+  (le propriétaire a choisi le mélange).
 
 ## Conséquences
 

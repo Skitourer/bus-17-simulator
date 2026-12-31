@@ -48,6 +48,7 @@ import { clearsTracks, crossingZones, holdBeforeTracks, mergeZones } from './tra
  * @property {number} [z] height of the road under it (m), when the simulation knows the heights (#75)
  * @property {'left' | 'right' | null} [signal] indicator on (#119)
  * @property {'left' | 'right' | null} [turned] side of the turn it has just taken
+ * @property {number} [ridden] distance a bike has covered (m), for its pedals
  * @property {boolean} [braking] slowing down or standing: its brake lights are on (#87)
  */
 
@@ -725,6 +726,7 @@ export class Traffic {
       return;
     }
     v.s += v.v * dt;
+    if (v.bike) v.ridden = (v.ridden ?? 0) + v.v * dt;
     let lane = this.network.lanes[v.lane];
     if (v.s >= lane.length && v.next >= 0) {
       v.s -= lane.length;

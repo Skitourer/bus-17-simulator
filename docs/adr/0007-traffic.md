@@ -1,6 +1,6 @@
 # ADR 0007: Ambient traffic model
 
-_[Français](0007-traffic.fr.md)_ · Status: accepted · Date: 2026-11-26
+_[Français](0007-traffic.fr.md)_ · Status: accepted · Date: 2026-11-26 · Amended: 2026-12-31 (cyclists as sprites)
 
 ## Context
 
@@ -30,6 +30,11 @@ player's bus, for a few dozen vehicles at 60 steps per second in the browser.
   lane**, lower outside **built-up areas** (`built_up` flag of `roads.json`: enough buildings
   or built ground near the road, from the BD TOPO footprints), with the preference as a
   ceiling. Bikes and pedestrians stay in built-up areas.
+- Since 2026-12-31 the cyclists are **animated sprites** (owner), drawn like the people (ADR 0022) by
+  `src/hd2d/bikeSprite.js` (pure): 12 cyclists seen from 8 sides, pedalling with the distance they ride
+  (`traffic.bikeTurn`), in one draw call instead of three. Two thirds ride the yellow and black rental bikes
+  of the area, of two models and without their brand; the others a city, road or cargo bike. Rejected: rental
+  bikes only, less varied (the owner chose the mix).
 
 ## Consequences
 

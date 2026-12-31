@@ -228,6 +228,16 @@ describe('Traffic', () => {
     }
   });
 
+  it('counts the distance a bike covers, for its pedals', () => {
+    const n = new RoadNetwork(crossroads(), P.speeds);
+    const traffic = quiet(n);
+    const lane = laneOf(n, 0, 1);
+    const bike = car(traffic, lane, 60, { bike: true, desired: 4, v: 4, length: P.bikeLength });
+    run(traffic, 5);
+    expect(bike.ridden).toBeCloseTo(bike.s - 60);
+    expect(bike.ridden).toBeGreaterThan(15);
+  });
+
   it('removes a vehicle at the end of a road that leaves the map', () => {
     const n = new RoadNetwork(crossroads(1), P.speeds);
     const traffic = quiet(n);

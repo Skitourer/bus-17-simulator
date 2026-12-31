@@ -1,13 +1,14 @@
 // @ts-check
 /**
- * Drawing of the ambient traffic (#49): cars and bikes as a few instanced low-poly models (body, cabin,
- * head and tail lights; frame and rider), the nearest ones to the camera only. The lights glow at night
+ * Drawing of the ambient traffic (#49): cars as a few instanced low-poly models (body, cabin, head and tail
+ * lights) and cyclists as sprites (`people.js`), the nearest ones to the camera only. The lights glow at night
  * with the buses' (`glowAtNight`); a braking car shows its three brake lights (#87).
  */
 import * as THREE from 'three';
 import { ModelPool, boxes } from './instances.js';
 import { brakeMaterial, glowAtNight, indicatorMaterial, tailGlow } from './bus3d.js';
 import { blinkOn } from './indicators.js';
+import { PeoplePool, cyclistCell, cyclistSheet } from './people.js';
 import { groundPose } from './traffic.js';
 
 /** Car body colours, picked by the vehicle's look. */
@@ -21,8 +22,6 @@ export const CAR_COLOURS = [
   '#d9a440',
   '#7a7f88',
 ];
-/** Shirt colours of the cyclists. */
-const RIDER_COLOURS = ['#d04a3a', '#3a6fd0', '#e0c040', '#40a060', '#e8e8e8', '#303030'];
 
 /**
  * Pool of light thrown on the road by the headlights: bright near the car, widening and fading ahead.
@@ -61,7 +60,7 @@ function material(colour, glow) {
 /**
  * What the drawing reads of a vehicle of the traffic, or of a car of the arcade mode (`parked`: left empty).
  * @typedef {Pick<import('./traffic.js').Vehicle, 'x' | 'y' | 'h' | 'z' | 'length' | 'width' | 'variant' | 'id'>
- *   & Partial<Pick<import('./traffic.js').Vehicle, 'bike' | 'braking' | 'signal'>> & {parked?: boolean}} DrawnVehicle
+ *   & Partial<Pick<import('./traffic.js').Vehicle, 'bike' | 'ridden' | 'braking' | 'signal'>> & {parked?: boolean}} DrawnVehicle
  */
 
 export class TrafficLook {
@@ -69,8 +68,9 @@ export class TrafficLook {
    * @param {THREE.Scene} scene @param {import('../settings/settings.js').Settings['traffic']} p
    * @param {import('../settings/settings.js').Settings['lights']} lights @param {number} capacity most
    * vehicles drawn @param {import('../settings/settings.js').Settings['indicators']} indicators turn signals
+   * @param {number} riderHeight height of a cyclist standing (m)
    */
-  constructor(scene, p, lights, capacity, indicators) {
+  constructor(scene, p, lights, capacity, indicators, riderHeight) {
     this.p = p;
     const L = p.carLength,
       W = p.carWidth;
@@ -118,18 +118,8 @@ export class TrafficLook {
       right: pool(corners(1), indicatorMaterial(indicators)),
     };
     for (const side of Object.values(this.signals)) side.mesh.castShadow = false;
-    const B = p.bikeLength;
-    this.bikes = {
-      frame: pool(
-        boxes([B * 0.9, 0.6, 0.08, 0, 0.05, 0], [0.5, 0.06, 0.12, B * 0.1, 1.0, 0]),
-        material('#2a2a2a'),
-      ),
-      rider: pool(
-        boxes([0.35, 0.7, 0.45, -B * 0.1, 0.95, 0], [0.25, 0.25, 0.25, -B * 0.05, 1.65, 0]),
-        material('#ffffff'),
-      ),
-      light: pool(boxes([0.06, 0.1, 0.1, B * 0.46, 0.8, 0]), material('#f4f0dc', '#fff4d0')),
-    };
+    this.cyclists = new PeoplePool(cyclistSheet(), capacity, riderHeight);
+    scene.add(this.cyclists.mesh);
     // light of the headlights on the road, shown at night only
     this.beamMaterial = new THREE.MeshBasicMaterial({
       map: beamTexture(),
@@ -151,8 +141,7 @@ export class TrafficLook {
     this.beam.mesh.renderOrder = 15;
     this.colour = new THREE.Color();
     // the colour attribute exists from the start: adding it later would rebuild the shaders
-    for (const mesh of [this.cars.body.mesh, this.bikes.rider.mesh])
-      for (let i = 0; i < capacity; i++) mesh.setColorAt(i, this.colour.set('#ffffff'));
+    for (let i = 0; i < capacity; i++) this.cars.body.mesh.setColorAt(i, this.colour.set('#ffffff'));
     this.shown = 0;
   }
 
@@ -191,11 +180,8 @@ export class TrafficLook {
         heightAt(px, py, v.z),
       );
       if (v.bike) {
-        for (const part of Object.values(this.bikes)) part.set(bikes, v.x, v.y, z, v.h, pitch, roll);
-        this.bikes.rider.mesh.setColorAt(
-          bikes,
-          this.colour.set(RIDER_COLOURS[v.variant % RIDER_COLOURS.length]),
-        );
+        const turns = (v.ridden ?? 0) / this.p.bikeTurn;
+        this.cyclists.set(bikes, v.x, v.y, z, v.h, cyclistCell(v.id, turns));
         bikes++;
       } else {
         for (const part of Object.values(this.cars)) part.set(cars, v.x, v.y, z, v.h, pitch, roll);
@@ -213,9 +199,9 @@ export class TrafficLook {
     this.brakes.show(braking);
     this.signals.left.show(lit.left);
     this.signals.right.show(lit.right);
-    for (const part of Object.values(this.bikes)) part.show(bikes);
-    for (const mesh of [this.cars.body.mesh, this.bikes.rider.mesh])
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    this.cyclists.show(bikes);
+    const { instanceColor } = this.cars.body.mesh;
+    if (instanceColor) instanceColor.needsUpdate = true;
     this.shown = cars + bikes;
   }
 }
