@@ -81,7 +81,7 @@ import { addBufferStops } from './bufferStops3d.js';
 import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { PeoplePool, peopleSheet, personCell, walkerSheet } from './people.js';
-import { MISSIONS, OUTFITS, missionOf, missionPlaces } from '../common/missions.js';
+import { OUTFITS, missionAfter, missionOf, missionPlaces } from '../common/missions.js';
 import { keepMissionRecord, readMissionRecords, saveMissionRecords } from '../common/missionRecords.js';
 import { Mission, arrowTo, isBoard, resultText, timeLeft } from './mission.js';
 import { Repair } from './repair.js';
@@ -143,11 +143,12 @@ import { PatrolLog, patrolText, sensorReadings, spotEye } from './patrol.js';
 /** @typedef {import('./stops.js').StopEvent} StopEvent */
 import { LANGUAGES, initI18n, t } from '../i18n/i18n.js';
 import { nextService, terminusChoice } from '../common/nextService.js';
-import { gameQuery } from '../common/seats.js';
+import { MENU_KEY, gameQuery } from '../common/seats.js';
+import { ARCADE_MOMENTS, menuOnMission, missionQuery } from '../common/arcadeStart.js';
 import { RANKS, addService, driverOf, rankKey, readCareer, saveCareer, standing } from '../common/career.js';
 import { drawPortrait } from '../ui/portrait.js';
 import { showDriver } from './driverWindow.js';
-import { alongStops, busRearAxle, nearestVehicle, takeOverQuery, timeParam } from './takeOver.js';
+import { alongStops, busRearAxle, nearestVehicle, takeOverQuery, timeParam, timeText } from './takeOver.js';
 import { SEAT_ACTIONS, isAction, seatBindings, seatOfKey } from '../common/keys.js';
 import { loadSettings } from '../settings/settings.js';
 import { OVERRIDES_KEY } from '../settings/overrides.js';
@@ -536,7 +537,7 @@ for (const one of players) one.clockOffset = one.departure - clock.t0;
 let gameDate = P.date;
 /** service date "YYYYMMDD" whose timetable the game runs, set once the line is read @type {string} */
 let timetableDay = '';
-/** the terminus screen of a solo game (#232): how to take the offered service, null when none @type {{accept: (() => void) | null} | null} */
+/** the terminus screen of a solo game (#232): how to take the offered service, null when none; `again` plays a mission again @type {{accept: (() => void) | null, again?: () => void} | null} */
 let terminusScreen = null;
 /** debug mode: shift of the light from the clock (s) */
 let lightShift = 0;
@@ -1036,13 +1037,7 @@ async function load() {
   let releaseLoadBus = loadBus.hidden ? () => {} : showLoadingBus(loadBus, first.shape, S, P.line);
   const loadProgress = new LoadProgress(S.loading, showLoadPercent);
   const newsSeen = showLoadingNews(S.news, storage());
-  /** @param {string} f */
-  const get = (f) =>
-    // revalidated at each load, like game.json: data cached before a deploy may lack what the code expects
-    fetch('data/grenoble/' + f, { cache: 'no-cache' }).then((r) => {
-      if (!r.ok) throw new Error(f);
-      return r.json();
-    });
+  const get = readData;
   const [
     index,
     networkData,
@@ -3898,7 +3893,8 @@ function missionAction() {
 function actInMission() {
   const game = missionGame;
   if (!game || paused) return;
-  if (climbing()) return endMission(game);
+  const climb = climbing();
+  if (climb) return climb.time < S.arcade.mission.endPause ? undefined : endMission(game);
   const { rules } = game;
   const { step, job } = rules;
   if (rules.state === 'called') rules.answer();
@@ -3944,15 +3940,60 @@ function endMission(game) {
     $('nextService').textContent = lateDetail(game);
     $('nextService').hidden = false;
   }
-  const again = $('nextGo');
-  again.textContent = t('mission.again');
-  again.hidden = false;
-  again.onclick = restartMission;
-  terminusScreen = { accept: restartMission };
+  offerMissions(rules.stars ? missionAfter(id) : null);
   $('resume').hidden = true;
   gameOver = true;
   setPause(true);
-  again.focus();
+  $($('nextMission').hidden ? 'nextGo' : 'nextMission').focus();
+}
+
+/** What to play now: the mission that follows one that is won, or the same again. @param {import('../common/missions.js').MissionPlan | null} next */
+function offerMissions(next) {
+  const shown = performance.now();
+  // the last quick presses of the work do not choose for the player
+  const settled = (/** @type {() => void} */ choose) => () => {
+    if (performance.now() - shown >= S.arcade.mission.endPause * 1000) choose();
+  };
+  const replay = settled(restartMission);
+  const goOn = next && settled(() => playMission(next));
+  const again = $('nextGo');
+  again.textContent = t(goOn && padInUse() ? 'mission.againPad' : 'mission.again');
+  again.hidden = false;
+  again.onclick = replay;
+  $('nextMission').textContent = t(padInUse() ? 'mission.nextPad' : 'mission.next');
+  $('nextMission').hidden = goOn === null;
+  $('nextMission').onclick = goOn;
+  terminusScreen = goOn ? { accept: goOn, again: replay } : { accept: replay };
+}
+
+/** A file of the city. @param {string} file */
+async function readData(file) {
+  // revalidated at each load, like game.json: data cached before a deploy may lack what the code expects
+  const answer = await fetch('data/grenoble/' + file, { cache: 'no-cache' });
+  if (!answer.ok) throw new Error(file);
+  return answer.json();
+}
+
+/** Another mission, on the same day and in the same weather unless it asks for its own. @param {import('../common/missions.js').MissionPlan} next */
+async function playMission(next) {
+  const last = {
+    date: gameDate,
+    time: takenAt === null ? ARCADE_MOMENTS[0].time : timeText(takenAt, true),
+    weather: P.weather,
+  };
+  $('nextMission').textContent = t('mission.nextLoading');
+  try {
+    const line = await readData(`lines/${encodeURIComponent(next.start.line)}.json`);
+    const query = missionQuery(next, line, last, S.seasons.keys);
+    const kept = storage();
+    kept?.setItem(MENU_KEY, menuOnMission(kept.getItem(MENU_KEY), next.id));
+    location.href = query ? 'hd2d.html?' + query : 'index.html';
+  } catch (error) {
+    console.error(error);
+    // offline, or a browser that keeps nothing: the button can be pressed again
+    $('nextMission').textContent = t('mission.next');
+    toast(t('mission.nextFailed'), 'bad');
+  }
 }
 
 /** How close the player was when the time ran out. @param {MissionGame} game */
@@ -4016,7 +4057,7 @@ function showMissionReport({ rules, police, id, round, dishes, pursuit, lift }) 
   $('reportStars').className = 'big';
   $('reportRecord').textContent = allowed ? '' : t('game.reportNoRecord');
   const clue = t(`mission.clue_${id}`);
-  const opened = allowed && !kept.previous && MISSIONS[MISSIONS.findIndex((one) => one.id === id) + 1];
+  const opened = allowed && !kept.previous && missionAfter(id);
   const next = opened && t('mission.opens', { title: t(`menu.mission_${opened.id}`) });
   $('missionClue').textContent = next ? `${clue} ${next}` : clue;
   $('missionClue').hidden = false;
@@ -4058,7 +4099,7 @@ function restartMission() {
   terminusScreen = null;
   gameOver = false;
   $('pauseTitle').textContent = t('game.pause');
-  $('nextService').hidden = $('nextGo').hidden = $('report').hidden = true;
+  $('nextService').hidden = $('nextGo').hidden = $('nextMission').hidden = $('report').hidden = true;
   $('resume').hidden = false;
   world.tiles.update(viewers(), Infinity);
   setPause(false);
@@ -6304,8 +6345,10 @@ function usePad(before, pad, dt) {
   for (const action of pressed) {
     // running is read with the left stick, below
     if (action === 'run') continue;
-    const choice = terminusScreen && terminusChoice(action, terminusScreen.accept !== null);
+    const choice =
+      terminusScreen && terminusChoice(action, terminusScreen.accept !== null, Boolean(terminusScreen.again));
     if (choice === 'accept') terminusScreen?.accept?.();
+    else if (choice === 'again') terminusScreen?.again?.();
     else if (choice === 'menu') location.href = 'index.html';
     // the back button leaves for the menu from the pause screen, and does nothing while playing (owner, 2026-12-21)
     else if (action === 'menu' && !paused) continue;

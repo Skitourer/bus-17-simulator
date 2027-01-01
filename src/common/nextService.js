@@ -35,11 +35,13 @@ export function returnRoutes(line, fromRoute, maxGap) {
 /**
  * What a gamepad action does on the terminus screen (#232): the main button (the doors one, A) takes the
  * offered service, or goes back to the menu when none is offered; the back button (menu, B) goes back to
- * the menu; any other action does nothing there.
- * @param {string} action @param {boolean} offered whether a next service is offered
- * @returns {'accept' | 'menu' | null}
+ * the menu; any other action does nothing there. After a mission of the arcade mode, the camera button plays it again
+ * when the main one goes on to the next mission.
+ * @param {string} action @param {boolean} offered whether a next service is offered @param {boolean} [again]
+ * @returns {'accept' | 'again' | 'menu' | null}
  */
-export function terminusChoice(action, offered) {
+export function terminusChoice(action, offered, again = false) {
+  if (action === 'camera' && again) return 'again';
   if (action === 'doors') return offered ? 'accept' : 'menu';
   return action === 'menu' ? 'menu' : null;
 }

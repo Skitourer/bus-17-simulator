@@ -1,7 +1,7 @@
 // @ts-check
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MISSIONS, missionBefore, missionOf } from '../../src/common/missions.js';
+import { MISSIONS, missionAfter, missionBefore, missionOf } from '../../src/common/missions.js';
 import { Mission, arrowTo, timeLeft } from '../../src/hd2d/mission.js';
 import { Circuit } from '../../src/hd2d/circuit.js';
 import { Repair } from '../../src/hd2d/repair.js';
@@ -181,6 +181,7 @@ describe('the missions', () => {
     const [first, second] = MISSIONS;
     const won = { left: 10, stars: 1 };
     expect([missionBefore(first, {}), missionBefore(second, {})]).toEqual([null, first]);
+    expect([missionAfter(first.id), missionAfter(MISSIONS[MISSIONS.length - 1].id)]).toEqual([second, null]);
     expect(missionBefore(second, { [first.id]: won })).toBeNull();
     expect(missionBefore(second, { [second.id]: won })).toBeNull();
   });

@@ -1180,6 +1180,19 @@ body.touch .prompt {
   #careerRank.promoted {
     font-size: 20px;
   }
+  /* after a mission: the next one, the same again or the menu, side by side */
+  #pause:has(#nextMission:not([hidden])) {
+    flex-flow: row wrap;
+    align-content: center;
+  }
+  #pause:has(#nextMission:not([hidden])) > :not(button) {
+    flex-basis: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+  #pause:has(#nextMission:not([hidden])) > button {
+    min-width: 170px;
+  }
 }
 /* ranking of a split-screen game (#51) */
 #ranking {

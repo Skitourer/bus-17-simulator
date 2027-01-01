@@ -5,6 +5,7 @@
  */
 import { departuresOf } from './lines.js';
 import { MISSIONS, missionOf } from './missions.js';
+import { gameQuery } from './seats.js';
 import { activeServices, dayTypeDates, toSec, weekdaysOn } from './service.js';
 import { passingTimes } from './walkStart.js';
 import { dateOfDay } from '../hd2d/season.js';
@@ -112,4 +113,46 @@ export function arcadeService(line, stop, day, time) {
   for (const passing of passingTimes(line, departuresOf(line, routes, day), stop))
     if (!best || Math.abs(passing.at - at) < Math.abs(best.at - at)) best = passing;
   return best && { route: best.route, dep: best.dep };
+}
+
+/**
+ * The address of a mission played right after another one: the date, the moment and the weather of that one go on, but
+ * for those the new mission asks for; null on a day without any service at its start.
+ * @param {import('./missions.js').MissionPlan} mission @param {import('./types.js').LineData} line of its start
+ * @param {{date: string, time: string, weather: string}} last `date` "YYYYMMDD", `time` "HH:MM:SS"
+ * @param {Record<string, {day: number}>} seasonKeys as for `arcadeDate`
+ */
+export function missionQuery(mission, line, last, seasonKeys) {
+  const { stop, line: id } = mission.start;
+  const moment = { ...ARCADE_MOMENTS[0], time: last.time };
+  const { time, season, weather } = arcadeConditions(
+    { mission, place: ARCADE_PLACES[0], moment: /** @type {typeof ARCADE_MOMENTS[number]} */ (moment) },
+    { season: '', weather: last.weather },
+  );
+  const date = season ? arcadeDate(season, '', localDay(last.date), seasonKeys) : last.date;
+  const day = arcadeServiceDay(line.calendar, date);
+  const service = day && arcadeService(line, stop, day, time);
+  if (!service) return null;
+  const shared = { day, date, weather, mode: 'arcade', stop, time, mission: mission.id };
+  return gameQuery(shared, [{ line: id, ...service, bus: 'std' }], () => false);
+}
+
+/**
+ * The choices of the menu as they were kept, with another mission chosen, so that the menu comes back on it.
+ * @param {string | null} kept JSON of the menu @param {string} id of the mission @returns {string}
+ */
+export function menuOnMission(kept, id) {
+  /** @type {unknown} */
+  let data = null;
+  try {
+    data = JSON.parse(kept ?? 'null');
+  } catch {
+    // unreadable choices are those of a first visit
+  }
+  const menu = typeof data === 'object' && data !== null ? /** @type {Record<string, unknown>} */ (data) : {};
+  return JSON.stringify({
+    ...menu,
+    mode: 'arcade',
+    arcade: { .../** @type {object} */ (menu.arcade ?? {}), mission: id },
+  });
 }

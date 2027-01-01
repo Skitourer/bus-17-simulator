@@ -94,6 +94,11 @@ export function missionOf(id) {
   return MISSIONS.find((one) => one.id === id) ?? null;
 }
 
+/** The mission after this one, null after the last. @param {MissionPlan['id']} id */
+export function missionAfter(id) {
+  return MISSIONS[MISSIONS.findIndex((one) => one.id === id) + 1] ?? null;
+}
+
 /** The mission to win before this one opens, null when it is open. @param {MissionPlan} mission @param {import('./missionRecords.js').MissionRecords} records */
 export function missionBefore(mission, records) {
   const before = MISSIONS[MISSIONS.indexOf(mission) - 1];
