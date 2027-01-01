@@ -368,6 +368,17 @@ le bus, puis 5 min de plus) :
   15 secondes et la troisième étoile. Les chocs comptent, mais le bus ne tombe pas en panne ; « Replacer » le remet sur son
   parcours. Il ne se voit que de derrière.
 
+La cinquième étape est la quatrième mission, « Ravioles express » (`arcade.bag`, `arcade.dishes`, 7 min) :
+
+- Un livreur part de Caserne de Bonne avec trois plats à porter à Victor Hugo, Gares et Notre-Dame – Musée, dans l'ordre qu'il
+  veut : 3,1 km au plus court, 4,8 km au plus long. Les chevrons mènent au lieu le plus proche ; la carte montre ceux qui
+  restent, et une colonne de lumière marque chacun sur son trottoir.
+- Il range d'abord les boîtes dans son sac (`src/hd2d/bag.js`) : elles arrivent du comptoir l'une après l'autre et doivent
+  toutes entrer. Une boîte qui tombe du tapis, ou qui n'entre plus, coûte 5 secondes. Il y a toujours une solution.
+- En voiture, une jauge baisse aux freinages secs, aux virages trop rapides et aux chocs (`src/hd2d/dishes.js`). Vide, elle
+  renverse un plat. Les étoiles sont le nombre de plats livrés intacts, une au moins.
+- Chaque personnage a sa tenue : réparateur orange, conducteur vert, livreur rouge.
+
 Étape suivante : les autres missions, chacune avec sa réparation ou sa tâche. Les étoiles de l'arcade sont à part des points de
 carrière.
 

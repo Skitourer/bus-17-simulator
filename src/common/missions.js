@@ -7,32 +7,59 @@
 
 /**
  * @typedef {object} MissionPlan
- * @property {'nap' | 'hiccup' | 'driverless'} id in the address of the game, in the names of its texts and of its time
+ * @property {'nap' | 'hiccup' | 'driverless' | 'ravioles'} id in the address of the game, in the names of its texts and of its time
  * @property {{stop: string, line: string}} start place of the start, as those of `ARCADE_PLACES`
- * @property {{kind: 'bus' | 'tram', line: string, route: number, stop: string}} broken the vehicle that has broken down,
+ * @property {keyof typeof OUTFITS} outfit what the player wears
+ * @property {{kind: 'bus' | 'tram', line: string, route: number, stop: string}} [broken] the vehicle that has broken down,
  * at a stop of its route
  * @property {boolean} [driven] once repaired, the bus is driven by the player to its terminus, stop by stop
+ * @property {{stop: string, line: string}[]} [visits] places to reach on foot, in any order
  */
+
+/** Clothes of the characters, so that each one stands out in the streets. */
+export const OUTFITS = {
+  repairer: { top: '#f07a1c', legs: '#e06a10' },
+  driver: { top: '#1f8a5a', legs: '#1c2733' },
+  courier: { top: '#d8342c', legs: '#2b2f3a' },
+};
 
 /** @type {readonly MissionPlan[]} */
 export const MISSIONS = Object.freeze([
   {
     id: 'nap',
+    outfit: 'repairer',
     start: { stop: 'Gares', line: 'C1' },
     broken: { kind: 'bus', line: '17', route: 0, stop: 'Notre-Dame – Musée' },
   },
   {
     id: 'hiccup',
+    outfit: 'repairer',
     start: { stop: 'Victor Hugo', line: 'C1' },
     broken: { kind: 'tram', line: 'B', route: 0, stop: 'Ile Verte' },
   },
   {
     id: 'driverless',
+    outfit: 'driver',
     start: { stop: 'Verdun – Préfecture', line: '17' },
     broken: { kind: 'bus', line: '17', route: 0, stop: 'Notre-Dame – Musée' },
     driven: true,
   },
+  {
+    id: 'ravioles',
+    outfit: 'courier',
+    start: { stop: 'Caserne de Bonne', line: '16' },
+    visits: [
+      { stop: 'Victor Hugo', line: 'C1' },
+      { stop: 'Gares', line: 'C1' },
+      { stop: 'Notre-Dame – Musée', line: '17' },
+    ],
+  },
 ]);
+
+/** What the texts of a mission tell of its places. @param {MissionPlan} mission */
+export function missionPlaces({ start, broken }) {
+  return { start: start.stop, line: broken?.line ?? '', stop: broken?.stop ?? '' };
+}
 
 /** The mission of an address or of the menu, null for a free roam. @param {string | null | undefined} id */
 export function missionOf(id) {

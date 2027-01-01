@@ -112,7 +112,9 @@
     "mission_driverless": "Mission 3 : le bus sans chauffeur",
     "missionNote_nap": "Le bus {line} est en panne à l'arrêt {stop}. Pars de l'arrêt {start}, trouve une voiture et répare-le avant la fin du chrono. Trop de chocs, et la voiture ne roule plus !",
     "missionNote_hiccup": "Le tram {line} est en panne à l'arrêt {stop}. Pars de l'arrêt {start}, trouve une voiture, cherche le boîtier qui fait des étincelles et refais son circuit avant la fin du chrono.",
-    "missionNote_driverless": "Un bus {line} attend sans chauffeur à l'arrêt {stop}. Pars de l'arrêt {start}, trouve une voiture, remplis les réservoirs d'air du bus, puis conduis-le jusqu'au terminus sans oublier un arrêt."
+    "missionNote_driverless": "Un bus {line} attend sans chauffeur à l'arrêt {stop}. Pars de l'arrêt {start}, trouve une voiture, remplis les réservoirs d'air du bus, puis conduis-le jusqu'au terminus sans oublier un arrêt.",
+    "mission_ravioles": "Mission 4 : ravioles express",
+    "missionNote_ravioles": "Trois plats de ravioles à livrer, dans l'ordre que tu veux. Pars de l'arrêt {start}, range les boîtes dans le sac, trouve une voiture et conduis en douceur : un freinage sec ou un choc renverse les plats."
   },
   "career": {
     "who": "Qui conduit ?",
@@ -464,7 +466,8 @@
     "act_cables": "Brancher",
     "act_circuit": "Tourner",
     "act_tanks": "Vanne",
-    "openDoors": "Portes"
+    "openDoors": "Portes",
+    "act_bag": "Poser"
   },
   "ride": {
     "board": "Monter ({keyDoors})",
@@ -491,7 +494,9 @@
     "act_tanks": "Ouvrir / fermer ({keyDoors})",
     "act_tanksPad": "Ouvrir / fermer ({padDoors})",
     "openDoors": "Ouvrir les portes ({keyDoors})",
-    "openDoorsPad": "Ouvrir les portes ({padDoors})"
+    "openDoorsPad": "Ouvrir les portes ({padDoors})",
+    "act_bag": "Poser ({keyDoors})",
+    "act_bagPad": "Poser ({padDoors})"
   },
   "mission": {
     "place": "{stop} · {distance}",
@@ -507,7 +512,6 @@
     "findBox": "Côté quai, cherche le boîtier qui fait des étincelles",
     "wrongBox": "Ce boîtier marche bien : {seconds} secondes perdues",
     "freeCar": "Voiture libre à {distance} m {arrow}",
-    "late": "Trop tard : les passagers sont partis à pied",
     "lateDetail_bus": "Le bus était encore à {distance}.",
     "lateDetail_tram": "Le tram était encore à {distance}.",
     "lateBox": "Tu n'as pas trouvé le boîtier en panne.",
@@ -568,7 +572,34 @@
     "roundMissed": "Et mon arrêt ? {stop} oublié : {seconds} secondes perdues",
     "roundNotHere": "Arrête-toi à l'arrêt pour ouvrir les portes",
     "resultMissed": "Arrêts oubliés",
-    "clue_driverless": "Indice trouvé : une passagère a vu filer une boule de poils vers les quais…"
+    "clue_driverless": "Indice trouvé : une passagère a vu filer une boule de poils vers les quais…",
+    "down_ravioles": "Ravioles à livrer : {count}",
+    "call_ravioles": "Trois plats de ravioles à livrer, et le livreur habituel a glissé sur une noisette ! Range les boîtes dans le sac, puis porte-les dans l'ordre que tu veux. Tout en douceur : ça se renverse.",
+    "goal_bag": "Range les boîtes dans le sac",
+    "board_bag": "Fais entrer toutes les boîtes",
+    "help_bag": "Les boîtes arrivent du comptoir, l'une après l'autre. Chacune doit trouver sa place avant de tomber du tapis. Si une boîte n'entre plus, il faut vider le sac : {seconds} secondes perdues.",
+    "keys_bag_keys": "Déplace la boîte avec les flèches, ou clique où la mettre.",
+    "keys_bag_pad": "Déplace la boîte avec le stick gauche.",
+    "keys_bag_touch": "Touche une case pour y amener la boîte, puis touche la boîte pour la poser.",
+    "mistake_bag": "Une boîte par terre : {seconds} secondes perdues",
+    "nothing_bag": "La boîte n'entre pas ici",
+    "bagReady": "Le sac est prêt. En route !",
+    "near_visit": "{stop} à {distance} m {arrow}",
+    "getOut_visit": "C'est ici : arrête-toi et sors",
+    "dishes": "Plats intacts : {whole}",
+    "spilled": "Un plat renversé ! Conduis en douceur",
+    "servedWhole": "{stop} : plat livré, tout chaud !",
+    "servedSpilled": "{stop} : plat livré… en bouillie",
+    "won_ravioles": "Tout est livré !",
+    "late_visit": "{stop} était encore à {distance}.",
+    "late_bag": "Le sac n'était pas prêt.",
+    "resultDishes": "Plats intacts",
+    "resultOf": "{count} sur {of}",
+    "clue_ravioles": "Indice trouvé : un client voulait des ravioles aux noisettes, et on les a mangées avant lui…",
+    "over_nap": "Trop tard : les passagers sont partis à pied",
+    "over_hiccup": "Trop tard : les passagers sont partis à pied",
+    "over_driverless": "Trop tard : les passagers sont partis à pied",
+    "over_ravioles": "Trop tard : les ravioles sont froides"
   },
   "departures": {
     "title": "Prochains passages",

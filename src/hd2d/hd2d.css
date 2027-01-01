@@ -415,7 +415,7 @@ body {
 .mission [hidden] {
   display: none;
 }
-.mission :is(.goal, .time, .car, .hint) {
+.mission :is(.goal, .time, .car, .gauge, .hint) {
   background: var(--panel);
   border: 2px solid var(--line);
   border-radius: 12px;
@@ -472,9 +472,35 @@ body {
 .mission .hint[data-kind='fine'] {
   background: rgba(150, 34, 28, 0.94);
 }
-.mission .car {
+.mission .side {
   grid-column: 3;
   justify-self: end;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.mission .gauge > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.mission .gauge .level {
+  width: 140px;
+  height: 12px;
+  margin-top: 5px;
+  border-radius: 3px;
+  background: #3a444d;
+  overflow: hidden;
+}
+.mission .gauge i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.mission .gauge[data-state='worn'] i {
+  background: #f0a030;
+}
+.mission .gauge[data-state='last'] i {
+  background: #e5453a;
 }
 .mission .pips {
   display: flex;
@@ -1704,6 +1730,10 @@ body.compact .mission {
   inset: 8px 8px auto;
   grid-template-columns: auto auto 1fr;
   gap: 8px;
+}
+body.compact .mission .side {
+  flex-direction: column;
+  align-items: flex-end;
 }
 body.compact .mission .middle {
   display: contents;

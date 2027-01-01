@@ -353,6 +353,17 @@ The fourth step is the third mission, "Le bus sans chauffeur" (`arcade.tanks`, `
   stop. A stop forgotten costs 15 seconds and the third star. The bumps count, but the bus never breaks down; "Replace" puts
   it back on its route. It is only seen from behind.
 
+The fifth step is the fourth mission, "Ravioles express" (`arcade.bag`, `arcade.dishes`, 7 min):
+
+- A courier starts at Caserne de Bonne with three dishes for Victor Hugo, Gares and Notre-Dame – Musée, in the order they
+  like: 3.1 km at the shortest, 4.8 km at the longest. The chevrons lead to the nearest place; the map shows those left, and
+  a column of light marks each one on its sidewalk.
+- The boxes are packed in the bag first (`src/hd2d/bag.js`): they come from the counter one after the other and must all
+  fit. A box that falls off the belt, or that fits no more, costs 5 seconds. There is always an answer.
+- At the wheel, a gauge goes down with hard braking, bends taken too fast and bumps (`src/hd2d/dishes.js`). Empty, it spills
+  a dish. The stars are the number of dishes delivered whole, one at least.
+- Each character has its clothes: an orange repairer, a green driver, a red courier.
+
 Next step: the other missions, each with a repair or a task of its own. The stars of the arcade are apart from the career points.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)

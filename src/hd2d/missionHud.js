@@ -30,12 +30,11 @@ export function roadDistance(metres) {
 export class MissionHud {
   /**
    * @param {Record<string, HTMLElement>} hud elements of the player's view by name
-   * @param {{line: string, colour: string, text: string}} line of the mission, for its badge
-   * @param {number} bumps those a sound car takes
-   * @param {{call: string, act: () => void, pick: (column: number, row: number) => void}} answers what Nadia says, what
+   * @param {{line: string, colour: string, text: string}} line the badge of the mission: its line, or a picture
+   * @param {{bumps: number, call: string, act: () => void, pick: (column: number, row: number) => void}} answers bumps a sound car takes, what Nadia says, what
    * the button of a panel does, and a piece of a board clicked
    */
-  constructor(hud, line, bumps, { call, act, pick }) {
+  constructor(hud, line, { bumps, call, act, pick }) {
     this.hud = hud;
     hud.mission.hidden = false;
     showLineNumber(hud.missionBadge, line.line);
@@ -134,6 +133,16 @@ export class MissionHud {
     const share = health / pips.length;
     this.hud.missionPips.dataset.state = share > 0.6 ? 'good' : share > 0.2 ? 'worn' : 'last';
     this.hud.missionPips.setAttribute('aria-label', t('mission.carHealth', { health, of: pips.length }));
+  }
+
+  /** A gauge under the car, for what the mission asks to keep an eye on; null for none. @param {{name: string, share: number} | null} gauge `share` from 0 to 1 */
+  showGauge(gauge) {
+    const { missionGauge, missionGaugeName, missionGaugeLevel } = this.hud;
+    missionGauge.hidden = gauge === null;
+    if (!gauge) return;
+    missionGaugeName.textContent = gauge.name;
+    missionGaugeLevel.style.width = `${gauge.share * 100}%`;
+    missionGauge.dataset.state = gauge.share > 0.6 ? 'good' : gauge.share > 0.3 ? 'worn' : 'last';
   }
 
   /** @param {string} text '' for none @param {'' | 'police' | 'fine'} [kind] a word of the police stands out */

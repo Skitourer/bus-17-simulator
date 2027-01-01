@@ -1,14 +1,9 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import { AirTanks } from '../../src/hd2d/airTanks.js';
-import { SETTINGS as S } from './fixtures.js';
+import { SETTINGS as S, seeded } from './fixtures.js';
 
 const P = S.arcade.tanks;
-/** Numbers that look random, the same at each run. @param {number} seed */
-function seeded(seed) {
-  let n = seed;
-  return () => (n = (n * 48271) % 2147483647) / 2147483647;
-}
 /** Every valve turned. @param {AirTanks} board */
 function turnAll(board) {
   board.tanks.forEach((_, k) => {
