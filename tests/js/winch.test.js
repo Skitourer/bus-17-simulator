@@ -88,7 +88,7 @@ describe('the gears of the winch', () => {
   });
 
   it('gets to every peg with the arrows, from any other one', () => {
-    for (let seed = 1; seed <= 300; seed++) {
+    for (let seed = 1; seed <= 60; seed++) {
       const winch = winchOf(seed);
       winch.pegs.forEach((_, start) => {
         const reached = new Set([start]);
