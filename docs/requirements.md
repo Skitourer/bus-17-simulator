@@ -375,6 +375,17 @@ The sixth step is the fifth mission, "Le doudou du tram A" (`arcade.chase`, `arc
 - The handles swing before the tram brakes: whoever moves then falls and loses 12 seconds, as for asking the wrong person,
   which also costs the third star.
 
+The seventh step is the sixth mission, "Le chauffard aux noisettes" (`arcade.van`, `arcade.tail`, `arcade.roadblocks`):
+
+- A police officer starts at Hôtel de Police, at the wheel of a police car, behind a van that speeds and overtakes
+  (`src/hd2d/van.js`) for 2.4 km, as far as the quays. There is no clock: the distance to the van takes its place.
+- The player stays between 20 and 60 m (`src/hd2d/tail.js`). Ten seconds in a row too near or too far lose the van, and a
+  countdown says so. The traffic is halved, and a van too far ahead slows down. The stars are the share of the time spent
+  at the right distance.
+- The siren works near the end only; before that it makes the van flee and costs a star. It opens the roadblocks: a plan of
+  the district where three barriers shut the van in before it reaches an exit (`src/hd2d/roadblocks.js`). The van takes the
+  shortest way at each step, and there is always an answer. An escape costs a star and brings another district.
+
 Next step: the other missions, each with a repair or a task of its own. The stars of the arcade are apart from the career points.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)

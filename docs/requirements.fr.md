@@ -390,6 +390,18 @@ La sixième étape est la cinquième mission, « Le doudou du tram A » (`arcade
 - Les poignées se balancent avant un freinage : qui bouge à ce moment tombe et perd 12 secondes, comme pour une mauvaise
   personne, qui coûte aussi la troisième étoile.
 
+La septième étape est la sixième mission, « Le chauffard aux noisettes » (`arcade.van`, `arcade.tail`, `arcade.roadblocks`) :
+
+- Une personne de la police part de l'Hôtel de Police, au volant d'une voiture de police, derrière une camionnette qui roule
+  trop vite et double (`src/hd2d/van.js`) pendant 2,4 km, jusqu'aux quais. Il n'y a pas de chrono : la distance à la
+  camionnette le remplace.
+- Le joueur reste entre 20 et 60 m (`src/hd2d/tail.js`). Dix secondes de suite trop près ou trop loin font perdre la
+  camionnette, et un décompte prévient. La circulation est réduite de moitié, et la camionnette ralentit si elle est trop
+  loin. Les étoiles sont la part du temps passée à la bonne distance.
+- La sirène ne sert que près de la fin ; avant, elle fait fuir la camionnette et coûte une étoile. Elle ouvre les barrages :
+  un plan du quartier où trois barrières enferment la camionnette avant une sortie (`src/hd2d/roadblocks.js`). Elle prend le
+  chemin le plus court à chaque pas, et il y a toujours une solution. Une fuite coûte une étoile et amène un autre quartier.
+
 Étape suivante : les autres missions, chacune avec sa réparation ou sa tâche. Les étoiles de l'arcade sont à part des points de
 carrière.
 

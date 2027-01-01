@@ -1890,7 +1890,7 @@ body.compact .offroute {
   border-color: #fff;
   font-size: 15px;
 }
-/* the player stands still meanwhile */
-body.missionHeld #touch :is([data-zone='stick'], [data-zone='look'], [data-action='camera']) {
+/* the player stands still meanwhile, and a pedal or the wheel over the board would take its taps */
+body.missionHeld #touch :is([data-zone], [data-action='camera'], [data-action='horn']) {
   display: none;
 }

@@ -178,6 +178,8 @@ export class TouchControls {
     };
     element.addEventListener('pointerup', lift);
     element.addEventListener('pointercancel', lift);
+    // a control hidden under the finger (a board opens) never hears it go up
+    element.addEventListener('lostpointercapture', lift);
   }
 
   /**

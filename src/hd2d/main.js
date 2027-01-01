@@ -83,13 +83,16 @@ import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { PeoplePool, peopleSheet, personCell, walkerSheet } from './people.js';
 import { MISSIONS, OUTFITS, missionOf, missionPlaces } from '../common/missions.js';
 import { keepMissionRecord, readMissionRecords, saveMissionRecords } from '../common/missionRecords.js';
-import { Mission, arrowTo, isBoard, timeLeft } from './mission.js';
+import { Mission, arrowTo, isBoard, resultText, timeLeft } from './mission.js';
 import { Repair } from './repair.js';
 import { Circuit, CursorKeys } from './circuit.js';
 import { AirTanks } from './airTanks.js';
 import { Bag } from './bag.js';
 import { Beacons3d } from './beacons3d.js';
 import { Carriage } from './carriage.js';
+import { Roadblocks } from './roadblocks.js';
+import { Tail } from './tail.js';
+import { Van } from './van.js';
 import { arrivals, lateness, serviceAgo, stopToMeet } from './chase.js';
 import { Dishes } from './dishes.js';
 import { BusRound, wayAlong } from './busRound.js';
@@ -686,6 +689,7 @@ let parkedAround;
  * @property {boolean} broken it broke down after too many of them
  * @property {typeof S.bus} body its size and its axles
  * @property {boolean} bus it is the bus of a mission, not a car
+ * @property {boolean} [police] it is a police car
  */
 /** the car the pedestrian drives, null on foot */
 let carDriven = /** @type {PlayerCar | null} */ (null);
@@ -704,6 +708,7 @@ let insideCar = false;
  * @property {BrokenDown | null} vehicle the one that has broken down @property {string} stop where it stands
  * @property {Visit[]} visits the places to reach on foot, in any order @property {Beacons3d | null} beacons their light
  * @property {Dishes | null} dishes those to deliver @property {Chase | null} chase the tram to catch
+ * @property {Pursuit | null} pursuit the van to follow
  * @property {Goal} target the place to reach now
  * @property {Round | null} round the end of its service, once the player drives it
  * @property {FaultyBox | null} search the boxes along a tram, null for a bus @property {Boxes3d | null} boxes their drawing
@@ -717,7 +722,7 @@ let insideCar = false;
  * @typedef {{kind: 'bus' | 'tram', line: string, x: number, y: number, z: number, h: number,
  *   size: {carLength: number, carWidth: number}}} BrokenDown
  */
-/** A place to reach: the vehicle, or a stop it must call at. @typedef {Omit<BrokenDown, 'kind'> & {kind: BrokenDown['kind'] | 'stop' | 'visit' | 'platform', name: string, along?: number}} Goal */
+/** A place to reach: the vehicle, or a stop it must call at. @typedef {Omit<BrokenDown, 'kind'> & {kind: BrokenDown['kind'] | 'stop' | 'visit' | 'platform' | 'van', name: string, along?: number}} Goal */
 /** One of the places to reach on foot, and the way there from everywhere. @typedef {{goal: Goal, finder: RouteFinder, done: boolean}} Visit */
 /**
  * The tram to catch: its direction, its departure (s since midnight, null before it is chosen), the platforms where it
@@ -725,6 +730,12 @@ let insideCar = false;
  * gets to the platform (s), and how late it is (s).
  * @typedef {{dir: number, from: number, end: number, dep: number | null, at: number, wait: number, late: number,
  *   platforms: {goal: Goal, finder: RouteFinder, stop: number}[]}} Chase
+ */
+/**
+ * The van to follow: its way from the start, itself and its height (m) once it drives, how the player follows it, the
+ * time the siren still sounds (s), the times it was used too early, whether the van is stopped, and how it was lost.
+ * @typedef {{way: import('./routeFinder.js').WayAhead, van: Van | null, z: number, tail: Tail, siren: number, faults: number,
+ *   caught: boolean, lost: 'near' | 'far' | 'gone'}} Pursuit
  */
 /**
  * The bus driven to its terminus: its route, its place along it (m), the stops left, and where it starts (m).
@@ -742,6 +753,8 @@ const evicted = new EvictedDrivers(S.arcade.evicted, S.pedestrians.speed, S.pede
 /** the bubbles over them, only in the arcade mode @type {ReturnType<typeof grumblePool> | null} */
 let grumbles = null;
 const CAR_BODY = /** @type {typeof S.bus} */ ({ ...S.bus, ...carBody(S.traffic) });
+/** the outline of a car for `outlineDistance` */
+const CAR_OUTLINE = { carLength: S.traffic.carLength, carWidth: S.traffic.carWidth };
 /** called with the game canvas right after the next frame is drawn, for a report screenshot (#193) @type {((canvas: HTMLCanvasElement) => void) | null} */
 let shotRequest = null;
 /** road lanes and lane sizes where a debug minimap click puts the bus (#180) */
@@ -2063,6 +2076,9 @@ function trafficObstacles() {
     const { bodyWidth, bodyLength } = carDriven.body;
     discs(bodyWidth, at.x, at.y, h, bodyLength, Math.max(0, v), true, carDriven.z);
   }
+  const van = vanDrawn();
+  if (van && missionGame?.pursuit?.van)
+    discs(carWidth, van.x, van.y, van.h, carLength, missionGame.pursuit.van.v, false, van.z);
   for (const car of movedCars.cars) discs(carWidth, car.x, car.y, car.h, carLength, 0, false, car.z);
   const stranded = brokenBus();
   if (stranded) {
@@ -2558,6 +2574,7 @@ function heldByPolice() {
 function carAction() {
   if (carDriven && heldByPolice()) return null;
   if (carDriven?.bus) return doorsReady() ? 'openDoors' : null;
+  if (carDriven && missionGame?.pursuit) return 'siren';
   if (carDriven) return canLeaveCar(carDriven) ? 'leaveCar' : null;
   return carInReach() ? 'takeCar' : null;
 }
@@ -2573,6 +2590,11 @@ function useCar() {
   if (carDriven && heldByPolice()) return true;
   if (carDriven?.bus) {
     openBusDoors();
+    return true;
+  }
+  // nobody gets out in the middle of a pursuit
+  if (carDriven && missionGame?.pursuit) {
+    soundSiren(missionGame, missionGame.pursuit);
     return true;
   }
   if (carDriven) {
@@ -2603,7 +2625,7 @@ function takeCar(found) {
   takeWheel(drive, z, { body: CAR_BODY, colour: carColour(found), bumps, bus: false });
 }
 
-/** The pedestrian is at the wheel of a car or of the bus. @param {Drive} drive where it stands @param {number} z @param {Pick<PlayerCar, 'body' | 'colour' | 'bumps' | 'bus'>} look */
+/** The pedestrian is at the wheel of a car or of the bus. @param {Drive} drive where it stands @param {number} z @param {Pick<PlayerCar, 'body' | 'colour' | 'bumps' | 'bus' | 'police'>} look */
 function takeWheel(drive, z, look) {
   carDriven = { drive, z, backing: false, yaw: drive.h, viewZ: z, idle: 0, broken: false, ...look };
   carryWalker(carDriven);
@@ -2682,6 +2704,7 @@ function carWalls(car) {
     tramAt(x, y) ||
     traffic.hit(x, y, car.z) ||
     (!car.bus && brokenBusAt(x, y, car.z)) ||
+    vanAt(x, y, car.z) ||
     Math.abs(hf.surface(x, y, car.z) - car.z) > S.arcade.maxStep;
   return obstacles({ hit: wall }, hf, () => car.z, ghost);
 }
@@ -2694,7 +2717,8 @@ function stepCar(dt) {
     ? released
     : combineInput(combineInput(player.keys, player.padInput), touch?.input() ?? null);
   // a car that broke down rolls to a stop, whatever its driver does
-  const fined = heldByPolice() || Boolean(car.bus && missionGame?.round?.rules.open);
+  const fined =
+    heldByPolice() || Boolean(missionGame?.rules.holding || (car.bus && missionGame?.round?.rules.open));
   const slow = Math.abs(car.drive.v) * 3.6 < S.arcade.exitSpeed;
   // the brake pedal would drive a car that stands backwards: `hold` below keeps it still
   const asked = fined
@@ -2883,15 +2907,29 @@ function carHud(car) {
 /** The cars the player drives or left, drawn like those of the traffic. */
 function playerCars() {
   const { carLength: length, carWidth: width } = S.traffic;
+  /** @type {import('./traffic3d.js').DrawnVehicle[]} */
   const cars = movedCars.cars.map((car, k) => ({
     ...{ x: car.x, y: car.y, z: car.z, h: car.h, length, width, variant: car.colour, id: -2 - k },
     parked: true,
   }));
+  const van = vanDrawn();
+  if (van) cars.push(van);
   // the bus is drawn with the buses
   if (!carDriven || carDriven.bus) return cars;
-  const { drive, z, colour } = carDriven;
+  const { drive, z, colour, police } = carDriven;
   const { x, y } = drive.center;
-  const driven = { x, y, z, h: drive.h, length, width, variant: colour, id: -1, braking: drive.braking };
+  const driven = {
+    x,
+    y,
+    z,
+    h: drive.h,
+    length,
+    width,
+    variant: colour,
+    id: -1,
+    braking: drive.braking,
+    police,
+  };
   return [{ ...driven, parked: false }, ...cars];
 }
 
@@ -2907,8 +2945,9 @@ async function prepareMission(plan, network, get) {
   const visits = await Promise.all((plan.visits ?? []).map((visit) => findVisit(visit, network, get)));
   const round = plan.driven && broken ? roundFrom(broken.track, broken.at, broken.vehicle) : null;
   const chase = plan.chase ? findChase(plan.chase, network) : null;
-  const first = broken ?? chase?.platforms[0] ?? visits[0];
-  const lights = visits.length || (chase ? 2 : 0);
+  const tailed = plan.tail ? await findTail(plan.start, plan.tail, network, get) : null;
+  const first = broken ?? chase?.platforms[0] ?? tailed ?? visits[0];
+  const lights = visits.length || (chase ? 2 : tailed ? 1 : 0);
   const { ahead, step } = S.arcade.route;
   const one = /** @type {Player} */ (walker);
   one.frame.classList.add('onMission');
@@ -2926,6 +2965,7 @@ async function prepareMission(plan, network, get) {
     beacons: lights ? new Beacons3d(scene, S.arcade.beacon, lights) : null,
     dishes: id === 'ravioles' ? new Dishes(S.arcade.dishes, visits.length) : null,
     chase,
+    pursuit: tailed?.pursuit ?? null,
     search: places && new FaultyBox(places, S.arcade.boxes, Math.random),
     boxes: places && new Boxes3d(scene, places, S.arcade.boxes),
     cursor: new CursorKeys(S.arcade.circuit),
@@ -2936,6 +2976,7 @@ async function prepareMission(plan, network, get) {
       call: t(`mission.call_${id}`, missionPlaces(plan)),
       act: actInMission,
       pick: pickPiece,
+      range: { from: S.arcade.tail.nearest, to: S.arcade.tail.farthest },
     }),
     wait: 0,
     left: 0,
@@ -2966,7 +3007,8 @@ async function findBroken(broken, network, get) {
 }
 
 /** The badge of a mission without a vehicle to mend: the tram to catch, or what is carried. @param {import('../common/missions.js').MissionPlan} plan */
-function missionBadge({ chase }) {
+function missionBadge({ chase, tail }) {
+  if (tail) return { line: '🌰', colour: '#8a5a2b', text: '#ffffff' };
   const look = chase && lineLooks.get(chase.line);
   if (!chase || !look) return { line: '🥟', colour: '#d8342c', text: '#ffffff' };
   return { line: chase.line, colour: look.color, text: look.text };
@@ -3150,6 +3192,147 @@ function chaseHint(chase, { line, x, y }) {
   return chase.wait ? t('mission.chaseWait', { line, wait: timeLeft(chase.wait) }) : t('mission.chaseBoard');
 }
 
+// ---- the van to follow
+/**
+ * The way of the van through the streets, and the place where it ends.
+ * @param {{stop: string, line: string}} start @param {{stop: string, line: string}} end @param {RoadNetwork} network
+ * @param {(file: string) => Promise<any>} get reads a data file
+ * @returns {Promise<{goal: Goal, finder: RouteFinder, pursuit: Pursuit}>}
+ */
+async function findTail(start, end, network, get) {
+  const [from, to] = await Promise.all(
+    [start, end].map(async ({ stop, line: id }) => {
+      /** @type {import('../common/types.js').LineData} */
+      const line = await get(`lines/${encodeURIComponent(id)}.json`);
+      const track = new Track(line.routes[0], line.step);
+      return track.pos(track.stops[findStop(track.stops, stop)].s);
+    }),
+  );
+  const sizes = { ...pickSizes, bodyWidth: S.traffic.carWidth };
+  const finder = new RouteFinder(network, to, { ...S.arcade.route, ahead: Infinity }, sizes);
+  const { traffic: share } = S.arcade.tail;
+  // a jam between the two cars would lose the van, whatever the player does
+  traffic.p = { ...traffic.p, density: traffic.p.density * share, vehicles: traffic.p.vehicles * share };
+  const at = finder.join(from.x, from.y, null);
+  if (!at) throw new Error(`no street from ${start.stop} to ${end.stop}`);
+  const tail = new Tail(S.arcade.tail);
+  /** @type {Goal} */
+  const goal = { ...{ kind: 'van', line: '', name: t('mission.roadblocks') }, ...from, size: CAR_OUTLINE };
+  const way = finder.wayAhead(at);
+  return {
+    goal,
+    finder: findWay(network, to, end.stop).finder,
+    pursuit: { way, van: null, z: 0, tail, siren: 0, faults: 0, caught: false, lost: 'far' },
+  };
+}
+
+/** The player at the wheel of a police car on the way of the van, which drives off before it. @param {Pursuit} pursuit */
+function launchPursuit(pursuit) {
+  const { way } = pursuit;
+  const { start, spotStep } = S.arcade.tail;
+  const van = new Van(S.arcade.van, way, 0, Math.random);
+  const drive = new Drive(carParams, CAR_BODY);
+  const look = { body: CAR_BODY, colour: 0, bumps: 0, bus: false, police: true };
+  let z = 0;
+  // the first place on the way where nothing stands
+  for (let s = spotStep; s < start; s += spotStep) {
+    van.s = s;
+    const { x, y, h } = van.place;
+    for (const car of traffic.vehicles) if (Math.hypot(car.x - x, car.y - y) < start) car.gone = true;
+    traffic.despawnGone();
+    drive.placeCentre(x, y, h);
+    z = hf.surface(x, y, hf.h(x, y));
+    if (
+      !drive.blocked(
+        carWalls({ drive, z, backing: false, yaw: h, viewZ: z, idle: 0, broken: false, ...look }),
+      )
+    )
+      break;
+  }
+  takeWheel(drive, z, look);
+  van.s += start;
+  Object.assign(pursuit, { van, z, tail: new Tail(S.arcade.tail), siren: 0, faults: 0, caught: false });
+}
+
+/** One step of the pursuit: the van drives on, and may be lost. @param {MissionGame} game @param {Pursuit} pursuit @param {number} dt */
+function stepPursuit({ rules, target }, pursuit, dt) {
+  if (!pursuit.van) launchPursuit(pursuit);
+  const { van, tail } = pursuit;
+  if (!van) return;
+  const before = van.place;
+  van.update(dt, tail.distance, inTheWayOfVan(before, pursuit.z));
+  const { x, y, h } = van.place;
+  pursuit.z = hf.surface(x, y, pursuit.z);
+  pursuit.siren = Math.max(0, pursuit.siren - dt);
+  Object.assign(target, { x, y, h, z: pursuit.z });
+  const me = player.drive.center;
+  const lost = tail.update(dt, Math.hypot(me.x - x, me.y - y));
+  if (!lost && van.left > 0) return;
+  pursuit.lost = !lost || tail.range === 'right' ? 'gone' : tail.range;
+  rules.fail();
+}
+
+/** What the van must overtake or wait for. @param {{x: number, y: number}} van @param {number} z */
+function inTheWayOfVan(van, z) {
+  const near = (/** @type {{x: number, y: number}} */ one) =>
+    Math.hypot(one.x - van.x, one.y - van.y) < TRAM_SHAPE.tram.length + S.arcade.van.lookahead;
+  const { carLength } = S.traffic;
+  return [
+    ...traffic.vehicles.filter((v) => near(v) && traffic.sameLevel(v, z)),
+    ...[...fleet.running.values()].map((v) => ({ ...v, length: S.bus.bodyLength })).filter(near),
+    ...[...trams.running.values()].map((v) => ({ ...v, length: TRAM_SHAPE.tram.length })).filter(near),
+    ...movedCars.cars.map((car) => ({ ...car, v: 0, length: carLength })).filter(near),
+  ];
+}
+
+/** The van as it is drawn with the cars, null before it drives. @returns {import('./traffic3d.js').DrawnVehicle | null} */
+function vanDrawn() {
+  const pursuit = missionGame?.pursuit;
+  if (!pursuit?.van) return null;
+  const { carLength: length, carWidth: width } = S.traffic;
+  const { van, z } = pursuit;
+  return {
+    ...van.place,
+    z,
+    length,
+    width,
+    variant: 0,
+    id: -3 - S.arcade.keptCars,
+    braking: van.braking,
+    van: true,
+  };
+}
+
+/** Whether the van covers (x, y) at the height z. @param {number} x @param {number} y @param {number} z */
+function vanAt(x, y, z) {
+  const van = vanDrawn();
+  if (!van || Math.abs((van.z ?? z) - z) > S.roadside.levelGap) return false;
+  return outlineDistance(van, CAR_OUTLINE, x, y) <= 0;
+}
+
+/** The siren: it stops the van near the end of its way, and makes it flee before. @param {MissionGame} game @param {Pursuit} pursuit */
+function soundSiren({ rules }, pursuit) {
+  const { van, tail } = pursuit;
+  const { sirenReach, sirenTime } = S.arcade.tail;
+  if (!van || !rules.running || pursuit.siren > 0) return;
+  pursuit.siren = sirenTime;
+  sound().siren(sirenTime);
+  if (van.left <= sirenReach && tail.range !== 'far') {
+    pursuit.caught = true;
+    return;
+  }
+  pursuit.faults++;
+  van.scare();
+  toast(t('mission.sirenEarly'), 'bad');
+}
+
+/** What the player who follows the van should do now. @param {Pursuit} pursuit */
+function pursuitHint({ van, tail }) {
+  const seconds = Math.ceil(tail.countdown ?? 0);
+  if (tail.countdown !== null) return t(`mission.tail_${tail.range}`, { seconds });
+  return van && van.left <= S.arcade.tail.sirenReach && tail.range !== 'far' ? t('mission.sirenNow') : '';
+}
+
 /** The bus out of order of the mission, null without one, or once it is driven: a tram is one of the fleet. */
 function brokenBus() {
   return missionGame?.vehicle?.kind === 'bus' && !carDriven?.bus ? missionGame.vehicle : null;
@@ -3168,7 +3351,8 @@ function missionBus() {
 /** The place to reach on the minimap. */
 function missionMarks() {
   if (!missionGame) return [];
-  const { visits, target, chase } = missionGame;
+  const { visits, target, chase, pursuit } = missionGame;
+  if (pursuit) return pursuit.van ? [target] : [];
   const tram = chase && chasedTram(chase);
   // no light in the eyes of the player once on board
   if (chase && aboard()) return [];
@@ -3227,6 +3411,7 @@ function stepMission(dt) {
   const { step, mistakes, job } = rules;
   if (rules.running && game.chase?.dep === null) launchChase(rules, game.chase);
   if (game.chase) followChase(rules, game.chase);
+  if (rules.running && game.pursuit) stepPursuit(game, game.pursuit, dt);
   if (rules.update(dt, placeReached(game, dt))) return endMission(game);
   // the round may have run out of time by a stop forgotten
   if (rules.state === 'late') return endMission(game);
@@ -3240,7 +3425,8 @@ function stepMission(dt) {
     game.hud.moveJob(rules.job, clock.t);
     return;
   }
-  if (rules.running) {
+  // the police does not fine itself
+  if (rules.running && !game.pursuit) {
     stepPolice(game.police, dt);
     if (game.dishes) carryDishes(game.dishes, dt);
   }
@@ -3252,8 +3438,9 @@ function stepMission(dt) {
 
 /** Whether the player is at the place to reach: at the box of a tram, at a stop of the bus it drives, on foot elsewhere. @param {MissionGame} game @param {number} dt */
 function placeReached(game, dt) {
-  const { search, target, rules, chase } = game;
+  const { search, target, rules, chase, pursuit } = game;
   if (!rules.running) return false;
+  if (pursuit) return pursuit.caught;
   if (carDriven?.bus && game.round) return callAtStop(game, game.round, carDriven, dt);
   if (search) return search.found;
   if (chase) return aboardChased(chase);
@@ -3290,6 +3477,14 @@ function chooseVisit(game) {
 
 /** The way to the place on the ground, the distance left, and the police around. @param {MissionGame} game */
 function showWay(game) {
+  if (game.pursuit) {
+    const { van, way } = game.pursuit;
+    game.left = van ? Math.max(0, van.left - S.arcade.tail.sirenReach) : 0;
+    if (!van) return game.strip.hide();
+    const { x, y } = player.drive.center;
+    const trail = van.trail(way, x, y, S.arcade.route.ahead);
+    return game.strip.show(trail, player.busZ, (px, py, zRef) => hf.surface(px, py, zRef));
+  }
   if (game.visits.length) chooseVisit(game);
   if (game.chase) choosePlatform(game, game.chase);
   const { target, finder, strip, round } = game;
@@ -3315,7 +3510,9 @@ function showWay(game) {
 
 /** The place is done: the mission is won, or the next one is shown. @param {MissionGame} game */
 function placeDone(game) {
-  const { rules, round, visits } = game;
+  const { rules, round, visits, pursuit } = game;
+  const { job } = rules;
+  if (pursuit && job?.kind === 'roadblocks') rules.grade = pursuit.tail.stars(pursuit.faults + job.escapes);
   game.atWork = false;
   game.wait = 0;
   document.body.classList.toggle('missionHeld', rules.holding);
@@ -3442,9 +3639,23 @@ function stepPolice(police, dt) {
 }
 
 /** The panel of the mission, refreshed with the rest of the HUD. @param {MissionGame} game */
-function showMission({ id, rules, police, hud, left, atWork, target, round, visits, dishes, chase }) {
+function showMission({
+  id,
+  rules,
+  police,
+  hud,
+  left,
+  atWork,
+  target,
+  round,
+  visits,
+  dishes,
+  chase,
+  pursuit,
+}) {
   departuresBoard?.hide();
-  hud.showTime(rules.left, rules.hurried);
+  if (pursuit) hud.showDistance(pursuit.tail.distance, pursuit.tail.range !== 'right');
+  else hud.showTime(rules.left, rules.hurried);
   const { line } = target;
   hud.showTitle(
     carDriven?.bus && round
@@ -3458,7 +3669,9 @@ function showMission({ id, rules, police, hud, left, atWork, target, round, visi
   hud.showGauge(
     dishes && carDriven
       ? { name: t('mission.dishes', { whole: dishes.whole }), share: dishes.whole ? dishes.calm : 0 }
-      : null,
+      : pursuit?.van
+        ? { name: t('mission.tailGauge'), share: pursuit.tail.ease }
+        : null,
   );
   hud.showCar(carDriven && !carDriven.bus ? rules.health(carDriven) : null);
   if (rules.running && carDriven && police.held > 0)
@@ -3478,8 +3691,9 @@ function chaseTitle({ wait }, line) {
 /** What the player should do now, '' when the way on the ground says it all. */
 function missionHint() {
   const M = S.arcade.mission;
-  const { target, search, round, chase } = /** @type {MissionGame} */ (missionGame);
+  const { target, search, round, chase, pursuit } = /** @type {MissionGame} */ (missionGame);
   if (carDriven?.bus) return round ? roundHint(round, target) : '';
+  if (pursuit) return pursuitHint(pursuit);
   const waiting = chase && chaseHint(chase, target);
   if (waiting) return waiting;
   const { x, y } = player.drive.center;
@@ -3516,8 +3730,8 @@ function walkerViewHeading() {
 
 /** A mission about to start: its time, and a job for each place to reach. @param {MissionGame['id']} id @param {Round | null} round */
 function newMission(id, round) {
-  const { nap, hiccup, driverless, ravioles, doudou } = S.arcade.times;
-  const time = { nap, hiccup, driverless, ravioles, doudou }[id];
+  const { nap, hiccup, driverless, ravioles, doudou, chauffard } = S.arcade.times;
+  const time = { nap, hiccup, driverless, ravioles, doudou, chauffard }[id];
   return new Mission({ ...S.arcade.mission, time }, missionJobs(id, round));
 }
 
@@ -3525,6 +3739,7 @@ function newMission(id, round) {
 function missionJobs(id, round) {
   if (id === 'nap') return [new Repair(S.arcade.repair, Math.random)];
   if (id === 'hiccup') return [new Circuit(S.arcade.circuit, Math.random)];
+  if (id === 'chauffard') return [new Roadblocks(S.arcade.roadblocks, Math.random)];
   if (id === 'doudou') return [new Carriage(S.arcade.carriage, Math.random)];
   if (id === 'ravioles')
     return [new Bag(S.arcade.bag, Math.random), ...(missionPlan?.visits ?? []).map(() => null)];
@@ -3640,7 +3855,9 @@ function endMission(game) {
 }
 
 /** How close the player was when the time ran out. @param {MissionGame} game */
-function lateDetail({ rules: { job }, target, atWork, left, search }) {
+function lateDetail({ rules: { job }, target, atWork, left, search, pursuit }) {
+  if (pursuit)
+    return t(`mission.lost_${pursuit.lost}`, { from: S.arcade.tail.nearest, to: S.arcade.tail.farthest });
   if (atWork && job)
     return t(
       `mission.late_${job.kind}`,
@@ -3656,15 +3873,16 @@ function lateDetail({ rules: { job }, target, atWork, left, search }) {
 }
 
 /** The stars of a mission won, what they come from, and the record, kept in the browser. @param {MissionGame} game */
-function showMissionReport({ rules, police, id, round, dishes }) {
-  const kept = keepMissionRecord(readMissionRecords(storage()), id, { left: rules.left, stars: rules.stars });
+function showMissionReport({ rules, police, id, round, dishes, pursuit }) {
+  const left = pursuit ? pursuit.tail.share : rules.left;
+  const kept = keepMissionRecord(readMissionRecords(storage()), id, { left, stars: rules.stars });
   const allowed = recordAllowed({ debug: debugUsed, autopilot: false, jumped: player.jumped });
   if (allowed) saveMissionRecords(storage(), kept.records);
-  const time = timeLeft(rules.left);
-  const before = kept.previous && timeLeft(kept.previous.left);
+  const time = resultText(left, pursuit !== null);
+  const before = kept.previous && resultText(kept.previous.left, pursuit !== null);
   /** @type {[string, string][]} */
   const rows = [
-    [t('mission.resultTime'), time],
+    [t(pursuit ? 'mission.resultShare' : 'mission.resultTime'), time],
     [t('mission.resultBumps'), String(rules.bumps)],
     dishes
       ? [
@@ -3673,7 +3891,9 @@ function showMissionReport({ rules, police, id, round, dishes }) {
         ]
       : id === 'doudou'
         ? [t('mission.resultChild'), t(`mission.child_${rules.stars}`)]
-        : [t('mission.resultPassengers'), t(`mission.passengers_${rules.stars}`)],
+        : pursuit
+          ? [t('mission.resultVan'), t(`mission.van_${rules.stars}`)]
+          : [t('mission.resultPassengers'), t(`mission.passengers_${rules.stars}`)],
   ];
   if (police.fines) rows.splice(2, 0, [t('mission.resultFines'), String(police.fines)]);
   if (rules.broken) rows.splice(2, 0, [t('mission.resultCars'), String(rules.broken)]);
@@ -3724,6 +3944,7 @@ function restartMission() {
   for (const visit of game.visits) visit.done = false;
   if (game.dishes) game.dishes = new Dishes(S.arcade.dishes, game.visits.length);
   if (game.chase) game.chase.dep = null;
+  if (game.pursuit) game.pursuit.van = null;
   if (game.round) game.round = startRound(game.round);
   if (game.search) game.search = new FaultyBox(game.search.places, S.arcade.boxes, Math.random);
   game.police = new Police(S.arcade.police);
@@ -5013,7 +5234,8 @@ function renderView(dt, rect) {
     (bus) => greetingFlash(busKey(bus)),
   );
   drawWalkers(cx, cy);
-  trafficLook.flashing = !heldByPolice() ? -1 : (clock.t * S.arcade.police.flashRate) % 1 < 0.5 ? 0 : 1;
+  const flashes = heldByPolice() || missionGame?.pursuit?.caught || (missionGame?.pursuit?.siren ?? 0) > 0;
+  trafficLook.flashing = !flashes ? -1 : (clock.t * S.arcade.police.flashRate) % 1 < 0.5 ? 0 : 1;
   trafficLook.draw(
     arcade ? [...traffic.vehicles, ...playerCars()] : traffic.vehicles,
     cx,
@@ -6027,7 +6249,7 @@ function showHelp(pad) {
   const help = $('keys');
   // a tram cannot leave its rails: no key to put it back on the route, nor a route guidance to show; it
   // has no turn signals either (owner, 2026-12-21)
-  const wheel = carDriven?.bus ? 'missionBus' : 'car';
+  const wheel = carDriven?.bus ? 'missionBus' : missionGame?.pursuit ? 'missionPolice' : 'car';
   const kind = atWheel() ? wheel : arcade ? 'arcade' : walker ? 'walk' : player.isTram ? 'tram' : '';
   const solo = kind ? `game.${kind}${pad ? 'PadKeys' : 'Keys'}` : pad ? 'game.padKeys' : 'game.keys';
   help.dataset.i18nHtml = players.length > 1 ? 'game.seatKeys' : solo;
