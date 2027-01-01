@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.15.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.14.0...v0.15.0) (2027-01-01)
+
+
+### Features
+
+* animated cyclists, on the yellow rental bikes of Grenoble or their own ([#455](https://github.com/Skitourer/bus-17-simulator/issues/455)) ([5944eb8](https://github.com/Skitourer/bus-17-simulator/commit/5944eb8f5462e4c3855f38de2fd7f8d98a3c8f5c))
+* arcade mode, first mission, reach the broken-down bus 17 in time ([#456](https://github.com/Skitourer/bus-17-simulator/issues/456)) ([78ec6ea](https://github.com/Skitourer/bus-17-simulator/commit/78ec6ea515fff9a43b871ddde55dbf2e151c033b))
+* arcade mode, radio call, repair and stars for the first mission ([8b7f937](https://github.com/Skitourer/bus-17-simulator/commit/8b7f937b09b9ae6e6905d545ccb15904f14a8a6a))
+* arcade mode, repair the bus 17 and win stars in the first mission ([#457](https://github.com/Skitourer/bus-17-simulator/issues/457)) ([8b7f937](https://github.com/Skitourer/bus-17-simulator/commit/8b7f937b09b9ae6e6905d545ccb15904f14a8a6a))
+* arcade mode, run, take any car even moving, and see it from inside ([#453](https://github.com/Skitourer/bus-17-simulator/issues/453)) ([015f7ba](https://github.com/Skitourer/bus-17-simulator/commit/015f7ba8aa6ea3e502df6d62217c146b1649087f))
+* simpler arcade menu, a place and a moment instead of a bus service ([#451](https://github.com/Skitourer/bus-17-simulator/issues/451)) ([3bf3549](https://github.com/Skitourer/bus-17-simulator/commit/3bf3549a087ac4e78f26c8060409422b98084d0e))
+* the police watches the red lights in the arcade mission ([#458](https://github.com/Skitourer/bus-17-simulator/issues/458)) ([f786100](https://github.com/Skitourer/bus-17-simulator/commit/f7861002b233f6687b50e91e22096f62dc180ab3))
+
+
+### Bug Fixes
+
+* a car taken while moving starts at a standstill in the arcade mode ([#454](https://github.com/Skitourer/bus-17-simulator/issues/454)) ([cb8f8aa](https://github.com/Skitourer/bus-17-simulator/commit/cb8f8aae596487761505b18189391b1bb9f28f4e))
+
+
+### Documentation
+
+* **news:** what is new in 0.15.0 ([#459](https://github.com/Skitourer/bus-17-simulator/issues/459)) ([b36f95f](https://github.com/Skitourer/bus-17-simulator/commit/b36f95fef3408c41ef3baf4c3af68dcc42af9d59))
+
 ## [0.14.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.13.0...v0.14.0) (2026-12-31)
 
 
