@@ -28,6 +28,8 @@ export default defineConfig({
         'src/hd2d/mission.js',
         'src/hd2d/repair.js',
         'src/hd2d/circuit.js',
+        'src/hd2d/airTanks.js',
+        'src/hd2d/busRound.js',
         'src/hd2d/faultyBox.js',
         'src/hd2d/police.js',
         'src/hd2d/routeFinder.js',

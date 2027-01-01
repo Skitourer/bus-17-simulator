@@ -341,6 +341,18 @@ The third step is the second mission, "Le tram B a le hoquet" (`arcade.boxes`, `
 - The arrow keys or the left stick choose a piece and the action key turns it; a click or a tap does both.
 - The menu shows the missions with their stars. A mission opens when the one before is won, even with one star.
 
+The fourth step is the third mission, "Le bus sans chauffeur" (`arcade.tanks`, `arcade.round`, 4 min to reach the bus, then
+5 min more):
+
+- A bus 17 waits without a driver at Notre-Dame – Musée. The player starts at Verdun – Préfecture and reaches it by car.
+- It fills the three air tanks first (`src/hd2d/airTanks.js`): the compressor fills a tank, which fills another one, which
+  fills the last one; the plan changes at each game. Each valve is shut when its needle is in the green, from the end of the
+  chain. Too much pressure, and a safety valve blows: 5 seconds lost.
+- It then takes the wheel of the bus, without loading the page again, and serves the last four stops
+  (`src/hd2d/busRound.js`): Hôtel de Police, Saint-Roch, Mutualité and the terminus. The action key opens the doors at the
+  stop. A stop forgotten costs 15 seconds and the third star. The bumps count, but the bus never breaks down; "Replace" puts
+  it back on its route. It is only seen from behind.
+
 Next step: the other missions, each with a repair or a task of its own. The stars of the arcade are apart from the career points.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)

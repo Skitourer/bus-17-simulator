@@ -50,6 +50,9 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
   bouton sur tous les appareils. Les résultats sont gardés à part des records des lignes et de la carrière.
 - Un tram en panne est un service de la flotte de trams qui reste là pour de bon (`Fleet.strand`) : les signaux de canton,
   les collisions, la carte et le dessin le traitent comme les autres. Un bus en panne reste à part, contre le trottoir.
+- Le bus que le joueur conduit dans une mission est le même état que la voiture, avec les mesures et la conduite du bus : rien à
+  recharger. Il n'a ni pupitre, ni vue de l'intérieur, qui restent au mode conducteur.
+- Une mission est une suite de lieux à rejoindre, avec un travail à certains d'entre eux.
 - Chaque mission a une réparation qui montre ce que l'on répare. Elles partagent un petit contrat (le temps passe, une
   action, fini, coût d'une erreur) : les règles d'une mission ignorent de laquelle il s'agit.
 - Les voitures de police sont des voitures de la circulation avec une marque, changées hors de vue : elles respectent les

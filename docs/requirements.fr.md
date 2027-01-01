@@ -356,6 +356,18 @@ La troisième étape est la deuxième mission, « Le tram B a le hoquet » (`arc
 - Les flèches ou le stick gauche choisissent un morceau et la touche d'action le tourne ; un clic ou un appui fait les deux.
 - Le menu montre les missions avec leurs étoiles. Une mission s'ouvre quand la précédente est réussie, même avec une étoile.
 
+La quatrième étape est la troisième mission, « Le bus sans chauffeur » (`arcade.tanks`, `arcade.round`, 4 min pour rejoindre
+le bus, puis 5 min de plus) :
+
+- Un bus 17 attend sans chauffeur à Notre-Dame – Musée. Le joueur part de Verdun – Préfecture et le rejoint en voiture.
+- Il remplit d'abord les trois réservoirs d'air (`src/hd2d/airTanks.js`) : le compresseur remplit un réservoir, qui en remplit
+  un autre, qui remplit le dernier ; le plan change à chaque partie. Il ferme chaque vanne quand l'aiguille est dans le vert, en
+  commençant par le bout de la chaîne. Trop de pression, et une soupape saute : 5 secondes perdues.
+- Il prend ensuite le volant du bus, sans recharger la page, et dessert les quatre derniers arrêts (`src/hd2d/busRound.js`) :
+  Hôtel de Police, Saint-Roch, Mutualité et le terminus. La touche d'action ouvre les portes à l'arrêt. Un arrêt oublié coûte
+  15 secondes et la troisième étoile. Les chocs comptent, mais le bus ne tombe pas en panne ; « Replacer » le remet sur son
+  parcours. Il ne se voit que de derrière.
+
 Étape suivante : les autres missions, chacune avec sa réparation ou sa tâche. Les étoiles de l'arcade sont à part des points de
 carrière.
 

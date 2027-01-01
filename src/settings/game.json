@@ -13913,6 +13913,20 @@
         "min": 30,
         "max": 1800,
         "doc": "Arcade mode, second mission (the tram B): time to reach the broken-down tram, find its faulty box and mend its circuit. 1.87 km of streets, 152 s at the speed limits without traffic nor lights, after about 30 s on foot; the circuit takes 30 to 45 s. A driver who stops at every light and stays behind the bikes needs about 260 s in all."
+      },
+      "driverless": {
+        "value": 240,
+        "unit": "s",
+        "min": 30,
+        "max": 1800,
+        "doc": "Arcade mode, third mission (the bus without a driver): time to reach the bus and fill its air tanks. 1.5 km of streets."
+      },
+      "driverlessRound": {
+        "value": 300,
+        "unit": "s",
+        "min": 30,
+        "max": 1800,
+        "doc": "Arcade mode, third mission: time added once the bus is ready, to serve its last four stops, 1.5 km."
       }
     },
     "repair": {
@@ -14268,6 +14282,166 @@
         "min": 0.1,
         "max": 8,
         "doc": "Arcade mode: width of a puff of smoke when it is gone."
+      }
+    },
+    "tanks": {
+      "count": {
+        "value": 3,
+        "unit": "count",
+        "min": 2,
+        "max": 3,
+        "doc": "Arcade mode, air tanks of the bus: tanks to fill."
+      },
+      "most": {
+        "value": 10,
+        "unit": "bar",
+        "min": 2,
+        "max": 20,
+        "doc": "Arcade mode, air tanks: pressure at which a safety valve blows."
+      },
+      "warning": {
+        "value": 1,
+        "unit": "bar",
+        "min": 0,
+        "max": 5,
+        "doc": "Arcade mode, air tanks: height of the red zone drawn under that pressure."
+      },
+      "green": {
+        "value": 1.3,
+        "unit": "bar",
+        "min": 0.2,
+        "max": 4,
+        "doc": "Arcade mode, air tanks: height of the green zone of a tank."
+      },
+      "lowest": {
+        "value": 4,
+        "unit": "bar",
+        "min": 1,
+        "max": 8,
+        "doc": "Arcade mode, air tanks: middle of the green zone of the tank farthest from the compressor, on average."
+      },
+      "apart": {
+        "value": 1.8,
+        "unit": "bar",
+        "min": 0.2,
+        "max": 4,
+        "doc": "Arcade mode, air tanks: how much higher the green zone of the tank before it in the chain is."
+      },
+      "spread": {
+        "value": 0.4,
+        "unit": "bar",
+        "min": 0,
+        "max": 2,
+        "doc": "Arcade mode, air tanks: range of the random shift of a green zone."
+      },
+      "fill": {
+        "value": 1.6,
+        "unit": "bar/s",
+        "min": 0.1,
+        "max": 10,
+        "doc": "Arcade mode, air tanks: pressure the compressor adds each second to the first tank. The three tanks take about 12 s."
+      },
+      "flow": {
+        "value": 0.9,
+        "unit": "1/s",
+        "min": 0.1,
+        "max": 5,
+        "doc": "Arcade mode, air tanks: flow between two tanks, for each bar between them."
+      },
+      "leak": {
+        "value": 0.03,
+        "unit": "bar/s",
+        "min": 0,
+        "max": 1,
+        "doc": "Arcade mode, air tanks: pressure each tank loses every second; one filled a little too much comes back to the green zone."
+      },
+      "step": {
+        "value": 0.02,
+        "unit": "s",
+        "min": 0.001,
+        "max": 0.1,
+        "doc": "Arcade mode, air tanks: longest step of the computation of the flows."
+      },
+      "missPenalty": {
+        "value": 5,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, air tanks: time lost when a safety valve blows; the tank then loses half its air."
+      }
+    },
+    "round": {
+      "passengers": {
+        "value": 24,
+        "unit": "count",
+        "min": 1,
+        "max": 150,
+        "doc": "Arcade mode, bus driven by the player: passengers on board at first."
+      },
+      "stopReach": {
+        "value": 7,
+        "unit": "m",
+        "min": 1,
+        "max": 30,
+        "doc": "Arcade mode, bus driven by the player: the doors open with the front door this close to the stop, along the road."
+      },
+      "asideReach": {
+        "value": 7,
+        "unit": "m",
+        "min": 1,
+        "max": 30,
+        "doc": "Arcade mode, bus driven by the player: the same, across the road."
+      },
+      "standSpeed": {
+        "value": 2,
+        "unit": "km/h",
+        "min": 0.1,
+        "max": 10,
+        "doc": "Arcade mode, bus driven by the player: the doors open below this speed."
+      },
+      "doorTime": {
+        "value": 4,
+        "unit": "s",
+        "min": 0.5,
+        "max": 30,
+        "doc": "Arcade mode, bus driven by the player: time the doors stay open at a stop."
+      },
+      "missReach": {
+        "value": 25,
+        "unit": "m",
+        "min": 5,
+        "max": 200,
+        "doc": "Arcade mode, bus driven by the player: a stop left this far behind is forgotten."
+      },
+      "missPenalty": {
+        "value": 15,
+        "unit": "s",
+        "min": 0,
+        "max": 120,
+        "doc": "Arcade mode, bus driven by the player: time lost for a stop forgotten."
+      },
+      "hintReach": {
+        "value": 60,
+        "unit": "m",
+        "min": 10,
+        "max": 300,
+        "doc": "Arcade mode, bus driven by the player: the next stop is announced from this distance."
+      }
+    },
+    "busCamera": {
+      "distance": {
+        "value": 17,
+        "unit": "m",
+        "min": 5,
+        "max": 60,
+        "doc": "Arcade mode, bus driven by the player: distance from the camera to the bus."
+      },
+      "height": {
+        "value": 2.6,
+        "unit": "m",
+        "min": 0,
+        "max": 10,
+        "doc": "Arcade mode, bus driven by the player: the camera looks at this height above the road, in the middle of the bus."
       }
     }
   }

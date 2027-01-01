@@ -20,16 +20,16 @@ describe('Repair', () => {
 
   it('plugs a cable in the green only, each one faster than the last', () => {
     const repair = new Repair(P, middle);
-    expect(repair.plug()).toBe(false);
+    expect(repair.act()).toBe('miss');
     repair.update(1);
-    expect(repair.plug()).toBe(true);
+    expect(repair.act()).toBe('done');
     expect([repair.plugged, repair.cursor, repair.done]).toEqual([1, 0, false]);
     repair.update(0.5);
     expect(repair.cursor).toBeCloseTo(0.5);
-    expect(repair.plug()).toBe(true);
+    expect(repair.act()).toBe('done');
     expect(repair.done).toBe(true);
     // nothing left to plug in
     repair.update(0.5);
-    expect([repair.plug(), repair.plugged, repair.cursor]).toEqual([false, 2, 0]);
+    expect([repair.act(), repair.plugged, repair.cursor]).toEqual(['miss', 2, 0]);
   });
 });

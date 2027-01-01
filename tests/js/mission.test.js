@@ -22,7 +22,7 @@ const REPAIR = {
 };
 /** A mission whose call is heard. @param {Partial<typeof P>} [changes] */
 function started(changes) {
-  const mission = new Mission({ ...P, ...changes }, new Repair(REPAIR, () => 0.5));
+  const mission = new Mission({ ...P, ...changes }, [new Repair(REPAIR, () => 0.5)]);
   mission.answer();
   return mission;
 }
@@ -30,13 +30,13 @@ function started(changes) {
 function repairAll(mission) {
   for (let k = 0; k < REPAIR.cables; k++) {
     mission.update(1, true);
-    expect(mission.plug()).toBe(true);
+    expect(mission.act()).toBe('done');
   }
 }
 
 describe('Mission', () => {
   it('starts the time once the call is heard', () => {
-    const mission = new Mission(P, new Repair(REPAIR, () => 0.5));
+    const mission = new Mission(P, [new Repair(REPAIR, () => 0.5)]);
     expect([mission.update(10, false), mission.left, mission.holding]).toEqual([false, 100, true]);
     mission.answer();
     mission.update(10, false);
@@ -58,9 +58,9 @@ describe('Mission', () => {
   it('is won once every cable is plugged in, and keeps the time left', () => {
     const mission = started();
     mission.update(60, false);
-    expect(mission.plug()).toBe(false);
+    expect(mission.act()).toBe('nothing');
     repairAll(mission);
-    expect([mission.state, mission.left, mission.holding]).toEqual(['repaired', 38, false]);
+    expect([mission.state, mission.left, mission.holding]).toEqual(['won', 38, false]);
     expect([mission.update(50, true), mission.left]).toEqual([false, 38]);
   });
 
@@ -68,9 +68,9 @@ describe('Mission', () => {
     const mission = started();
     mission.update(94.5, false);
     mission.update(0.1, true);
-    expect([mission.plug(), mission.state]).toEqual([false, 'repairing']);
+    expect([mission.act(), mission.state]).toEqual(['miss', 'working']);
     expect(mission.left).toBeCloseTo(0.4);
-    expect([mission.plug(), mission.state, mission.left]).toEqual([false, 'late', 0]);
+    expect([mission.act(), mission.state, mission.left]).toEqual(['miss', 'late', 0]);
   });
 
   it('gives a star for the repair, one for the time, one for more time without bumps', () => {
@@ -106,6 +106,31 @@ describe('Mission', () => {
     const car = { bumps: P.bumps - 1 };
     expect(mission.bump(car)).toBe(false);
     expect(car.bumps).toBe(P.bumps - 1);
+  });
+});
+
+describe('a mission with several places', () => {
+  it('goes on to the next place, and is won at the last one', () => {
+    const mission = new Mission(P, [new Repair({ ...REPAIR, cables: 1 }, () => 0.5), null, null]);
+    mission.answer();
+    mission.update(1, true);
+    expect([mission.act(), mission.state, mission.step]).toEqual(['done', 'running', 1]);
+    mission.update(1, false);
+    mission.update(1, true);
+    expect([mission.state, mission.step, mission.holding]).toEqual(['running', 2, false]);
+    mission.update(1, true);
+    expect([mission.state, mission.stars]).toEqual(['won', 3]);
+  });
+
+  it('keeps its third star for a clean job', () => {
+    const mission = new Mission(P, [null]);
+    mission.answer();
+    mission.knock();
+    mission.spoiled = true;
+    mission.update(1, true);
+    expect([mission.bumps, mission.stars]).toEqual([1, 2]);
+    mission.knock();
+    expect(mission.bumps).toBe(1);
   });
 });
 
@@ -154,7 +179,7 @@ describe('a mission with a circuit to mend', () => {
   /** @param {number} stuck share of pieces already in place */
   const withCircuit = (stuck) => {
     const p = { ...S.arcade.circuit, stuck, firstWait: 3, pieceTime: 1, missPenalty: 5 };
-    const mission = new Mission(P, new Circuit(p, () => 0.5));
+    const mission = new Mission(P, [new Circuit(p, () => 0.5)]);
     mission.answer();
     mission.update(1, true);
     return mission;
@@ -163,18 +188,17 @@ describe('a mission with a circuit to mend', () => {
   it('is won when the current gets to the motor', () => {
     const mission = withCircuit(1);
     for (let k = 0; k < 100 && mission.holding; k++) expect(mission.update(0.1, true)).toBe(false);
-    expect([mission.state, mission.stars]).toEqual(['repaired', 3]);
+    expect([mission.state, mission.stars]).toEqual(['won', 3]);
   });
 
   it('loses time at each fuse blown, and none for a piece that turns', () => {
     const mission = withCircuit(0);
-    expect([mission.plug(), mission.left]).toEqual([true, 99]);
-    const { repair } = mission;
-    while ('blown' in repair && !repair.blown) mission.update(1, true);
+    expect([mission.act(), mission.left]).toEqual(['done', 99]);
+    while (!mission.mistakes) mission.update(1, true);
     const seconds = Math.round(100 - 5 - mission.left);
     expect(seconds).toBeGreaterThan(1);
     expect(mission.left).toBe(100 - 5 - seconds);
-    expect(mission.state).toBe('repairing');
+    expect(mission.state).toBe('working');
   });
 });
 
