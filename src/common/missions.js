@@ -7,10 +7,11 @@
 
 /**
  * @typedef {object} MissionPlan
- * @property {'nap' | 'hiccup'} id in the address of the game, in the names of its texts and of its time
+ * @property {'nap' | 'hiccup' | 'driverless'} id in the address of the game, in the names of its texts and of its time
  * @property {{stop: string, line: string}} start place of the start, as those of `ARCADE_PLACES`
  * @property {{kind: 'bus' | 'tram', line: string, route: number, stop: string}} broken the vehicle that has broken down,
  * at a stop of its route
+ * @property {boolean} [driven] once repaired, the bus is driven by the player to its terminus, stop by stop
  */
 
 /** @type {readonly MissionPlan[]} */
@@ -24,6 +25,12 @@ export const MISSIONS = Object.freeze([
     id: 'hiccup',
     start: { stop: 'Victor Hugo', line: 'C1' },
     broken: { kind: 'tram', line: 'B', route: 0, stop: 'Ile Verte' },
+  },
+  {
+    id: 'driverless',
+    start: { stop: 'Verdun – Préfecture', line: '17' },
+    broken: { kind: 'bus', line: '17', route: 0, stop: 'Notre-Dame – Musée' },
+    driven: true,
   },
 ]);
 

@@ -54,6 +54,8 @@ function pieceBetween(from, to) {
 export class Circuit {
   /** @param {CircuitSettings} p @param {() => number} random from 0 up to 1 */
   constructor(p, random) {
+    /** @type {'circuit'} */
+    this.kind = 'circuit';
     this.p = p;
     this.random = random;
     /** rows where the current comes in and where it must go out */
@@ -146,13 +148,18 @@ export class Circuit {
     };
   }
 
-  /** The button: the piece chosen makes a quarter turn. False, at no cost, when it is stuck or live. */
-  turn() {
+  /** Choose the next piece over. @param {number} columns @param {number} rows */
+  move(columns, rows) {
+    this.choose(this.cursor.column + columns, this.cursor.row + rows);
+  }
+
+  /** The button: the piece chosen makes a quarter turn. Nothing, at no cost, when it is stuck or live. @returns {import('./mission.js').Act} */
+  act() {
     const { column, row } = this.cursor;
     const piece = this.pieces[column][row];
-    if (this.done || piece.stuck || this.live(column, row)) return false;
+    if (this.done || piece.stuck || this.live(column, row)) return 'nothing';
     piece.turns = (piece.turns + 1) % 4;
-    return true;
+    return 'done';
   }
 
   /** The current runs on; true when it has just blown a fuse. @param {number} dt s */

@@ -3,8 +3,8 @@
 import { showLineNumber } from '../common/lines.js';
 import { t } from '../i18n/i18n.js';
 import { drawPortrait } from '../ui/portrait.js';
-import { CircuitView } from './circuitView.js';
-import { timeLeft } from './mission.js';
+import { BoardView } from './boardView.js';
+import { isBoard, timeLeft } from './mission.js';
 
 /** Nadia, of the control room, who calls the player. @type {import('../common/look.js').Look} */
 const NADIA = {
@@ -30,23 +30,21 @@ export function roadDistance(metres) {
 export class MissionHud {
   /**
    * @param {Record<string, HTMLElement>} hud elements of the player's view by name
-   * @param {{kind: 'bus' | 'tram', line: string, colour: string, text: string, stop: string}} goal the vehicle broken down, and where
+   * @param {{line: string, colour: string, text: string}} line of the mission, for its badge
    * @param {number} bumps those a sound car takes
-   * @param {{call: string, act: () => void, turn: (column: number, row: number) => void}} answers what Nadia says, what
-   * the button of a panel does, and a piece of the circuit clicked
+   * @param {{call: string, act: () => void, pick: (column: number, row: number) => void}} answers what Nadia says, what
+   * the button of a panel does, and a piece of a board clicked
    */
-  constructor(hud, goal, bumps, { call, act, turn }) {
+  constructor(hud, line, bumps, { call, act, pick }) {
     this.hud = hud;
-    this.goal = goal;
     hud.mission.hidden = false;
-    showLineNumber(hud.missionBadge, goal.line);
-    hud.missionBadge.style.background = goal.colour;
-    hud.missionBadge.style.color = goal.text;
-    hud.missionTitle.textContent = t(`mission.down_${goal.kind}`, { line: goal.line });
+    showLineNumber(hud.missionBadge, line.line);
+    hud.missionBadge.style.background = line.colour;
+    hud.missionBadge.style.color = line.text;
     hud.missionPips.replaceChildren(...Array.from({ length: bumps }, () => document.createElement('span')));
     drawPortrait(/** @type {HTMLCanvasElement} */ (hud.missionCaller), NADIA, 0);
     hud.missionMessage.textContent = call;
-    this.board = new CircuitView(/** @type {HTMLCanvasElement} */ (hud.missionBoard), turn);
+    this.board = new BoardView(/** @type {HTMLCanvasElement} */ (hud.missionBoard), pick);
     for (const button of [hud.missionAnswer, hud.missionPlug, hud.missionTurn]) {
       // never focused: the action key, often the space bar, would press it a second time
       button.tabIndex = -1;
@@ -57,25 +55,35 @@ export class MissionHud {
   }
 
   /**
-   * The panel over the bottom of the view: the call, the repair or none.
+   * The panel over the bottom of the view: the call, the job or none.
    * @param {import('./mission.js').Mission} rules @param {boolean} pad whether the player holds a gamepad
    */
-  showPanel({ state, repair }, pad) {
-    const { missionCall, missionAnswer, missionRepair, missionPlug, missionCableBars } = this.hud;
+  showPanel({ state, job }, pad) {
+    const { missionCall, missionAnswer, missionRepair, missionCircuit } = this.hud;
+    const board = isBoard(job);
     missionCall.hidden = state !== 'called';
-    const circuit = 'turn' in repair;
-    missionRepair.hidden = state !== 'repairing' || circuit;
-    this.hud.missionCircuit.hidden = state !== 'repairing' || !circuit;
+    missionRepair.hidden = state !== 'working' || board;
+    missionCircuit.hidden = state !== 'working' || !board;
     if (state === 'called') missionAnswer.textContent = t(`ride.answer${pad ? 'Pad' : ''}`);
-    if (state !== 'repairing') return;
-    if (circuit) {
-      this.hud.missionCircuitHelp.textContent = t('mission.circuitHelp', { seconds: repair.p.missPenalty });
-      const device = pad ? 'pad' : document.body.classList.contains('touch') ? 'touch' : 'keys';
-      this.hud.missionCircuitKeys.textContent = t(`mission.circuitKeys_${device}`);
-      this.hud.missionTurn.textContent = t(`ride.turn${pad ? 'Pad' : ''}`);
-      return;
-    }
-    missionPlug.textContent = t(`ride.plug${pad ? 'Pad' : ''}`);
+    if (state !== 'working' || !job) return;
+    if (isBoard(job)) this.showBoard(job, pad);
+    else this.showCables(job, pad);
+  }
+
+  /** The words beside a board. @param {import('./mission.js').Board} board @param {boolean} pad */
+  showBoard({ kind, p }, pad) {
+    const { hud } = this;
+    const device = pad ? 'pad' : document.body.classList.contains('touch') ? 'touch' : 'keys';
+    hud.missionBoardTitle.textContent = t(`mission.board_${kind}`);
+    hud.missionCircuitHelp.textContent = t(`mission.help_${kind}`, { seconds: p.missPenalty });
+    hud.missionCircuitKeys.textContent = t(`mission.keys_${kind}_${device}`);
+    hud.missionTurn.textContent = t(`ride.act_${kind}${pad ? 'Pad' : ''}`);
+  }
+
+  /** @param {import('./repair.js').Repair} repair @param {boolean} pad */
+  showCables(repair, pad) {
+    const { missionPlug, missionCableBars } = this.hud;
+    missionPlug.textContent = t(`ride.act_cables${pad ? 'Pad' : ''}`);
     const { cables, missPenalty, amber } = repair.p;
     this.hud.missionCables.textContent = t('mission.cables', { done: repair.plugged, of: cables });
     this.hud.missionHelp.textContent = t('mission.repairHelp', { seconds: missPenalty });
@@ -90,21 +98,25 @@ export class MissionHud {
       this.hud.missionBar.style.setProperty(`--${name}`, `${at * 100}%`);
   }
 
-  /** What moves at every frame of the repair: the cursor of the cables, or the current. @param {import('./mission.js').Repairs} repair @param {number} now s */
-  moveRepair(repair, now) {
-    if ('turn' in repair) this.board.draw(repair, now);
-    else this.hud.missionCursor.style.left = `${repair.cursor * 100}%`;
+  /** What moves at every frame of the work: the cursor of the cables, or a board. @param {import('./mission.js').Job} job @param {number} now s */
+  moveJob(job, now) {
+    if (isBoard(job)) this.board.draw(job, now);
+    else this.hud.missionCursor.style.left = `${job.cursor * 100}%`;
   }
 
-  /** @param {string} distance as read by the player, '' while unknown */
-  showDistance(distance) {
-    const { stop } = this.goal;
+  /** @param {string} title */
+  showTitle(title) {
+    this.hud.missionTitle.textContent = title;
+  }
+
+  /** The place to reach. @param {string} stop @param {string} distance as read by the player, '' while unknown */
+  showPlace(stop, distance) {
     this.hud.missionPlace.textContent = distance ? t('mission.place', { stop, distance }) : stop;
   }
 
-  /** What to do at the vehicle, in place of the way there. */
-  showRepairGoal() {
-    this.hud.missionPlace.textContent = t(`mission.repairGoal_${this.goal.kind}`);
+  /** What to do at the vehicle, in place of the way there. @param {import('./mission.js').Job} job */
+  showWork(job) {
+    this.hud.missionPlace.textContent = t(`mission.goal_${job.kind}`);
   }
 
   /** @param {number} left s @param {boolean} hurried */

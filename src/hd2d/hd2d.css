@@ -617,6 +617,10 @@ body.touch .missionPanel button {
 .missionPanel.circuit p.keys {
   color: var(--yellow);
 }
+/* the bus of a mission is only seen from behind */
+body.missionBus #touch [data-action='camera'] {
+  display: none;
+}
 /* the messages under the panels of the mission */
 body:not(.compact) .seat.onMission .toasts {
   top: 104px;

@@ -40,7 +40,7 @@ function solve(circuit) {
       ][to ?? 0];
       if (to !== null && walk(next[0], next[1], (to + 2) % 4, seen)) return true;
       circuit.choose(column, row);
-      if (!circuit.turn()) break;
+      if (circuit.act() !== 'done') break;
     }
     seen.delete(key);
     return false;
@@ -83,12 +83,12 @@ describe('Circuit', () => {
     expect(solve(circuit)).toBe(true);
     expect(run(circuit, 2)).toBe(0);
     expect(circuit.done).toBe(true);
-    expect([circuit.update(1), circuit.turn()]).toEqual([false, false]);
+    expect([circuit.update(1), circuit.act()]).toEqual([false, 'nothing']);
   });
 
   it('turns neither a rusted piece nor one under current', () => {
     const rusted = new Circuit({ ...P, stuck: 1 }, drawn(3));
-    expect(rusted.turn()).toBe(false);
+    expect(rusted.act()).toBe('nothing');
     expect(rusted.trace().whole).toBe(true);
     const circuit = new Circuit({ ...P, pieceTime: 100 }, drawn(5));
     solve(circuit);
@@ -96,7 +96,7 @@ describe('Circuit', () => {
     run(circuit, 2.3);
     circuit.choose(0, circuit.inRow);
     expect(circuit.live(0, circuit.inRow)).toBe(true);
-    expect(circuit.turn()).toBe(false);
+    expect(circuit.act()).toBe('nothing');
   });
 
   it('keeps the piece chosen on the board', () => {

@@ -9,6 +9,8 @@
 export class Repair {
   /** @param {RepairSettings} p @param {() => number} random from 0 up to 1: where the green zone of each cable is */
   constructor(p, random) {
+    /** @type {'cables'} */
+    this.kind = 'cables';
     this.p = p;
     this.random = random;
     /** cables plugged in */
@@ -40,12 +42,12 @@ export class Repair {
     return false;
   }
 
-  /** The button is pressed: whether the cable is plugged in. A miss leaves the cursor going. */
-  plug() {
-    if (this.done || this.cursor < this.green.from || this.cursor > this.green.to) return false;
+  /** The button is pressed: the cable is plugged in, or missed; a miss leaves the cursor going. @returns {import('./mission.js').Act} */
+  act() {
+    if (this.done || this.cursor < this.green.from || this.cursor > this.green.to) return 'miss';
     this.plugged++;
     this.sweeps = this.cursor = 0;
     this.green = this.drawGreen();
-    return true;
+    return 'done';
   }
 }

@@ -44,6 +44,9 @@ and a driver.
   are kept apart from the records of the lines and from the career.
 - A tram out of order is a service of the fleet of trams that stands for good (`Fleet.strand`): the block signals, the
   collisions, the map and the drawing take it like the others. A bus out of order stays apart, against the kerb.
+- The bus the player drives in a mission is the same state as the car, with the size and the driving of the bus: nothing to
+  load again. It has no panel nor inside view, which stay with the driver mode.
+- A mission is a list of places to reach one after the other, with a job at some of them.
 - Each mission has a repair that shows what is mended. They share one small contract (time passes, one action, done, cost of
   a mistake), so the rules of a mission do not know which one it is.
 - The police cars are cars of the traffic with a mark, changed out of sight: they obey the lights and the other drivers
