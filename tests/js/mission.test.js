@@ -152,8 +152,10 @@ describe('arrowTo', () => {
 
 describe('the missions', () => {
   it('start at a place of the menu and end at a stop of the route', () => {
-    for (const { start, broken } of MISSIONS) {
+    for (const { start, broken, visits = [] } of MISSIONS) {
       expect(ARCADE_PLACES).toContainEqual(start);
+      for (const visit of visits) expect(ARCADE_PLACES).toContainEqual(visit);
+      if (!broken) continue;
       const file = new URL(`../../data/grenoble/lines/${broken.line}.json`, import.meta.url);
       /** @type {import('../../src/common/types.js').LineData} */
       const line = JSON.parse(readFileSync(file, 'utf8'));
@@ -162,7 +164,7 @@ describe('the missions', () => {
   });
 
   it('are found by the id of the address', () => {
-    expect(missionOf('nap')?.broken.line).toBe('17');
+    expect(missionOf('nap')?.broken?.line).toBe('17');
     expect([missionOf(''), missionOf('moon'), missionOf(null)]).toEqual([null, null, null]);
   });
 

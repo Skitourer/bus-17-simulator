@@ -27,7 +27,7 @@ import {
   arcadeStartPlace,
   FREE_ROAM,
 } from './common/arcadeStart.js';
-import { MISSIONS, missionBefore } from './common/missions.js';
+import { MISSIONS, missionBefore, missionPlaces } from './common/missions.js';
 import { readMissionRecords } from './common/missionRecords.js';
 import { timeLeft } from './hd2d/mission.js';
 import { loadSettings } from './settings/settings.js';
@@ -581,8 +581,7 @@ function arcadeGameNote() {
   if (!mission) return t('menu.freeRoamNote');
   const records = readMissionRecords(storage());
   if (missionBefore(mission, records)) return t('menu.missionLockedNote');
-  const { line, stop } = mission.broken;
-  const note = t(`menu.missionNote_${mission.id}`, { line, stop, start: mission.start.stop });
+  const note = t(`menu.missionNote_${mission.id}`, missionPlaces(mission));
   const best = records[mission.id];
   if (!best) return note;
   return `${note} ${t('menu.missionRecord', { stars: starText(best.stars), time: timeLeft(best.left) })}`;

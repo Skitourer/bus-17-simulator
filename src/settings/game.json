@@ -13927,6 +13927,13 @@
         "min": 30,
         "max": 1800,
         "doc": "Arcade mode, third mission: time added once the bus is ready, to serve its last four stops, 1.5 km."
+      },
+      "ravioles": {
+        "value": 420,
+        "unit": "s",
+        "min": 30,
+        "max": 1800,
+        "doc": "Arcade mode, fourth mission (the dishes to deliver): time to pack the bag and deliver the three dishes. 3.1 km of streets in the best order, 4.8 km in the worst."
       }
     },
     "repair": {
@@ -14442,6 +14449,145 @@
         "min": 0,
         "max": 10,
         "doc": "Arcade mode, bus driven by the player: the camera looks at this height above the road, in the middle of the bus."
+      }
+    },
+    "bag": {
+      "columns": {
+        "value": 5,
+        "unit": "count",
+        "min": 2,
+        "max": 8,
+        "doc": "Arcade mode, bag of the dishes: columns."
+      },
+      "rows": {
+        "value": 4,
+        "unit": "count",
+        "min": 2,
+        "max": 6,
+        "doc": "Arcade mode, bag of the dishes: rows."
+      },
+      "smallest": {
+        "value": 3,
+        "unit": "count",
+        "min": 1,
+        "max": 6,
+        "doc": "Arcade mode, bag of the dishes: cells of the smallest box."
+      },
+      "largest": {
+        "value": 5,
+        "unit": "count",
+        "min": 1,
+        "max": 8,
+        "doc": "Arcade mode, bag of the dishes: cells of the largest box."
+      },
+      "leastFree": {
+        "value": 1,
+        "unit": "count",
+        "min": 0,
+        "max": 10,
+        "doc": "Arcade mode, bag of the dishes: fewest cells left free once it is packed."
+      },
+      "mostFree": {
+        "value": 3,
+        "unit": "count",
+        "min": 0,
+        "max": 10,
+        "doc": "Arcade mode, bag of the dishes: most cells left free once it is packed."
+      },
+      "firstTime": {
+        "value": 12,
+        "unit": "s",
+        "min": 1,
+        "max": 60,
+        "doc": "Arcade mode, bag of the dishes: time before the first box falls off the belt."
+      },
+      "boxTime": {
+        "value": 9,
+        "unit": "s",
+        "min": 1,
+        "max": 60,
+        "doc": "Arcade mode, bag of the dishes: the same for each of the next boxes."
+      },
+      "missPenalty": {
+        "value": 5,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, bag of the dishes: time lost when a box falls, or when the bag is emptied because a box no longer fits."
+      }
+    },
+    "dishes": {
+      "braking": {
+        "value": 6.8,
+        "unit": "m/s²",
+        "min": 1,
+        "max": 15,
+        "doc": "Arcade mode, dishes carried by car: deceleration that starts to shake them; the brake of the car goes from 6 to 9 m/s² in 0.8 s."
+      },
+      "sideways": {
+        "value": 5.5,
+        "unit": "m/s²",
+        "min": 1,
+        "max": 15,
+        "doc": "Arcade mode, dishes carried by car: sideways acceleration in a bend that starts to shake them."
+      },
+      "harm": {
+        "value": 0.1,
+        "unit": "s/m",
+        "min": 0,
+        "max": 2,
+        "doc": "Arcade mode, dishes carried by car: share of a dish spilled by each second at 1 m/s² above those limits."
+      },
+      "strongest": {
+        "value": 12,
+        "unit": "m/s²",
+        "min": 5,
+        "max": 50,
+        "doc": "Arcade mode, dishes carried by car: a stronger deceleration counts as this one."
+      },
+      "bumpHarm": {
+        "value": 0.4,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Arcade mode, dishes carried by car: share of a dish spilled by a bump."
+      }
+    },
+    "beacon": {
+      "radius": {
+        "value": 1.1,
+        "unit": "m",
+        "min": 0.2,
+        "max": 5,
+        "doc": "Arcade mode, mission: radius of the column of light over a place to reach on foot."
+      },
+      "height": {
+        "value": 9,
+        "unit": "m",
+        "min": 1,
+        "max": 40,
+        "doc": "Arcade mode, mission: height of that column."
+      },
+      "light": {
+        "value": 0.55,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Arcade mode, mission: strongest light of that column."
+      },
+      "shopReach": {
+        "value": 25,
+        "unit": "m",
+        "min": 2,
+        "max": 80,
+        "doc": "Arcade mode, mission: a place to reach on foot is put on the nearest sidewalk within this distance of its stop."
+      },
+      "keep": {
+        "value": 0.75,
+        "unit": "ratio",
+        "min": 0.1,
+        "max": 1,
+        "doc": "Arcade mode, mission: when the places may be reached in any order, the way shown goes to another one only once it is this much closer than the one shown."
       }
     }
   }

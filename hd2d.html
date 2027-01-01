@@ -87,9 +87,15 @@
           </div>
           <div class="hint" data-hud="missionHint" hidden></div>
         </div>
-        <div class="car" data-hud="missionCar" hidden>
-          <span data-i18n="mission.car"></span>
-          <div class="pips" data-hud="missionPips" role="img"></div>
+        <div class="side">
+          <div class="car" data-hud="missionCar" hidden>
+            <span data-i18n="mission.car"></span>
+            <div class="pips" data-hud="missionPips" role="img"></div>
+          </div>
+          <div class="gauge" data-hud="missionGauge" hidden>
+            <span data-hud="missionGaugeName"></span>
+            <div class="level"><i data-hud="missionGaugeLevel"></i></div>
+          </div>
         </div>
       </section>
       <!-- the call that starts the mission, then the repair that ends it: one button for both, the action key -->

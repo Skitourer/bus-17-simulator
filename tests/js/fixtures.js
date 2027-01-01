@@ -71,4 +71,10 @@ export function tiltedTerrain(slope) {
 export const NO_INPUT = { up: false, down: false, left: false, right: false };
 
 /** Settings of the game, validated like at start-up. */
+/** Numbers that look random, the same at each run. @param {number} seed */
+export function seeded(seed) {
+  let n = seed;
+  return () => (n = (n * 48271) % 2147483647) / 2147483647;
+}
+
 export const SETTINGS = parseSettings(gameSettings);

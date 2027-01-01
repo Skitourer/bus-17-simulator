@@ -2,6 +2,7 @@
 /** The board of a job of the arcade mode on the screen (ADR 0027): one canvas, drawn by the painter of each kind of job. */
 import { circuitPainter } from './circuitView.js';
 import { tanksPainter } from './airTanksView.js';
+import { bagPainter } from './bagView.js';
 
 /** @typedef {import('./mission.js').Board} Board */
 /**
@@ -14,7 +15,7 @@ import { tanksPainter } from './airTanksView.js';
  */
 
 /** @type {Record<Board['kind'], Painter<any>>} */
-const PAINTERS = { circuit: circuitPainter, tanks: tanksPainter };
+const PAINTERS = { circuit: circuitPainter, tanks: tanksPainter, bag: bagPainter };
 /** Pixels of the canvas for a unit of the drawing: sharp on a phone too. */
 const SHARP = { scale: 2 };
 

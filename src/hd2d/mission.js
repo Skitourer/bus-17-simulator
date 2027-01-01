@@ -11,7 +11,7 @@
  * texts and its drawing; `act` is the action key, and `update` returns true for a mistake that costs time.
  * @typedef {import('./repair.js').Repair | Board} Job
  */
-/** The jobs drawn as a board of pieces to choose. @typedef {import('./circuit.js').Circuit | import('./airTanks.js').AirTanks} Board */
+/** The jobs drawn as a board of pieces to choose. @typedef {import('./circuit.js').Circuit | import('./airTanks.js').AirTanks | import('./bag.js').Bag} Board */
 /** @typedef {'done' | 'nothing' | 'miss'} Act what the action key did: its work, nothing, or a mistake that costs time */
 /** @typedef {{bumps: number}} BumpedCar a car and the bumps it took */
 
@@ -38,6 +38,8 @@ export class Mission {
     this.mistakes = 0;
     /** something went wrong that bars the third star */
     this.spoiled = false;
+    /** stars that do not come from the time and the bumps, null when they do @type {number | null} */
+    this.grade = null;
   }
 
   /** The job at the place to reach now, the last one once it is all over. */
@@ -114,6 +116,7 @@ export class Mission {
   /** Stars won, 0 to 3: for the repair, for the time left, then for more time left and few bumps. */
   get stars() {
     if (this.state !== 'won') return 0;
+    if (this.grade !== null) return this.grade;
     const { secondStarTime, thirdStarTime, thirdStarBumps } = this.p;
     if (this.left < secondStarTime) return 1;
     const clean = !this.spoiled && this.bumps <= thirdStarBumps;
