@@ -417,6 +417,9 @@ termine l'histoire :
 - Le joueur monte en cabine avec la marmotte pendant que la ville se rallume en dessous (`src/hd2d/climb.js`). La montée peut
   se passer.
 
+Après une mission réussie, le joueur peut passer à la suivante, la rejouer ou revenir au menu. La suivante garde la date, le
+moment et la météo, sauf ceux qu'elle impose.
+
 Les sept missions sont faites. Les étoiles de l'arcade sont à part des points de carrière.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)

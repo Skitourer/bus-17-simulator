@@ -135,5 +135,8 @@ describe('terminusChoice', () => {
 
   it('ignores the other actions', () => {
     expect(terminusChoice('camera', true)).toBeNull();
+    // after a mission won, another one is offered: the same again has its own button
+    expect(terminusChoice('camera', true, true)).toBe('again');
+    expect(terminusChoice('doors', true, true)).toBe('accept');
   });
 });

@@ -13925,6 +13925,13 @@
         "max": 100,
         "integer": true,
         "doc": "Arcade mode, mission: most bumps, of all the cars together, for the third star."
+      },
+      "endPause": {
+        "value": 0.7,
+        "unit": "s",
+        "min": 0,
+        "max": 5,
+        "doc": "Arcade mode: time after the end of a mission, or the start of the ride in the cable car, when the action key does nothing, so that quick presses do not skip what comes next."
       }
     },
     "times": {

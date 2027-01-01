@@ -1905,6 +1905,7 @@
   "arcade.mission.secondStarTime": "Mode arcade, mission : temps restant à la fin de la réparation pour la deuxième étoile.",
   "arcade.mission.thirdStarTime": "Mode arcade, mission : temps restant à la fin de la réparation pour la troisième étoile ; au moins secondStarTime.",
   "arcade.mission.thirdStarBumps": "Mode arcade, mission : nombre maximal de chocs, toutes voitures confondues, pour la troisième étoile.",
+  "arcade.mission.endPause": "Mode arcade : temps après la fin d’une mission, ou le départ du téléphérique, où la touche d’action ne fait rien, pour que des appuis rapides ne sautent pas la suite.",
   "arcade.times.nap": "Mode arcade, première mission (le bus 17) : temps pour rejoindre le bus en panne. Mesuré sans trafic ni feux : 107 s de conduite à 70 km/h, 126 s à 50 km/h, après environ 30 s à pied.",
   "arcade.times.hiccup": "Mode arcade, deuxième mission (le tram B) : temps pour rejoindre le tram en panne, trouver le bon boîtier et refaire son circuit. 1,87 km de rues, 152 s aux limites de vitesse sans trafic ni feux, après environ 30 s à pied ; le circuit prend 30 à 45 s. Un conducteur qui s'arrête à chaque feu et reste derrière les vélos met environ 260 s en tout.",
   "arcade.times.driverless": "Mode arcade, troisième mission (le bus sans chauffeur) : temps pour rejoindre le bus et remplir ses réservoirs d'air. 1,5 km de rues.",

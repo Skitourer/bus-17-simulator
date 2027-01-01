@@ -399,6 +399,9 @@ story:
 - The player goes up in the cabin with the marmot while the city lights up below (`src/hd2d/climb.js`). The ride can be
   skipped.
 
+After a mission won, the player can go on to the next one, play it again or go back to the menu. The next one keeps the date,
+the moment and the weather, but for those it asks for.
+
 The seven missions are done. The stars of the arcade are apart from the career points.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)

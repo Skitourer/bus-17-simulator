@@ -13,7 +13,14 @@ import {
   toSec,
   weekdaysOn,
 } from './common/service.js';
-import { departuresNear, gameQuery, keptDeparture, parseMenuState, startsOnFoot } from './common/seats.js';
+import {
+  MENU_KEY,
+  departuresNear,
+  gameQuery,
+  keptDeparture,
+  parseMenuState,
+  startsOnFoot,
+} from './common/seats.js';
 import { departuresOf, directionsOf, lineFamily, routeNote, showLineNumber } from './common/lines.js';
 import { drivenLines, gridMove, linesByFamily, searchLines } from './common/linePicker.js';
 import { directionStops, keptStop, passingTimes, startClock, startStopKey } from './common/walkStart.js';
@@ -62,14 +69,13 @@ import {
 
 /** @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
-const KEY = 'bus17.menu';
 const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
 /** best score of each line and direction in a solo game (#280), read once when the menu opens */
 const records = readRecords(storage());
 /** @type {unknown} */
 let stored = null;
 try {
-  stored = JSON.parse(localStorage.getItem(KEY) || 'null');
+  stored = JSON.parse(localStorage.getItem(MENU_KEY) || 'null');
 } catch (e) {
   stored = null;
 }
@@ -131,7 +137,7 @@ const save = () => {
     const { season, customDate, weather } = shared;
     // the first player's choice also at the top level, as a solo menu kept it
     localStorage.setItem(
-      KEY,
+      MENU_KEY,
       JSON.stringify({
         ...kept[0],
         season,
@@ -596,10 +602,10 @@ function arcadeGameNote() {
 
 /** The seat of an arcade game: the line, route and departure that place its start, null while unknown. */
 function arcadeSeat() {
-  const { moment } = arcade;
+  const { time } = arcadeConditions(arcade, shared);
   const place = arcadeStartPlace(arcade);
   const line = lineFiles.get(place.line);
-  const service = line && shared.day ? arcadeService(line, place.stop, shared.day, moment.time) : null;
+  const service = line && shared.day ? arcadeService(line, place.stop, shared.day, time) : null;
   return service && { line: place.line, ...service, bus: 'std' };
 }
 

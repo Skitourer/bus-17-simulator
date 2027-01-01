@@ -88,6 +88,9 @@ export function gameQuery(shared, seats, isTram) {
   return q.toString();
 }
 
+/** Where the menu keeps its choices in the browser. */
+export const MENU_KEY = 'bus17.menu';
+
 /**
  * Menu choices kept in the browser: the number of players and the line, direction and bus of each; an
  * entry of a solo menu holds the first player's choice at its top level; on foot, the start stop of each

@@ -5,12 +5,15 @@ import {
   ARCADE_PLACES,
   arcadeChoice,
   arcadeConditions,
+  menuOnMission,
+  missionQuery,
   arcadeDate,
   arcadeService,
   arcadeServiceDay,
   arcadeStartPlace,
   FREE_ROAM,
 } from '../../src/common/arcadeStart.js';
+import { missionOf } from '../../src/common/missions.js';
 import { parseMenuState } from '../../src/common/seats.js';
 import { dayTypeDates } from '../../src/common/service.js';
 
@@ -92,5 +95,47 @@ describe('the start of the arcade mode', () => {
     const roam = arcadeChoice({ mission: FREE_ROAM, place: 'Victor Hugo' });
     expect(roam.mission).toBeNull();
     expect(arcadeStartPlace(roam).stop).toBe('Victor Hugo');
+  });
+});
+
+describe('a mission played after another one', () => {
+  const last = { date: '20261202', time: '18:30:00', weather: 'rain' };
+  const keys = { winter: { day: 20 } };
+  /** @param {string} id */
+  const queryOf = (id) => {
+    const mission = missionOf(id);
+    if (!mission) throw new Error(id);
+    const line = lineData(mission.start.line);
+    return Object.fromEntries(new URLSearchParams(missionQuery(mission, line, last, keys) ?? ''));
+  };
+
+  it('keeps the date, the moment and the weather', () => {
+    expect(queryOf('hiccup')).toMatchObject({
+      ...last,
+      mission: 'hiccup',
+      mode: 'arcade',
+      stop: 'Victor Hugo',
+      line: 'C1',
+    });
+  });
+
+  it('takes those the mission asks for', () => {
+    const query = queryOf('marmotte');
+    expect(query).toMatchObject({ date: '20260120', time: '22:00:00', weather: 'snow' });
+    // a service of the evening places its start
+    expect(Number(query.dep.slice(0, 2))).toBeGreaterThan(19);
+  });
+
+  it('is the one the menu comes back on', () => {
+    const kept = JSON.stringify({ mode: 'arcade', arcade: { mission: 'nap', place: 'Gares' } });
+    expect(JSON.parse(menuOnMission(kept, 'hiccup'))).toEqual({
+      mode: 'arcade',
+      arcade: { mission: 'hiccup', place: 'Gares' },
+    });
+    for (const nothing of [null, 'oops', '3'])
+      expect(JSON.parse(menuOnMission(nothing, 'hiccup'))).toEqual({
+        mode: 'arcade',
+        arcade: { mission: 'hiccup' },
+      });
   });
 });

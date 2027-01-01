@@ -561,7 +561,7 @@
     "passengers_3": "ravis",
     "clue_nap": "Indice trouvé : une noisette dans le moteur…",
     "clue_hiccup": "Indice trouvé : des poils bruns dans le boîtier…",
-    "opens": "Nouvelle mission dans le menu : {title}",
+    "opens": "Nouveau ! {title}",
     "down_nap": "Bus {line} en panne",
     "down_hiccup": "Tram {line} en panne",
     "down_driverless": "Bus {line} sans chauffeur",
@@ -739,7 +739,12 @@
     "marmot_2": "repart avec un sac de noisettes",
     "marmot_3": "repart avec un sac de noisettes et un bonnet",
     "clue_marmotte": "C'était donc elle ! Merci : le réseau marche, et la ville se rallume.",
-    "climbPlace": "La ville se rallume"
+    "climbPlace": "La ville se rallume",
+    "next": "Mission suivante",
+    "nextPad": "Mission suivante ({padDoors})",
+    "againPad": "Rejouer ({padCamera})",
+    "nextLoading": "Un instant…",
+    "nextFailed": "La mission suivante n'a pas pu s'ouvrir. Réessaie."
   },
   "departures": {
     "title": "Prochains passages",
