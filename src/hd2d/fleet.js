@@ -170,6 +170,8 @@ export class Fleet {
     this.holds = new Map();
     /** the players' vehicles that hold a service at the last step: one waits behind, or cannot appear @type {Set<FleetPlayer>} */
     this.heldBy = new Set();
+    /** services out of order, which stand where they are for good @type {FleetBus[]} */
+    this.stranded = [];
     /** finds the tram crossings of a route, set by crossTracks @type {((direction: FleetDirection) => number[]) | null} */
     this.crossingZones = null;
     for (const direction of directions) this.prepare(direction);
@@ -206,6 +208,20 @@ export class Fleet {
    */
   hold(key, until) {
     this.holds.set(key, until);
+  }
+
+  /**
+   * A vehicle out of order stands at a stop for good, outside the timetable (ADR 0027): the services behind it wait.
+   * @param {number} dir @param {number} stop index @returns {FleetBus}
+   */
+  strand(dir, stop) {
+    const { track, lane } = this.directions[dir];
+    const s = track.stops[stop].s;
+    const centre = s + this.bus.frontDoorSetback - this.bus.bodyLength / 2;
+    const still = { v: 0, acceleration: 0, dwelling: false, stood: 0, yielding: null, braking: false };
+    const one = { ...still, dir, dep: -1, s, stop, ...track.pos(centre, lane(centre)) };
+    this.stranded.push(one);
+    return one;
   }
 
   /**
@@ -252,6 +268,11 @@ export class Fleet {
        * @type {{back: number, v: number, player?: FleetPlayer}[]}
        */
       const blockers = [];
+      const stranded = this.stranded.filter((one) => one.dir === dir);
+      for (const one of stranded) {
+        next.set(dir + ':' + one.dep, one);
+        blockers.push({ back: one.s + this.bus.frontDoorSetback - this.bus.bodyLength, v: 0 });
+      }
       players.forEach((player, k) => {
         const hints = (this.hints[k] ??= this.directions.map(() => 0));
         const farFrom = (this.farFrom[k] ??= []);
@@ -311,6 +332,9 @@ export class Fleet {
             Math.hypot(pos.x - player.x, pos.y - player.y) <
               (this.bus.bodyLength + player.length) / 2 + this.p.gap,
         );
+        const clear = this.bus.bodyLength + this.p.gap;
+        // nor on one out of order
+        if (!previous && stranded.some((one) => Math.abs(one.s - s) < clear)) continue;
         if (!previous && onPlayer) this.noteHeld(blockers, centre, this.bus.bodyLength + this.p.gap);
         if (!previous && (onPlayer || this.signals?.appear?.(dir, key, s + setback) === false)) continue;
         let v = previous ? previous.v : this.appearSpeed(direction, dir, key, target, blockers, dt);

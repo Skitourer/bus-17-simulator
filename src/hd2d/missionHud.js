@@ -3,6 +3,7 @@
 import { showLineNumber } from '../common/lines.js';
 import { t } from '../i18n/i18n.js';
 import { drawPortrait } from '../ui/portrait.js';
+import { CircuitView } from './circuitView.js';
 import { timeLeft } from './mission.js';
 
 /** Nadia, of the control room, who calls the player. @type {import('../common/look.js').Look} */
@@ -29,22 +30,24 @@ export function roadDistance(metres) {
 export class MissionHud {
   /**
    * @param {Record<string, HTMLElement>} hud elements of the player's view by name
-   * @param {{line: string, colour: string, text: string, stop: string}} goal the vehicle broken down, and where
+   * @param {{kind: 'bus' | 'tram', line: string, colour: string, text: string, stop: string}} goal the vehicle broken down, and where
    * @param {number} bumps those a sound car takes
-   * @param {{call: string, act: () => void}} answers what Nadia says, and what the button of a panel does
+   * @param {{call: string, act: () => void, turn: (column: number, row: number) => void}} answers what Nadia says, what
+   * the button of a panel does, and a piece of the circuit clicked
    */
-  constructor(hud, goal, bumps, { call, act }) {
+  constructor(hud, goal, bumps, { call, act, turn }) {
     this.hud = hud;
     this.goal = goal;
     hud.mission.hidden = false;
     showLineNumber(hud.missionBadge, goal.line);
     hud.missionBadge.style.background = goal.colour;
     hud.missionBadge.style.color = goal.text;
-    hud.missionTitle.textContent = t('mission.busDown', { line: goal.line });
+    hud.missionTitle.textContent = t(`mission.down_${goal.kind}`, { line: goal.line });
     hud.missionPips.replaceChildren(...Array.from({ length: bumps }, () => document.createElement('span')));
     drawPortrait(/** @type {HTMLCanvasElement} */ (hud.missionCaller), NADIA, 0);
     hud.missionMessage.textContent = call;
-    for (const button of [hud.missionAnswer, hud.missionPlug]) {
+    this.board = new CircuitView(/** @type {HTMLCanvasElement} */ (hud.missionBoard), turn);
+    for (const button of [hud.missionAnswer, hud.missionPlug, hud.missionTurn]) {
       // never focused: the action key, often the space bar, would press it a second time
       button.tabIndex = -1;
       button.onpointerdown = (e) => e.preventDefault();
@@ -60,9 +63,18 @@ export class MissionHud {
   showPanel({ state, repair }, pad) {
     const { missionCall, missionAnswer, missionRepair, missionPlug, missionCableBars } = this.hud;
     missionCall.hidden = state !== 'called';
-    missionRepair.hidden = state !== 'repairing';
+    const circuit = 'turn' in repair;
+    missionRepair.hidden = state !== 'repairing' || circuit;
+    this.hud.missionCircuit.hidden = state !== 'repairing' || !circuit;
     if (state === 'called') missionAnswer.textContent = t(`ride.answer${pad ? 'Pad' : ''}`);
     if (state !== 'repairing') return;
+    if (circuit) {
+      this.hud.missionCircuitHelp.textContent = t('mission.circuitHelp', { seconds: repair.p.missPenalty });
+      const device = pad ? 'pad' : document.body.classList.contains('touch') ? 'touch' : 'keys';
+      this.hud.missionCircuitKeys.textContent = t(`mission.circuitKeys_${device}`);
+      this.hud.missionTurn.textContent = t(`ride.turn${pad ? 'Pad' : ''}`);
+      return;
+    }
     missionPlug.textContent = t(`ride.plug${pad ? 'Pad' : ''}`);
     const { cables, missPenalty, amber } = repair.p;
     this.hud.missionCables.textContent = t('mission.cables', { done: repair.plugged, of: cables });
@@ -78,9 +90,10 @@ export class MissionHud {
       this.hud.missionBar.style.setProperty(`--${name}`, `${at * 100}%`);
   }
 
-  /** The cursor of the repair, moved at every frame. @param {number} at from 0 to 1 */
-  moveCursor(at) {
-    this.hud.missionCursor.style.left = `${at * 100}%`;
+  /** What moves at every frame of the repair: the cursor of the cables, or the current. @param {import('./mission.js').Repairs} repair @param {number} now s */
+  moveRepair(repair, now) {
+    if ('turn' in repair) this.board.draw(repair, now);
+    else this.hud.missionCursor.style.left = `${repair.cursor * 100}%`;
   }
 
   /** @param {string} distance as read by the player, '' while unknown */
@@ -91,7 +104,7 @@ export class MissionHud {
 
   /** What to do at the vehicle, in place of the way there. */
   showRepairGoal() {
-    this.hud.missionPlace.textContent = t('mission.repairGoal');
+    this.hud.missionPlace.textContent = t(`mission.repairGoal_${this.goal.kind}`);
   }
 
   /** @param {number} left s @param {boolean} hurried */

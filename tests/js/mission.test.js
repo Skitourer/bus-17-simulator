@@ -2,8 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ARCADE_PLACES } from '../../src/common/arcadeStart.js';
-import { MISSIONS, missionOf } from '../../src/common/missions.js';
+import { MISSIONS, missionBefore, missionOf } from '../../src/common/missions.js';
 import { Mission, arrowTo, timeLeft } from '../../src/hd2d/mission.js';
+import { Circuit } from '../../src/hd2d/circuit.js';
 import { Repair } from '../../src/hd2d/repair.js';
 import { puffsAt } from '../../src/hd2d/smoke.js';
 import { SETTINGS as S } from './fixtures.js';
@@ -138,6 +139,42 @@ describe('the missions', () => {
   it('are found by the id of the address', () => {
     expect(missionOf('nap')?.broken.line).toBe('17');
     expect([missionOf(''), missionOf('moon'), missionOf(null)]).toEqual([null, null, null]);
+  });
+
+  it('open one after the other', () => {
+    const [first, second] = MISSIONS;
+    const won = { left: 10, stars: 1 };
+    expect([missionBefore(first, {}), missionBefore(second, {})]).toEqual([null, first]);
+    expect(missionBefore(second, { [first.id]: won })).toBeNull();
+    expect(missionBefore(second, { [second.id]: won })).toBeNull();
+  });
+});
+
+describe('a mission with a circuit to mend', () => {
+  /** @param {number} stuck share of pieces already in place */
+  const withCircuit = (stuck) => {
+    const p = { ...S.arcade.circuit, stuck, firstWait: 3, pieceTime: 1, missPenalty: 5 };
+    const mission = new Mission(P, new Circuit(p, () => 0.5));
+    mission.answer();
+    mission.update(1, true);
+    return mission;
+  };
+
+  it('is won when the current gets to the motor', () => {
+    const mission = withCircuit(1);
+    for (let k = 0; k < 100 && mission.holding; k++) expect(mission.update(0.1, true)).toBe(false);
+    expect([mission.state, mission.stars]).toEqual(['repaired', 3]);
+  });
+
+  it('loses time at each fuse blown, and none for a piece that turns', () => {
+    const mission = withCircuit(0);
+    expect([mission.plug(), mission.left]).toEqual([true, 99]);
+    const { repair } = mission;
+    while ('blown' in repair && !repair.blown) mission.update(1, true);
+    const seconds = Math.round(100 - 5 - mission.left);
+    expect(seconds).toBeGreaterThan(1);
+    expect(mission.left).toBe(100 - 5 - seconds);
+    expect(mission.state).toBe('repairing');
   });
 });
 

@@ -108,6 +108,16 @@
         <p data-hud="missionHelp"></p>
         <button data-hud="missionPlug"></button>
       </section>
+      <!-- the circuit of a tram to mend: a board of pieces of wire, turned with the same key or by a click -->
+      <section class="missionPanel circuit" data-hud="missionCircuit" hidden>
+        <canvas data-hud="missionBoard"></canvas>
+        <div>
+          <b data-i18n="mission.circuit"></b>
+          <p data-hud="missionCircuitHelp"></p>
+          <p class="keys" data-hud="missionCircuitKeys"></p>
+          <button data-hud="missionTurn"></button>
+        </div>
+      </section>
       <!-- what the pedestrian can do here (#205): board, get off, request the stop -->
       <div class="prompt" data-hud="prompt" hidden></div>
       <div class="toasts" data-hud="toasts"></div>

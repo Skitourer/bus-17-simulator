@@ -27,6 +27,8 @@ export default defineConfig({
         'src/common/missionRecords.js',
         'src/hd2d/mission.js',
         'src/hd2d/repair.js',
+        'src/hd2d/circuit.js',
+        'src/hd2d/faultyBox.js',
         'src/hd2d/police.js',
         'src/hd2d/routeFinder.js',
         'src/hd2d/evicted.js',

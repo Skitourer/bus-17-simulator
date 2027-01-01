@@ -327,7 +327,21 @@ The second step is the first mission, "Le bus 17 fait la sieste" (`src/common/mi
 - Late, the report tells how far the bus still was, or the cables plugged in. "Rejouer" starts again at once, without
   loading the city, with the parked cars back in their places.
 
-Next step: other characters. The stars of the arcade are apart from the career points.
+The third step is the second mission, "Le tram B a le hoquet" (`arcade.boxes`, `arcade.circuit`, 5 min in
+`arcade.times`), which opens once the first one is won:
+
+- The repairer starts at the stop Victor Hugo; a tram B has broken down at its platform of Ile Verte, 1.9 km away by the
+  streets. The trams of its track wait behind it.
+- Three electric boxes hang on the platform side of the tram. One is faulty and throws sparks now and then
+  (`src/hd2d/faultyBox.js`); opening another one costs 5 s.
+- The repair is a puzzle against the clock (`src/hd2d/circuit.js`): a board of pieces of wire to turn, so that the current
+  goes from the pantograph to the motor. The current comes after 9 s and runs along the wires by itself: at a gap, the
+  fuse blows, 5 s are lost and it starts again. Rusted pieces cannot be turned; those of the way are in place. Once the
+  way is whole, the current runs to the motor at once. Every board has an answer and is drawn anew at each try.
+- The arrow keys or the left stick choose a piece and the action key turns it; a click or a tap does both.
+- The menu shows the missions with their stars. A mission opens when the one before is won, even with one star.
+
+Next step: the other missions, each with a repair or a task of its own. The stars of the arcade are apart from the career points.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
 

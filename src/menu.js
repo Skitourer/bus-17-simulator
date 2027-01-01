@@ -27,7 +27,7 @@ import {
   arcadeStartPlace,
   FREE_ROAM,
 } from './common/arcadeStart.js';
-import { MISSIONS } from './common/missions.js';
+import { MISSIONS, missionBefore } from './common/missions.js';
 import { readMissionRecords } from './common/missionRecords.js';
 import { timeLeft } from './hd2d/mission.js';
 import { loadSettings } from './settings/settings.js';
@@ -518,12 +518,10 @@ function showGroups() {
 
 /** The arcade mode (ADR 0027): a mission or a free roam from a place of the city, a moment, the season and the weather. @param {HTMLButtonElement} goButton */
 function renderArcade(goButton) {
+  const records = readMissionRecords(storage());
   chips(
     $('arcadeChips'),
-    [
-      ...MISSIONS.map((mission) => ({ value: mission, label: t(`menu.mission_${mission.id}`) })),
-      { value: null, label: t('menu.freeRoam') },
-    ],
+    [...MISSIONS.map((mission) => missionChip(mission, records)), { value: null, label: t('menu.freeRoam') }],
     arcade.mission,
     (mission) => {
       arcade = { ...arcade, mission };
@@ -563,16 +561,29 @@ function renderArcade(goButton) {
   const line = lineFiles.get(id);
   if (!line) return void readLine(id).then((read) => read && render());
   shared.day = arcadeServiceDay(line.calendar, shared.date);
-  goButton.disabled = !arcadeSeat();
+  goButton.disabled = !arcadeSeat() || Boolean(arcade.mission && missionBefore(arcade.mission, records));
+}
+
+/** A mission of the list, with its stars once won, or locked. @param {import('./common/missions.js').MissionPlan} mission @param {import('./common/missionRecords.js').MissionRecords} records */
+function missionChip(mission, records) {
+  const title = t(`menu.mission_${mission.id}`);
+  const best = records[mission.id];
+  return {
+    value: mission,
+    label: missionBefore(mission, records) ? t('menu.missionLocked', { title }) : title,
+    detail: best && starText(best.stars),
+  };
 }
 
 /** What the player does in the arcade game chosen. */
 function arcadeGameNote() {
   const { mission } = arcade;
   if (!mission) return t('menu.freeRoamNote');
-  const { line, stop } = mission.broken;
-  const note = t('menu.missionNote', { line, stop, start: mission.start.stop });
-  const best = readMissionRecords(storage())[mission.id];
+  const records = readMissionRecords(storage());
+  if (missionBefore(mission, records)) return t('menu.missionLockedNote');
+  const { kind, line, stop } = mission.broken;
+  const note = t(`menu.missionNote_${kind}`, { line, stop, start: mission.start.stop });
+  const best = records[mission.id];
   if (!best) return note;
   return `${note} ${t('menu.missionRecord', { stars: starText(best.stars), time: timeLeft(best.left) })}`;
 }

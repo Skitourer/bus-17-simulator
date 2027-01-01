@@ -549,3 +549,19 @@ describe('DrawnHeights', () => {
     expect(heights.reference('0:3600', () => 0)).toBe(0);
   });
 });
+
+describe('a service out of order', () => {
+  it('stands at its stop for good, the others wait behind it and none appears on it', () => {
+    const fleet = fleetOf([0]);
+    const stranded = fleet.strand(0, 1);
+    for (let t = 30; t < 400; t += 0.5) fleet.update(t, 0.5, []);
+    expect(fleet.buses[0]).toBe(stranded);
+    expect([stranded.s, stranded.dwelling]).toEqual([1800, false]);
+    const behind = fleet.buses[1];
+    expect(1800 - behind.s).toBeCloseTo(bus.bodyLength + params.gap, 0);
+    const late = fleetOf([0]);
+    late.strand(0, 1);
+    late.update(305, 0.1, []);
+    expect(late.buses).toHaveLength(1);
+  });
+});
