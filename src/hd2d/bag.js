@@ -125,25 +125,44 @@ export class Bag {
   }
 }
 
-/** The bag cut up into boxes, but for a few cells left free. @param {BagSettings} p @param {() => number} random @returns {Box[]} */
+/**
+ * The bag cut up into boxes, but for a few cells left free: the first way with as many free cells as wanted, or the
+ * closest one when none is found, as with settings that contradict each other.
+ * @param {BagSettings} p @param {() => number} random @returns {Box[]}
+ */
 function cutUp(p, random) {
-  for (;;) {
-    const free = new Set(Array.from({ length: p.columns * p.rows }, (_, k) => k));
-    /** @type {Box[]} */
-    const boxes = [];
-    let lost = 0;
-    while (free.size) {
-      const cells = grow(free, p, random);
-      if (cells.length < p.smallest) lost += cells.length;
-      else boxes.push(boxOf(cells, boxes.length));
-    }
-    if (lost < p.leastFree || lost > p.mostFree) continue;
-    for (let k = boxes.length - 1; k > 0; k--) {
-      const other = Math.floor(random() * (k + 1));
-      [boxes[k], boxes[other]] = [boxes[other], boxes[k]];
-    }
-    return boxes;
+  let best = { boxes: /** @type {Box[]} */ ([]), gap: Infinity };
+  for (let k = 0; k < p.tries && best.gap > 0; k++) {
+    const { boxes, lost } = cutOnce(p, random);
+    const gap = Math.max(0, p.leastFree - lost, lost - p.mostFree);
+    if (boxes.length && gap < best.gap) best = { boxes, gap };
   }
+  // no box of the size wanted fits in the bag: a small one is still to pack
+  return best.boxes.length ? shuffled(best.boxes, random) : [boxOf([{ column: 0, row: 0 }], 0)];
+}
+
+/** One way to cut up the bag, and the cells it leaves free. @param {BagSettings} p @param {() => number} random */
+function cutOnce(p, random) {
+  const free = new Set(Array.from({ length: p.columns * p.rows }, (_, k) => k));
+  /** @type {Box[]} */
+  const boxes = [];
+  let lost = 0;
+  while (free.size) {
+    const cells = grow(free, p, random);
+    if (cells.length < p.smallest) lost += cells.length;
+    else boxes.push(boxOf(cells, boxes.length));
+  }
+  return { boxes, lost };
+}
+
+/** @param {Box[]} boxes @param {() => number} random */
+function shuffled(boxes, random) {
+  const order = [...boxes];
+  for (let k = order.length - 1; k > 0; k--) {
+    const other = Math.floor(random() * (k + 1));
+    [order[k], order[other]] = [order[other], order[k]];
+  }
+  return order;
 }
 
 /** A group of neighbour cells taken from the free ones, from the first of them. @param {Set<number>} free @param {BagSettings} p @param {() => number} random @returns {Cell[]} */

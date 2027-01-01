@@ -14514,6 +14514,13 @@
         "min": 0,
         "max": 60,
         "doc": "Arcade mode, bag of the dishes: time lost when a box falls, or when the bag is emptied because a box no longer fits."
+      },
+      "tries": {
+        "value": 500,
+        "unit": "count",
+        "min": 1,
+        "max": 5000,
+        "doc": "Arcade mode, bag of the dishes: most ways of cutting it up tried for the free cells wanted; the closest one is then kept."
       }
     },
     "dishes": {

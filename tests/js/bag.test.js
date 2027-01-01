@@ -34,6 +34,19 @@ describe('Bag', () => {
     }
   });
 
+  it('still has a box to pack with settings that contradict each other', () => {
+    const wrong = [
+      { leastFree: 10, mostFree: 0 },
+      { smallest: 8, largest: 1 },
+      { columns: 2, rows: 2, smallest: 6, largest: 8 },
+    ];
+    for (const settings of wrong) {
+      const bag = new Bag({ ...P, ...settings, tries: 20 }, seeded(5));
+      expect(bag.boxes.length).toBeGreaterThan(0);
+      expect(bag.hasPlace(bag.boxes[0])).toBe(true);
+    }
+  });
+
   it('puts a box down only where it fits', () => {
     const bag = new Bag(P, seeded(3));
     bag.choose(0, 0);

@@ -1985,6 +1985,7 @@
   "arcade.bag.firstTime": "Mode arcade, sac des plats : temps avant que la première boîte ne tombe du tapis.",
   "arcade.bag.boxTime": "Mode arcade, sac des plats : la même chose pour chacune des boîtes suivantes.",
   "arcade.bag.missPenalty": "Mode arcade, sac des plats : temps perdu quand une boîte tombe, ou quand le sac est vidé parce qu'une boîte n'entre plus.",
+  "arcade.bag.tries": "Mode arcade, sac des plats : nombre maximal de découpages essayés pour obtenir les cases libres voulues ; le plus proche est alors gardé.",
   "arcade.dishes.braking": "Mode arcade, plats portés en voiture : décélération à partir de laquelle ils sont secoués ; le frein de la voiture passe de 6 à 9 m/s² en 0,8 s.",
   "arcade.dishes.sideways": "Mode arcade, plats portés en voiture : accélération de côté, en virage, à partir de laquelle ils sont secoués.",
   "arcade.dishes.harm": "Mode arcade, plats portés en voiture : part d'un plat renversée par chaque seconde à 1 m/s² au-dessus de ces limites.",

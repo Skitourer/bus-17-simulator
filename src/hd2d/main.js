@@ -3077,8 +3077,8 @@ function smokePlaces() {
   if (carDriven?.broken) all.push({ ...carDriven.drive.center, h: carDriven.drive.h, z: carDriven.z });
   const bonnet = S.traffic.carLength / 2 - 0.7;
   const places = all.map((car) => framePoint({ ...car, pitch: 0, roll: 0 }, bonnet, 1, 0));
-  // over the middle of a tram: its faulty box is for the player to find
   if (!vehicle) return places;
+  // over the middle of a tram: its faulty box is for the player to find
   const back = vehicle.kind === 'bus' ? 0.6 - S.bus.bodyLength / 2 : 0;
   const roof = vehicle.kind === 'bus' ? S.bus.bodyHeight : S.tramCar.bodyHeight;
   // nothing burns in a bus that only misses its driver
