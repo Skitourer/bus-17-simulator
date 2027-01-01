@@ -1,7 +1,6 @@
 // @ts-check
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ARCADE_PLACES } from '../../src/common/arcadeStart.js';
 import { MISSIONS, missionBefore, missionOf } from '../../src/common/missions.js';
 import { Mission, arrowTo, timeLeft } from '../../src/hd2d/mission.js';
 import { Circuit } from '../../src/hd2d/circuit.js';
@@ -151,15 +150,25 @@ describe('arrowTo', () => {
 });
 
 describe('the missions', () => {
-  it('start at a place of the menu and end at a stop of the route', () => {
-    for (const { start, broken, visits = [] } of MISSIONS) {
-      expect(ARCADE_PLACES).toContainEqual(start);
-      for (const visit of visits) expect(ARCADE_PLACES).toContainEqual(visit);
-      if (!broken) continue;
-      const file = new URL(`../../data/grenoble/lines/${broken.line}.json`, import.meta.url);
-      /** @type {import('../../src/common/types.js').LineData} */
-      const line = JSON.parse(readFileSync(file, 'utf8'));
-      expect(line.routes[broken.route].stops.map((stop) => stop.name)).toContain(broken.stop);
+  /** The stops of a route, in order. @param {string} id of the line @param {number} [route] */
+  function stopsOf(id, route = 0) {
+    const file = new URL(`../../data/grenoble/lines/${id}.json`, import.meta.url);
+    /** @type {import('../../src/common/types.js').LineData} */
+    const line = JSON.parse(readFileSync(file, 'utf8'));
+    return line.routes[route].stops.map((stop) => stop.name);
+  }
+
+  it('start and take place at stops of their lines', () => {
+    for (const { start, broken, visits = [], chase } of MISSIONS) {
+      for (const { stop, line } of [start, ...visits]) expect(stopsOf(line)).toContain(stop);
+      if (broken) expect(stopsOf(broken.line, broken.route)).toContain(broken.stop);
+      if (!chase) continue;
+      const [from, before] = [chase.from, chase.before].map((stop) =>
+        stopsOf(chase.line, chase.route).indexOf(stop),
+      );
+      expect(from).toBeGreaterThanOrEqual(0);
+      // there are stops between them to board it
+      expect(before).toBeGreaterThan(from + 1);
     }
   });
 

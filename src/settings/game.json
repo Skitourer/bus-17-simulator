@@ -13934,6 +13934,13 @@
         "min": 30,
         "max": 1800,
         "doc": "Arcade mode, fourth mission (the dishes to deliver): time to pack the bag and deliver the three dishes. 3.1 km of streets in the best order, 4.8 km in the worst."
+      },
+      "doudou": {
+        "value": 370,
+        "unit": "s",
+        "min": 30,
+        "max": 1800,
+        "doc": "Arcade mode, fifth mission (the cuddly toy): time shown by the radio call; once started, the clock is the time the tram takes to get to the stop of the child."
       }
     },
     "repair": {
@@ -14595,6 +14602,122 @@
         "min": 0.1,
         "max": 1,
         "doc": "Arcade mode, mission: when the places may be reached in any order, the way shown goes to another one only once it is this much closer than the one shown."
+      }
+    },
+    "carriage": {
+      "columns": {
+        "value": 8,
+        "unit": "count",
+        "min": 4,
+        "max": 12,
+        "doc": "Arcade mode, passengers of the tram: seats along it."
+      },
+      "rows": {
+        "value": 2,
+        "unit": "count",
+        "min": 2,
+        "max": 3,
+        "doc": "Arcade mode, passengers of the tram: rows of seats, face to face."
+      },
+      "shortestCalm": {
+        "value": 5,
+        "unit": "s",
+        "min": 1,
+        "max": 60,
+        "doc": "Arcade mode, passengers of the tram: shortest time between two brakings."
+      },
+      "longestCalm": {
+        "value": 10,
+        "unit": "s",
+        "min": 1,
+        "max": 120,
+        "doc": "Arcade mode, passengers of the tram: longest time between two brakings."
+      },
+      "warning": {
+        "value": 1.5,
+        "unit": "s",
+        "min": 0,
+        "max": 10,
+        "doc": "Arcade mode, passengers of the tram: the handles swing this long before it brakes."
+      },
+      "brakeTime": {
+        "value": 1.3,
+        "unit": "s",
+        "min": 0.2,
+        "max": 10,
+        "doc": "Arcade mode, passengers of the tram: how long it brakes; moving then is a fall."
+      },
+      "missPenalty": {
+        "value": 12,
+        "unit": "s",
+        "min": 0,
+        "max": 120,
+        "doc": "Arcade mode, passengers of the tram: time lost by a fall, or by asking someone else than the child."
+      },
+      "tries": {
+        "value": 500,
+        "unit": "count",
+        "min": 1,
+        "max": 5000,
+        "doc": "Arcade mode, passengers of the tram: most draws of passengers and clues to get fair ones; the last one is then kept."
+      }
+    },
+    "chase": {
+      "ago": {
+        "value": 230,
+        "unit": "s",
+        "min": 0,
+        "max": 1800,
+        "doc": "Arcade mode, tram to catch: it left the stop where the mission starts this long ago."
+      },
+      "agoSpread": {
+        "value": 45,
+        "unit": "s",
+        "min": 0,
+        "max": 600,
+        "doc": "Arcade mode, tram to catch: a service of the timetable within this time of the one wanted is taken, else one is added."
+      },
+      "carSpeed": {
+        "value": 8,
+        "unit": "m/s",
+        "min": 1,
+        "max": 40,
+        "doc": "Arcade mode, tram to catch: speed of the player by car, to choose the stop shown."
+      },
+      "walkSpeed": {
+        "value": 3,
+        "unit": "m/s",
+        "min": 0.5,
+        "max": 10,
+        "doc": "Arcade mode, tram to catch: speed of the player on foot, to choose the stop shown."
+      },
+      "toCar": {
+        "value": 20,
+        "unit": "s",
+        "min": 0,
+        "max": 120,
+        "doc": "Arcade mode, tram to catch: time to get into a car and out of it, to choose the stop shown."
+      },
+      "keep": {
+        "value": 0.7,
+        "unit": "ratio",
+        "min": 0.1,
+        "max": 1,
+        "doc": "Arcade mode, tram to catch: the stop shown is given up once the tram gets there in less than this share of the time the player needs."
+      },
+      "platformGap": {
+        "value": 1.3,
+        "unit": "m",
+        "min": 0.5,
+        "max": 5,
+        "doc": "Arcade mode, tram to catch: the player waits for it this far from its side."
+      },
+      "agoStep": {
+        "value": 5,
+        "unit": "s",
+        "min": 1,
+        "max": 60,
+        "doc": "Arcade mode, tram to catch: one more service is tried every so often around the time wanted, until the tracks are free where it should be."
       }
     }
   }

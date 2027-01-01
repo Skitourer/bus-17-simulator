@@ -379,6 +379,17 @@ La cinquième étape est la quatrième mission, « Ravioles express » (`arcade.
   renverse un plat. Les étoiles sont le nombre de plats livrés intacts, une au moins.
 - Chaque personnage a sa tenue : réparateur orange, conducteur vert, livreur rouge.
 
+La sixième étape est la cinquième mission, « Le doudou du tram A » (`arcade.chase`, `arcade.carriage`, 6 min 10 s) :
+
+- Une personne du contrôle part de Chavant ; le tram A de l'enfant est parti il y a 4 minutes (`src/hd2d/chase.js`). C'est un
+  tram de l'horaire, ou un de plus quand il n'y en a pas. Les chevrons mènent au prochain quai où le joueur peut être avant
+  lui, Victor Hugo (720 m) ou Alsace-Lorraine (1,4 km) ; un tram manqué se retente au suivant. Le chrono est le temps que met
+  le tram jusqu'à Gares, où l'enfant descend : il s'arrête quand le tram prend du retard.
+- Le joueur monte comme en balade, puis cherche l'enfant parmi 16 passagers (`src/hd2d/carriage.js`) avec trois indices : la
+  place, les vêtements, le bagage. Une seule personne répond aux trois, et aucun indice n'est de trop.
+- Les poignées se balancent avant un freinage : qui bouge à ce moment tombe et perd 12 secondes, comme pour une mauvaise
+  personne, qui coûte aussi la troisième étoile.
+
 Étape suivante : les autres missions, chacune avec sa réparation ou sa tâche. Les étoiles de l'arcade sont à part des points de
 carrière.
 

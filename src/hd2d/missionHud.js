@@ -27,6 +27,22 @@ export function roadDistance(metres) {
   return `${km} km`;
 }
 
+/** A clue in words. @param {import('./carriage.js').Clue} clue */
+function clueText(clue) {
+  switch (clue.kind) {
+    case 'zone':
+    case 'notZone':
+      return t(`mission.child_${clue.kind}_${clue.zone}`);
+    case 'top':
+    case 'tops': {
+      const [top, other = top] = clue.tops.map((one) => t(`mission.colour_${one}`));
+      return t(`mission.child_${clue.kind}`, { top, other });
+    }
+    default:
+      return t(`mission.child_${clue.kind}_${clue.bag}`);
+  }
+}
+
 export class MissionHud {
   /**
    * @param {Record<string, HTMLElement>} hud elements of the player's view by name
@@ -70,13 +86,27 @@ export class MissionHud {
   }
 
   /** The words beside a board. @param {import('./mission.js').Board} board @param {boolean} pad */
-  showBoard({ kind, p }, pad) {
+  showBoard(board, pad) {
     const { hud } = this;
+    const { kind, p } = board;
+    this.showClues(board);
     const device = pad ? 'pad' : document.body.classList.contains('touch') ? 'touch' : 'keys';
     hud.missionBoardTitle.textContent = t(`mission.board_${kind}`);
     hud.missionCircuitHelp.textContent = t(`mission.help_${kind}`, { seconds: p.missPenalty });
     hud.missionCircuitKeys.textContent = t(`mission.keys_${kind}_${device}`);
     hud.missionTurn.textContent = t(`ride.act_${kind}${pad ? 'Pad' : ''}`);
+  }
+
+  /** What is known of the child to find. @param {import('./mission.js').Board} board */
+  showClues(board) {
+    const { missionClues } = this.hud;
+    missionClues.hidden = board.kind !== 'carriage';
+    if (board.kind !== 'carriage') return;
+    const lines = board.clues.map(clueText);
+    if (missionClues.textContent === lines.join('')) return;
+    missionClues.replaceChildren(
+      ...lines.map((text) => Object.assign(document.createElement('li'), { textContent: text })),
+    );
   }
 
   /** @param {import('./repair.js').Repair} repair @param {boolean} pad */

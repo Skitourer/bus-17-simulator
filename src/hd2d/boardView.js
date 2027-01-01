@@ -3,6 +3,7 @@
 import { circuitPainter } from './circuitView.js';
 import { tanksPainter } from './airTanksView.js';
 import { bagPainter } from './bagView.js';
+import { carriagePainter } from './carriageView.js';
 
 /** @typedef {import('./mission.js').Board} Board */
 /**
@@ -15,7 +16,7 @@ import { bagPainter } from './bagView.js';
  */
 
 /** @type {Record<Board['kind'], Painter<any>>} */
-const PAINTERS = { circuit: circuitPainter, tanks: tanksPainter, bag: bagPainter };
+const PAINTERS = { circuit: circuitPainter, tanks: tanksPainter, bag: bagPainter, carriage: carriagePainter };
 /** Pixels of the canvas for a unit of the drawing: sharp on a phone too. */
 const SHARP = { scale: 2 };
 
