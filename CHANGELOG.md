@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.16.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.15.0...v0.16.0) (2027-01-01)
+
+
+### Features
+
+* arcade mode, fifth mission, catch the tram A and give a cuddly toy back ([#464](https://github.com/Skitourer/bus-17-simulator/issues/464)) ([2202fe7](https://github.com/Skitourer/bus-17-simulator/commit/2202fe7ffb165a105f989c382339def249700b5b))
+* arcade mode, fourth mission, dishes to deliver without spilling them ([#463](https://github.com/Skitourer/bus-17-simulator/issues/463)) ([b77ccdf](https://github.com/Skitourer/bus-17-simulator/commit/b77ccdfd709f8403e4954aa253e2c37b708d6318))
+* arcade mode, second mission, mend the circuit of the tram B ([#460](https://github.com/Skitourer/bus-17-simulator/issues/460)) ([a79c7fe](https://github.com/Skitourer/bus-17-simulator/commit/a79c7feea710e9af4520e6414ae7488d109dec22))
+* arcade mode, seventh mission, mend the cable car and take the marmot home ([#466](https://github.com/Skitourer/bus-17-simulator/issues/466)) ([dbc3fec](https://github.com/Skitourer/bus-17-simulator/commit/dbc3fec89edf3d3eb048d1816a4d842333a70b91))
+* arcade mode, sixth mission, follow the van and shut it in ([#465](https://github.com/Skitourer/bus-17-simulator/issues/465)) ([7d3b8d9](https://github.com/Skitourer/bus-17-simulator/commit/7d3b8d99a4ec724d7170e7f1cc2382343172ddfa))
+* arcade mode, third mission, take the wheel of the bus without a driver ([#462](https://github.com/Skitourer/bus-17-simulator/issues/462)) ([9327a64](https://github.com/Skitourer/bus-17-simulator/commit/9327a64af5e1569d09c342f633bf1c48a4770307))
+* go on to the next mission after a mission won ([#467](https://github.com/Skitourer/bus-17-simulator/issues/467)) ([0b4f879](https://github.com/Skitourer/bus-17-simulator/commit/0b4f879e204893f02847b792477117eec457d55f))
+
+
+### Documentation
+
+* **news:** what is new in 0.16.0 ([#468](https://github.com/Skitourer/bus-17-simulator/issues/468)) ([c1e3eac](https://github.com/Skitourer/bus-17-simulator/commit/c1e3eac52e7e12395c85b38a94c21c3982c3b9aa))
+
+
+### Tests
+
+* lighter check of the pegs of the winch ([#469](https://github.com/Skitourer/bus-17-simulator/issues/469)) ([b93612c](https://github.com/Skitourer/bus-17-simulator/commit/b93612cd6c8d296a000bc613bb8f36085143e8ef))
+
 ## [0.15.0](https://github.com/Skitourer/bus-17-simulator/compare/v0.14.0...v0.15.0) (2027-01-01)
 
 
