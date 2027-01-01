@@ -341,7 +341,22 @@ La deuxième étape est la première mission, « Le bus 17 fait la sieste » (`s
 - Trop tard, le bilan donne la distance qui restait, ou les câbles rebranchés. « Rejouer » recommence aussitôt, sans
   recharger la ville, avec les voitures garées remises à leur place.
 
-Étape suivante : d'autres personnages. Les étoiles de l'arcade sont à part des points de
+La troisième étape est la deuxième mission, « Le tram B a le hoquet » (`arcade.boxes`, `arcade.circuit`, 5 min dans
+`arcade.times`), qui s'ouvre une fois la première réussie :
+
+- Le réparateur part de l'arrêt Victor Hugo ; un tram B est en panne à son quai d'Ile Verte, à 1,9 km par les
+  rues. Les trams de sa voie attendent derrière lui.
+- Trois boîtiers électriques sont fixés au tram, côté quai. Un seul est en panne et fait des étincelles de temps en temps
+  (`src/hd2d/faultyBox.js`) ; en ouvrir un autre coûte 5 s.
+- La réparation est un puzzle contre la montre (`src/hd2d/circuit.js`) : une grille de morceaux de câble à tourner, pour
+  que le courant aille du pantographe au moteur. Le courant arrive après 9 s et avance tout seul le long des câbles : à un
+  trou, le fusible saute, 5 s sont perdues et il repart du début. Les morceaux rouillés ne tournent pas ; ceux du chemin
+  sont bien placés. Une fois le chemin complet, le courant file au moteur. Chaque grille a une solution et change à chaque
+  essai.
+- Les flèches ou le stick gauche choisissent un morceau et la touche d'action le tourne ; un clic ou un appui fait les deux.
+- Le menu montre les missions avec leurs étoiles. Une mission s'ouvre quand la précédente est réussie, même avec une étoile.
+
+Étape suivante : les autres missions, chacune avec sa réparation ou sa tâche. Les étoiles de l'arcade sont à part des points de
 carrière.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)

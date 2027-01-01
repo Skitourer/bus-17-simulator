@@ -48,6 +48,10 @@ fois pour toutes, au chargement, entre un piéton et un conducteur.
 - Les règles d'une mission tiennent toute la partie dans un seul état (appelé, en route, en réparation, réparé, en retard).
   Le joueur reste sur place pendant l'appel et la réparation, et la touche d'action fait la seule chose à faire : un seul
   bouton sur tous les appareils. Les résultats sont gardés à part des records des lignes et de la carrière.
+- Un tram en panne est un service de la flotte de trams qui reste là pour de bon (`Fleet.strand`) : les signaux de canton,
+  les collisions, la carte et le dessin le traitent comme les autres. Un bus en panne reste à part, contre le trottoir.
+- Chaque mission a une réparation qui montre ce que l'on répare. Elles partagent un petit contrat (le temps passe, une
+  action, fini, coût d'une erreur) : les règles d'une mission ignorent de laquelle il s'agit.
 - Les voitures de police sont des voitures de la circulation avec une marque, changées hors de vue : elles respectent les
   feux et les autres conducteurs comme le reste, sans conduite à elles. Elles ne poursuivent pas le joueur.
 - Les commandes tactiles changent en cours de partie : le stick à pied, la glissière de direction et les pédales au

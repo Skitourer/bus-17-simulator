@@ -13819,13 +13819,6 @@
       }
     },
     "mission": {
-      "time": {
-        "value": 210,
-        "unit": "s",
-        "min": 30,
-        "max": 1800,
-        "doc": "Arcade mode, mission of the repairer: time to reach the broken-down bus. Measured without traffic nor lights: 107 s of driving at 70 km/h, 126 s at 50 km/h, after about 30 s on foot."
-      },
       "hurry": {
         "value": 30,
         "unit": "s",
@@ -13906,6 +13899,22 @@
         "doc": "Arcade mode, mission: most bumps, of all the cars together, for the third star."
       }
     },
+    "times": {
+      "nap": {
+        "value": 210,
+        "unit": "s",
+        "min": 30,
+        "max": 1800,
+        "doc": "Arcade mode, first mission (the bus 17): time to reach the broken-down bus. Measured without traffic nor lights: 107 s of driving at 70 km/h, 126 s at 50 km/h, after about 30 s on foot."
+      },
+      "hiccup": {
+        "value": 300,
+        "unit": "s",
+        "min": 30,
+        "max": 1800,
+        "doc": "Arcade mode, second mission (the tram B): time to reach the broken-down tram, find its faulty box and mend its circuit. 1.87 km of streets, 152 s at the speed limits without traffic nor lights, after about 30 s on foot; the circuit takes 30 to 45 s. A driver who stops at every light and stays behind the bikes needs about 260 s in all."
+      }
+    },
     "repair": {
       "cables": {
         "value": 3,
@@ -13949,6 +13958,167 @@
         "min": 0,
         "max": 60,
         "doc": "Arcade mode, repair: time lost at each miss."
+      }
+    },
+    "boxes": {
+      "count": {
+        "value": 3,
+        "unit": "count",
+        "min": 1,
+        "max": 5,
+        "integer": true,
+        "doc": "Arcade mode, tram: electric boxes along the tram; one is faulty."
+      },
+      "reach": {
+        "value": 1.8,
+        "unit": "m",
+        "min": 0.5,
+        "max": 5,
+        "doc": "Arcade mode, tram: a person this close to a box can open it."
+      },
+      "missPenalty": {
+        "value": 5,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, tram: time lost when the box opened is not the faulty one."
+      },
+      "sparkEvery": {
+        "value": 2.4,
+        "unit": "s",
+        "min": 0.2,
+        "max": 20,
+        "doc": "Arcade mode, tram: time from one burst of sparks of the faulty box to the next; the player stops and looks."
+      },
+      "sparkTime": {
+        "value": 0.5,
+        "unit": "s",
+        "min": 0.1,
+        "max": 20,
+        "doc": "Arcade mode, tram: how long a burst of sparks lasts."
+      },
+      "width": {
+        "value": 0.9,
+        "unit": "m",
+        "min": 0.2,
+        "max": 3,
+        "doc": "Arcade mode, tram: width of a box."
+      },
+      "tall": {
+        "value": 0.8,
+        "unit": "m",
+        "min": 0.2,
+        "max": 3,
+        "doc": "Arcade mode, tram: height of a box from bottom to top."
+      },
+      "depth": {
+        "value": 0.22,
+        "unit": "m",
+        "min": 0.05,
+        "max": 1,
+        "doc": "Arcade mode, tram: how far a box stands out from the side of the tram."
+      },
+      "height": {
+        "value": 0.95,
+        "unit": "m",
+        "min": 0,
+        "max": 3,
+        "doc": "Arcade mode, tram: height of the middle of a box above the rails, at the hands of someone on the platform."
+      },
+      "share": {
+        "value": 0.2,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Arcade mode, tram: place of a box along its module, as a share of its length from the back: clear of the doors, which are in the middle of the middle modules and near the cabs."
+      }
+    },
+    "circuit": {
+      "columns": {
+        "value": 6,
+        "unit": "count",
+        "min": 2,
+        "max": 10,
+        "integer": true,
+        "doc": "Arcade mode, circuit of the tram: columns of pieces of wire."
+      },
+      "rows": {
+        "value": 4,
+        "unit": "count",
+        "min": 2,
+        "max": 6,
+        "integer": true,
+        "doc": "Arcade mode, circuit of the tram: rows of pieces of wire."
+      },
+      "bends": {
+        "value": 0.6,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Arcade mode, circuit of the tram: share of corners among the pieces off the way; the others are straight."
+      },
+      "stuck": {
+        "value": 0.18,
+        "unit": "ratio",
+        "min": 0,
+        "max": 0.9,
+        "doc": "Arcade mode, circuit of the tram: share of rusted pieces, which cannot be turned; those of the way are already in place and give a clue."
+      },
+      "firstWait": {
+        "value": 9,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, circuit of the tram: time to look at the board before the current comes."
+      },
+      "nextWait": {
+        "value": 4,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, circuit of the tram: the same after a blown fuse."
+      },
+      "pieceTime": {
+        "value": 1.7,
+        "unit": "s",
+        "min": 0.2,
+        "max": 10,
+        "doc": "Arcade mode, circuit of the tram: time the current takes through a piece. A way is about 16 pieces long, so about 27 s."
+      },
+      "wholeSpeed": {
+        "value": 8,
+        "unit": "ratio",
+        "min": 1,
+        "max": 50,
+        "doc": "Arcade mode, circuit of the tram: how many times faster the current runs once the way is whole."
+      },
+      "missPenalty": {
+        "value": 5,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, circuit of the tram: time lost at each blown fuse."
+      },
+      "push": {
+        "value": 0.5,
+        "unit": "ratio",
+        "min": 0.1,
+        "max": 0.95,
+        "doc": "Arcade mode, circuit of the tram: how far a stick is pushed to go to the next piece."
+      },
+      "repeatAfter": {
+        "value": 0.3,
+        "unit": "s",
+        "min": 0.05,
+        "max": 2,
+        "doc": "Arcade mode, circuit of the tram: a direction held goes on to the next piece after this time."
+      },
+      "repeatEvery": {
+        "value": 0.12,
+        "unit": "s",
+        "min": 0.02,
+        "max": 2,
+        "doc": "Arcade mode, circuit of the tram: then again each time this long has passed."
       }
     },
     "police": {

@@ -589,6 +589,31 @@ body.touch .missionPanel button {
   color: var(--muted);
   font-size: 14px;
 }
+/* the board of the circuit, its words beside it */
+.missionPanel.circuit {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: fit-content;
+  max-width: 92cqw;
+}
+.missionPanel.circuit[hidden] {
+  display: none;
+}
+.missionPanel.circuit canvas {
+  flex: none;
+  width: 416px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+}
+.missionPanel.circuit > div {
+  width: 210px;
+}
+.missionPanel.circuit p {
+  color: var(--muted);
+  font-size: 14px;
+}
 /* the messages under the panels of the mission */
 body:not(.compact) .seat.onMission .toasts {
   top: 104px;
@@ -1686,6 +1711,14 @@ body.compact .missionPanel {
   bottom: 8px;
   width: min(620px, 68cqw / var(--hud-scale, 1));
 }
+/* pieces wide enough for a finger: the action button leaves its place to the board */
+body.compact .missionPanel.circuit {
+  width: fit-content;
+  max-width: none;
+}
+body.compact .missionPanel.circuit canvas {
+  width: 600px;
+}
 body.compact .departures .stop {
   font-size: 16px;
   margin: 0 0 4px;
@@ -1806,6 +1839,6 @@ body.compact .offroute {
   font-size: 15px;
 }
 /* the player stands still meanwhile */
-body.missionHeld #touch :is([data-zone='stick'], [data-action='camera']) {
+body.missionHeld #touch :is([data-zone='stick'], [data-zone='look'], [data-action='camera']) {
   display: none;
 }

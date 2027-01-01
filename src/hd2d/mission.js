@@ -4,11 +4,12 @@
  * the time is over, with cars that break after too many bumps, and stars. Pure logic: the drawing, the messages and the places are the caller's.
  */
 
-/** @typedef {import('../settings/settings.js').Settings['arcade']['mission']} MissionSettings */
+/** @typedef {import('../settings/settings.js').Settings['arcade']['mission'] & {time: number}} MissionSettings `time` is that of the mission (s) */
+/** @typedef {import('./repair.js').Repair | import('./circuit.js').Circuit} Repairs cables to plug in, or a circuit to mend */
 /** @typedef {{bumps: number}} BumpedCar a car and the bumps it took */
 
 export class Mission {
-  /** @param {MissionSettings} p @param {import('./repair.js').Repair} repair of the vehicle, once there */
+  /** @param {MissionSettings} p @param {Repairs} repair of the vehicle, once there */
   constructor(p, repair) {
     this.p = p;
     this.repair = repair;
@@ -47,9 +48,13 @@ export class Mission {
    */
   update(dt, there) {
     if (this.running && there) this.state = 'repairing';
-    if (this.state === 'repairing') this.repair.update(dt);
-    else if (!this.running) return false;
-    return this.spend(dt);
+    if (!this.running && this.state !== 'repairing') return false;
+    const mistake = this.state === 'repairing' && this.repair.update(dt);
+    if (this.repair.done) {
+      this.state = 'repaired';
+      return false;
+    }
+    return this.spend(dt + (mistake ? this.repair.p.missPenalty : 0));
   }
 
   /** Time gone; true when none is left. @param {number} seconds */
@@ -59,9 +64,10 @@ export class Mission {
     return this.left === 0;
   }
 
-  /** The button of the repair is pressed: whether the cable is plugged in; a miss costs time. */
+  /** The button of the repair is pressed: whether the cable is plugged in, or the piece turned; a cable missed costs time. */
   plug() {
     if (this.state !== 'repairing') return false;
+    if ('turn' in this.repair) return this.repair.turn();
     const plugged = this.repair.plug();
     if (!plugged) this.spend(this.repair.p.missPenalty);
     else if (this.repair.done) this.state = 'repaired';

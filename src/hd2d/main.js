@@ -81,10 +81,13 @@ import { addBufferStops } from './bufferStops3d.js';
 import { BlockSystem, buildBlocks } from './tramBlocks.js';
 import { Pedestrians, Walkways, crossingCentres } from './pedestrians.js';
 import { OVERALL, PeoplePool, peopleSheet, personCell, walkerSheet } from './people.js';
-import { missionOf } from '../common/missions.js';
+import { MISSIONS, missionOf } from '../common/missions.js';
 import { keepMissionRecord, readMissionRecords, saveMissionRecords } from '../common/missionRecords.js';
 import { Mission, arrowTo, timeLeft } from './mission.js';
 import { Repair } from './repair.js';
+import { Circuit, CursorKeys } from './circuit.js';
+import { FaultyBox, boxPlaces } from './faultyBox.js';
+import { Boxes3d } from './boxes3d.js';
 import { Police, patrol, policeDistance } from './police.js';
 import { MissionHud, roadDistance } from './missionHud.js';
 import { RouteFinder, headingAlong } from './routeFinder.js';
@@ -686,15 +689,24 @@ let insideCar = false;
 /**
  * The mission of the arcade mode under way (ADR 0027).
  * @typedef {object} MissionGame
- * @property {string} id of its plan @property {Mission} rules
+ * @property {import('../common/missions.js').MissionPlan['id']} id of its plan @property {Mission} rules
  * @property {Police} police
- * @property {boolean} atBus whether the player got there
- * @property {{x: number, y: number, z: number, h: number, line: string}} bus the one that has broken down, at its middle
+ * @property {boolean} atWork whether the player got to the repair
+ * @property {BrokenDown} target the vehicle that has broken down
+ * @property {FaultyBox | null} search the boxes along a tram, null for a bus @property {Boxes3d | null} boxes their drawing
+ * @property {CursorKeys} cursor
  * @property {RouteFinder} finder @property {WayStrip} strip @property {MissionHud} hud
  * @property {number} wait time before the way and the hints are worked out again (s)
- * @property {number} left distance to the bus by the streets (m)
+ * @property {number} left distance to the vehicle by the streets (m)
+ */
+/**
+ * A vehicle that has broken down, at its middle; its outline as `outlineDistance` takes it.
+ * @typedef {{kind: 'bus' | 'tram', line: string, x: number, y: number, z: number, h: number,
+ *   size: {carLength: number, carWidth: number}}} BrokenDown
  */
 let missionGame = /** @type {MissionGame | null} */ (null);
+/** where the left stick of the gamepad pushes on the circuit of a tram @type {import('../common/types.js').DriveInput | null} */
+let padPieces = null;
 /** the smoke of what has broken down, only in a mission @type {Smoke | null} */
 let smoke = null;
 /** the inside of the car, made at its first view @type {CarInside | null} */
@@ -2017,8 +2029,9 @@ function trafficObstacles() {
     discs(carWidth, at.x, at.y, h, carLength, Math.max(0, v), true, carDriven.z);
   }
   for (const car of movedCars.cars) discs(carWidth, car.x, car.y, car.h, carLength, 0, false, car.z);
-  if (missionGame) {
-    const { x, y, z, h } = missionGame.bus;
+  const stranded = brokenBus();
+  if (stranded) {
+    const { x, y, z, h } = stranded;
     discs(S.bus.bodyWidth, x, y, h, S.bus.bodyLength, 0, false, z);
   }
   const centres = players.map((one) => one.drive.center);
@@ -2817,103 +2830,151 @@ function playerCars() {
 
 // ------------------------------------------------------------------ the missions of the arcade mode (ADR 0027)
 /**
- * The bus broken down at its stop, against the right edge of its road, and the way there from everywhere.
+ * The vehicle broken down at its stop, and the way there from everywhere.
  * @param {import('../common/missions.js').MissionPlan} plan @param {RoadNetwork} network
  * @param {(file: string) => Promise<any>} get reads a data file
  */
 async function prepareMission({ id, broken }, network, get) {
-  const M = S.arcade.mission;
   /** @type {import('../common/types.js').LineData} */
   const line = await get(`lines/${encodeURIComponent(broken.line)}.json`);
   const track = new Track(line.routes[broken.route], line.step);
   const stop = track.stops[findStop(track.stops, broken.stop)];
-  const middle = track.pos(stop.s + S.bus.frontDoorSetback - S.bus.bodyLength / 2);
+  const tram = broken.kind === 'tram' ? strandTram(broken) : null;
+  const middle = tram?.target ?? track.pos(stop.s + S.bus.frontDoorSetback - S.bus.bodyLength / 2);
   const sizes = { ...pickSizes, bodyWidth: S.traffic.carWidth };
   const finder = new RouteFinder(network, middle, S.arcade.route, sizes);
   if (!finder.end) throw new Error(`no street at ${broken.stop}`);
-  const lane = network.lanes[finder.end.lane];
-  const aside = Math.max(0, lane.width / 2 - S.bus.bodyWidth / 2 - M.kerbGap);
-  const { x, y, h } = polylinePoint(lane.pts, lane.cum, finder.end.along, aside);
-  const bus = { x, y, h, z: hf.surface(x, y, hf.h(x, y)), line: broken.line };
   const { ahead, step } = S.arcade.route;
   const one = /** @type {Player} */ (walker);
   one.frame.classList.add('onMission');
   missionGame = {
     id,
-    rules: newMission(),
+    rules: newMission(id),
     police: new Police(S.arcade.police),
-    atBus: false,
-    bus,
+    atWork: false,
+    target: tram?.target ?? strandBus(broken.line, network.lanes[finder.end.lane], finder.end.along),
+    search: tram && new FaultyBox(tram.places, S.arcade.boxes, Math.random),
+    boxes: tram && new Boxes3d(scene, tram.places, S.arcade.boxes),
+    cursor: new CursorKeys(S.arcade.circuit),
     finder,
     strip: new WayStrip(scene, Math.ceil(ahead / step) + 1),
     hud: new MissionHud(
       one.hud,
-      { line: line.id, colour: line.color, text: line.text_color, stop: stop.name },
-      M.bumps,
-      { call: t(`mission.call_${id}`, { line: line.id }), act: actInMission },
+      { kind: broken.kind, line: line.id, colour: line.color, text: line.text_color, stop: stop.name },
+      S.arcade.mission.bumps,
+      { call: t(`mission.call_${id}`, { line: line.id }), act: actInMission, turn: turnPiece },
     ),
     wait: 0,
     left: 0,
   };
-  // the bus, and every car the player may have broken
+  // the vehicle, and every car the player may have broken
   smoke = new Smoke(scene, S.arcade.smoke, 2 + S.arcade.keptCars);
+}
+
+/**
+ * A bus out of order against the right edge of its road.
+ * @param {string} line @param {RoadNetwork['lanes'][number]} lane @param {number} along it (m) @returns {BrokenDown}
+ */
+function strandBus(line, lane, along) {
+  const aside = Math.max(0, lane.width / 2 - S.bus.bodyWidth / 2 - S.arcade.mission.kerbGap);
+  const { x, y, h } = polylinePoint(lane.pts, lane.cum, along, aside);
+  const size = { carLength: S.bus.bodyLength, carWidth: S.bus.bodyWidth };
+  return { kind: 'bus', line, x, y, h, z: hf.surface(x, y, hf.h(x, y)), size };
+}
+
+/**
+ * A tram out of order at its platform, with the others of the fleet, and the places of its boxes on the platform side.
+ * @param {import('../common/missions.js').MissionPlan['broken']} broken
+ */
+function strandTram({ line, route, stop }) {
+  const dir = tramDirections.findIndex((d) => d.line === line && d.route === route);
+  if (dir < 0) throw new Error(`no tram ${line} route ${route}`);
+  const { track, sides } = tramDirections[dir];
+  const at = findStop(track.stops, stop);
+  const { s, x, y, z, h } = trams.strand(dir, at);
+  const { tram, bodyWidth } = TRAM_SHAPE;
+  const places = boxPlaces(
+    modulePoses(track, s, tram),
+    tram.modules,
+    bodyWidth / 2,
+    sides[at],
+    S.arcade.boxes,
+  );
+  /** @type {BrokenDown} */
+  const target = { kind: 'tram', line, x, y, z, h, size: { carLength: tram.length, carWidth: bodyWidth } };
+  return { target, places };
+}
+
+/** The bus out of order of the mission, null without one: a tram is one of the fleet. */
+function brokenBus() {
+  return missionGame?.target.kind === 'bus' ? missionGame.target : null;
 }
 
 /** The place to reach on the minimap. */
 function missionMarks() {
-  return missionGame ? [missionGame.bus] : [];
+  return missionGame ? [missionGame.target] : [];
 }
-
-/** The outline of a bus, for the distance to it. */
-const BUS_SIZE = { carLength: S.bus.bodyLength, carWidth: S.bus.bodyWidth };
 
 /** Whether the bus of the mission covers (x, y) at the height z. @param {number} x @param {number} y @param {number} z */
 function brokenBusAt(x, y, z) {
-  const bus = missionGame?.bus;
+  const bus = brokenBus();
   return Boolean(
-    bus && Math.abs(bus.z - z) < S.roadside.levelGap && outlineDistance(bus, BUS_SIZE, x, y) <= 0,
+    bus && Math.abs(bus.z - z) < S.roadside.levelGap && outlineDistance(bus, bus.size, x, y) <= 0,
   );
 }
 
-/** The bus of the mission for the other buses and the trams: they wait behind it. @param {MissionGame['bus']} bus */
+/** The bus of the mission for the other buses and the trams: they wait behind it. @param {BrokenDown} bus */
 function brokenBusPlace({ x, y, z, h }) {
   const standing = { width: S.bus.bodyWidth, z, levelGap: S.roadside.levelGap };
   return { x, y, h, length: S.bus.bodyLength, standing };
 }
 
-/** The bus of the mission as those of the fleet are drawn. @param {MissionGame['bus']} bus @returns {import('./fleet.js').FleetBus} */
+/** The bus of the mission as those of the fleet are drawn. @param {BrokenDown} bus @returns {import('./fleet.js').FleetBus} */
 function strandedBus({ x, y, z, h }) {
   const still = { s: 0, v: 0, acceleration: 0, dwelling: false, stop: 0, stood: 0, yielding: null };
   return { ...still, dir: fleetLines.length, dep: -1, braking: false, x, y, z, h };
 }
 
-/** Where smoke comes out: the engine at the back of the bus, the bonnet of each car broken down. */
+/** Where smoke comes out: the engine at the back of a bus, the roof of a tram, the bonnet of each car broken down. */
 function smokePlaces() {
   if (!missionGame) return [];
-  const { bus } = missionGame;
+  const { target } = missionGame;
   const repaired = missionGame.rules.state === 'repaired';
   const cars = movedCars.cars.filter((car) => car.broken);
   const all = cars.map((car) => ({ x: car.x, y: car.y, h: car.h, z: car.z }));
   if (carDriven?.broken) all.push({ ...carDriven.drive.center, h: carDriven.drive.h, z: carDriven.z });
   const bonnet = S.traffic.carLength / 2 - 0.7;
   const places = all.map((car) => framePoint({ ...car, pitch: 0, roll: 0 }, bonnet, 1, 0));
-  if (!repaired)
-    places.push(framePoint({ ...bus, pitch: 0, roll: 0 }, 0.6 - S.bus.bodyLength / 2, S.bus.bodyHeight, 0));
+  // over the middle of a tram: its faulty box is for the player to find
+  const back = target.kind === 'bus' ? 0.6 - S.bus.bodyLength / 2 : 0;
+  const roof = target.kind === 'bus' ? S.bus.bodyHeight : S.tramCar.bodyHeight;
+  if (!repaired) places.push(framePoint({ ...target, pitch: 0, roll: 0 }, back, roof, 0));
   return places;
 }
 
-/** One step of the mission: the time, the bus reached on foot, the way there. @param {number} dt */
+/** One step of the mission: the time, the vehicle reached on foot, the way there. @param {number} dt */
 function stepMission(dt) {
   const game = /** @type {MissionGame} */ (missionGame);
-  const { rules, bus } = game;
+  const { rules, target, search } = game;
   document.body.classList.toggle('missionHeld', rules.holding);
   const { x, y } = player.drive.center;
-  const there = !inVehicle() && outlineDistance(bus, BUS_SIZE, x, y) <= S.arcade.mission.arriveReach;
+  const there = search
+    ? search.found
+    : !inVehicle() && outlineDistance(target, target.size, x, y) <= S.arcade.mission.arriveReach;
+  const blown = fusesBlown(rules);
+  const atWork = rules.state === 'repairing';
   if (rules.update(dt, there)) return endMission(game);
+  if (fusesBlown(rules) > blown) toast(t('mission.blown', { seconds: S.arcade.circuit.missPenalty }), 'bad');
+  if (rules.state === 'repaired') {
+    // the current got to the motor; plugging the last cable ends the mission itself (actInMission)
+    if (atWork) endMission(game);
+    return;
+  }
   if (rules.state === 'repairing') {
-    if (!game.atBus) startRepair(game);
-    game.atBus = true;
-    game.hud.moveCursor(rules.repair.cursor);
+    if (!game.atWork) startRepair(game);
+    game.atWork = true;
+    chooseInMission(game, dt);
+    game.hud.moveRepair(rules.repair, clock.t);
     return;
   }
   if (rules.running) stepPolice(game.police, dt);
@@ -2921,11 +2982,11 @@ function stepMission(dt) {
   if (game.wait > 0) return;
   game.wait = S.arcade.mission.refresh;
   const from = game.finder.join(x, y, carDriven ? carDriven.drive.h : null);
-  game.left = from?.distance ?? Math.hypot(bus.x - x, bus.y - y);
+  game.left = from?.distance ?? Math.hypot(target.x - x, target.y - y);
   const way = from && game.finder.wayAhead(from);
   if (way) game.strip.show(way, player.busZ, (px, py, zRef) => hf.surface(px, py, zRef));
   else game.strip.hide();
-  const ahead = way?.x.length ? { x: way.x[way.x.length - 1], y: way.y[way.y.length - 1] } : bus;
+  const ahead = way?.x.length ? { x: way.x[way.x.length - 1], y: way.y[way.y.length - 1] } : target;
   patrol(traffic.vehicles, { x, y }, ahead, S.arcade.police);
 }
 
@@ -2947,10 +3008,10 @@ function stepPolice(police, dt) {
 }
 
 /** The panel of the mission, refreshed with the rest of the HUD. @param {MissionGame} game */
-function showMission({ rules, police, hud, left, atBus }) {
+function showMission({ rules, police, hud, left, atWork }) {
   departuresBoard?.hide();
   hud.showTime(rules.left, rules.hurried);
-  if (atBus) hud.showRepairGoal();
+  if (atWork) hud.showRepairGoal();
   else hud.showDistance(left ? roadDistance(left) : '');
   hud.showCar(carDriven ? rules.health(carDriven) : null);
   if (rules.running && carDriven && police.held > 0)
@@ -2963,19 +3024,20 @@ function showMission({ rules, police, hud, left, atBus }) {
 /** What the player should do now, '' when the way on the ground says it all. */
 function missionHint() {
   const M = S.arcade.mission;
-  const { bus } = /** @type {MissionGame} */ (missionGame);
+  const { target, search } = /** @type {MissionGame} */ (missionGame);
   const { x, y } = player.drive.center;
-  const toBus = outlineDistance(bus, BUS_SIZE, x, y);
+  const left = outlineDistance(target, target.size, x, y);
   if (carDriven) {
     if (carDriven.broken) return t('mission.leaveBroken');
-    return toBus < M.getOutReach ? t('mission.getOut') : '';
+    return left < M.getOutReach ? t(`mission.getOut_${target.kind}`) : '';
   }
   if (inVehicle()) return '';
   const look = walkerViewHeading();
   /** @param {string} key @param {{x: number, y: number}} to @param {number} distance */
   const towards = (key, to, distance) =>
     t(key, { distance: Math.round(distance), arrow: arrowTo(to.x - x, to.y - y, look) });
-  if (toBus < M.getOutReach) return towards('mission.busNear', bus, toBus);
+  if (search && left < M.getOutReach) return t('mission.findBox');
+  if (left < M.getOutReach) return towards(`mission.near_${target.kind}`, target, left);
   const car = parkedAround.nearest(x, y, M.hintReach);
   return car && !carInReach() ? towards('mission.freeCar', car.car, car.distance) : '';
 }
@@ -2985,53 +3047,102 @@ function walkerViewHeading() {
   return /** @type {import('./walk.js').Walk} */ (player.walk).h + viewYaw;
 }
 
-/** A mission about to start. */
-function newMission() {
-  return new Mission(S.arcade.mission, new Repair(S.arcade.repair, Math.random));
+/** A mission about to start. @param {MissionGame['id']} id */
+function newMission(id) {
+  const repair =
+    id === 'hiccup' ? new Circuit(S.arcade.circuit, Math.random) : new Repair(S.arcade.repair, Math.random);
+  const { nap, hiccup } = S.arcade.times;
+  return new Mission({ ...S.arcade.mission, time: { nap, hiccup }[id] }, repair);
+}
+
+/** Fuses blown in the repair so far. @param {Mission} rules */
+function fusesBlown({ repair }) {
+  return 'blown' in repair ? repair.blown : 0;
+}
+
+/** The direction keys, or the left stick, go from piece to piece of the circuit. @param {MissionGame} game @param {number} dt */
+function chooseInMission({ rules: { repair }, cursor }, dt) {
+  if (!('choose' in repair)) return;
+  const step = cursor.step(combineInput(player.keys, padPieces), dt);
+  if (step) repair.choose(repair.cursor.column + step.column, repair.cursor.row + step.row);
+}
+
+/** A piece of the circuit is clicked or tapped: it turns at once. @param {number} column @param {number} row */
+function turnPiece(column, row) {
+  const repair = missionGame?.rules.repair;
+  if (!repair || !('choose' in repair) || paused) return;
+  repair.choose(column, row);
+  actInMission();
+}
+
+/** The box the player can open now, null for none. */
+function boxInReach() {
+  if (!missionGame?.search || !missionGame.rules.running || inVehicle()) return null;
+  const { x, y } = player.drive.center;
+  return missionGame.search.inReach(x, y);
+}
+
+/** The action key at a box of the tram: false when there is none in reach. */
+function openBox() {
+  const box = boxInReach();
+  const game = missionGame;
+  if (box === null || !game?.search) return false;
+  if (game.search.open(box)) sound().bell();
+  else {
+    const seconds = S.arcade.boxes.missPenalty;
+    toast(t('mission.wrongBox', { seconds }), 'bad');
+    if (game.rules.spend(seconds)) endMission(game);
+  }
+  return true;
 }
 
 /** What the action key does while the player stands still in a mission, null when it moves. */
 function missionAction() {
   if (!missionGame?.rules.holding) return null;
-  return missionGame.rules.state === 'called' ? 'answer' : 'plug';
+  const { state, repair } = missionGame.rules;
+  return state === 'called' ? 'answer' : 'turn' in repair ? 'turn' : 'plug';
 }
 
-/** The action key, or the button of the panel: the call is heard, or a cable is plugged in. */
+/** The action key, or the button of the panel: the call is heard, a cable is plugged in, or a piece of the circuit turns. */
 function actInMission() {
   const game = missionGame;
   if (!game || paused) return;
   const { rules } = game;
   if (rules.state === 'called') rules.answer();
   else if (rules.state === 'repairing') {
-    if (rules.plug()) sound().bell();
+    const worked = rules.plug();
+    if ('turn' in rules.repair) {
+      if (!worked) toast(t('mission.stuck'));
+    } else if (worked) sound().bell();
     else toast(t('mission.missed', { seconds: S.arcade.repair.missPenalty }), 'bad');
     if (!rules.holding) return endMission(game);
   }
   showMission(game);
 }
 
-/** The player gets to work: it stands still, turned to the engine that smokes. @param {MissionGame} game */
-function startRepair({ strip, bus }) {
+/** The player gets to work: it stands still, turned to the engine that smokes or to the box. @param {MissionGame} game */
+function startRepair({ strip, target, search }) {
   strip.hide();
   const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
-  const engine = framePoint({ ...bus, pitch: 0, roll: 0 }, -S.bus.bodyLength / 2, 0, 0);
+  const engine =
+    search?.places[search.faulty] ??
+    framePoint({ ...target, pitch: 0, roll: 0 }, -target.size.carLength / 2, 0, 0);
   walk.place(walk.x, walk.y, Math.atan2(engine.y - walk.y, engine.x - walk.x), walk.z);
   walkerMotion.reset(walk.h);
   viewYaw = 0;
 }
 
-/** The bus is repaired, or its passengers have left: the result, then another try or the menu. @param {MissionGame} game */
+/** The vehicle is repaired, or its passengers have left: the result, then another try or the menu. @param {MissionGame} game */
 function endMission(game) {
-  const { rules, bus, strip } = game;
+  const { rules, target, strip } = game;
   strip.hide();
   showMission(game);
-  $('pauseTitle').textContent = t(rules.stars ? 'mission.repaired' : 'mission.late', { line: bus.line });
+  $('pauseTitle').textContent = t(rules.stars ? `mission.repaired_${target.kind}` : 'mission.late', {
+    line: target.line,
+  });
   if (rules.stars) showMissionReport(game);
   else {
-    const { plugged, p } = rules.repair;
-    $('nextService').textContent = game.atBus
-      ? t('mission.lateRepair', { done: plugged, of: p.cables })
-      : t('mission.lateDetail', { distance: roadDistance(game.left) });
+    $('nextService').textContent = lateDetail(game);
     $('nextService').hidden = false;
   }
   const again = $('nextGo');
@@ -3043,6 +3154,18 @@ function endMission(game) {
   gameOver = true;
   setPause(true);
   again.focus();
+}
+
+/** How close the player was when the time ran out. @param {MissionGame} game */
+function lateDetail({ rules: { repair }, target, atWork, left, search }) {
+  if (atWork)
+    return 'turn' in repair
+      ? t('mission.lateCircuit')
+      : t('mission.lateRepair', { done: repair.plugged, of: repair.p.cables });
+  const { x, y } = player.drive.center;
+  if (search && outlineDistance(target, target.size, x, y) < S.arcade.mission.arriveReach)
+    return t('mission.lateBox');
+  return t(`mission.lateDetail_${target.kind}`, { distance: roadDistance(left) });
 }
 
 /** The stars of a mission won, what they come from, and the record, kept in the browser. @param {MissionGame} game */
@@ -3074,7 +3197,10 @@ function showMissionReport({ rules, police, id }) {
   $('reportStars').textContent = starText(rules.stars);
   $('reportStars').className = 'big';
   $('reportRecord').textContent = allowed ? '' : t('game.reportNoRecord');
-  $('missionClue').textContent = t(`mission.clue_${id}`);
+  const clue = t(`mission.clue_${id}`);
+  const opened = allowed && !kept.previous && MISSIONS[MISSIONS.findIndex((one) => one.id === id) + 1];
+  const next = opened && t('mission.opens', { title: t(`menu.mission_${opened.id}`) });
+  $('missionClue').textContent = next ? `${clue} ${next}` : clue;
   $('missionClue').hidden = false;
   $('report').hidden = false;
 }
@@ -3098,11 +3224,12 @@ function restartMission() {
     player.lookPitch = restPitch(eyeView(), S.walk.camera);
   });
   // the call was heard at the first try
-  game.rules = newMission();
+  game.rules = newMission(game.id);
+  if (game.search) game.search = new FaultyBox(game.search.places, S.arcade.boxes, Math.random);
   game.police = new Police(S.arcade.police);
   game.rules.answer();
   game.wait = 0;
-  game.atBus = false;
+  game.atWork = false;
   terminusScreen = null;
   gameOver = false;
   $('pauseTitle').textContent = t('game.pause');
@@ -3353,7 +3480,9 @@ function showRideAction(at) {
         ? 'alight'
         : ride.phase === 'onBoard' && !onTram
           ? 'request'
-          : carAction();
+          : boxInReach() !== null
+            ? 'openBox'
+            : carAction();
   const pad = padInUse();
   const prompt = player.hud.prompt;
   // the panels of a mission have their own button
@@ -3362,9 +3491,10 @@ function showRideAction(at) {
   if (!touch) return;
   const action = /** @type {HTMLElement} */ (document.querySelector('#touch [data-action=action]'));
   const request = /** @type {HTMLElement} */ (document.querySelector('#touch [data-action=stopRequest]'));
-  action.hidden = what === null || what === 'request';
+  // the pieces of a circuit are tapped themselves
+  action.hidden = what === null || what === 'request' || what === 'turn';
   if (what && !action.hidden) action.textContent = t(`touch.${what}`);
-  action.classList.toggle('now', inMission !== null);
+  action.classList.toggle('now', inMission !== null || what === 'openBox');
   request.hidden = !aboard() || onTram;
   request.classList.toggle('lit', ride.phase === 'stopRequested');
 }
@@ -3443,7 +3573,8 @@ function vehicleBoxes(x, y, z) {
           box: { ...middle, h: pose.h, halfLength: length / 2, halfWidth: TRAM_SHAPE.bodyWidth / 2 },
         });
       });
-  if (missionGame && near(missionGame.bus)) out.push({ kind: 'bus', box: { ...missionGame.bus, ...bus } });
+  const stranded = brokenBus();
+  if (stranded && near(stranded)) out.push({ kind: 'bus', box: { ...stranded, ...bus } });
   for (const v of traffic.vehicles)
     if (!v.gone && near(v) && traffic.sameLevel(v, z))
       out.push({
@@ -3641,7 +3772,8 @@ function update(dt) {
     places.push(carPlace({ ...center, h, z: carDriven.z }, Math.abs(v) < S.arcade.waitSpeed));
   }
   places.push(...leftPlaces);
-  if (missionGame) places.push(brokenBusPlace(missionGame.bus));
+  const outOfOrder = brokenBus();
+  if (outOfOrder) places.push(brokenBusPlace(outOfOrder));
   fleet.update(clock.t, dt, places);
   blocks?.update(blockTrams(), dt);
   trams.update(clock.t, dt, places);
@@ -4370,10 +4502,11 @@ function renderView(dt, rect) {
     (tram) => greetingFlash(tramKey(tram)),
   );
   // the bus that broke down is drawn with the others, as one more line
-  const stranded = missionGame ? [strandedBus(missionGame.bus)] : [];
+  const outOfOrder = brokenBus();
+  const stranded = outOfOrder ? [strandedBus(outOfOrder)] : [];
   otherBuses.draw(
     [...fleet.buses, ...stranded],
-    missionGame ? [...fleetLines, missionGame.bus.line] : fleetLines,
+    outOfOrder ? [...fleetLines, outOfOrder.line] : fleetLines,
     cx,
     cy,
     (x, y, zRef) => hf.surface(x, y, zRef),
@@ -4390,6 +4523,7 @@ function renderView(dt, rect) {
     clock.t,
   );
   smoke?.draw(smokePlaces(), clock.t);
+  if (missionGame?.search) missionGame.boxes?.draw(missionGame.search, clock.t);
   stress?.draw(cx, cy);
   lightView();
   followPrecipitation(inside !== null || room !== null || seat !== null, rect.h);
@@ -5338,6 +5472,9 @@ function usePad(before, pad, dt) {
     : player.walk && !atWheel()
       ? stick.move
       : padDrive(pad, padBindings, S.gamepad);
+  // on the circuit of a tram, the stick goes from piece to piece
+  const choosing = missionAction() === 'turn';
+  if (choosing) padPieces = { ...stick.move, left: Math.max(0, -stick.turn), right: Math.max(0, stick.turn) };
   const look = padLook(pad, S.gamepad);
   // the left stick walks and turns the pedestrian; the right stick turns the camera around it, or around the
   // vehicle it rides, and tilts it, at the turn rate pushed fully; at eye level it turns the walker (#205)
@@ -5348,7 +5485,7 @@ function usePad(before, pad, dt) {
       stick.turn !== 0 || stick.move.up !== 0 || stick.move.down !== 0,
     );
     const turned = lookingWalk(player.walk);
-    if (!atWheel() && (!aboard() || insideRide)) turned.turn(-stick.turn, dt);
+    if (!choosing && !atWheel() && (!aboard() || insideRide)) turned.turn(-stick.turn, dt);
     if (eyeView()) turned.turn(-look.x, dt);
     else if (atWheel()) turnCarView(-look.x * S.walk.turnRate * dt);
     else viewYaw -= look.x * S.walk.turnRate * dt;
@@ -5788,7 +5925,7 @@ function runAction(action, repeat) {
     if (!repeat) actInMission();
     return true;
   }
-  if (arcade && action === 'doors' && (repeat || useCar())) return true;
+  if (arcade && action === 'doors' && (repeat || openBox() || useCar())) return true;
   // the pedestrian's action boards, or gets off a tram; the stop request rings on board a bus (#205)
   if (player.isWalker && (action === 'doors' || action === 'stopRequest')) {
     if (!repeat) rideAsked[action === 'doors' ? 'action' : 'request'] = true;

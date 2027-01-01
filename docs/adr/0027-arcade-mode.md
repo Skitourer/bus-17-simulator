@@ -42,6 +42,10 @@ and a driver.
 - The rules of a mission hold the whole game as one state (called, running, repairing, repaired, late). The player stands
   still for the call and the repair, and the action key does the one thing to do: one button on every device. The results
   are kept apart from the records of the lines and from the career.
+- A tram out of order is a service of the fleet of trams that stands for good (`Fleet.strand`): the block signals, the
+  collisions, the map and the drawing take it like the others. A bus out of order stays apart, against the kerb.
+- Each mission has a repair that shows what is mended. They share one small contract (time passes, one action, done, cost of
+  a mistake), so the rules of a mission do not know which one it is.
 - The police cars are cars of the traffic with a mark, changed out of sight: they obey the lights and the other drivers
   like the rest, and need no driving of their own. They do not chase the player.
 - The touch controls change during the game: the stick on foot, the steering slider and the pedals at the wheel.

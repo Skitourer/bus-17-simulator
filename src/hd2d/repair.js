@@ -31,12 +31,13 @@ export class Repair {
     return { from, to: from + green };
   }
 
-  /** The cursor moves on, faster with each cable plugged in. @param {number} dt s */
+  /** The cursor moves on, faster with each cable plugged in; time alone does no harm. @param {number} dt s */
   update(dt) {
-    if (this.done) return;
+    if (this.done) return false;
     this.sweeps += dt / (this.p.sweepTime * this.p.faster ** this.plugged);
     const phase = this.sweeps % 2;
     this.cursor = phase <= 1 ? phase : 2 - phase;
+    return false;
   }
 
   /** The button is pressed: whether the cable is plugged in. A miss leaves the cursor going. */
