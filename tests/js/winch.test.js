@@ -87,14 +87,43 @@ describe('the gears of the winch', () => {
     expect(winch.act()).toBe('nothing');
   });
 
-  it('goes from peg to peg with the arrows', () => {
+  it('gets to every peg with the arrows, from any other one', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const winch = winchOf(seed);
+      winch.pegs.forEach((_, start) => {
+        const reached = new Set([start]);
+        for (const from of reached)
+          for (const [columns, rows] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ]) {
+            winch.choose(from);
+            winch.move(columns, rows);
+            reached.add(winch.cursor);
+          }
+        expect(reached.size).toBe(winch.pegs.length);
+      });
+    }
+  });
+
+  it('stays on a peg at the ends, and goes up and down to the nearest', () => {
     const winch = winchOf(5);
-    for (let n = 0; n < 12; n++) winch.move(1, 0);
-    const right = winch.pegs[winch.cursor].x;
-    for (let n = 0; n < 12; n++) winch.move(-1, 0);
-    expect(winch.pegs[winch.cursor].x).toBeLessThan(right);
-    winch.choose(99);
-    expect(winch.pegs[winch.cursor]).toBeDefined();
+    winch.pegs = [
+      { x: 4, y: 15 },
+      { x: 10, y: 8 },
+      { x: 10, y: 15 },
+    ];
+    winch.move(-1, 0);
+    expect(winch.cursor).toBe(0);
+    winch.choose(2);
+    winch.move(0, -1);
+    expect(winch.cursor).toBe(1);
+    winch.move(0, 1);
+    expect(winch.cursor).toBe(2);
+    winch.move(1, 0);
+    expect(winch.cursor).toBe(2);
   });
 
   it('lays the gears in a line when no other board is found', () => {

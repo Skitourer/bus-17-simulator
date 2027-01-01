@@ -240,15 +240,18 @@ export class Winch {
     if (this.kind === 'gears' && this.pegs[k]) this.cursor = k;
   }
 
-  /** On to the nearest peg that way. @param {number} columns @param {number} rows */
+  /**
+   * Left and right go through all the pegs, in their order; up and down go to the nearest one that way.
+   * @param {number} columns @param {number} rows
+   */
   move(columns, rows) {
+    if (columns) return this.choose(this.cursor + columns);
     const from = this.pegs[this.cursor];
     let least = Infinity;
     let best = this.cursor;
     this.pegs.forEach((peg, k) => {
-      const along = (peg.x - from.x) * columns + (peg.y - from.y) * rows;
-      const aside = Math.abs((peg.x - from.x) * rows) + Math.abs((peg.y - from.y) * columns);
-      const cost = along + 2 * aside;
+      const along = (peg.y - from.y) * rows;
+      const cost = along + 2 * Math.abs(peg.x - from.x);
       if (along <= 0 || cost >= least) return;
       least = cost;
       best = k;
