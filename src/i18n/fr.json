@@ -414,17 +414,17 @@
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu)."
   },
   "news": {
-    "version": "0.14.0",
+    "version": "0.15.0",
     "title": "Nouveautés de la version {version}",
     "versionOnly": "v{version}",
     "details": "v{version} · Tout le détail",
     "items": {
-      "1": "Mode Arcade : prends une voiture garée et conduis-la",
-      "2": "Roule où tu veux en ville, jusqu'à 70 km/h",
-      "3": "Laisse ta voiture où tu veux, puis reprends-la",
-      "4": "Gare-toi bien, sinon la fourrière l'emporte !"
+      "1": "Mission Arcade : répare le bus 17 avant la fin du chrono",
+      "2": "Prends n'importe quelle voiture, même en train de rouler",
+      "3": "Attention aux feux rouges : la police te surveille !",
+      "4": "Cours dans la rue et conduis en vue intérieure"
     },
-    "also": "Et bientôt : les premières missions du mode Arcade"
+    "also": "Et aussi : cyclistes animés et menu Arcade plus simple"
   },
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
