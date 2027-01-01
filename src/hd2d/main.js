@@ -2641,6 +2641,7 @@ function standsFree(x, y, z) {
 /** The controls and the read-outs of the walk or of the car. @param {'walk' | 'car'} seat */
 function changeSeat(seat) {
   player.frame.classList.toggle('driving', seat === 'car');
+  document.body.classList.toggle('missionBus', carDriven?.bus === true);
   touch?.setVehicle(seat);
   player.stuck.reset();
   showReplace(false);
