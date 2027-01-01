@@ -206,6 +206,20 @@ export class SoundPlayer {
     this.hornNotes = { oscillators, level };
   }
 
+  /** The two notes of a French police siren by turns. @param {number} seconds */
+  siren(seconds) {
+    if (!this.context || !this.master) return;
+    const { sirenLowHz, sirenHighHz, sirenNote, sirenGain } = this.p;
+    const notes = Math.max(2, Math.round(seconds / sirenNote));
+    for (let k = 0; k < notes; k++)
+      this.tone(
+        k % 2 ? sirenHighHz : sirenLowHz,
+        this.context.currentTime + k * sirenNote,
+        sirenNote,
+        sirenGain,
+      );
+  }
+
   /** Stop the bus horn. */
   hornStop() {
     if (!this.context || !this.hornNotes) return;

@@ -47,11 +47,12 @@ export class MissionHud {
   /**
    * @param {Record<string, HTMLElement>} hud elements of the player's view by name
    * @param {{line: string, colour: string, text: string}} line the badge of the mission: its line, or a picture
-   * @param {{bumps: number, call: string, act: () => void, pick: (column: number, row: number) => void}} answers bumps a sound car takes, what Nadia says, what
-   * the button of a panel does, and a piece of a board clicked
+   * @param {{bumps: number, call: string, act: () => void, pick: (column: number, row: number) => void, range?: {from: number, to: number}}} answers bumps a sound car takes, what Nadia says, what
+   * the button of a panel does, a piece of a board clicked, and the distances to keep from a vehicle followed (m)
    */
-  constructor(hud, line, { bumps, call, act, pick }) {
+  constructor(hud, line, { bumps, call, act, pick, range = { from: 0, to: 0 } }) {
     this.hud = hud;
+    this.range = range;
     hud.mission.hidden = false;
     showLineNumber(hud.missionBadge, line.line);
     hud.missionBadge.style.background = line.colour;
@@ -152,6 +153,14 @@ export class MissionHud {
   showTime(left, hurried) {
     this.hud.missionTime.textContent = timeLeft(left);
     this.hud.missionClock.classList.toggle('hurried', hurried);
+  }
+
+  /** How far the vehicle followed is, in place of the time. @param {number} distance m @param {boolean} wrong outside the right distances */
+  showDistance(distance, wrong) {
+    const { missionTime, missionClock, missionClockLabel } = this.hud;
+    missionTime.textContent = `${Math.round(distance)} m`;
+    missionClock.classList.toggle('hurried', wrong);
+    missionClockLabel.textContent = t('mission.rightDistance', { from: this.range.from, to: this.range.to });
   }
 
   /** The state of the car, null on foot. @param {number | null} health bumps left */

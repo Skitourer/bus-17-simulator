@@ -8929,6 +8929,34 @@
       "min": 0,
       "max": 1,
       "doc": "Loudness of the bus horn."
+    },
+    "sirenLowHz": {
+      "value": 435,
+      "unit": "Hz",
+      "min": 100,
+      "max": 2000,
+      "doc": "Lower note of the siren of the police (arcade mode): A4, as on the French police cars."
+    },
+    "sirenHighHz": {
+      "value": 580,
+      "unit": "Hz",
+      "min": 100,
+      "max": 3000,
+      "doc": "Higher note of the siren of the police (arcade mode): D5."
+    },
+    "sirenNote": {
+      "value": 0.55,
+      "unit": "s",
+      "min": 0.1,
+      "max": 3,
+      "doc": "Length of each note of the siren of the police."
+    },
+    "sirenGain": {
+      "value": 0.16,
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "doc": "Loudness of the siren of the police."
     }
   },
   "vehicleSounds": {
@@ -13941,6 +13969,13 @@
         "min": 30,
         "max": 1800,
         "doc": "Arcade mode, fifth mission (the cuddly toy): time shown by the radio call; once started, the clock is the time the tram takes to get to the stop of the child."
+      },
+      "chauffard": {
+        "value": 3600,
+        "unit": "s",
+        "min": 30,
+        "max": 7200,
+        "doc": "Arcade mode, sixth mission (the van): no clock is shown; the mission never lasts that long."
       }
     },
     "repair": {
@@ -14718,6 +14753,292 @@
         "min": 1,
         "max": 60,
         "doc": "Arcade mode, tram to catch: one more service is tried every so often around the time wanted, until the tracks are free where it should be."
+      }
+    },
+    "van": {
+      "slowest": {
+        "value": 26,
+        "unit": "km/h",
+        "min": 5,
+        "max": 80,
+        "doc": "Arcade mode, van to follow: its slowest pace."
+      },
+      "fastest": {
+        "value": 46,
+        "unit": "km/h",
+        "min": 10,
+        "max": 120,
+        "doc": "Arcade mode, van to follow: its fastest pace."
+      },
+      "fleeing": {
+        "value": 62,
+        "unit": "km/h",
+        "min": 10,
+        "max": 150,
+        "doc": "Arcade mode, van to follow: its speed when it flees the siren."
+      },
+      "fleeTime": {
+        "value": 6,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, van to follow: how long it flees."
+      },
+      "paceTime": {
+        "value": 7,
+        "unit": "s",
+        "min": 1,
+        "max": 60,
+        "doc": "Arcade mode, van to follow: average time between two changes of pace."
+      },
+      "calmReach": {
+        "value": 55,
+        "unit": "m",
+        "min": 10,
+        "max": 300,
+        "doc": "Arcade mode, van to follow: it takes its time (`calm`) once the police is farther than this."
+      },
+      "acceleration": {
+        "value": 2.6,
+        "unit": "m/s²",
+        "min": 0.5,
+        "max": 10,
+        "doc": "Arcade mode, van to follow: acceleration."
+      },
+      "braking": {
+        "value": 4,
+        "unit": "m/s²",
+        "min": 0.5,
+        "max": 12,
+        "doc": "Arcade mode, van to follow: deceleration."
+      },
+      "sideways": {
+        "value": 3.5,
+        "unit": "m/s²",
+        "min": 0.5,
+        "max": 12,
+        "doc": "Arcade mode, van to follow: sideways acceleration in the bends, which sets its speed there."
+      },
+      "bendReach": {
+        "value": 6,
+        "unit": "m",
+        "min": 1,
+        "max": 30,
+        "doc": "Arcade mode, van to follow: the way is looked at this far on each side to find how tight a bend is."
+      },
+      "lookahead": {
+        "value": 26,
+        "unit": "m",
+        "min": 5,
+        "max": 100,
+        "doc": "Arcade mode, van to follow: it starts to overtake a vehicle this close."
+      },
+      "overtake": {
+        "value": 3,
+        "unit": "m",
+        "min": 0,
+        "max": 8,
+        "doc": "Arcade mode, van to follow: it moves this far to the left to overtake."
+      },
+      "asideSpeed": {
+        "value": 3.2,
+        "unit": "m/s",
+        "min": 0.5,
+        "max": 10,
+        "doc": "Arcade mode, van to follow: speed of that move."
+      },
+      "gap": {
+        "value": 2,
+        "unit": "m",
+        "min": 0,
+        "max": 20,
+        "doc": "Arcade mode, van to follow: gap it leaves before a vehicle it cannot overtake."
+      },
+      "patience": {
+        "value": 2.5,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, van to follow: it waits this long behind what fills the road, then squeezes through."
+      },
+      "squeezeTime": {
+        "value": 4,
+        "unit": "s",
+        "min": 0,
+        "max": 30,
+        "doc": "Arcade mode, van to follow: how long it squeezes through."
+      },
+      "length": {
+        "value": 4.4,
+        "unit": "m",
+        "min": 2,
+        "max": 12,
+        "doc": "Arcade mode, van to follow: length of its body."
+      },
+      "width": {
+        "value": 1.9,
+        "unit": "m",
+        "min": 1,
+        "max": 4,
+        "doc": "Arcade mode, van to follow: width of its body."
+      },
+      "calm": {
+        "value": 8,
+        "unit": "km/h",
+        "min": 1,
+        "max": 80,
+        "doc": "Arcade mode, van to follow: its pace once it believes the police is lost."
+      }
+    },
+    "tail": {
+      "start": {
+        "value": 38,
+        "unit": "m",
+        "min": 5,
+        "max": 200,
+        "doc": "Arcade mode, following the van: distance to the van when it drives off."
+      },
+      "nearest": {
+        "value": 20,
+        "unit": "m",
+        "min": 0,
+        "max": 200,
+        "doc": "Arcade mode, following the van: closer than this, the driver of the van gets suspicious."
+      },
+      "farthest": {
+        "value": 60,
+        "unit": "m",
+        "min": 10,
+        "max": 500,
+        "doc": "Arcade mode, following the van: farther than this, the van is being lost."
+      },
+      "patience": {
+        "value": 10,
+        "unit": "s",
+        "min": 1,
+        "max": 120,
+        "doc": "Arcade mode, following the van: the mission is lost after this long outside these distances without a break."
+      },
+      "grace": {
+        "value": 12,
+        "unit": "s",
+        "min": 0,
+        "max": 120,
+        "doc": "Arcade mode, following the van: nothing counts before the right distance is reached, this long at most."
+      },
+      "sirenReach": {
+        "value": 260,
+        "unit": "m",
+        "min": 20,
+        "max": 2000,
+        "doc": "Arcade mode, following the van: the siren stops the van once it is this close to the end of its way; before, it makes it flee."
+      },
+      "secondStar": {
+        "value": 60,
+        "unit": "%",
+        "min": 0,
+        "max": 100,
+        "doc": "Arcade mode, following the van: share of the time at the right distance for two stars."
+      },
+      "thirdStar": {
+        "value": 85,
+        "unit": "%",
+        "min": 0,
+        "max": 100,
+        "doc": "Arcade mode, following the van: share of the time at the right distance for three stars."
+      },
+      "sirenTime": {
+        "value": 4,
+        "unit": "s",
+        "min": 0,
+        "max": 30,
+        "doc": "Arcade mode, following the van: how long the siren sounds and the lamps flash."
+      },
+      "spotStep": {
+        "value": 4,
+        "unit": "m",
+        "min": 1,
+        "max": 20,
+        "doc": "Arcade mode, following the van: the first free place along the way is looked for every so often, for the car of the player."
+      },
+      "traffic": {
+        "value": 0.5,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Arcade mode, following the van: share of the usual traffic in the streets."
+      }
+    },
+    "roadblocks": {
+      "columns": {
+        "value": 9,
+        "unit": "count",
+        "min": 5,
+        "max": 15,
+        "doc": "Arcade mode, streets to close: columns of the map, every other one a street."
+      },
+      "rows": {
+        "value": 5,
+        "unit": "count",
+        "min": 3,
+        "max": 11,
+        "doc": "Arcade mode, streets to close: rows of the map, every other one a street."
+      },
+      "barriers": {
+        "value": 3,
+        "unit": "count",
+        "min": 1,
+        "max": 6,
+        "doc": "Arcade mode, streets to close: barriers to put up."
+      },
+      "exits": {
+        "value": 5,
+        "unit": "count",
+        "min": 1,
+        "max": 10,
+        "doc": "Arcade mode, streets to close: ways out of the district."
+      },
+      "closed": {
+        "value": 0.25,
+        "unit": "ratio",
+        "min": 0,
+        "max": 0.9,
+        "doc": "Arcade mode, streets to close: share of the streets without a way through."
+      },
+      "lead": {
+        "value": 4,
+        "unit": "count",
+        "min": 1,
+        "max": 10,
+        "doc": "Arcade mode, streets to close: the barriers that stop the van can all be put up at least this many steps ahead of it."
+      },
+      "firstTime": {
+        "value": 5,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, streets to close: time before the van drives off."
+      },
+      "stepTime": {
+        "value": 1.7,
+        "unit": "s",
+        "min": 0.2,
+        "max": 20,
+        "doc": "Arcade mode, streets to close: time the van takes to cross a square of the map."
+      },
+      "missPenalty": {
+        "value": 0,
+        "unit": "s",
+        "min": 0,
+        "max": 120,
+        "doc": "Arcade mode, streets to close: time lost when the van gets out; this mission has no clock."
+      },
+      "tries": {
+        "value": 300,
+        "unit": "count",
+        "min": 1,
+        "max": 5000,
+        "doc": "Arcade mode, streets to close: most maps drawn to get one where the van can be stopped; else there is a barrier for each way out."
       }
     }
   }

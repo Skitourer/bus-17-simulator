@@ -116,7 +116,9 @@
     "mission_ravioles": "Mission 4 : ravioles express",
     "missionNote_ravioles": "Trois plats de ravioles à livrer, dans l'ordre que tu veux. Pars de l'arrêt {start}, range les boîtes dans le sac, trouve une voiture et conduis en douceur : un freinage sec ou un choc renverse les plats.",
     "mission_doudou": "Mission 5 : le doudou du tram A",
-    "missionNote_doudou": "Un doudou est resté à l'arrêt {start}, et le tram {line} est parti il y a 4 minutes. Rattrape-le en voiture à un prochain arrêt, monte à bord et retrouve l'enfant avant {stop}."
+    "missionNote_doudou": "Un doudou est resté à l'arrêt {start}, et le tram {line} est parti il y a 4 minutes. Rattrape-le en voiture à un prochain arrêt, monte à bord et retrouve l'enfant avant {stop}.",
+    "mission_chauffard": "Mission 6 : le chauffard aux noisettes",
+    "missionNote_chauffard": "Une camionnette grille tous les feux depuis l'arrêt {start}. Suis-la en voiture de police sans te faire voir ni la perdre, puis ferme les rues autour d'elle. Pas de chrono, mais il faut garder la bonne distance."
   },
   "career": {
     "who": "Qui conduit ?",
@@ -423,7 +425,9 @@
     "onBoard": "{count} voyageurs à bord",
     "overridesHint": "Des paramètres du jeu ont été modifiés : si le jeu ne démarre plus, remets-les par défaut depuis le menu (Réglages → Tous les paramètres du jeu).",
     "missionBusKeys": "<b>{keyAccelerate}</b> accélérer · <b>{keyBrake}</b> freiner, reculer · <b>{keySteer}</b> tourner · <b>{keyDoors}</b> ouvrir les portes, à l'arrêt · <b>{keyHorn}</b> klaxon · <b>souris</b> regarder autour (après un clic) · <b>molette</b> zoom · <b>{keyMap}</b> carte · <b>{keyReplace}</b> replacer sur le parcours · <b>{keyPause}</b> pause · <b>{keyMenu}</b> menu",
-    "missionBusPadKeys": "<b>{padAccelerate} / {padBrake}</b> accélérer / freiner, reculer · <b>{padSteer}</b> tourner · <b>{padDoors}</b> ouvrir les portes, à l'arrêt · <b>{padHorn}</b> klaxon · <b>RS</b> regarder autour · <b>{padMap}</b> carte · <b>{padReplace}</b> replacer sur le parcours · <b>{padPause}</b> pause · <b>{padMenu}</b> menu (en pause)"
+    "missionBusPadKeys": "<b>{padAccelerate} / {padBrake}</b> accélérer / freiner, reculer · <b>{padSteer}</b> tourner · <b>{padDoors}</b> ouvrir les portes, à l'arrêt · <b>{padHorn}</b> klaxon · <b>RS</b> regarder autour · <b>{padMap}</b> carte · <b>{padReplace}</b> replacer sur le parcours · <b>{padPause}</b> pause · <b>{padMenu}</b> menu (en pause)",
+    "missionPoliceKeys": "<b>{keyAccelerate}</b> accélérer · <b>{keyBrake}</b> freiner, reculer · <b>{keySteer}</b> tourner · <b>{keyDoors}</b> sirène · <b>{keyHorn}</b> klaxon · <b>souris</b> regarder autour (après un clic) · <b>{keyCamera}</b> vue de derrière ou de l'intérieur · <b>molette</b> zoom · <b>{keyMap}</b> carte · <b>{keyReplace}</b> replacer sur la route · <b>{keyPause}</b> pause · <b>{keyMenu}</b> menu",
+    "missionPolicePadKeys": "<b>{padAccelerate} / {padBrake}</b> accélérer / freiner, reculer · <b>{padSteer}</b> tourner · <b>{padDoors}</b> sirène · <b>{padHorn}</b> klaxon · <b>RS</b> regarder autour · <b>{padCamera}</b> vue de derrière ou de l'intérieur · <b>{padMap}</b> carte · <b>{padReplace}</b> replacer sur la route · <b>{padPause}</b> pause · <b>{padMenu}</b> menu (en pause)"
   },
   "news": {
     "version": "0.15.0",
@@ -470,7 +474,9 @@
     "act_tanks": "Vanne",
     "openDoors": "Portes",
     "act_bag": "Poser",
-    "act_carriage": "Demander"
+    "act_carriage": "Demander",
+    "siren": "Sirène",
+    "act_roadblocks": "Poser"
   },
   "ride": {
     "board": "Monter ({keyDoors})",
@@ -501,7 +507,11 @@
     "act_bag": "Poser ({keyDoors})",
     "act_bagPad": "Poser ({padDoors})",
     "act_carriage": "Demander ({keyDoors})",
-    "act_carriagePad": "Demander ({padDoors})"
+    "act_carriagePad": "Demander ({padDoors})",
+    "siren": "Sirène ({keyDoors})",
+    "sirenPad": "Sirène ({padDoors})",
+    "act_roadblocks": "Poser le barrage ({keyDoors})",
+    "act_roadblocksPad": "Poser le barrage ({padDoors})"
   },
   "mission": {
     "place": "{stop} · {distance}",
@@ -655,7 +665,36 @@
     "child_3": "Retrouvé, fou de joie",
     "clue_doudou": "Indice trouvé : le doudou est une marmotte, et l'enfant en a vu une vraie… dans le tram !",
     "chaseAboard": "À bord du tram {line}",
-    "lateDetail_platform": "Il restait {distance} jusqu'au quai."
+    "lateDetail_platform": "Il restait {distance} jusqu'au quai.",
+    "down_chauffard": "Suis la camionnette",
+    "call_chauffard": "Une camionnette vient de griller le feu devant l'arrêt {start} ! Prends la voiture de police et suis-la de loin. Garde la sirène pour la fin : si tu la mets trop tôt, elle file.",
+    "roadblocks": "Barrages",
+    "rightDistance": "entre {from} et {to} m",
+    "tailGauge": "Discrétion",
+    "tail_near": "Trop près, ralentis ! {seconds}",
+    "tail_far": "Tu la perds, accélère ! {seconds}",
+    "sirenNow": "Les barrages sont prêts : mets la sirène !",
+    "sirenEarly": "Trop tôt ! La camionnette file",
+    "goal_roadblocks": "Ferme les rues autour",
+    "board_roadblocks": "Bloque la camionnette",
+    "help_roadblocks": "Elle file vers la sortie la plus proche. Pose trois barrages pour fermer tous les passages avant elle. Un barrage se reprend en le choisissant à nouveau.",
+    "keys_roadblocks_keys": "Choisis une rue avec les flèches, ou clique dessus.",
+    "keys_roadblocks_pad": "Choisis une rue avec le stick gauche.",
+    "keys_roadblocks_touch": "Touche une rue pour la fermer.",
+    "mistake_roadblocks": "Elle s'est échappée ! Ferme un autre quartier",
+    "nothing_roadblocks": "Pas de barrage ici",
+    "won_chauffard": "Camionnette arrêtée !",
+    "over_chauffard": "La camionnette a filé",
+    "late_roadblocks": "La camionnette s'est échappée.",
+    "lost_near": "Trop près : le chauffard t'a vu. Reste entre {from} et {to} m.",
+    "lost_far": "Trop loin : tu l'as perdue. Reste entre {from} et {to} m.",
+    "lost_gone": "Elle est arrivée avant que tu mettes la sirène.",
+    "resultShare": "À la bonne distance",
+    "resultVan": "Le chauffard",
+    "van_1": "Une amende, et il râle",
+    "van_2": "Une amende, et il s'excuse",
+    "van_3": "Une amende, et il offre des noisettes",
+    "clue_chauffard": "Indice trouvé : la camionnette livrait des noisettes au pied du téléphérique, sans savoir à qui…"
   },
   "departures": {
     "title": "Prochains passages",

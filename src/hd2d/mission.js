@@ -11,7 +11,7 @@
  * texts and its drawing; `act` is the action key, and `update` returns true for a mistake that costs time.
  * @typedef {import('./repair.js').Repair | Board} Job
  */
-/** The jobs drawn as a board of pieces to choose. @typedef {import('./circuit.js').Circuit | import('./airTanks.js').AirTanks | import('./bag.js').Bag | import('./carriage.js').Carriage} Board */
+/** The jobs drawn as a board of pieces to choose. @typedef {import('./circuit.js').Circuit | import('./airTanks.js').AirTanks | import('./bag.js').Bag | import('./carriage.js').Carriage | import('./roadblocks.js').Roadblocks} Board */
 /** @typedef {'done' | 'nothing' | 'miss'} Act what the action key did: its work, nothing, or a mistake that costs time */
 /** @typedef {{bumps: number}} BumpedCar a car and the bumps it took */
 
@@ -128,6 +128,11 @@ export class Mission {
     return Math.max(0, this.p.bumps - car.bumps);
   }
 
+  /** What the player had to do can no longer be done, whatever time is left. */
+  fail() {
+    if (this.running) this.state = 'late';
+  }
+
   /** A vehicle that never breaks down hit something. */
   knock() {
     if (this.running) this.bumps++;
@@ -161,4 +166,9 @@ export function arrowTo(dx, dy, heading) {
   const turn = Math.atan2(dy, dx) - heading;
   const eighths = Math.round(turn / (Math.PI / 4));
   return ARROWS[((eighths % ARROWS.length) + ARROWS.length) % ARROWS.length];
+}
+
+/** The result of a mission as it is kept: the time left, or the share of a tail at the right distance. @param {number} left @param {boolean} tail */
+export function resultText(left, tail) {
+  return tail ? `${Math.round(left)} %` : timeLeft(left);
 }

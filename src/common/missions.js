@@ -7,7 +7,7 @@
 
 /**
  * @typedef {object} MissionPlan
- * @property {'nap' | 'hiccup' | 'driverless' | 'ravioles' | 'doudou'} id in the address of the game, in the names of its texts and of its time
+ * @property {'nap' | 'hiccup' | 'driverless' | 'ravioles' | 'doudou' | 'chauffard'} id in the address of the game, in the names of its texts and of its time
  * @property {{stop: string, line: string}} start place of the start, as those of `ARCADE_PLACES`
  * @property {keyof typeof OUTFITS} outfit what the player wears
  * @property {{kind: 'bus' | 'tram', line: string, route: number, stop: string}} [broken] the vehicle that has broken down,
@@ -16,6 +16,7 @@
  * @property {{stop: string, line: string}[]} [visits] places to reach on foot, in any order
  * @property {{line: string, route: number, from: string, before: string}} [chase] the tram to catch: it has left the stop
  * `from`, and must be boarded before the stop `before`
+ * @property {{stop: string, line: string}} [tail] where the van to follow goes, from the start
  */
 
 /** Clothes of the characters, so that each one stands out in the streets. */
@@ -23,6 +24,7 @@ export const OUTFITS = {
   repairer: { top: '#f07a1c', legs: '#e06a10' },
   driver: { top: '#1f8a5a', legs: '#1c2733' },
   inspector: { top: '#27406e', legs: '#1a2438' },
+  police: { top: '#8fb4dd', legs: '#17233f' },
   courier: { top: '#d8342c', legs: '#2b2f3a' },
 };
 
@@ -63,11 +65,17 @@ export const MISSIONS = Object.freeze([
     start: { stop: 'Chavant', line: 'C1' },
     chase: { line: 'A', route: 0, from: 'Chavant', before: 'Gares' },
   },
+  {
+    id: 'chauffard',
+    outfit: 'police',
+    start: { stop: 'Hôtel de Police', line: '17' },
+    tail: { stop: 'Casamaures – Village', line: 'E' },
+  },
 ]);
 
 /** What the texts of a mission tell of its places. @param {MissionPlan} mission */
-export function missionPlaces({ start, broken, chase }) {
-  const { line, stop } = broken ?? { line: chase?.line ?? '', stop: chase?.before ?? '' };
+export function missionPlaces({ start, broken, chase, tail }) {
+  const { line, stop } = broken ?? tail ?? { line: chase?.line ?? '', stop: chase?.before ?? '' };
   return { start: start.stop, line, stop };
 }
 
