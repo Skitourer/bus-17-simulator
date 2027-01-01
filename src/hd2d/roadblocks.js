@@ -41,16 +41,18 @@ export class Roadblocks {
 
   /** Another district, where the barriers can stop the van in time. */
   newDistrict() {
-    const { columns, rows, tries } = this.p;
+    const { columns, rows, tries, searches } = this.p;
     this.barriers.clear();
     this.from = this.to = this.cell(0, 2 * Math.floor(rows / 4));
     this.share = 0;
     this.wait = this.p.firstTime;
     this.cursor = { column: 2 * Math.floor(columns / 4), row: 2 * Math.floor(rows / 4) };
-    for (let k = 0; k < tries; k++) {
+    // impossible settings must not hold the game up
+    const budget = { left: searches };
+    for (let k = 0; k < tries && budget.left > 0; k++) {
       this.drawStreets();
       this.allowed = this.p.barriers;
-      if (this.exits.size > this.allowed && this.fair()) return;
+      if (this.exits.size > this.allowed && this.fair(budget)) return;
     }
     // settings that leave no way to stop it: one barrier for each way out
     this.allowed = Math.max(1, this.exits.size);
@@ -105,27 +107,50 @@ export class Roadblocks {
     return ![...this.exits].some((exit) => reached.has(exit));
   }
 
-  /** Whether the van can be stopped, but not by a single barrier. */
-  fair() {
-    const one = [...this.streets].some((cell) => this.shutIn(new Set([cell]), this.from));
-    return !one && this.answer() !== null;
+  /** The cells of the shortest way from the van to an exit, null when it is shut in. @param {ReadonlySet<Cell>} barriers @returns {Cell[] | null} */
+  wayOut(barriers) {
+    /** @type {Map<Cell, Cell>} */
+    const before = new Map([[this.from, this.from]]);
+    for (const cell of before.keys()) {
+      if (this.exits.has(cell)) {
+        const way = [cell];
+        while (way[way.length - 1] !== this.from) way.push(before.get(way[way.length - 1]) ?? this.from);
+        return way;
+      }
+      for (const next of this.beside(cell))
+        if (!before.has(next) && !barriers.has(next)) before.set(next, cell);
+    }
+    return null;
   }
 
-  /** Barriers that stop the van, all far enough for the player to have time to put them up; null without any. */
-  answer() {
+  /** Whether the van can be stopped, but not by a single barrier. @param {{left: number}} [budget] as for `answer` */
+  fair(budget) {
+    const one = [...this.streets].some((cell) => this.shutIn(new Set([cell]), this.from));
+    return !one && this.answer(budget) !== null;
+  }
+
+  /**
+   * Barriers that stop the van, all far enough for the player to have time to put them up; null without any, or when
+   * the sets left to try run out.
+   * @param {{left: number}} [budget] shared by several searches
+   */
+  answer(budget = { left: this.p.searches }) {
     const steps = this.steps(this.from, new Set());
-    const far = [...steps].filter(([, step]) => step >= this.p.lead).map(([cell]) => cell);
-    /** @type {(from: number, chosen: Cell[]) => Cell[] | null} */
-    const search = (from, chosen) => {
-      if (this.shutIn(new Set(chosen), this.from)) return chosen;
+    /** @type {(chosen: Cell[]) => Cell[] | null} */
+    const search = (chosen) => {
+      if (budget.left-- <= 0) return null;
+      const way = this.wayOut(new Set(chosen));
+      if (!way) return chosen;
       if (chosen.length === this.p.barriers) return null;
-      for (let k = from; k < far.length; k++) {
-        const found = search(k + 1, [...chosen, far[k]]);
+      // whatever stops the van closes this way too: nowhere else is worth a try
+      for (const cell of way) {
+        if ((steps.get(cell) ?? 0) < this.p.lead) continue;
+        const found = search([...chosen, cell]);
         if (found) return found;
       }
       return null;
     };
-    return search(0, []);
+    return search([]);
   }
 
   /** @param {number} column @param {number} row */
@@ -174,9 +199,10 @@ export class Roadblocks {
     return false;
   }
 
-  /** The next street on the shortest way out. @returns {Cell} */
+  /** The next street on the shortest way to an exit still open. @returns {Cell} */
   nextCell() {
-    const ways = [...this.exits].map((exit) => ({ exit, steps: this.steps(exit, this.barriers) }));
+    const open = [...this.exits].filter((exit) => !this.barriers.has(exit));
+    const ways = open.map((exit) => ({ exit, steps: this.steps(exit, this.barriers) }));
     let best = this.from,
       least = Infinity;
     for (const cell of this.beside(this.from)) {

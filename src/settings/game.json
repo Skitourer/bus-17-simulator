@@ -15039,6 +15039,13 @@
         "min": 1,
         "max": 5000,
         "doc": "Arcade mode, streets to close: most maps drawn to get one where the van can be stopped; else there is a barrier for each way out."
+      },
+      "searches": {
+        "value": 4000,
+        "unit": "count",
+        "min": 1,
+        "max": 100000,
+        "doc": "Arcade mode, roadblocks: sets of barriers tried at most to find a district that can be closed."
       }
     }
   }

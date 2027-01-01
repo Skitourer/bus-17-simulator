@@ -2058,5 +2058,6 @@
   "arcade.roadblocks.stepTime": "Mode arcade, rues à fermer : temps mis par la camionnette pour traverser une case du plan.",
   "arcade.roadblocks.missPenalty": "Mode arcade, rues à fermer : temps perdu quand la camionnette s'échappe ; cette mission n'a pas de chrono.",
   "arcade.roadblocks.tries": "Mode arcade, rues à fermer : nombre maximal de plans tirés pour en avoir un où la camionnette peut être arrêtée ; sinon, un barrage par sortie.",
+  "arcade.roadblocks.searches": "Mode arcade, barrages : groupes de barrières essayés au plus pour trouver un quartier que l’on peut fermer.",
   "touch.stickRun": "Commandes tactiles, mode arcade : le pouce glissé à ce multiple de la course du stick de marche fait courir."
 }

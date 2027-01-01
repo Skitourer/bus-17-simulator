@@ -38,6 +38,27 @@ describe('Roadblocks', () => {
     expect([board.barriers.size, board.wait, board.done]).toEqual([0, P.firstTime, false]);
   });
 
+  it('goes to another way out when the nearest one is closed', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const board = new Roadblocks(P, seeded(seed * 7919));
+      const nearest = board.wayOut(new Set())?.[0] ?? -1;
+      board.barriers.add(nearest);
+      board.update(P.firstTime);
+      let steps = 0;
+      while (!board.update(P.stepTime)) expect(++steps).toBeLessThan(60);
+      expect(board.escapes).toBe(1);
+    }
+  });
+
+  it('gives up in time on a large district that many barriers cannot close', () => {
+    const large = { ...P, columns: 21, rows: 15, barriers: 6, exits: 12, closed: 0, searches: 500 };
+    const board = new Roadblocks(large, seeded(5));
+    expect(board.allowed).toBe(board.exits.size);
+    const budget = { left: 50 };
+    expect(board.answer(budget)).toBe(null);
+    expect(budget.left).toBeLessThanOrEqual(0);
+  });
+
   it('takes a barrier back, and never puts one up under the van nor one too many', () => {
     const board = new Roadblocks({ ...P, barriers: 1, exits: 5 }, seeded(11));
     board.allowed = 1;
