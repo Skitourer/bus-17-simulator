@@ -70,6 +70,8 @@ export class MissionHud {
     if (state !== 'repairing') return;
     if (circuit) {
       this.hud.missionCircuitHelp.textContent = t('mission.circuitHelp', { seconds: repair.p.missPenalty });
+      const device = pad ? 'pad' : document.body.classList.contains('touch') ? 'touch' : 'keys';
+      this.hud.missionCircuitKeys.textContent = t(`mission.circuitKeys_${device}`);
       this.hud.missionTurn.textContent = t(`ride.turn${pad ? 'Pad' : ''}`);
       return;
     }

@@ -614,6 +614,9 @@ body.touch .missionPanel button {
   color: var(--muted);
   font-size: 14px;
 }
+.missionPanel.circuit p.keys {
+  color: var(--yellow);
+}
 /* the messages under the panels of the mission */
 body:not(.compact) .seat.onMission .toasts {
   top: 104px;

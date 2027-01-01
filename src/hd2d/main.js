@@ -3123,6 +3123,7 @@ function actInMission() {
 /** The player gets to work: it stands still, turned to the engine that smokes or to the box. @param {MissionGame} game */
 function startRepair({ strip, target, search }) {
   strip.hide();
+  if (missionAction() === 'turn') mouseLook.release();
   const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
   const engine =
     search?.places[search.faulty] ??
@@ -5921,6 +5922,8 @@ function showRanking() {
  */
 function runAction(action, repeat) {
   if (player.isWalker && !(atWheel() ? CAR_ACTIONS : WALK_ACTIONS).includes(action)) return false;
+  // the key belongs to the buttons of the pause screen
+  if (arcade && paused && action === 'doors') return false;
   if (action === 'doors' && missionAction()) {
     if (!repeat) actInMission();
     return true;
@@ -6074,7 +6077,8 @@ canvas.addEventListener('pointerdown', (e) => {
   // the pedestrian is steered with the captured mouse, as in an action game (#205); a finger looks around
   // from the look zone of the touch controls
   if (walker && !flying) {
-    if (e.pointerType === 'mouse' && !paused) mouseLook.capture();
+    // the pieces of a circuit are clicked: a click beside them keeps the pointer free
+    if (e.pointerType === 'mouse' && !paused && missionAction() !== 'turn') mouseLook.capture();
     return;
   }
   const seat = viewAt(layout, e.clientX, e.clientY);
