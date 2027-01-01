@@ -432,17 +432,17 @@
     "missionPolicePadKeys": "<b>{padAccelerate} / {padBrake}</b> accélérer / freiner, reculer · <b>{padSteer}</b> tourner · <b>{padDoors}</b> sirène · <b>{padHorn}</b> klaxon · <b>RS</b> regarder autour · <b>{padCamera}</b> vue de derrière ou de l'intérieur · <b>{padMap}</b> carte · <b>{padReplace}</b> replacer sur la route · <b>{padPause}</b> pause · <b>{padMenu}</b> menu (en pause)"
   },
   "news": {
-    "version": "0.15.0",
+    "version": "0.16.0",
     "title": "Nouveautés de la version {version}",
     "versionOnly": "v{version}",
     "details": "v{version} · Tout le détail",
     "items": {
-      "1": "Mission Arcade : répare le bus 17 avant la fin du chrono",
-      "2": "Prends n'importe quelle voiture, même en train de rouler",
-      "3": "Attention aux feux rouges : la police te surveille !",
-      "4": "Cours dans la rue et conduis en vue intérieure"
+      "1": "Six nouvelles missions Arcade : qui dérègle Grenoble ?",
+      "2": "Répare le tram B, le tram E et le téléphérique",
+      "3": "Livre des ravioles, rattrape un tram, suis une camionnette",
+      "4": "Mission réussie ? Enchaîne tout de suite avec la suivante"
     },
-    "also": "Et aussi : cyclistes animés et menu Arcade plus simple"
+    "also": "Et aussi : un bus sans chauffeur et des routes enneigées"
   },
   "touch": {
     "steer": "Volant : glisse le pouce à gauche ou à droite",
