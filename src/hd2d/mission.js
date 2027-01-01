@@ -11,7 +11,7 @@
  * texts and its drawing; `act` is the action key, and `update` returns true for a mistake that costs time.
  * @typedef {import('./repair.js').Repair | Board} Job
  */
-/** The jobs drawn as a board of pieces to choose. @typedef {import('./circuit.js').Circuit | import('./airTanks.js').AirTanks | import('./bag.js').Bag} Board */
+/** The jobs drawn as a board of pieces to choose. @typedef {import('./circuit.js').Circuit | import('./airTanks.js').AirTanks | import('./bag.js').Bag | import('./carriage.js').Carriage} Board */
 /** @typedef {'done' | 'nothing' | 'miss'} Act what the action key did: its work, nothing, or a mistake that costs time */
 /** @typedef {{bumps: number}} BumpedCar a car and the bumps it took */
 

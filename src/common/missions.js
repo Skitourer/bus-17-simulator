@@ -7,19 +7,22 @@
 
 /**
  * @typedef {object} MissionPlan
- * @property {'nap' | 'hiccup' | 'driverless' | 'ravioles'} id in the address of the game, in the names of its texts and of its time
+ * @property {'nap' | 'hiccup' | 'driverless' | 'ravioles' | 'doudou'} id in the address of the game, in the names of its texts and of its time
  * @property {{stop: string, line: string}} start place of the start, as those of `ARCADE_PLACES`
  * @property {keyof typeof OUTFITS} outfit what the player wears
  * @property {{kind: 'bus' | 'tram', line: string, route: number, stop: string}} [broken] the vehicle that has broken down,
  * at a stop of its route
  * @property {boolean} [driven] once repaired, the bus is driven by the player to its terminus, stop by stop
  * @property {{stop: string, line: string}[]} [visits] places to reach on foot, in any order
+ * @property {{line: string, route: number, from: string, before: string}} [chase] the tram to catch: it has left the stop
+ * `from`, and must be boarded before the stop `before`
  */
 
 /** Clothes of the characters, so that each one stands out in the streets. */
 export const OUTFITS = {
   repairer: { top: '#f07a1c', legs: '#e06a10' },
   driver: { top: '#1f8a5a', legs: '#1c2733' },
+  inspector: { top: '#27406e', legs: '#1a2438' },
   courier: { top: '#d8342c', legs: '#2b2f3a' },
 };
 
@@ -54,11 +57,18 @@ export const MISSIONS = Object.freeze([
       { stop: 'Notre-Dame – Musée', line: '17' },
     ],
   },
+  {
+    id: 'doudou',
+    outfit: 'inspector',
+    start: { stop: 'Chavant', line: 'C1' },
+    chase: { line: 'A', route: 0, from: 'Chavant', before: 'Gares' },
+  },
 ]);
 
 /** What the texts of a mission tell of its places. @param {MissionPlan} mission */
-export function missionPlaces({ start, broken }) {
-  return { start: start.stop, line: broken?.line ?? '', stop: broken?.stop ?? '' };
+export function missionPlaces({ start, broken, chase }) {
+  const { line, stop } = broken ?? { line: chase?.line ?? '', stop: chase?.before ?? '' };
+  return { start: start.stop, line, stop };
 }
 
 /** The mission of an address or of the menu, null for a free roam. @param {string | null | undefined} id */

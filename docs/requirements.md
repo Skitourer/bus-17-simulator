@@ -364,6 +364,17 @@ The fifth step is the fourth mission, "Ravioles express" (`arcade.bag`, `arcade.
   a dish. The stars are the number of dishes delivered whole, one at least.
 - Each character has its clothes: an orange repairer, a green driver, a red courier.
 
+The sixth step is the fifth mission, "Le doudou du tram A" (`arcade.chase`, `arcade.carriage`, 6 min 10 s):
+
+- A ticket inspector starts at Chavant; the tram A of the child left 4 minutes ago (`src/hd2d/chase.js`). It is a tram of the
+  timetable, or one more when there is none. The chevrons lead to the next platform where the player can be before it,
+  Victor Hugo (720 m) or Alsace-Lorraine (1.4 km); a tram missed can be tried at the next one. The clock is the time the
+  tram takes to reach Gares, where the child gets off: it stands still while the tram is late.
+- The player boards as in the free roam, then finds the child among 16 passengers (`src/hd2d/carriage.js`) with three clues:
+  the seat, the clothes, the luggage. One passenger only fits them all, and no clue can be left out.
+- The handles swing before the tram brakes: whoever moves then falls and loses 12 seconds, as for asking the wrong person,
+  which also costs the third star.
+
 Next step: the other missions, each with a repair or a task of its own. The stars of the arcade are apart from the career points.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)

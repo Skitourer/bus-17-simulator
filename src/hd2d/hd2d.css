@@ -643,6 +643,21 @@ body.touch .missionPanel button {
 .missionPanel.circuit p.keys {
   color: var(--yellow);
 }
+/* the next stop of the tram does not matter to the one who searches it */
+body.missionHeld .seat.onMission .sae {
+  display: none;
+}
+/* what is known of the child to find */
+.missionPanel ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.missionPanel ul[hidden] {
+  display: none;
+}
 /* the bus of a mission is only seen from behind */
 body.missionBus #touch [data-action='camera'] {
   display: none;

@@ -32,6 +32,8 @@ export default defineConfig({
         'src/hd2d/busRound.js',
         'src/hd2d/bag.js',
         'src/hd2d/dishes.js',
+        'src/hd2d/carriage.js',
+        'src/hd2d/chase.js',
         'src/hd2d/faultyBox.js',
         'src/hd2d/police.js',
         'src/hd2d/routeFinder.js',
