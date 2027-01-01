@@ -402,8 +402,22 @@ La septième étape est la sixième mission, « Le chauffard aux noisettes » (`
   un plan du quartier où trois barrières enferment la camionnette avant une sortie (`src/hd2d/roadblocks.js`). Elle prend le
   chemin le plus court à chaque pas, et il y a toujours une solution. Une fuite coûte une étoile et amène un autre quartier.
 
-Étape suivante : les autres missions, chacune avec sa réparation ou sa tâche. Les étoiles de l'arcade sont à part des points de
-carrière.
+La huitième étape est la septième mission, « La marmotte de la Bastille » (`arcade.winch`, `arcade.climb`, 8 min), qui
+termine l'histoire :
+
+- Elle se joue toujours en hiver, la nuit, sous la neige, quels que soient les choix du menu (`conditions` dans
+  `missions.js`). Sur la neige, une voiture freine mal et file tout droit dans un virage pris trop vite
+  (`arcade.snowSideways`).
+- Un réparateur part de Gares, refait le circuit d'un tram E à Casamaures, qui repart, puis va à la gare basse du
+  téléphérique de la Bastille : 2,8 km.
+- Le treuil a deux parties (`src/hd2d/winch.js`). Des engrenages de trois tailles se posent sur des axes, pour que le moteur
+  fasse tourner la grande roue dans le sens de sa flèche : il y a toujours une solution, et souvent une chaîne qui la fait
+  tourner à l'envers. Ensuite, de petits coups tendent le câble que le vent secoue : 6 secondes dans le vert font monter la
+  cabine, et trop de tension fait claquer le câble (10 s).
+- Le joueur monte en cabine avec la marmotte pendant que la ville se rallume en dessous (`src/hd2d/climb.js`). La montée peut
+  se passer.
+
+Les sept missions sont faites. Les étoiles de l'arcade sont à part des points de carrière.
 
 ### Idées pour l'arcade (`À DÉCIDER` : en retenir 3 ou 4 pour la V1)
 

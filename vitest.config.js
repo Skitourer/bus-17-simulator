@@ -37,6 +37,8 @@ export default defineConfig({
         'src/hd2d/van.js',
         'src/hd2d/tail.js',
         'src/hd2d/roadblocks.js',
+        'src/hd2d/winch.js',
+        'src/hd2d/climb.js',
         'src/hd2d/faultyBox.js',
         'src/hd2d/police.js',
         'src/hd2d/routeFinder.js',

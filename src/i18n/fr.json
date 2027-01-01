@@ -118,7 +118,9 @@
     "mission_doudou": "Mission 5 : le doudou du tram A",
     "missionNote_doudou": "Un doudou est resté à l'arrêt {start}, et le tram {line} est parti il y a 4 minutes. Rattrape-le en voiture à un prochain arrêt, monte à bord et retrouve l'enfant avant {stop}.",
     "mission_chauffard": "Mission 6 : le chauffard aux noisettes",
-    "missionNote_chauffard": "Une camionnette grille tous les feux depuis l'arrêt {start}. Suis-la en voiture de police sans te faire voir ni la perdre, puis ferme les rues autour d'elle. Pas de chrono, mais il faut garder la bonne distance."
+    "missionNote_chauffard": "Une camionnette grille tous les feux depuis l'arrêt {start}. Suis-la en voiture de police sans te faire voir ni la perdre, puis ferme les rues autour d'elle. Pas de chrono, mais il faut garder la bonne distance.",
+    "mission_marmotte": "Mission 7 : la marmotte de la Bastille",
+    "missionNote_marmotte": "Nuit, neige et route glissante. Remets en marche le tram {line} à {stop}, puis le téléphérique, où quelqu'un grignote les câbles…"
   },
   "career": {
     "who": "Qui conduit ?",
@@ -476,7 +478,10 @@
     "act_bag": "Poser",
     "act_carriage": "Demander",
     "siren": "Sirène",
-    "act_roadblocks": "Poser"
+    "act_roadblocks": "Poser",
+    "act_gears": "Changer",
+    "act_tension": "Treuil",
+    "skipClimb": "Passer"
   },
   "ride": {
     "board": "Monter ({keyDoors})",
@@ -511,7 +516,13 @@
     "siren": "Sirène ({keyDoors})",
     "sirenPad": "Sirène ({padDoors})",
     "act_roadblocks": "Poser le barrage ({keyDoors})",
-    "act_roadblocksPad": "Poser le barrage ({padDoors})"
+    "act_roadblocksPad": "Poser le barrage ({padDoors})",
+    "act_gears": "Changer l'engrenage ({keyDoors})",
+    "act_gearsPad": "Changer l'engrenage ({padDoors})",
+    "act_tension": "Coup de treuil ({keyDoors})",
+    "act_tensionPad": "Coup de treuil ({padDoors})",
+    "skipClimb": "Passer la montée ({keyDoors})",
+    "skipClimbPad": "Passer la montée ({padDoors})"
   },
   "mission": {
     "place": "{stop} · {distance}",
@@ -694,7 +705,41 @@
     "van_1": "Une amende, et il râle",
     "van_2": "Une amende, et il s'excuse",
     "van_3": "Une amende, et il offre des noisettes",
-    "clue_chauffard": "Indice trouvé : la camionnette livrait des noisettes au pied du téléphérique, sans savoir à qui…"
+    "clue_chauffard": "Indice trouvé : la camionnette livrait des noisettes au pied du téléphérique, sans savoir à qui…",
+    "down_marmotte": "Tram {line} en panne",
+    "liftDown": "Téléphérique en panne",
+    "climbTitle": "En route vers la Bastille",
+    "lift": "Téléphérique",
+    "liftNext": "Le tram repart ! Au téléphérique, maintenant",
+    "call_marmotte": "Il neige, et la ville s'éteint petit à petit : des câbles sont rongés partout ! Remets en marche le tram {line} à {stop}, puis file au téléphérique. Attention, ça glisse : freine tôt.",
+    "goal_gears": "Remonte le treuil",
+    "goal_tension": "Tends le câble",
+    "board_gears": "Fais tourner la grande roue",
+    "board_tension": "Tends le câble de la cabine",
+    "help_gears": "Relie le moteur à la grande roue avec les engrenages du bas. Elle doit tourner dans le sens de sa flèche : chaque engrenage inverse le sens.",
+    "help_tension": "Chaque coup de treuil tend le câble, et le vent le secoue. Garde l'aiguille dans le vert pour faire monter la cabine. Dans le rouge, il claque : {seconds} secondes perdues.",
+    "keys_gears_keys": "Choisis un axe avec les flèches, ou clique dessus pour changer l'engrenage.",
+    "keys_gears_pad": "Choisis un axe avec le stick gauche.",
+    "keys_gears_touch": "Touche un axe pour changer l'engrenage.",
+    "keys_tension_keys": "Donne de petits coups, sans te presser.",
+    "keys_tension_pad": "Donne de petits coups, sans te presser.",
+    "keys_tension_touch": "Touche le dessin à petits coups.",
+    "mistake_gears": "Raté : {seconds} secondes perdues",
+    "mistake_tension": "Le câble a claqué : {seconds} secondes perdues",
+    "miss_gears": "Raté : {seconds} secondes perdues",
+    "miss_tension": "Le câble a claqué : {seconds} secondes perdues",
+    "nothing_gears": "Aucun engrenage ne tient ici",
+    "nothing_tension": "Pas maintenant",
+    "late_gears": "La grande roue ne tournait pas encore.",
+    "late_tension": "Le câble n'était pas encore tendu.",
+    "won_marmotte": "La marmotte retrouve la montagne !",
+    "over_marmotte": "Trop tard : toute la ville est dans le noir",
+    "resultMarmot": "La marmotte",
+    "marmot_1": "repart avec trois noisettes",
+    "marmot_2": "repart avec un sac de noisettes",
+    "marmot_3": "repart avec un sac de noisettes et un bonnet",
+    "clue_marmotte": "C'était donc elle ! Merci : le réseau marche, et la ville se rallume.",
+    "climbPlace": "La ville se rallume"
   },
   "departures": {
     "title": "Prochains passages",

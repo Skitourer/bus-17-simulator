@@ -53,6 +53,17 @@ export function arcadeChoice(kept) {
   };
 }
 
+/**
+ * The moment, the season and the weather of a game: those its mission asks for, else those of the player.
+ * @param {ReturnType<typeof arcadeChoice>} choice @param {{season: string, weather: string}} chosen in the menu
+ */
+export function arcadeConditions({ mission, moment }, { season, weather }) {
+  const asked = mission?.conditions;
+  if (!asked) return { time: moment.time, season, weather };
+  const { time } = ARCADE_MOMENTS.find((one) => one.id === asked.moment) ?? moment;
+  return { time, season: asked.season, weather: asked.weather };
+}
+
 /** Local midnight of a date "YYYYMMDD". @param {string} ymd */
 const localDay = (ymd) => new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
 

@@ -27,8 +27,9 @@ export class BillboardPool {
    * @param {HTMLCanvasElement | THREE.Texture} atlas variants of equal width, side by side (a texture may be
    *   shared by several pools)
    * @param {number} variants number of variants in the atlas @param {number} capacity largest instance count
+   * @param {boolean} [glowing] as bright at night as by day
    */
-  constructor(atlas, variants, capacity) {
+  constructor(atlas, variants, capacity, glowing = false) {
     const map = atlas instanceof THREE.Texture ? atlas : new THREE.CanvasTexture(atlas);
     map.magFilter = THREE.NearestFilter;
     map.minFilter = THREE.NearestFilter;
@@ -53,7 +54,7 @@ export class BillboardPool {
     this.capacity = capacity;
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: map } }]);
     // shared by reference (merge would copy it): one update lights every pool
-    uniforms.light = BILLBOARD_LIGHT;
+    uniforms.light = glowing ? { value: new THREE.Color('#ffffff') } : BILLBOARD_LIGHT;
     const material = new THREE.ShaderMaterial({
       uniforms,
       fog: true,

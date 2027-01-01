@@ -21,6 +21,7 @@ import {
   ARCADE_MOMENTS,
   ARCADE_PLACES,
   arcadeChoice,
+  arcadeConditions,
   arcadeDate,
   arcadeService,
   arcadeServiceDay,
@@ -506,11 +507,15 @@ function showGroups() {
   const show = (/** @type {string} */ id, /** @type {boolean} */ shown) =>
     $(id).closest('.group')?.toggleAttribute('hidden', !shown);
   for (const id of ['lineCard', 'dirChips', 'dayChips', 'deps']) show(id, !arcadeMode);
-  for (const id of ['arcadeChips', 'momentChips']) show(id, arcadeMode);
+  show('arcadeChips', arcadeMode);
   // a mission has a start of its own
   show('placeChips', arcadeMode && !arcade.mission);
   if (arcadeMode) for (const id of ['startStop', 'busChips']) show(id, false);
-  if (arcadeMode) show('seasonChips', true);
+  // a mission may also have its own moment, season and weather
+  const free = !arcade.mission?.conditions;
+  show('momentChips', arcadeMode && free);
+  if (arcadeMode) show('seasonChips', free);
+  show('weatherChips', !arcadeMode || free);
   $('helpArcade').hidden = !arcadeMode;
   $('helpService').hidden = arcadeMode;
   $('goBtn').textContent = t(arcadeMode ? 'menu.startArcade' : 'menu.start');
@@ -554,7 +559,8 @@ function renderArcade(goButton) {
   $('arcadeNote').textContent = arcadeGameNote();
   $('placeNote').textContent = t('menu.placeNote');
   // the date is the player's own, and the timetable follows it without a word to the other modes
-  shared.date = arcadeDate(shared.season, shared.customDate, new Date(), seasons.keys);
+  const { season } = arcadeConditions(arcade, shared);
+  shared.date = arcadeDate(season, shared.customDate, new Date(), seasons.keys);
   renderSeasonChoice();
   renderWeather();
   const id = arcadeStartPlace(arcade).line;
@@ -735,7 +741,7 @@ function walkStart() {
   if (mode === 'arcade')
     return {
       stop: arcadeStartPlace(arcade).stop,
-      time: arcade.moment.time,
+      time: arcadeConditions(arcade, shared).time,
       mission: arcade.mission?.id,
     };
   const line = lineFiles.get(sel.line);
@@ -747,8 +753,9 @@ function walkStart() {
 
 $('goBtn').onclick = () => {
   const arcadeStart = mode === 'arcade' ? arcadeSeat() : null;
+  const weather = arcadeStart ? { weather: arcadeConditions(arcade, shared).weather } : {};
   const q = gameQuery(
-    { ...shared, mode, ...walkStart(), career: mode === 'career' ? career.driver : '' },
+    { ...shared, ...weather, mode, ...walkStart(), career: mode === 'career' ? career.driver : '' },
     arcadeStart ? [arcadeStart] : seats.slice(0, seatCount()),
     (id) => lineFiles.get(id)?.mode === 'tram',
   );

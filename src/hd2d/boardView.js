@@ -5,6 +5,7 @@ import { tanksPainter } from './airTanksView.js';
 import { bagPainter } from './bagView.js';
 import { carriagePainter } from './carriageView.js';
 import { roadblocksPainter } from './roadblocksView.js';
+import { winchPainter } from './winchView.js';
 
 /** @typedef {import('./mission.js').Board} Board */
 /**
@@ -23,6 +24,9 @@ const PAINTERS = {
   bag: bagPainter,
   carriage: carriagePainter,
   roadblocks: roadblocksPainter,
+  // the two parts of the winch
+  gears: winchPainter,
+  tension: winchPainter,
 };
 /** Pixels of the canvas for a unit of the drawing: sharp on a phone too. */
 const SHARP = { scale: 2 };

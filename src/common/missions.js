@@ -7,7 +7,7 @@
 
 /**
  * @typedef {object} MissionPlan
- * @property {'nap' | 'hiccup' | 'driverless' | 'ravioles' | 'doudou' | 'chauffard'} id in the address of the game, in the names of its texts and of its time
+ * @property {'nap' | 'hiccup' | 'driverless' | 'ravioles' | 'doudou' | 'chauffard' | 'marmotte'} id in the address of the game, in the names of its texts and of its time
  * @property {{stop: string, line: string}} start place of the start, as those of `ARCADE_PLACES`
  * @property {keyof typeof OUTFITS} outfit what the player wears
  * @property {{kind: 'bus' | 'tram', line: string, route: number, stop: string}} [broken] the vehicle that has broken down,
@@ -17,6 +17,8 @@
  * @property {{line: string, route: number, from: string, before: string}} [chase] the tram to catch: it has left the stop
  * `from`, and must be boarded before the stop `before`
  * @property {{stop: string, line: string}} [tail] where the van to follow goes, from the start
+ * @property {boolean} [lift] then the cable car is mended too, and the player goes up in it
+ * @property {{moment: string, season: string, weather: string}} [conditions] in place of those chosen in the menu
  */
 
 /** Clothes of the characters, so that each one stands out in the streets. */
@@ -70,6 +72,14 @@ export const MISSIONS = Object.freeze([
     outfit: 'police',
     start: { stop: 'Hôtel de Police', line: '17' },
     tail: { stop: 'Casamaures – Village', line: 'E' },
+  },
+  {
+    id: 'marmotte',
+    outfit: 'repairer',
+    start: { stop: 'Gares', line: 'C1' },
+    broken: { kind: 'tram', line: 'E', route: 0, stop: 'Casamaures – Village' },
+    lift: true,
+    conditions: { moment: 'night', season: 'winter', weather: 'snow' },
   },
 ]);
 

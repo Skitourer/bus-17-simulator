@@ -386,7 +386,20 @@ The seventh step is the sixth mission, "Le chauffard aux noisettes" (`arcade.van
   the district where three barriers shut the van in before it reaches an exit (`src/hd2d/roadblocks.js`). The van takes the
   shortest way at each step, and there is always an answer. An escape costs a star and brings another district.
 
-Next step: the other missions, each with a repair or a task of its own. The stars of the arcade are apart from the career points.
+The eighth step is the seventh mission, "La marmotte de la Bastille" (`arcade.winch`, `arcade.climb`, 8 min), which ends the
+story:
+
+- It is always played in winter, at night, under the snow, whatever the menu says (`conditions` in `missions.js`). On the
+  snow a car brakes badly and goes straight on in a bend taken too fast (`arcade.snowSideways`).
+- A repairer starts at Gares, mends the circuit of a tram E at Casamaures, which sets off, then goes to the lower station of
+  the Bastille cable car: 2.8 km.
+- The winch has two parts (`src/hd2d/winch.js`). Gears of three sizes go on pegs, so that the motor turns the big wheel the
+  way of its arrow: there is always an answer, and often a chain that turns it the wrong way. Then small strokes tighten
+  the cable while the wind shakes it: 6 seconds in the green lift the cabin, and too much tension snaps the cable (10 s).
+- The player goes up in the cabin with the marmot while the city lights up below (`src/hd2d/climb.js`). The ride can be
+  skipped.
+
+The seven missions are done. The stars of the arcade are apart from the career points.
 
 ### Ideas for the arcade (`TO DECIDE`: keep 3 or 4 for V1)
 
