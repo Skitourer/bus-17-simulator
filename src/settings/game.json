@@ -13976,6 +13976,13 @@
         "min": 30,
         "max": 7200,
         "doc": "Arcade mode, sixth mission (the van): no clock is shown; the mission never lasts that long."
+      },
+      "marmotte": {
+        "value": 480,
+        "unit": "s",
+        "min": 30,
+        "max": 1800,
+        "doc": "Arcade mode, seventh mission (the marmot): time to restart the tram E at Casamaures, then the cable car. 2.7 km of streets under the snow, at night."
       }
     },
     "repair": {
@@ -14094,6 +14101,20 @@
         "min": 0,
         "max": 1,
         "doc": "Arcade mode, tram: place of a box along its module, as a share of its length from the back: clear of the doors, which are in the middle of the middle modules and near the cabs."
+      },
+      "leaveReach": {
+        "value": 350,
+        "unit": "m",
+        "min": 0,
+        "max": 5000,
+        "doc": "Arcade mode: distance after which a tram mended that has set off goes back to the depot."
+      },
+      "nightGlow": {
+        "value": 0.7,
+        "unit": "ratio",
+        "min": 0,
+        "max": 2,
+        "doc": "Arcade mode: light of the boxes of a tram at night, so that they are found in the dark."
       }
     },
     "circuit": {
@@ -15046,6 +15067,150 @@
         "min": 1,
         "max": 100000,
         "doc": "Arcade mode, roadblocks: sets of barriers tried at most to find a district that can be closed."
+      }
+    },
+    "winch": {
+      "gears": {
+        "value": 3,
+        "unit": "count",
+        "min": 1,
+        "max": 5,
+        "doc": "Arcade mode, winch of the cable car: gears between the motor and the big wheel."
+      },
+      "extraGears": {
+        "value": 0,
+        "unit": "count",
+        "min": 0,
+        "max": 6,
+        "doc": "Arcade mode, winch of the cable car: gears given on top of those needed."
+      },
+      "sparePegs": {
+        "value": 2,
+        "unit": "count",
+        "min": 0,
+        "max": 10,
+        "doc": "Arcade mode, winch of the cable car: pegs on top of those needed."
+      },
+      "tries": {
+        "value": 1500,
+        "unit": "count",
+        "min": 1,
+        "max": 20000,
+        "doc": "Arcade mode, winch of the cable car: places drawn at most to lay the gears of a board, then those of the trap, then the spare pegs."
+      },
+      "spinTime": {
+        "value": 1.4,
+        "unit": "s",
+        "min": 0,
+        "max": 10,
+        "doc": "Arcade mode, winch of the cable car: time the wheel turns before the cable is tightened."
+      },
+      "stroke": {
+        "value": 0.13,
+        "unit": "ratio",
+        "min": 0.01,
+        "max": 1,
+        "doc": "Arcade mode, winch of the cable car: tension added by a stroke, as a share of the one where the cable snaps."
+      },
+      "slack": {
+        "value": 0.2,
+        "unit": "ratio/s",
+        "min": 0,
+        "max": 2,
+        "doc": "Arcade mode, winch of the cable car: tension lost by itself."
+      },
+      "wind": {
+        "value": 0.12,
+        "unit": "ratio/s",
+        "min": 0,
+        "max": 2,
+        "doc": "Arcade mode, winch of the cable car: most tension the gusts of wind add or take."
+      },
+      "windTime": {
+        "value": 5,
+        "unit": "s",
+        "min": 0.5,
+        "max": 60,
+        "doc": "Arcade mode, winch of the cable car: time from a gust of wind to the next one."
+      },
+      "greenFrom": {
+        "value": 0.6,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Arcade mode, winch of the cable car: least right tension."
+      },
+      "greenTo": {
+        "value": 0.86,
+        "unit": "ratio",
+        "min": 0,
+        "max": 1,
+        "doc": "Arcade mode, winch of the cable car: greatest right tension."
+      },
+      "holdTime": {
+        "value": 6,
+        "unit": "s",
+        "min": 0.1,
+        "max": 60,
+        "doc": "Arcade mode, winch of the cable car: time the tension must be right, in all."
+      },
+      "missPenalty": {
+        "value": 10,
+        "unit": "s",
+        "min": 0,
+        "max": 120,
+        "doc": "Arcade mode, winch of the cable car: time lost when the cable snaps."
+      },
+      "boards": {
+        "value": 6,
+        "unit": "count",
+        "min": 1,
+        "max": 50,
+        "doc": "Arcade mode, winch of the cable car: boards drawn at most to find one where the wheel can also turn the wrong way."
+      }
+    },
+    "snowSideways": {
+      "value": 3.5,
+      "unit": "m/s²",
+      "min": 0.5,
+      "max": 15,
+      "doc": "Arcade car on a snowy road: sideways acceleration never exceeded in a bend; the car goes straight on when it turns too fast."
+    },
+    "climb": {
+      "duration": {
+        "value": 32,
+        "unit": "s",
+        "min": 1,
+        "max": 300,
+        "doc": "Arcade mode, end of the story: time the cabin of the cable car takes to get to the top."
+      },
+      "darkTime": {
+        "value": 4,
+        "unit": "s",
+        "min": 0,
+        "max": 60,
+        "doc": "Arcade mode, end of the story: time the city stays dark under the cabin."
+      },
+      "lightTime": {
+        "value": 8,
+        "unit": "s",
+        "min": 0.1,
+        "max": 60,
+        "doc": "Arcade mode, end of the story: time the lights of the city take to come back."
+      },
+      "eyeAbove": {
+        "value": 0.3,
+        "unit": "m",
+        "min": -1,
+        "max": 2,
+        "doc": "Arcade mode, end of the story: height of the eyes over the middle of the cabin."
+      },
+      "pitch": {
+        "value": 0.24,
+        "unit": "rad",
+        "min": -0.5,
+        "max": 1.2,
+        "doc": "Arcade mode, end of the story: how the player looks down at the city when the cabin leaves."
       }
     }
   }

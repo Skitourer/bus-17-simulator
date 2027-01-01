@@ -53,8 +53,13 @@ function sparkSheet() {
 export class Boxes3d {
   /** @param {THREE.Scene} scene @param {readonly import('./faultyBox.js').BoxPlace[]} places @param {import('./faultyBox.js').BoxSettings} p */
   constructor(scene, places, p) {
-    this.closed = new THREE.MeshLambertMaterial({ map: frontTexture(false) });
-    this.open = new THREE.MeshLambertMaterial({ map: frontTexture(true) });
+    this.glow = p.nightGlow;
+    const front = (/** @type {boolean} */ open) => {
+      const map = frontTexture(open);
+      return new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: '#ffffff' });
+    };
+    this.closed = front(false);
+    this.open = front(true);
     const side = new THREE.MeshLambertMaterial({ color: '#98a1a9' });
     const shape = new THREE.BoxGeometry(p.depth, p.tall, p.width);
     /** the front of each box is its first face */
@@ -67,13 +72,21 @@ export class Boxes3d {
     });
     /** sparks in the air at once: a handful reads as a burst */
     this.most = 7;
-    this.sparks = new BillboardPool(sparkSheet(), 1, this.most);
+    this.sparks = new BillboardPool(sparkSheet(), 1, this.most, true);
     scene.add(this.sparks.mesh);
   }
 
-  /** @param {FaultyBox} search @param {number} now s */
-  draw(search, now) {
+  /** The tram has left with them. */
+  hide() {
+    for (const mesh of this.boxes) mesh.visible = false;
+    this.sparks.show(0);
+  }
+
+  /** @param {FaultyBox} search @param {number} now s @param {number} night from 0 by day to 1 */
+  draw(search, now, night) {
+    this.closed.emissiveIntensity = this.open.emissiveIntensity = night * this.glow;
     this.boxes.forEach((mesh, k) => {
+      mesh.visible = true;
       /** @type {THREE.Material[]} */ (mesh.material)[0] = search.opened.has(k) ? this.open : this.closed;
     });
     const sparking = search.sparking(now);

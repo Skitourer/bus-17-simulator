@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ARCADE_PLACES,
   arcadeChoice,
+  arcadeConditions,
   arcadeDate,
   arcadeService,
   arcadeServiceDay,
@@ -80,6 +81,14 @@ describe('the start of the arcade mode', () => {
     const mission = arcadeChoice({ place: 'Victor Hugo' });
     expect(mission.mission?.id).toBe('nap');
     expect(arcadeStartPlace(mission)).toEqual({ stop: 'Gares', line: 'C1' });
+    const chosen = { season: 'summer', weather: 'dry' };
+    expect(arcadeConditions(mission, chosen)).toEqual({ time: '08:00:00', ...chosen });
+    // the last one is always played at night under the snow
+    expect(arcadeConditions(arcadeChoice({ mission: 'marmotte' }), chosen)).toEqual({
+      time: '22:00:00',
+      season: 'winter',
+      weather: 'snow',
+    });
     const roam = arcadeChoice({ mission: FREE_ROAM, place: 'Victor Hugo' });
     expect(roam.mission).toBeNull();
     expect(arcadeStartPlace(roam).stop).toBe('Victor Hugo');

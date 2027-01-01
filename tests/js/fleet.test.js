@@ -563,5 +563,21 @@ describe('a service out of order', () => {
     late.strand(0, 1);
     late.update(305, 0.1, []);
     expect(late.buses).toHaveLength(1);
+    late.clearStranded();
+    expect(late.stranded).toHaveLength(0);
+  });
+
+  it('sets off once mended, and is gone a little further', () => {
+    const fleet = fleetOf([]);
+    const mended = fleet.strand(0, 0);
+    const from = mended.s;
+    fleet.setOff(mended, 150);
+    for (let t = 0; t < 10; t += 0.5) fleet.update(t, 0.5, []);
+    expect(mended.v).toBeGreaterThan(3);
+    expect(mended.s).toBeGreaterThan(from + 10);
+    expect(fleet.buses).toContain(mended);
+    for (let t = 10; t < 60; t += 0.5) fleet.update(t, 0.5, []);
+    expect(fleet.stranded).toHaveLength(0);
+    expect(fleet.buses).not.toContain(mended);
   });
 });

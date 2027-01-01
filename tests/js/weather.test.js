@@ -11,6 +11,7 @@ import {
   overcast,
   snowySeason,
   surfaceLook,
+  weatherCar,
   weatherDrive,
   weatherParam,
 } from '../../src/hd2d/weather.js';
@@ -68,6 +69,15 @@ describe('drawWeather', () => {
   it('keeps the weather chosen in the menu', () => {
     expect(gameWeather('rain', '20260715', W)).toBe('rain');
     expect(gameWeather('', '20260715', W)).toBe(drawWeather('20260715', W));
+  });
+});
+
+describe('weatherCar', () => {
+  it('only slides in the bends on the snow', () => {
+    const limit = DRIVE.maxLateralAcceleration;
+    expect(weatherCar(DRIVE, 'rain', W, 2).maxLateralAcceleration).toBe(limit);
+    expect(weatherCar(DRIVE, 'snow', W, 2).maxLateralAcceleration).toBe(2);
+    expect(weatherCar(DRIVE, 'snow', W, 2).braking).toBe(weatherDrive(DRIVE, 'snow', W).braking);
   });
 });
 

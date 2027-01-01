@@ -89,6 +89,9 @@ import { Circuit, CursorKeys } from './circuit.js';
 import { AirTanks } from './airTanks.js';
 import { Bag } from './bag.js';
 import { Beacons3d } from './beacons3d.js';
+import { CabinRoom } from './cabinRoom.js';
+import { Climb } from './climb.js';
+import { Winch } from './winch.js';
 import { Carriage } from './carriage.js';
 import { Roadblocks } from './roadblocks.js';
 import { Tail } from './tail.js';
@@ -224,6 +227,7 @@ import {
   overcast,
   snowySeason,
   surfaceLook,
+  weatherCar,
   weatherDrive,
 } from './weather.js';
 import { setSurfaceLook } from './surfaces.js';
@@ -709,6 +713,7 @@ let insideCar = false;
  * @property {Visit[]} visits the places to reach on foot, in any order @property {Beacons3d | null} beacons their light
  * @property {Dishes | null} dishes those to deliver @property {Chase | null} chase the tram to catch
  * @property {Pursuit | null} pursuit the van to follow
+ * @property {Lift | null} lift the cable car to mend once the tram is
  * @property {Goal} target the place to reach now
  * @property {Round | null} round the end of its service, once the player drives it
  * @property {FaultyBox | null} search the boxes along a tram, null for a bus @property {Boxes3d | null} boxes their drawing
@@ -736,6 +741,11 @@ let insideCar = false;
  * time the siren still sounds (s), the times it was used too early, whether the van is stopped, and how it was lost.
  * @typedef {{way: import('./routeFinder.js').WayAhead, van: Van | null, z: number, tail: Tail, siren: number, faults: number,
  *   caught: boolean, lost: 'near' | 'far' | 'gone'}} Pursuit
+ */
+/**
+ * The cable car: the place of its station and the way there, the way to the tram before, the inside of a cabin, and the
+ * ride up once it is mended.
+ * @typedef {{goal: Goal, finder: RouteFinder, before: RouteFinder, room: CabinRoom, climb: Climb | null}} Lift
  */
 /**
  * The bus driven to its terminus: its route, its place along it (m), the stops left, and where it starts (m).
@@ -1526,7 +1536,7 @@ function setWeather(chosen) {
       one.driveParams = weatherDrive(one.driveParams, weather, S.weather);
       one.drive.tune(one.driveParams);
     }
-  carParams = weatherDrive(carParams, weather, S.weather);
+  carParams = weatherCar(carParams, weather, S.weather, S.arcade.snowSideways);
   precipitation = createPrecipitation(scene, weather, S.weather.precipitation);
   setSurfaceLook(surfaceLook(weather, S.weather));
 }
@@ -2352,7 +2362,7 @@ function drawOwnWalker() {
   const walk = walker?.walk;
   if (!ownSprite || !walk) return;
   ownSprite.set(0, walk.x, walk.y, walk.z, walkerMotion.facing, { column: walkerMotion.picture, row: 0 });
-  ownSprite.show(aboard() || atWheel() || eyeLevel ? 0 : 1);
+  ownSprite.show(aboard() || atWheel() || eyeLevel || climbing() ? 0 : 1);
 }
 
 // ------------------------------------------------------------------ the pedestrian (#205, ADR 0022)
@@ -2934,6 +2944,9 @@ function playerCars() {
 }
 
 // ------------------------------------------------------------------ the missions of the arcade mode (ADR 0027)
+/** The cable car, in place of a line. */
+const LIFT_BADGE = { line: '🚠', colour: '#c43a32', text: '#ffffff' };
+
 /**
  * The places of a mission, and the way there from everywhere.
  * @param {import('../common/missions.js').MissionPlan} plan @param {RoadNetwork} network
@@ -2947,7 +2960,8 @@ async function prepareMission(plan, network, get) {
   const chase = plan.chase ? findChase(plan.chase, network) : null;
   const tailed = plan.tail ? await findTail(plan.start, plan.tail, network, get) : null;
   const first = broken ?? chase?.platforms[0] ?? tailed ?? visits[0];
-  const lights = visits.length || (chase ? 2 : tailed ? 1 : 0);
+  const lift = plan.lift && broken ? await findLift(broken.finder, network, get) : null;
+  const lights = visits.length || (chase ? 2 : tailed || lift ? 1 : 0);
   const { ahead, step } = S.arcade.route;
   const one = /** @type {Player} */ (walker);
   one.frame.classList.add('onMission');
@@ -2966,6 +2980,7 @@ async function prepareMission(plan, network, get) {
     dishes: id === 'ravioles' ? new Dishes(S.arcade.dishes, visits.length) : null,
     chase,
     pursuit: tailed?.pursuit ?? null,
+    lift,
     search: places && new FaultyBox(places, S.arcade.boxes, Math.random),
     boxes: places && new Boxes3d(scene, places, S.arcade.boxes),
     cursor: new CursorKeys(S.arcade.circuit),
@@ -3032,7 +3047,15 @@ async function findVisit({ stop, line: id }, network, get) {
   const line = await get(`lines/${encodeURIComponent(id)}.json`);
   const track = new Track(line.routes[0], line.step);
   const { s, name } = track.stops[findStop(track.stops, stop)];
-  const at = track.pos(s);
+  return visitAt(track.pos(s), id, name, network);
+}
+
+/**
+ * The place to reach on foot nearest to a point.
+ * @param {{x: number, y: number, h: number}} at @param {string} line @param {string} name @param {RoadNetwork} network
+ * @returns {Visit}
+ */
+function visitAt(at, line, name, network) {
   const spots = walkways
     .sidewalkSpots(at.x, at.y, S.arcade.beacon.shopReach, 1, S.pedestrians.sidewalkOffset)
     .filter((spot) => !world.index.hitWithin(spot.x, spot.y, S.walk.radius));
@@ -3040,10 +3063,23 @@ async function findVisit({ stop, line: id }, network, get) {
   const size = { carLength: 0, carWidth: 0 };
   const z = hf.surface(x, y, hf.h(x, y));
   return {
-    goal: { kind: 'visit', line: id, name, x, y, z, h: at.h, size },
+    goal: { kind: 'visit', line, name, x, y, z, h: at.h, size },
     finder: findWay(network, at, name).finder,
     done: false,
   };
+}
+
+/**
+ * The lower station of the cable car.
+ * @param {RouteFinder} before the way to the tram mended first @param {RoadNetwork} network
+ * @param {(file: string) => Promise<any>} get reads a data file @returns {Promise<Lift>}
+ */
+async function findLift(before, network, get) {
+  /** @type {import('./landmarks.js').LandmarksData} */
+  const { cable_car: cable } = await get('landmarks.json');
+  const [[x, y]] = cable.stations;
+  const { goal, finder } = visitAt({ x, y, h: 0 }, '', t('mission.lift'), network);
+  return { goal, finder, before, room: new CabinRoom(scene), climb: null };
 }
 
 /** Index of the spot nearest to a place, -1 without any. @param {{x: number, y: number}[]} spots @param {{x: number, y: number}} at */
@@ -3351,7 +3387,8 @@ function missionBus() {
 /** The place to reach on the minimap. */
 function missionMarks() {
   if (!missionGame) return [];
-  const { visits, target, chase, pursuit } = missionGame;
+  const { visits, target, chase, pursuit, lift } = missionGame;
+  if (lift?.climb || (lift && searching(missionGame))) return [];
   if (pursuit) return pursuit.van ? [target] : [];
   const tram = chase && chasedTram(chase);
   // no light in the eyes of the player once on board
@@ -3407,6 +3444,7 @@ function smokePlaces() {
 function stepMission(dt) {
   const game = /** @type {MissionGame} */ (missionGame);
   const { rules } = game;
+  if (game.lift?.climb) return stepClimb(game, game.lift.climb, dt);
   document.body.classList.toggle('missionHeld', rules.holding);
   const { step, mistakes, job } = rules;
   if (rules.running && game.chase?.dep === null) launchChase(rules, game.chase);
@@ -3442,13 +3480,18 @@ function placeReached(game, dt) {
   if (!rules.running) return false;
   if (pursuit) return pursuit.caught;
   if (carDriven?.bus && game.round) return callAtStop(game, game.round, carDriven, dt);
-  if (search) return search.found;
+  if (search && searching(game)) return search.found;
   if (chase) return aboardChased(chase);
   // what is packed or mended where the mission starts
   if (rules.job?.kind === 'bag') return true;
   const { x, y } = player.drive.center;
   if (game.visits.length) return !inVehicle() && visitReached(game, x, y);
   return !inVehicle() && outlineDistance(target, target.size, x, y) <= S.arcade.mission.arriveReach;
+}
+
+/** Whether the faulty box of the tram is still to be found or mended. @param {MissionGame} game */
+function searching({ search, rules }) {
+  return search !== null && rules.step === 0;
 }
 
 /** Whether the player stands at one of the places left, which becomes the one reached. @param {MissionGame} game @param {number} x @param {number} y */
@@ -3510,17 +3553,62 @@ function showWay(game) {
 
 /** The place is done: the mission is won, or the next one is shown. @param {MissionGame} game */
 function placeDone(game) {
-  const { rules, round, visits, pursuit } = game;
+  const { rules, round, visits, pursuit, lift } = game;
   const { job } = rules;
   if (pursuit && job?.kind === 'roadblocks') rules.grade = pursuit.tail.stars(pursuit.faults + job.escapes);
   game.atWork = false;
   game.wait = 0;
   document.body.classList.toggle('missionHeld', rules.holding);
   if (visits.length) visitDone(game);
-  if (rules.state === 'won') return endMission(game);
+  if (rules.state === 'won') return lift ? startClimb(game, lift) : endMission(game);
+  if (lift) return goToLift(game, lift);
   if (!round) return;
   if (!carDriven) takeBus(game, round);
   game.target = round.goals[round.rules.at];
+}
+
+// ---- the cable car
+/** The tram sets off, and the cable car is next. @param {MissionGame} game @param {Lift} lift */
+function goToLift(game, { goal, finder }) {
+  for (const tram of trams.stranded) trams.setOff(tram, S.arcade.boxes.leaveReach);
+  game.boxes?.hide();
+  Object.assign(game, { target: goal, finder });
+  game.hud.showBadge(LIFT_BADGE);
+  toast(t('mission.liftNext'), 'good');
+}
+
+/** The cabin leaves with the player and the marmot. @param {MissionGame} game @param {Lift} lift */
+function startClimb(game, lift) {
+  lift.climb = new Climb(S.arcade.climb);
+  const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
+  world.landmarks?.update(clock.t, 0);
+  walk.h = world.landmarks?.rearCabin().h ?? walk.h;
+  viewYaw = 0;
+  player.lookPitch = S.arcade.climb.pitch;
+  document.body.classList.add('missionHeld');
+  game.strip.hide();
+  stepClimb(game, lift.climb, 0);
+  showMission(game);
+}
+
+/** The cabin goes up; the streets under it are drawn around the player. @param {MissionGame} game @param {Climb} climb @param {number} dt */
+function stepClimb(game, climb, dt) {
+  climb.update(dt);
+  const at = world.landmarks?.rearCabin();
+  const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
+  if (at) walk.place(at.x, at.y, walk.h, hf.h(at.x, at.y));
+  if (climb.done) endMission(game);
+}
+
+/** The ride in the cable car, null when the player is not in it. */
+function climbing() {
+  return missionGame?.lift?.climb ?? null;
+}
+
+/** The eyes of the player in the cabin. */
+function cabinEyes() {
+  const at = world.landmarks?.rearCabin();
+  return at && { ...at, z: at.z + S.arcade.climb.eyeAbove };
 }
 
 // ---- the dishes to deliver
@@ -3652,6 +3740,7 @@ function showMission({
   dishes,
   chase,
   pursuit,
+  lift,
 }) {
   departuresBoard?.hide();
   if (pursuit) hud.showDistance(pursuit.tail.distance, pursuit.tail.range !== 'right');
@@ -3662,9 +3751,12 @@ function showMission({
       ? t('mission.roundTitle', { line, passengers: round.rules.aboard })
       : chase
         ? chaseTitle(chase, line)
-        : t(`mission.down_${id}`, { line, count: visits.filter((visit) => !visit.done).length }),
+        : lift && rules.step
+          ? t(lift.climb ? 'mission.climbTitle' : 'mission.liftDown')
+          : t(`mission.down_${id}`, { line, count: visits.filter((visit) => !visit.done).length }),
   );
   if (atWork && rules.job) hud.showWork(rules.job);
+  else if (lift?.climb) hud.showPlace(t('mission.climbPlace'), '');
   else hud.showPlace(target.name, left ? roadDistance(left) : '');
   hud.showGauge(
     dishes && carDriven
@@ -3691,7 +3783,8 @@ function chaseTitle({ wait }, line) {
 /** What the player should do now, '' when the way on the ground says it all. */
 function missionHint() {
   const M = S.arcade.mission;
-  const { target, search, round, chase, pursuit } = /** @type {MissionGame} */ (missionGame);
+  const game = /** @type {MissionGame} */ (missionGame);
+  const { target, search, round, chase, pursuit } = game;
   if (carDriven?.bus) return round ? roundHint(round, target) : '';
   if (pursuit) return pursuitHint(pursuit);
   const waiting = chase && chaseHint(chase, target);
@@ -3707,7 +3800,7 @@ function missionHint() {
   /** @param {string} key @param {{x: number, y: number}} to @param {number} distance */
   const towards = (key, to, distance) =>
     t(key, { stop: target.name, distance: Math.round(distance), arrow: arrowTo(to.x - x, to.y - y, look) });
-  if (search && left < M.getOutReach) return t('mission.findBox');
+  if (search && searching(game) && left < M.getOutReach) return t('mission.findBox');
   if (left < M.getOutReach) return towards(`mission.near_${target.kind}`, target, left);
   const car = parkedAround.nearest(x, y, M.hintReach);
   return car && !carInReach() ? towards('mission.freeCar', car.car, car.distance) : '';
@@ -3730,8 +3823,8 @@ function walkerViewHeading() {
 
 /** A mission about to start: its time, and a job for each place to reach. @param {MissionGame['id']} id @param {Round | null} round */
 function newMission(id, round) {
-  const { nap, hiccup, driverless, ravioles, doudou, chauffard } = S.arcade.times;
-  const time = { nap, hiccup, driverless, ravioles, doudou, chauffard }[id];
+  const { nap, hiccup, driverless, ravioles, doudou, chauffard, marmotte } = S.arcade.times;
+  const time = { nap, hiccup, driverless, ravioles, doudou, chauffard, marmotte }[id];
   return new Mission({ ...S.arcade.mission, time }, missionJobs(id, round));
 }
 
@@ -3739,6 +3832,8 @@ function newMission(id, round) {
 function missionJobs(id, round) {
   if (id === 'nap') return [new Repair(S.arcade.repair, Math.random)];
   if (id === 'hiccup') return [new Circuit(S.arcade.circuit, Math.random)];
+  if (id === 'marmotte')
+    return [new Circuit(S.arcade.circuit, Math.random), new Winch(S.arcade.winch, Math.random)];
   if (id === 'chauffard') return [new Roadblocks(S.arcade.roadblocks, Math.random)];
   if (id === 'doudou') return [new Carriage(S.arcade.carriage, Math.random)];
   if (id === 'ravioles')
@@ -3771,7 +3866,8 @@ function atBoard() {
 
 /** The box the player can open now, null for none. */
 function boxInReach() {
-  if (!missionGame?.search || !missionGame.rules.running || inVehicle()) return null;
+  if (!missionGame?.search || !searching(missionGame) || !missionGame.rules.running || inVehicle())
+    return null;
   const { x, y } = player.drive.center;
   return missionGame.search.inReach(x, y);
 }
@@ -3792,6 +3888,7 @@ function openBox() {
 
 /** What the action key does while the player stands still in a mission, null when it moves. */
 function missionAction() {
+  if (climbing()) return 'skipClimb';
   if (!missionGame?.rules.holding) return null;
   const { state, job } = missionGame.rules;
   return state === 'called' || !job ? 'answer' : /** @type {const} */ (`act_${job.kind}`);
@@ -3801,6 +3898,7 @@ function missionAction() {
 function actInMission() {
   const game = missionGame;
   if (!game || paused) return;
+  if (climbing()) return endMission(game);
   const { rules } = game;
   const { step, job } = rules;
   if (rules.state === 'called') rules.answer();
@@ -3817,10 +3915,13 @@ function actInMission() {
 }
 
 /** The player gets to work: it stands still, turned to what it mends: the engine at the back, or the box. @param {MissionGame} game */
-function startWork({ strip, vehicle, search }) {
+function startWork(game) {
+  const { strip } = game;
   strip.hide();
   if (atBoard()) mouseLook.release();
   const walk = /** @type {import('./walk.js').Walk} */ (player.walk);
+  // nothing to turn to at the cable car
+  const [vehicle, search] = game.lift && !searching(game) ? [null, null] : [game.vehicle, game.search];
   const engine =
     search?.places[search.faulty] ??
     (vehicle && framePoint({ ...vehicle, pitch: 0, roll: 0 }, -vehicle.size.carLength / 2, 0, 0));
@@ -3864,7 +3965,7 @@ function lateDetail({ rules: { job }, target, atWork, left, search, pursuit }) {
       job.kind === 'cables' ? { done: job.plugged, of: job.p.cables } : undefined,
     );
   const { x, y } = player.drive.center;
-  if (search && outlineDistance(target, target.size, x, y) < S.arcade.mission.arriveReach)
+  if (search && !search.found && outlineDistance(target, target.size, x, y) < S.arcade.mission.arriveReach)
     return t('mission.lateBox');
   const distance = roadDistance(left);
   return target.kind === 'stop' || target.kind === 'visit'
@@ -3873,7 +3974,7 @@ function lateDetail({ rules: { job }, target, atWork, left, search, pursuit }) {
 }
 
 /** The stars of a mission won, what they come from, and the record, kept in the browser. @param {MissionGame} game */
-function showMissionReport({ rules, police, id, round, dishes, pursuit }) {
+function showMissionReport({ rules, police, id, round, dishes, pursuit, lift }) {
   const left = pursuit ? pursuit.tail.share : rules.left;
   const kept = keepMissionRecord(readMissionRecords(storage()), id, { left, stars: rules.stars });
   const allowed = recordAllowed({ debug: debugUsed, autopilot: false, jumped: player.jumped });
@@ -3893,7 +3994,9 @@ function showMissionReport({ rules, police, id, round, dishes, pursuit }) {
         ? [t('mission.resultChild'), t(`mission.child_${rules.stars}`)]
         : pursuit
           ? [t('mission.resultVan'), t(`mission.van_${rules.stars}`)]
-          : [t('mission.resultPassengers'), t(`mission.passengers_${rules.stars}`)],
+          : lift
+            ? [t('mission.resultMarmot'), t(`mission.marmot_${rules.stars}`)]
+            : [t('mission.resultPassengers'), t(`mission.passengers_${rules.stars}`)],
   ];
   if (police.fines) rows.splice(2, 0, [t('mission.resultFines'), String(police.fines)]);
   if (rules.broken) rows.splice(2, 0, [t('mission.resultCars'), String(rules.broken)]);
@@ -3946,6 +4049,7 @@ function restartMission() {
   if (game.chase) game.chase.dep = null;
   if (game.pursuit) game.pursuit.van = null;
   if (game.round) game.round = startRound(game.round);
+  if (game.lift) putBackTram(game, game.lift);
   if (game.search) game.search = new FaultyBox(game.search.places, S.arcade.boxes, Math.random);
   game.police = new Police(S.arcade.police);
   game.rules.answer();
@@ -3958,6 +4062,19 @@ function restartMission() {
   $('resume').hidden = false;
   world.tiles.update(viewers(), Infinity);
   setPause(false);
+}
+
+/** The tram of a mission with a cable car is broken down again. @param {MissionGame} game @param {Lift} lift */
+function putBackTram(game, lift) {
+  lift.climb = null;
+  lift.room.hide();
+  game.finder = lift.before;
+  trams.clearStranded();
+  const broken = missionPlan?.broken;
+  if (!broken) return;
+  strandTram(broken);
+  const look = lineLooks.get(broken.line);
+  if (look) game.hud.showBadge({ line: broken.line, colour: look.color, text: look.text });
 }
 
 // ------------------------------------------------------------------ riding as a passenger (#205, ride.js)
@@ -4207,7 +4324,7 @@ function showRideAction(at) {
   const pad = padInUse();
   const prompt = player.hud.prompt;
   // the panels of a mission have their own button
-  prompt.hidden = what === null || inMission !== null;
+  prompt.hidden = what === null || (inMission !== null && !climbing());
   if (what) prompt.textContent = t(`ride.${what}${pad ? 'Pad' : ''}`);
   if (!touch) return;
   const action = /** @type {HTMLElement} */ (document.querySelector('#touch [data-action=action]'));
@@ -4385,8 +4502,12 @@ function walkerCamera(dt, walk) {
   const feet = { x: walk.x, y: walk.y, z: walk.z };
   if (eyeView()) {
     // on board, the eyes are above the floor of the vehicle, not above the road
-    const at = (ridesInside() && rideInside?.floorPlace()) || { ...feet, h: walk.h };
+    const cabin = climbing() && cabinEyes();
+    const at = cabin
+      ? { ...cabin, h: walk.h, z: cabin.z - S.walk.eyeHeight }
+      : (ridesInside() && rideInside?.floorPlace()) || { ...feet, h: walk.h };
     const { eye, target } = eyeLevelView(at, at.h, player.lookPitch, S.walk.eyeHeight);
+    if (cabin) missionGame?.lift?.room.show(cabin);
     camera.position.set(eye.x, eye.z, -eye.y);
     camera.lookAt(target.x, target.z, -target.y);
   } else if (carDriven) carCamera(dt, carDriven);
@@ -4403,6 +4524,7 @@ function walkerCamera(dt, walk) {
 /** Whether the camera is at the pedestrian's eyes: asked with C, on the ground and on board alike. */
 function eyeView() {
   if (atWheel()) return false;
+  if (climbing()) return true;
   return aboard() ? insideRide : eyeLevel;
 }
 
@@ -5091,7 +5213,7 @@ function render(dt) {
   forEachPlayer((one) => !one.isWalker && placeVehicle(dt));
   if (patrolLog && !walker) patrolReport();
   world.water.uniforms.time.value += dt;
-  world.landmarks?.update(clock.t);
+  world.landmarks?.update(clock.t, climbing()?.share);
   for (const one of drivers) one.crowd.update(dt, one.service.onBoard);
   streamTiles(viewers());
   followNearbyLines();
@@ -5244,7 +5366,8 @@ function renderView(dt, rect) {
     clock.t,
   );
   smoke?.draw(smokePlaces(), clock.t);
-  if (missionGame?.search) missionGame.boxes?.draw(missionGame.search, clock.t);
+  if (missionGame?.search && (!missionGame.lift || searching(missionGame)))
+    missionGame.boxes?.draw(missionGame.search, clock.t, daylight?.night ?? 0);
   if (missionGame?.beacons) missionGame.beacons.draw(missionMarks(), clock.t);
   stress?.draw(cx, cy);
   lightView();
@@ -5644,9 +5767,11 @@ function updateDaylight() {
   hemi.groundColor.setRGB(...look.ambientGround, srgb);
   sun.color.setRGB(...look.light.colour, srgb);
   sunDir.set(...towards(look.light));
-  world.setNight(look.night);
+  // the city is dark when the cable car leaves (ADR 0027)
+  const lit = look.night * (climbing()?.light ?? 1);
+  world.setNight(lit);
   setBillboardLight(look.billboard);
-  trafficLook.setNight(look.night);
+  trafficLook.setNight(lit);
   setBusLights(look.night * S.lights.vehicleLightGlow);
   daylight = look;
 }

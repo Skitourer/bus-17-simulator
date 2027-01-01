@@ -54,9 +54,7 @@ export class MissionHud {
     this.hud = hud;
     this.range = range;
     hud.mission.hidden = false;
-    showLineNumber(hud.missionBadge, line.line);
-    hud.missionBadge.style.background = line.colour;
-    hud.missionBadge.style.color = line.text;
+    this.showBadge(line);
     hud.missionPips.replaceChildren(...Array.from({ length: bumps }, () => document.createElement('span')));
     drawPortrait(/** @type {HTMLCanvasElement} */ (hud.missionCaller), NADIA, 0);
     hud.missionMessage.textContent = call;
@@ -68,6 +66,14 @@ export class MissionHud {
       button.onmousedown = (e) => e.preventDefault();
       button.onclick = act;
     }
+  }
+
+  /** @param {{line: string, colour: string, text: string}} line as for the constructor */
+  showBadge({ line, colour, text }) {
+    const { missionBadge } = this.hud;
+    showLineNumber(missionBadge, line);
+    missionBadge.style.background = colour;
+    missionBadge.style.color = text;
   }
 
   /**

@@ -172,6 +172,8 @@ export class Fleet {
     this.heldBy = new Set();
     /** services out of order, which stand where they are for good @type {FleetBus[]} */
     this.stranded = [];
+    /** where those that set off again leave the streets, along their route (m) @type {Map<FleetBus, number>} */
+    this.leaving = new Map();
     /** finds the tram crossings of a route, set by crossTracks @type {((direction: FleetDirection) => number[]) | null} */
     this.crossingZones = null;
     for (const direction of directions) this.prepare(direction);
@@ -224,6 +226,33 @@ export class Fleet {
     return one;
   }
 
+  /** One out of order is mended: it sets off, and leaves the streets after `reach` metres. @param {FleetBus} one @param {number} reach m */
+  setOff(one, reach) {
+    this.leaving.set(one, one.s + reach);
+  }
+
+  /** None is out of order any more. */
+  clearStranded() {
+    this.stranded.length = 0;
+    this.leaving.clear();
+  }
+
+  /** The one mended drives on along its route. @param {FleetBus} one @param {number} dt */
+  driveAway(one, dt) {
+    const until = this.leaving.get(one);
+    if (until === undefined) return;
+    const { track, lane, limits } = this.directions[one.dir];
+    const { acceleration } = this.bus.motion;
+    const limit = limits?.[Math.floor(one.s / track.step)] ?? Infinity;
+    one.v = Math.min(one.v + acceleration * dt, limit, this.p.catchUpSpeed);
+    one.s += one.v * dt;
+    const centre = one.s + this.bus.frontDoorSetback - this.bus.bodyLength / 2;
+    Object.assign(one, track.pos(centre, lane(centre)));
+    if (one.s < until && one.s < track.stops[track.stops.length - 1].s) return;
+    this.stranded.splice(this.stranded.indexOf(one), 1);
+    this.leaving.delete(one);
+  }
+
   /**
    * Find where the routes cross the tram tracks on the ground, so that the buses never wait on them: the same
    * crossings as those of the cars, as wide as a bus.
@@ -262,6 +291,7 @@ export class Fleet {
     /** @type {Map<string, FleetBus>} */
     const next = new Map();
     this.heldBy.clear();
+    for (const one of [...this.leaving.keys()]) this.driveAway(one, dt);
     this.directions.forEach((direction, dir) => {
       /**
        * Back of what blocks the buses of this direction, along its route (m), and its speed (m/s).
@@ -271,7 +301,7 @@ export class Fleet {
       const stranded = this.stranded.filter((one) => one.dir === dir);
       for (const one of stranded) {
         next.set(dir + ':' + one.dep, one);
-        blockers.push({ back: one.s + this.bus.frontDoorSetback - this.bus.bodyLength, v: 0 });
+        blockers.push({ back: one.s + this.bus.frontDoorSetback - this.bus.bodyLength, v: one.v });
       }
       players.forEach((player, k) => {
         const hints = (this.hints[k] ??= this.directions.map(() => 0));

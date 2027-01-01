@@ -102,6 +102,17 @@ export function weatherDrive(drive, weather, settings) {
 }
 
 /**
+ * The car of the arcade mode in a weather: on the snow it also goes straight on in a bend taken too fast (ADR 0027).
+ * @param {import('../settings/settings.js').Settings['drive']} drive @param {Weather} weather @param {WeatherSettings} settings
+ * @param {number} sideways acceleration it can take on the snow (m/s²)
+ */
+export function weatherCar(drive, weather, settings, sideways) {
+  const car = weatherDrive(drive, weather, settings);
+  if (weather !== 'snow') return car;
+  return { ...car, maxLateralAcceleration: Math.min(car.maxLateralAcceleration, sideways) };
+}
+
+/**
  * Light of the scene under the clouds: shares of the sun and of the sky light left.
  * @param {Weather} weather @param {WeatherSettings} settings @returns {{sun: number, sky: number}}
  */

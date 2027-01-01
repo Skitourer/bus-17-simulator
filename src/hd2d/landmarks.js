@@ -99,7 +99,7 @@ export function buildLandmarks(
   scene.add(walls(ground, data.walls, p));
   const cable = cableCar(ground, data.cable_car, p);
   scene.add(cable.group);
-  return { update: cable.update };
+  return { update: cable.update, rearCabin: cable.rearCabin };
 }
 
 /**
@@ -282,10 +282,10 @@ function cableCar(ground, data, p) {
     group,
     /**
      * Cabins at game time `t` (s): the first train at the shuttle position, the second one opposite.
-     * @param {number} t
+     * @param {number} t @param {number | null} [climb] share of the way up of the first train, in place of the time
      */
-    update(t) {
-      const s = shuttle(t, length, p);
+    update(t, climb = null) {
+      const s = climb === null ? shuttle(t, length, p) : climb * length;
       // a train stays whole inside the line: its middle runs from half its length to the other end
       const half = ((p.cabinsPerTrain - 1) / 2) * p.cabinSpacing;
       trains.forEach((cabins, k) => {
@@ -296,6 +296,11 @@ function cableCar(ground, data, p) {
           cabin.position.set(q.x, q.z - p.cabinHang, -q.y);
         });
       });
+    },
+    /** The middle of the lowest cabin of the first train, and the way down (rad). */
+    rearCabin() {
+      const { x, y, z } = trains[0][0].position;
+      return { x, y: -z, z: y, h: heading + Math.PI };
     },
   };
 }

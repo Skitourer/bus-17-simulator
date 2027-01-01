@@ -627,6 +627,8 @@ body.touch .missionPanel button {
   display: none;
 }
 .missionPanel.circuit canvas {
+  /* quick taps must not flash */
+  -webkit-tap-highlight-color: transparent;
   flex: none;
   width: 416px;
   pointer-events: auto;
